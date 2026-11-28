@@ -51,36 +51,37 @@ sym_block coord := symRun {noAlias:=true} coordCode (pcOf 26172) 40
 tests 26162..26174 are dead). -/
 def hookCode : List (BitVec 32) := (dispatchCode.drop 3).take 1
 sym_block hook := symRun {noAlias:=true} hookCode (pcOf 26161) 40
-/-- C47: the outer-root classifier (sign words 26752..26781). High word `0`: a zero-low-11 low word takes the `c`
-search (coordinate 8, heap 2: `(a5', 0)`), else plain. High word nonzero: low word `929 * 2^50` takes the `c` search
-(coordinate 8, heap 3: `(T4, a5')`); else the high word must be `0xf1b02` or `K = 0xe7404003` (odd coordinates'
-heaps 2 / 3), the low word must have zero low 11 bits and a pair field (bits 11..15) of at least 28 for the `b`
-search (26175); any reject jumps to the plain hash (26203). -/
-def clsCode : List (BitVec 32) := [0x1853303,0x31a63,0x1053383,0x3539393,0x6038063,0xf58ff06f,0x1053383,0x3a1337,
-  0x2631313,0x4638663,0x1853303,0xf23b7,0xb0238393,0x730c63,0x73a023b7,0x138393,0x139393,0x138393,0x2731663,0x1053383,
-  0x3539393,0x2039063,0x1053383,0x3039393,0x3b3d393,0x1c00313,0x63e663,0xe90ff06f,0xeb8ff06f,0xef8ff06f]
+/-- C48g: the outer-root classifier (sign words 26752..26788). High word `0`: a zero-low-11 low word takes the `c`
+search (coordinate 8, heap 2: `(a5', 0)`), else plain. High word nonzero: low word `G` (built in seven words) takes the
+`c` search (coordinate 8, heap 3: `(G, a5')`); else the high word must be `0xf1b02` or `K = 0xe7404003` (odd
+coordinates' heaps 2 / 3), the low word must have zero low 11 bits and a pair field (bits 11..15) in `24..27` for the
+`b` search (26175); any reject jumps to the plain hash (26203). -/
+def clsCode : List (BitVec 32) := [0x1853303,0x31c63,0x1053383,0x38393,0x3539393,0x6038c63,0xf54ff06f,0x1053383,
+  0x3a100313,0x1a31313,0xf1930313,0xc31313,0xb7330313,0xc31313,0x80030313,0x4638863,0x1853303,0xf23b7,0xb0238393,
+  0x730c63,0x73a023b7,0x138393,0x139393,0x138393,0x2731863,0x1053383,0x38393,0x3539313,0x2031063,0x3039393,0x3b3d393,
+  0xfe838393,0x43b393,0x38663,0xe74ff06f,0xe9cff06f,0xedcff06f]
 def clsACode : List (BitVec 32) := clsCode.take 2
 sym_block clsA := symRun {noAlias:=true} clsACode (pcOf 26752) 40
-def clsZCode : List (BitVec 32) := (clsCode.drop 2).take 3
+def clsZCode : List (BitVec 32) := (clsCode.drop 2).take 4
 sym_block clsZ := symRun {noAlias:=true} clsZCode (pcOf 26754) 40
-def clsZRCode : List (BitVec 32) := (clsCode.drop 5).take 1
-sym_block clsZR := symRun {noAlias:=true} clsZRCode (pcOf 26757) 40
-def clsTCode : List (BitVec 32) := (clsCode.drop 6).take 4
-sym_block clsT := symRun {noAlias:=true} clsTCode (pcOf 26758) 40
-def clsHCode : List (BitVec 32) := (clsCode.drop 10).take 4
-sym_block clsH := symRun {noAlias:=true} clsHCode (pcOf 26762) 40
-def clsKCode : List (BitVec 32) := (clsCode.drop 14).take 5
-sym_block clsK := symRun {noAlias:=true} clsKCode (pcOf 26766) 40
-def clsCCode : List (BitVec 32) := (clsCode.drop 19).take 3
-sym_block clsC := symRun {noAlias:=true} clsCCode (pcOf 26771) 40
-def clsDCode : List (BitVec 32) := (clsCode.drop 22).take 5
-sym_block clsD := symRun {noAlias:=true} clsDCode (pcOf 26774) 40
-def clsBJCode : List (BitVec 32) := (clsCode.drop 27).take 1
-sym_block clsBJ := symRun {noAlias:=true} clsBJCode (pcOf 26779) 40
-def clsCJCode : List (BitVec 32) := (clsCode.drop 28).take 1
-sym_block clsCJ := symRun {noAlias:=true} clsCJCode (pcOf 26780) 40
-def clsRJCode : List (BitVec 32) := clsCode.drop 29
-sym_block clsRJ := symRun {noAlias:=true} clsRJCode (pcOf 26781) 40
+def clsZRCode : List (BitVec 32) := (clsCode.drop 6).take 1
+sym_block clsZR := symRun {noAlias:=true} clsZRCode (pcOf 26758) 40
+def clsTCode : List (BitVec 32) := (clsCode.drop 7).take 9
+sym_block clsT := symRun {noAlias:=true} clsTCode (pcOf 26759) 40
+def clsHCode : List (BitVec 32) := (clsCode.drop 16).take 4
+sym_block clsH := symRun {noAlias:=true} clsHCode (pcOf 26768) 40
+def clsKCode : List (BitVec 32) := (clsCode.drop 20).take 5
+sym_block clsK := symRun {noAlias:=true} clsKCode (pcOf 26772) 40
+def clsCCode : List (BitVec 32) := (clsCode.drop 25).take 4
+sym_block clsC := symRun {noAlias:=true} clsCCode (pcOf 26777) 40
+def clsDCode : List (BitVec 32) := (clsCode.drop 29).take 5
+sym_block clsD := symRun {noAlias:=true} clsDCode (pcOf 26781) 40
+def clsBJCode : List (BitVec 32) := (clsCode.drop 34).take 1
+sym_block clsBJ := symRun {noAlias:=true} clsBJCode (pcOf 26786) 40
+def clsCJCode : List (BitVec 32) := (clsCode.drop 35).take 1
+sym_block clsCJ := symRun {noAlias:=true} clsCJCode (pcOf 26787) 40
+def clsRJCode : List (BitVec 32) := clsCode.drop 36
+sym_block clsRJ := symRun {noAlias:=true} clsRJCode (pcOf 26788) 40
 
 #print cleanup.res
 #print done.res

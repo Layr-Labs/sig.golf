@@ -66,7 +66,8 @@ theorem node_ne (coord index : Nat) (hc : coord<9) :
   · intro he;rw [he] at h;change 3879747587%65536=_ at h;omega
 
 /-- C46: heaps `4..127` fail the classifier. C47: a packed node (high word 0) has nonzero low 11 bits; a two-word node
-of heaps `4..7` has a nonzero high word that is neither `0xf1b02` nor `K`, and a low word other than `929 * 2^50`. -/
+of heaps `4..7` has a nonzero high word that is neither `0xf1b02` nor `K`, and a low word other than `929 * 2^50`
+(C48g: `G`). -/
 theorem fallback {A D coord index heap : Nat} {left right : Digest} {s : MachineState}
     (F : Input A D (OuterNodeRawModel.pre coord index heap left) (OuterNodeRawModel.rightBytes right) s)
     (hc : coord<9) (hh : 4≤heap) (hh128 : heap<128) : OuterSignFallback.Bad A s := by

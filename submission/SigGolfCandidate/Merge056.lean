@@ -348,15 +348,16 @@ theorem ftsPair_cases (k : Nat) (hk : k < 9) :
   · exact Or.inl ⟨h8, by rw [h8]; rfl⟩
   · exact Or.inr ⟨h8, by rw [SigGolfCandidate.T3.ftsPair_of_ne h8]; omega⟩
 /-- C46: the two-word node low word is the pair-shared tag base `index · 2^33 - 2048 (k / 2 + 1)` (C47:
-`ftsPair k`, coordinate 8 shares pair 3's). -/
+`ftsPair k`, coordinate 8 shares pair 3's; C48g: `index · 2^33 - G - 2048 ftsPair k`, `G = 1045961009576486912`). -/
 theorem nodeLow_value (k index : Nat) (hk : k < 9) (hi : index < 2 ^ 31) :
-    V3.nodeLow k index = (index * 2 ^ 33 + (2^64 - 2048 - 2048 * SigGolfCandidate.T3.ftsPair k)) % 2^64 := by
+    V3.nodeLow k index =
+      (index * 2 ^ 33 + (2^64 - 1045961009576486912 - 2048 * SigGolfCandidate.T3.ftsPair k)) % 2^64 := by
   unfold V3.nodeLow ClaudeWCT.WCT9.ftsNodeLow2 SigGolfCandidate.T3.ftsBiasN
   rw [Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt (by omega : k < 16)]
   rcases ftsPair_cases k hk with ⟨_, hp⟩ | ⟨_, hp⟩ <;> omega
 theorem nodeLow_word (k index : Nat) (hk : k < 9) (hi : index < 2 ^ 31) :
     BitVec.ofNat 64 (V3.nodeLow k index) =
-      BitVec.ofNat 64 (index * 2^33 + (2^64 - 2048 - 2048 * SigGolfCandidate.T3.ftsPair k)) := by
+      BitVec.ofNat 64 (index * 2^33 + (2^64 - 1045961009576486912 - 2048 * SigGolfCandidate.T3.ftsPair k)) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_ofNat, nodeLow_value _ _ hk hi, Nat.mod_mod]
 -- C46: the legacy `dispatch_nodeWord` (legacy dispatch model, off the certificate path) is removed.
@@ -878,7 +879,8 @@ theorem nodeHdr_canonical (k : Fin 9) (index heap : Nat) (hp : BitVec 64) :
           rw [SigGolfCandidate.T3.append64_toNat, hL] at hm1 hne
           by_cases e6 : heap = 6
           · exact hne (by rw [h66 e6]; omega)
-          · rw [if_neg e6] at h16; omega),
+          · -- C48g: heap 3's swapped label is `G` (low 16 bits `0x2800`, low byte 0).
+            rw [if_neg e6] at h16; split_ifs at h16 <;> omega),
         show 4 + k.val - 4 = k.val by omega, hw]
     · rw [if_neg (show ¬ (8 ≤ heap ∧ heap < 128) from hn), if_neg hs,
         SigGolfCandidate.T3.nodeTweak_fts (by omega) (by omega) _ hn
@@ -1021,18 +1023,20 @@ variable {P : SigGolfCandidate.Legacy.Hash → Prop}
 open OracleComp SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64
 open SigGolfCandidate.Rv SigGolfCandidate.T3M SigGolfCandidate.T3M.Verify W9Machine
 def words (k : Nat) : List (BitVec 32) :=
-  [[0x1b87233,0xf20fb3,0xd25b93,0x14b8bb3,0x987733,0x700e7],
+  [[0x1b87233,0xf20fb3,0xcfdb9b,0x987733,0x700e7],
     [0x1287233,0x803803,0x1a86833,0xf20fb3,0x1225b93,0xdb8bb3,0xcb040413,0x1985713,0x977733,0x700e7],
-    [0x1b87233,0x80078793,0xf20fb3,0xd25b93,0x14b8bb3,0xcb040413,0x987733,0x700e7],
+    [0x1b87233,0x80078793,0xf20fb3,0xcfdb9b,0xcb040413,0x987733,0x700e7],
     [0x1287233,0xf20fb3,0x1225b93,0xdb8bb3,0xcb040413,0x2585713,0x977733,0x700e7],
-    [0x1003803,0x1a86833,0x1b87233,0x80078793,0xf20fb3,0xd25b93,0x14b8bb3,0xcb040413,0x987733,0x700e7],
+    [0x1003803,0x1a86833,0x1b87233,0x80078793,0xf20fb3,0xcfdb9b,0xcb040413,0x987733,0x700e7],
     [0x1287233,0xf20fb3,0x1225b93,0xdb8bb3,0xcb040413,0x1985713,0x977733,0x700e7],
-    [0x1a8e8b3,0x1b8f233,0x80078793,0xf20fb3,0xd25b93,0x14b8bb3,0xcb040413,0x98f733,0x700e7],
+    [0x1a8e8b3,0x1b8f233,0x80078793,0xf20fb3,0xcfdb9b,0xcb040413,0x98f733,0x700e7],
     [0x128f233,0xf20fb3,0x1225b93,0xdb8bb3,0xcb040413,0x198d713,0x977733,0x700e7],
     [0x2585213,0x927733,0x1b27233,0x40f20fb3,0x1320bb3,0xcbdb93,0xcb040413,0x700e7]].getD k []
-/-- C46: the odd blocks lost `addi a5,a5,-2048` and start one word later (their first word is a dead `nop`). -/
+/-- C46: the odd blocks lost `addi a5,a5,-2048` and start one word later (their first word is a dead `nop`).
+C48g: the even blocks form the path address with one `srliw s7,t6,12` (was `srli s7,tp,13; add s7,s7,s4`), so
+they are one word shorter (their last word is a dead `nop`). -/
 def start (k : Nat) : Nat := [298,807,1320,1831,2342,2855,3366,3878,4389].getD k 4900
-def length (k : Nat) : Nat := [6,10,8,8,10,8,9,8,8].getD k 0
+def length (k : Nat) : Nat := [5,10,7,8,9,8,8,8,8].getD k 0
 def first (k : Nat) : Bool := decide (k < 8 ∧ k % 2 = 0)
 def rankPosition (k : Nat) : Nat := [8,33,8,45,8,33,8,33,45].getD k 13
 def result (k : Nat) : Result :=
@@ -1056,8 +1060,11 @@ def result (k : Nat) : Result :=
   let header := if k = 8 then mkBin .sub child node else mkBin .add child node
   -- C46: odd coordinates add `a3` (the odd table base `- 3`; `tp >> 18` carries `+ 3` from bits 18, 19).
   -- C47: coordinate 8 forms `(tp + s3) >> 12` (`s3 = K = 0xe7404003`, the packed path base).
+  -- C48g: the even coordinates take the low word of the leaf word `t6` (`srliw s7,t6,12`): its low 32 bits are
+  -- `child · 2^20 + 0xE748D800 - 0x800 p` (pair `p`), so the path address is `0xE748C + 256 child` (+ 1 for p < 2).
   let childPC := if k = 8 then mkBin .srl (mkBin .add child (.reg .x19)) (.c 12)
-    else mkAdd (mkBin .srl child (.c (if first k then 13 else 18))) (if first k then .reg .x20 else .reg .x13)
+    else if first k then mkBin (.w .srl) header (.c 12)
+    else mkAdd (mkBin .srl child (.c 18)) (.reg .x13)
   let field := mkBin .and (if rankPosition k = 8 then rankDig
     else mkBin .srl rankDig (.c (BitVec.ofNat 64 (rankPosition k - 8)))) (.reg .x9)
   let regs := if k = 1 ∨ k = 4 then RegFile.init.set .x16 padded else RegFile.init
@@ -1072,7 +1079,7 @@ set_option maxHeartbeats 0 in
 theorem checked : ∀ k : Fin 9,
     rOK (symRun {} (words k.val) (pcOf (start k.val)) (length k.val)) (result k.val) = true := by
   intro k; fin_cases k <;> decide +kernel
-theorem total_dispatch_words : ((List.range 9).map length).sum = 75 := by decide
+theorem total_dispatch_words : ((List.range 9).map length).sum = 71 := by decide
 theorem linked (k : Fin 9) : sliceChecked (start k.val) (words k.val) = true := by
   fin_cases k <;> decide +kernel
 
@@ -1361,8 +1368,68 @@ theorem c8_path_nat (j : Nat) (hj : j < 128) :
   rw [Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]
   omega
 
+/-- C48g: `srliw rd,rs,12` on a register holding `N` (the result `N mod 2^32 >> 12` is below `2^20`, so the sign
+extension adds nothing). -/
+theorem srliw_ofNat (N v : Nat) (hv : N % 2 ^ 32 / 2 ^ 12 = v) :
+    BinOp.eval (.w .srl) (BitVec.ofNat 64 N) (BitVec.ofNat 64 12) = BitVec.ofNat 64 v := by
+  have hv20 : v < 2 ^ 20 := by rw [← hv]; omega
+  have hx : (wordResult .srl ((BitVec.ofNat 64 N).truncate 32) ((BitVec.ofNat 64 12).truncate 32)).toNat = v := by
+    show ((BitVec.ofNat 64 N).truncate 32 >>> (((BitVec.ofNat 64 12).truncate 32).toNat % 32)).toNat = _
+    have h1 : ((BitVec.ofNat 64 N).truncate 32).toNat = N % 2 ^ 32 := by
+      rw [BitVec.truncate_eq_setWidth, BitVec.toNat_setWidth, BitVec.toNat_ofNat,
+        Nat.mod_mod_of_dvd N (show 2 ^ 32 ∣ 2 ^ 64 from ⟨2 ^ 32, by norm_num⟩)]
+    have h2 : ((BitVec.ofNat 64 12).truncate 32).toNat % 32 = 12 := rfl
+    rw [BitVec.toNat_ushiftRight, h1, h2, Nat.shiftRight_eq_div_pow, hv]
+  apply BitVec.eq_of_toNat_eq
+  show ((wordResult .srl ((BitVec.ofNat 64 N).truncate 32) ((BitVec.ofNat 64 12).truncate 32)).signExtend 64).toNat = _
+  rw [BitVec.toNat_signExtend, BitVec.msb_eq_decide, hx, BitVec.toNat_setWidth, hx, BitVec.toNat_ofNat]
+  rw [if_neg (by simp only [decide_eq_true_eq]; omega)]
+  omega
+
+/-- C48g: the even path address. With pair base `a5 = index · 2^33 - G - 2048 p` (`G mod 2^32 = 0x18B72800`), the
+leaf word's low 32 bits are `child · 2^20 + 0xE748D800 - 0x800 p`, so `srliw s7,t6,12` gives
+`0xE748C + 256 child` plus 1 (pairs 0, 1) or 0 (pairs 2, 3): word `235811 + 64 child` once `jalr` clears bit 0. -/
+theorem even_path_nat (j index p : Nat) (hj : j < 128) (hp : p < 4) :
+    (j * 2 ^ 20 + 0 + (index * 2 ^ 33 + (2 ^ 64 - 1045961009576486912 - 2048 * p))) % 2 ^ 32 / 2 ^ 12 =
+      (0x1000 + 4 * (235810 + 64 * j + 1)) + (if p < 2 then 1 else 0) := by
+  have e : (j * 2 ^ 20 + 0 + (index * 2 ^ 33 + (2 ^ 64 - 1045961009576486912 - 2048 * p))) % 2 ^ 32 =
+      j * 2 ^ 20 + (3880310784 - 2048 * p) := by
+    omega
+  rw [e]
+  rcases (show p = 0 ∨ p = 1 ∨ p = 2 ∨ p = 3 by omega) with rfl | rfl | rfl | rfl <;> split <;> omega
+
+theorem child_pc_even (pk : Digest) (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput) (k : Fin 9)
+    (pairs : List (Digest × Digest)) (u : MachineState) (hu : SharedCoord.Pre pk w a k.val pairs u)
+    (h8 : k.val ≠ 8) (hf : first k.val = true) :
+    ((result k.val).toState u).getReg .x23 &&& ~~~1#64 =
+      pcOf ((SharedLayout.layout k).childWord (SharedForest.rawChildFromOutput a k) + 1) := by
+  have hev : k.val < 8 ∧ k.val % 2 = 0 := by simpa only [first, decide_eq_true_eq] using hf
+  have he : ((result k.val).toState u).getReg .x23 =
+      BinOp.eval (.w .srl) (((result k.val).toState u).getReg .x31) (BitVec.ofNat 64 12) := by
+    fin_cases k <;> first | rfl | (exfalso; revert hev; decide)
+  have hl := leaf k h8 u _ (childDig_eval pk w a k pairs u hu) hu.childMask hu.oddMask
+  have hi : idxOf a < 2 ^ 31 := ClaudeWCT.WCT9.digestIndex_lt a
+  rw [raw_eval pk w a k pairs u hu, nodeWord pk w a k pairs u hu, nodeLow_word _ _ k.isLt hi] at hl
+  have hcw : (SharedLayout.layout k).childWord (SharedForest.rawChildFromOutput a k) =
+      235810 + 64 * (SharedForest.rawChildFromOutput a k).val := by
+    show SharedLayout.childWord k.val _ = _
+    simp only [SharedLayout.childWord, if_pos hev]
+  have hs : ClaudeWCT.WCT9.ftsSelShift k.val = 20 := by
+    unfold ClaudeWCT.WCT9.ftsSelShift; rw [if_neg (by omega)]
+  have hm2 : 786432 * (k.val % 2) = 0 := by rw [hev.2]
+  have hp : SigGolfCandidate.T3.ftsPair k.val = k.val / 2 := by
+    rcases ftsPair_cases k.val k.isLt with ⟨h, _⟩ | ⟨_, h⟩
+    · exact absurd h h8
+    · exact h
+  rw [he, hl, hcw, hs, hm2, hp, shl_ofNat, Nat.shiftLeft_eq, ← BitVec.ofNat_add, ← BitVec.ofNat_add]
+  generalize SharedForest.rawChildFromOutput a k = j
+  have hj := j.isLt
+  rw [srliw_ofNat _ _ (even_path_nat j.val (idxOf a) (k.val / 2) hj (by omega))]
+  exact clear_low_add _ _ (by omega) (by split <;> omega) (by split <;> omega)
+
 /-- C42: `s7` is the child word `+ 1` plus 0 (even tables) or 1 (odd table); the routine exit
-`jalr zero,0(s7)` clears bit 0. C47: coordinate 8 forms `(tp + K) >> 12` with `K = s3 = 0xe7404003`. -/
+`jalr zero,0(s7)` clears bit 0. C47: coordinate 8 forms `(tp + K) >> 12` with `K = s3 = 0xe7404003`. C48g: the even
+coordinates use `srliw s7,t6,12` (`child_pc_even`). -/
 theorem child_pc (pk : Digest) (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput) (k : Fin 9)
     (pairs : List (Digest × Digest)) (u : MachineState) (hu : SharedCoord.Pre pk w a k.val pairs u) :
     ((result k.val).toState u).getReg .x23 &&& ~~~1#64 =
@@ -1384,24 +1451,24 @@ theorem child_pc (pk : Digest) (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput) (k
       show ClaudeWCT.WCT9.ftsSelShift 8 = 20 from rfl, shl_ofNat, ← BitVec.ofNat_add, ← BitVec.ofNat_add,
       ushr_ofNat _ _ (by rw [Nat.shiftLeft_eq]; omega), c8_path_nat j.val hj]
     exact clear_low_add _ 0 (by omega) (by decide) (by omega)
+  by_cases hf : first k.val = true
+  · exact child_pc_even pk w a k pairs u hu h8 hf
   have hpc : ((result k.val).toState u).getReg .x23 =
-      (childOfWord k ((childDig k.val).eval u) <<< (if first k.val then 7 else 8)) +
-      (if first k.val then u.getReg .x20 else (3#64 + u.getReg .x13)) := by
+      (childOfWord k ((childDig k.val).eval u) <<< 8) + (3#64 + u.getReg .x13) := by
     have he : ((result k.val).toState u).getReg .x23 =
-        ((childE k.val).eval u >>> (if first k.val then 13 else 18)) +
-        (if first k.val then u.getReg .x20 else u.getReg .x13) := by
-      fin_cases k <;> first | rfl | exact absurd rfl h8
+        ((childE k.val).eval u >>> 18) + u.getReg .x13 := by
+      fin_cases k <;> first | rfl | exact absurd rfl h8 | exact absurd rfl hf
     rw [he, packed_result k u _ (childDig_eval pk w a k pairs u hu) hm hu.oddMask]
-    fin_cases k <;> first | exact absurd rfl h8 | simp [first, ClaudeWCT.WCT9.ftsSelShift, childOfWord, packed_shr,
-      packed_shr13, packed_shr18, BitVec.add_assoc]
-  rw [hpc, hraw, hA, hB]
+    fin_cases k <;> first | exact absurd rfl h8 | exact absurd rfl hf | simp [first, ClaudeWCT.WCT9.ftsSelShift,
+      childOfWord, packed_shr, packed_shr13, packed_shr18, BitVec.add_assoc]
+  rw [hpc, hraw, hB]
   generalize SharedForest.rawChildFromOutput a k = j
   have hbound := j.isLt
   have hk := k.isLt
   have hcw : (SharedLayout.layout k).childWord j = SharedLayout.childWord k.val j.val := rfl
   rw [hcw]
-  generalize k.val = n at hk h8 ⊢
-  simp only [SharedLayout.childWord, first, decide_eq_true_eq]
+  generalize k.val = n at hk h8 hf ⊢
+  simp only [SharedLayout.childWord, first, decide_eq_true_eq] at hf ⊢
   split_ifs <;>
     first
     | omega
@@ -2110,11 +2177,11 @@ theorem child_cost_eq (k : Fin 9) (raw : Fin 128) :
   child_cost_all k raw
 
 theorem coordsAccept_all (a : HashOutput) :
-    coordsAccept a (List.finRange 9) = 828 + SharedForest.jointAccountingCost a := by
+    coordsAccept a (List.finRange 9) = 824 + SharedForest.jointAccountingCost a := by
   unfold coordsAccept
   simp_rw [child_cost_eq]
   have hfixed : ((List.finRange 9).map (fun k =>
-      SharedDispatch.length k.val + (if SharedV3.first k.val then 77 else 89))).sum = 828 := by decide +kernel
+      SharedDispatch.length k.val + (if SharedV3.first k.val then 77 else 89))).sum = 824 := by decide +kernel
   have hpoint : ∀ k : Fin 9,
       SharedDispatch.length k.val + (N600.rankCost (SharedForest.forestRank a k.val) +
         ((if SharedV3.first k.val then 77 else 89) + SharedForest.accountingCorrection k.val (SharedForest.rawChildFromOutput a k))) =
@@ -2168,9 +2235,10 @@ def FtsGoodByCost (acceptCost : HashOutput → Nat) (P : Hash → Prop := HashOk
 /-- C1 (stage 1) + digest-field repack: 16 (gate and setup; C31: the stride `lui t1,0x10` is gone, -1; Z6 option F: +1 for `addi a5,a5,-2048`; Y6 R-odd: +1 for
 `slli s2,s11,6`; C42: the three step-register `addi`s are gone, -3; C47: `addi s5,a3,3` is gone, -1) + 75 (dispatch;
 Y6 R-odd: the four B coordinates mask their child in place, −4; C46: the odd blocks drop `addi a5,a5,-2048`, −4;
-C47: coordinate 8 keeps pair 3's base and reads `K` from `s3`, −2) + 4 x 77 + 5 x 89 (child fixed parts) = 844, plus
-the joint accounting cost (`≤ 776` on accepted digests). -/
-def ftsAcceptCost (a : HashOutput) : Nat := 844 + SharedForest.jointAccountingCost a
+C47: coordinate 8 keeps pair 3's base and reads `K` from `s3`, −2; C48g: the even blocks form the path address with
+one `srliw`, −4) + 4 x 77 + 5 x 89 (child fixed parts) = 840 (C48g; C47 844), plus the joint accounting cost
+(`≤ 776` on accepted digests). -/
+def ftsAcceptCost (a : HashOutput) : Nat := 840 + SharedForest.jointAccountingCost a
 
 theorem fts_good_of
     (checkLink : sliceChecked 4 SharedGate.gCheckWords = true)
@@ -2182,13 +2250,13 @@ theorem fts_good_of
   intro pk w a u N C A Q K hu hnone hnext
   let KG : Bool → OracleComp HashSpec Obs := fun b =>
     if b then ccM (ftsN w a) K else K none
-  have hg := SharedGate.good checkLink setupLink pk w a u (N + 1740) (C + 1740)
-    (A + (828 + SharedForest.jointAccountingCost a)) Q KG hu
+  have hg := SharedGate.good checkLink setupLink pk w a u (N + 1736) (C + 1736)
+    (A + (824 + SharedForest.jointAccountingCost a)) Q KG hu
     (by simpa only [KG, Bool.false_eq_true, ↓reduceIte] using hnone)
     (fun t ht => by
       have hc := all_good links chains childs pk w a (List.finRange 9) 0 [] t N C A Q K
         (by decide) (by simp) ht hnone (fun pairs st hh => hnext _ st (final pk w a pairs st hh))
-      rw [show coordsCost (List.finRange 9) = 1740 by decide, coordsAccept_all] at hc
+      rw [show coordsCost (List.finRange 9) = 1736 by decide, coordsAccept_all] at hc
       apply hc.congr
       change ccM (_ >>= finishN w) K = ccM (ftsN w a) K
       apply congrArg (fun p : M (Option (Digest × Digest)) => ccM p K)
@@ -2197,8 +2265,8 @@ theorem fts_good_of
         (List.finRange 9).foldlM (stepN w a) (some []) >>= f)
       funext state
       cases state <;> rfl)
-  change GoodQFor (P := P) Frozen.image u (N + 1756) (C + 1756) Q
-    (A + (828 + SharedForest.jointAccountingCost a) + 16) (KG (SharedGate.gateOk a)) at hg
+  change GoodQFor (P := P) Frozen.image u (N + 1752) (C + 1752) Q
+    (A + (824 + SharedForest.jointAccountingCost a) + 16) (KG (SharedGate.gateOk a)) at hg
   apply (hg.mono (by omega) (by omega) (fun hq => ⟨hq, by simp only [ftsAcceptCost]; omega⟩)).congr
   cases SharedGate.gateOk a <;> simp [KG, ccM_pure]
 

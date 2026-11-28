@@ -100,7 +100,7 @@ theorem start_run {im : Image} {A D : Nat} {pre right : List UInt8} {s u : Machi
     rw [hm _ hX (by intro he;exact hn (Or.inr (Or.inl he)))]
     exact hu.frame X hX hn
 
-/-! C47: the outer-root classifier (sign words 26752..26781), entered through the hook word 26161. Each block only
+/-! C48g: the outer-root classifier (sign words 26752..26788), entered through the hook word 26161. Each block only
 reads the input buffer and writes `t1`/`t2`. -/
 
 theorem hook_step {im : Image} {A D : Nat} {s u : MachineState}
@@ -112,66 +112,68 @@ theorem hook_step {im : Image} {A D : Nat} {s u : MachineState}
   refine ⟨t,symRun_sound hook hc u hu.at_pc (by simp [hook.res,Result.obligs,Oblig.all]),hu.readOnly hp hr ?_⟩
   intro a;rfl
 
-/-- C47: `ld t1,24(a0); bne t1,zero`: a zero high word goes to 26754, a nonzero one to 26758. -/
+/-- C48g: `ld t1,24(a0); bne t1,zero`: a zero high word goes to 26754, a nonzero one to 26759. -/
 theorem clsA_step {im : Image} {A D : Nat} {s u : MachineState}
     (hc : CodeAt im (pcOf 26752) clsACode) (hu : Ready s A D (pcOf 26752) u)
     (ha : u.getReg .x10=BitVec.ofNat 64 A) (hi : A<2^20) (hlo : 2048≤A) (hma : A%8=0) :
     ∃ t,Steps im u 2 2 t ∧
-      Ready s A D (if u.getMem (u.getReg .x10+24#64)=0#64 then pcOf 26754 else pcOf 26758) t := by
+      Ready s A D (if u.getMem (u.getReg .x10+24#64)=0#64 then pcOf 26754 else pcOf 26759) t := by
   let t:=clsA.res.toState u
   have hr : RegsExcept u t [.x6,.x7] := by intro r hr;cases r <;> simp at hr <;> rfl
   have ho : clsA.res.obligs u := by
     simp [clsA.res,Result.obligs,Oblig.all,Oblig.holds,Addr.eval,E.eval,ha,ofNat_add_ofNat,
       memAccessValid_iff,BitVec.toNat_ofNat,MEMORY_BYTES]
     omega
-  have hp : t.pc=(if u.getMem (u.getReg .x10+24#64)=0#64 then pcOf 26754 else pcOf 26758) := by
+  have hp : t.pc=(if u.getMem (u.getReg .x10+24#64)=0#64 then pcOf 26754 else pcOf 26759) := by
     by_cases h0 : u.getMem (u.getReg .x10+24#64)=0#64 <;>
       simp [t,Result.toState_pc,clsA.res,E.eval,Addr.eval,BinOp.eval,CmpOp.eval,h0]
   refine ⟨t,symRun_sound clsA hc u hu.at_pc ho,hu.readOnly hp hr ?_⟩
   intro a;rfl
 
-/-- C47: high word zero: `ld t2,16(a0); slli 53; beq t2,zero`: zero low 11 bits take the `c` search (26780). -/
+/-- C48g: high word zero: `ld t2,16(a0); addi t2,t2,0; slli 53; beq t2,zero`: zero low 11 bits take the `c` search
+(26787). -/
 theorem clsZ_step {im : Image} {A D : Nat} {s u : MachineState}
     (hc : CodeAt im (pcOf 26754) clsZCode) (hu : Ready s A D (pcOf 26754) u)
     (ha : u.getReg .x10=BitVec.ofNat 64 A) (hi : A<2^20) (hlo : 2048≤A) (hma : A%8=0) :
-    ∃ t,Steps im u 3 3 t ∧ Ready s A D
-      (if u.getMem (u.getReg .x10+16#64) <<< 53=0#64 then pcOf 26780 else pcOf 26757) t := by
+    ∃ t,Steps im u 4 4 t ∧ Ready s A D
+      (if u.getMem (u.getReg .x10+16#64) <<< 53=0#64 then pcOf 26787 else pcOf 26758) t := by
   let t:=clsZ.res.toState u
   have hr : RegsExcept u t [.x6,.x7] := by intro r hr;cases r <;> simp at hr <;> rfl
   have ho : clsZ.res.obligs u := by
     simp [clsZ.res,Result.obligs,Oblig.all,Oblig.holds,Addr.eval,E.eval,ha,ofNat_add_ofNat,
       memAccessValid_iff,BitVec.toNat_ofNat,MEMORY_BYTES]
     omega
-  have hp : t.pc=(if u.getMem (u.getReg .x10+16#64) <<< 53=0#64 then pcOf 26780 else pcOf 26757) := by
+  have hp : t.pc=(if u.getMem (u.getReg .x10+16#64) <<< 53=0#64 then pcOf 26787 else pcOf 26758) := by
     by_cases h0 : u.getMem (u.getReg .x10+16#64) <<< 53=0#64 <;>
       simp [t,Result.toState_pc,clsZ.res,E.eval,Addr.eval,BinOp.eval,CmpOp.eval,h0]
   refine ⟨t,symRun_sound clsZ hc u hu.at_pc ho,hu.readOnly hp hr ?_⟩
   intro a;rfl
 
-/-- C47: high word nonzero: `ld t2,16(a0); t1 := 929 << 50; beq t2,t1`: the c8 heap-3 label takes the `c` search. -/
+/-- C48g: high word nonzero: `ld t2,16(a0); t1 := G` (seven words) `; beq t2,t1`: the c8 heap-3 label takes the `c`
+search. -/
 theorem clsT_step {im : Image} {A D : Nat} {s u : MachineState}
-    (hc : CodeAt im (pcOf 26758) clsTCode) (hu : Ready s A D (pcOf 26758) u)
+    (hc : CodeAt im (pcOf 26759) clsTCode) (hu : Ready s A D (pcOf 26759) u)
     (ha : u.getReg .x10=BitVec.ofNat 64 A) (hi : A<2^20) (hlo : 2048≤A) (hma : A%8=0) :
-    ∃ t,Steps im u 4 4 t ∧ Ready s A D
-      (if u.getMem (u.getReg .x10+16#64)=1045961013456797696#64 then pcOf 26780 else pcOf 26762) t := by
+    ∃ t,Steps im u 9 9 t ∧ Ready s A D
+      (if u.getMem (u.getReg .x10+16#64)=1045961009576486912#64 then pcOf 26787 else pcOf 26768) t := by
   let t:=clsT.res.toState u
   have hr : RegsExcept u t [.x6,.x7] := by intro r hr;cases r <;> simp at hr <;> rfl
   have ho : clsT.res.obligs u := by
     simp [clsT.res,Result.obligs,Oblig.all,Oblig.holds,Addr.eval,E.eval,ha,ofNat_add_ofNat,
       memAccessValid_iff,BitVec.toNat_ofNat,MEMORY_BYTES]
     omega
-  have hp : t.pc=(if u.getMem (u.getReg .x10+16#64)=1045961013456797696#64 then pcOf 26780 else pcOf 26762) := by
-    by_cases h0 : u.getMem (u.getReg .x10+16#64)=1045961013456797696#64 <;>
+  have hp : t.pc=(if u.getMem (u.getReg .x10+16#64)=1045961009576486912#64 then pcOf 26787 else pcOf 26768) := by
+    by_cases h0 : u.getMem (u.getReg .x10+16#64)=1045961009576486912#64 <;>
       simp [t,Result.toState_pc,clsT.res,E.eval,Addr.eval,BinOp.eval,CmpOp.eval,h0]
   refine ⟨t,symRun_sound clsT hc u hu.at_pc ho,hu.readOnly hp hr ?_⟩
   intro a;rfl
 
-/-- C47: `ld t1,24(a0); t2 := 0xf1b02; beq t1,t2` (odd heap 2 to the field tests 26771, else the `K` test). -/
+/-- C48g: `ld t1,24(a0); t2 := 0xf1b02; beq t1,t2` (odd heap 2 to the field tests 26777, else the `K` test). -/
 theorem clsH_step {im : Image} {A D : Nat} {s u : MachineState}
-    (hc : CodeAt im (pcOf 26762) clsHCode) (hu : Ready s A D (pcOf 26762) u)
+    (hc : CodeAt im (pcOf 26768) clsHCode) (hu : Ready s A D (pcOf 26768) u)
     (ha : u.getReg .x10=BitVec.ofNat 64 A) (hi : A<2^20) (hlo : 2048≤A) (hma : A%8=0) :
     ∃ t,Steps im u 4 4 t ∧
-      Ready s A D (if u.getMem (u.getReg .x10+24#64)=989954#64 then pcOf 26771 else pcOf 26766) t ∧
+      Ready s A D (if u.getMem (u.getReg .x10+24#64)=989954#64 then pcOf 26777 else pcOf 26772) t ∧
       t.getReg .x6=u.getMem (u.getReg .x10+24#64) := by
   let t:=clsH.res.toState u
   have hr : RegsExcept u t [.x6,.x7] := by intro r hr;cases r <;> simp at hr <;> rfl
@@ -179,7 +181,7 @@ theorem clsH_step {im : Image} {A D : Nat} {s u : MachineState}
     simp [clsH.res,Result.obligs,Oblig.all,Oblig.holds,Addr.eval,E.eval,ha,ofNat_add_ofNat,
       memAccessValid_iff,BitVec.toNat_ofNat,MEMORY_BYTES]
     omega
-  have hp : t.pc=(if u.getMem (u.getReg .x10+24#64)=989954#64 then pcOf 26771 else pcOf 26766) := by
+  have hp : t.pc=(if u.getMem (u.getReg .x10+24#64)=989954#64 then pcOf 26777 else pcOf 26772) := by
     by_cases h0 : u.getMem (u.getReg .x10+24#64)=989954#64 <;>
       simp [t,Result.toState_pc,clsH.res,E.eval,Addr.eval,BinOp.eval,CmpOp.eval,h0]
   have h6 : t.getReg .x6=u.getMem (u.getReg .x10+24#64) := by
@@ -187,53 +189,75 @@ theorem clsH_step {im : Image} {A D : Nat} {s u : MachineState}
   refine ⟨t,symRun_sound clsH hc u hu.at_pc ho,hu.readOnly hp hr ?_,h6⟩
   intro a;rfl
 
-/-- C47: `t2 := K = 0xe7404003; bne t1,t2` (odd heap 3 to the field tests 26771, else reject). -/
+/-- C48g: `t2 := K = 0xe7404003; bne t1,t2` (odd heap 3 to the field tests 26777, else reject). -/
 theorem clsK_step {im : Image} {A D : Nat} {s u : MachineState} {w : BitVec 64}
-    (hc : CodeAt im (pcOf 26766) clsKCode) (hu : Ready s A D (pcOf 26766) u) (h6 : u.getReg .x6=w) :
-    ∃ t,Steps im u 5 5 t ∧ Ready s A D (if w=3879747587#64 then pcOf 26771 else pcOf 26781) t := by
+    (hc : CodeAt im (pcOf 26772) clsKCode) (hu : Ready s A D (pcOf 26772) u) (h6 : u.getReg .x6=w) :
+    ∃ t,Steps im u 5 5 t ∧ Ready s A D (if w=3879747587#64 then pcOf 26777 else pcOf 26788) t := by
   let t:=clsK.res.toState u
   have hr : RegsExcept u t [.x6,.x7] := by intro r hr;cases r <;> simp at hr <;> rfl
-  have hp : t.pc=(if w=3879747587#64 then pcOf 26771 else pcOf 26781) := by
+  have hp : t.pc=(if w=3879747587#64 then pcOf 26777 else pcOf 26788) := by
     by_cases h0 : w=3879747587#64 <;>
       simp [t,Result.toState_pc,clsK.res,E.eval,Addr.eval,BinOp.eval,CmpOp.eval,RegFile.get,h6,h0]
   refine ⟨t,symRun_sound clsK hc u hu.at_pc (by simp [clsK.res,Result.obligs,Oblig.all]),hu.readOnly hp hr ?_⟩
   intro a;rfl
 
+/-- C48g: `ld t2,16(a0); addi t2,t2,0; slli t1,t2,53; bne t1,zero`: a nonzero low-11 field rejects; `t2` keeps the
+low word for the field test. -/
 theorem clsC_step {im : Image} {A D : Nat} {s u : MachineState}
-    (hc : CodeAt im (pcOf 26771) clsCCode) (hu : Ready s A D (pcOf 26771) u)
+    (hc : CodeAt im (pcOf 26777) clsCCode) (hu : Ready s A D (pcOf 26777) u)
     (ha : u.getReg .x10=BitVec.ofNat 64 A) (hi : A<2^20) (hlo : 2048≤A) (hma : A%8=0) :
-    ∃ t,Steps im u 3 3 t ∧ Ready s A D
-      (if u.getMem (u.getReg .x10+16#64) <<< 53=0#64 then pcOf 26774 else pcOf 26781) t := by
+    ∃ t,Steps im u 4 4 t ∧ Ready s A D
+      (if u.getMem (u.getReg .x10+16#64) <<< 53=0#64 then pcOf 26781 else pcOf 26788) t ∧
+      t.getReg .x7=u.getMem (u.getReg .x10+16#64) := by
   let t:=clsC.res.toState u
   have hr : RegsExcept u t [.x6,.x7] := by intro r hr;cases r <;> simp at hr <;> rfl
   have ho : clsC.res.obligs u := by
     simp [clsC.res,Result.obligs,Oblig.all,Oblig.holds,Addr.eval,E.eval,ha,ofNat_add_ofNat,
       memAccessValid_iff,BitVec.toNat_ofNat,MEMORY_BYTES]
     omega
-  have hp : t.pc=(if u.getMem (u.getReg .x10+16#64) <<< 53=0#64 then pcOf 26774 else pcOf 26781) := by
+  have hp : t.pc=(if u.getMem (u.getReg .x10+16#64) <<< 53=0#64 then pcOf 26781 else pcOf 26788) := by
     by_cases h0 : u.getMem (u.getReg .x10+16#64) <<< 53=0#64 <;>
       simp [t,Result.toState_pc,clsC.res,E.eval,Addr.eval,BinOp.eval,CmpOp.eval,h0]
-  refine ⟨t,symRun_sound clsC hc u hu.at_pc ho,hu.readOnly hp hr ?_⟩
+  have h7 : t.getReg .x7=u.getMem (u.getReg .x10+16#64) := by
+    simp [t,Result.toState_getReg,clsC.res,RegFile.get,E.eval,Addr.eval,BinOp.eval]
+  refine ⟨t,symRun_sound clsC hc u hu.at_pc ho,hu.readOnly hp hr ?_,h7⟩
   intro a;rfl
 
-theorem clsD_step {im : Image} {A D : Nat} {s u : MachineState}
-    (hc : CodeAt im (pcOf 26774) clsDCode) (hu : Ready s A D (pcOf 26774) u)
-    (ha : u.getReg .x10=BitVec.ofNat 64 A) (hi : A<2^20) (hlo : 2048≤A) (hma : A%8=0) :
+/-- C48g: the pair-field test `(field - 24) <u 4` on the 5-bit field (`decide +kernel` over the 32 field values). -/
+theorem field_ult_aux : ∀ n : Fin 32,
+    BitVec.ult (BitVec.ofNat 64 n.val + 18446744073709551592#64) 4#64 = decide (24 ≤ n.val ∧ n.val < 28) := by
+  decide +kernel
+theorem field_lt (w : BitVec 64) : ((w <<< 48) >>> 59).toNat < 32 := by
+  have hx := (w <<< 48).isLt
+  rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+  omega
+theorem field_ult (w : BitVec 64) :
+    BitVec.ult ((w <<< 48) >>> 59 + 18446744073709551592#64) 4#64 =
+      decide (24 ≤ ((w <<< 48) >>> 59).toNat ∧ ((w <<< 48) >>> 59).toNat < 28) := by
+  have h := field_ult_aux ⟨_, field_lt w⟩
+  have e : BitVec.ofNat 64 ((w <<< 48) >>> 59).toNat = (w <<< 48) >>> 59 :=
+    BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (BitVec.isLt _))
+  simpa only [e] using h
+
+/-- C48g: `slli t2,t2,48; srli t2,t2,59; addi t2,t2,-24; sltiu t2,t2,4; beq t2,zero`: a pair field (bits 11..15 of
+the low word in `t2`) in `24..27` takes the `b` jump (26786), else reject. -/
+theorem clsD_step {im : Image} {A D : Nat} {s u : MachineState} {w : BitVec 64}
+    (hc : CodeAt im (pcOf 26781) clsDCode) (hu : Ready s A D (pcOf 26781) u) (h7 : u.getReg .x7=w) :
     ∃ t,Steps im u 5 5 t ∧ Ready s A D
-      (if ((u.getMem (u.getReg .x10+16#64) <<< 48) >>> 59).toNat<28 then pcOf 26781 else pcOf 26779) t := by
+      (if 24 ≤ ((w <<< 48) >>> 59).toNat ∧ ((w <<< 48) >>> 59).toNat<28 then pcOf 26786 else pcOf 26788) t := by
   let t:=clsD.res.toState u
   have hr : RegsExcept u t [.x6,.x7] := by intro r hr;cases r <;> simp at hr <;> rfl
-  have ho : clsD.res.obligs u := by
-    simp [clsD.res,Result.obligs,Oblig.all,Oblig.holds,Addr.eval,E.eval,ha,ofNat_add_ofNat,
-      memAccessValid_iff,BitVec.toNat_ofNat,MEMORY_BYTES]
-    omega
-  have hp : t.pc=(if ((u.getMem (u.getReg .x10+16#64) <<< 48) >>> 59).toNat<28 then pcOf 26781 else pcOf 26779) := by
-    simp [t,Result.toState_pc,clsD.res,E.eval,Addr.eval,BinOp.eval,CmpOp.eval,BitVec.ult]
-  refine ⟨t,symRun_sound clsD hc u hu.at_pc ho,hu.readOnly hp hr ?_⟩
+  have e : t.pc=(if BitVec.ult ((w <<< 48) >>> 59 + 18446744073709551592#64) 4#64 then pcOf 26786 else pcOf 26788) := by
+    by_cases h0 : BitVec.ult ((w <<< 48) >>> 59 + 18446744073709551592#64) 4#64 <;>
+      simp [t,Result.toState_pc,clsD.res,E.eval,Addr.eval,BinOp.eval,CmpOp.eval,RegFile.get,h7,h0]
+  have hp : t.pc=(if 24 ≤ ((w <<< 48) >>> 59).toNat ∧ ((w <<< 48) >>> 59).toNat<28 then pcOf 26786 else pcOf 26788) := by
+    rw [e, field_ult]
+    by_cases hq : 24 ≤ ((w <<< 48) >>> 59).toNat ∧ ((w <<< 48) >>> 59).toNat<28 <;> simp [hq]
+  refine ⟨t,symRun_sound clsD hc u hu.at_pc (by simp [clsD.res,Result.obligs,Oblig.all]),hu.readOnly hp hr ?_⟩
   intro a;rfl
 
 theorem clsZR_step {im : Image} {A D : Nat} {s u : MachineState}
-    (hc : CodeAt im (pcOf 26757) clsZRCode) (hu : Ready s A D (pcOf 26757) u) :
+    (hc : CodeAt im (pcOf 26758) clsZRCode) (hu : Ready s A D (pcOf 26758) u) :
     ∃ t,Steps im u 1 1 t ∧ Ready s A D (pcOf 26203) t := by
   let t:=clsZR.res.toState u
   have hr : RegsExcept u t [.x6,.x7] := by intro r hr;cases r <;> simp at hr <;> rfl
@@ -242,7 +266,7 @@ theorem clsZR_step {im : Image} {A D : Nat} {s u : MachineState}
   intro a;rfl
 
 theorem clsBJ_step {im : Image} {A D : Nat} {s u : MachineState}
-    (hc : CodeAt im (pcOf 26779) clsBJCode) (hu : Ready s A D (pcOf 26779) u) :
+    (hc : CodeAt im (pcOf 26786) clsBJCode) (hu : Ready s A D (pcOf 26786) u) :
     ∃ t,Steps im u 1 1 t ∧ Ready s A D (pcOf 26175) t := by
   let t:=clsBJ.res.toState u
   have hr : RegsExcept u t [.x6,.x7] := by intro r hr;cases r <;> simp at hr <;> rfl
@@ -251,7 +275,7 @@ theorem clsBJ_step {im : Image} {A D : Nat} {s u : MachineState}
   intro a;rfl
 
 theorem clsRJ_step {im : Image} {A D : Nat} {s u : MachineState}
-    (hc : CodeAt im (pcOf 26781) clsRJCode) (hu : Ready s A D (pcOf 26781) u) :
+    (hc : CodeAt im (pcOf 26788) clsRJCode) (hu : Ready s A D (pcOf 26788) u) :
     ∃ t,Steps im u 1 1 t ∧ Ready s A D (pcOf 26203) t := by
   let t:=clsRJ.res.toState u
   have hr : RegsExcept u t [.x6,.x7] := by intro r hr;cases r <;> simp at hr <;> rfl
@@ -260,7 +284,7 @@ theorem clsRJ_step {im : Image} {A D : Nat} {s u : MachineState}
   intro a;rfl
 
 theorem clsCJ_step {im : Image} {A D : Nat} {s u : MachineState}
-    (hc : CodeAt im (pcOf 26780) clsCJCode) (hu : Ready s A D (pcOf 26780) u) :
+    (hc : CodeAt im (pcOf 26787) clsCJCode) (hu : Ready s A D (pcOf 26787) u) :
     ∃ t,Steps im u 1 1 t ∧ Ready s A D (pcOf 26186) t := by
   let t:=clsCJ.res.toState u
   have hr : RegsExcept u t [.x6,.x7] := by intro r hr;cases r <;> simp at hr <;> rfl
@@ -268,27 +292,27 @@ theorem clsCJ_step {im : Image} {A D : Nat} {s u : MachineState}
   refine ⟨t,symRun_sound clsCJ hc u hu.at_pc (by simp [clsCJ.res,Result.obligs,Oblig.all]),hu.readOnly hp hr ?_⟩
   intro a;rfl
 
-/-- C47: the classifier's slices. -/
+/-- C48g: the classifier's slices. -/
 structure ClsAt (im : Image) : Prop where
   a : CodeAt im (pcOf 26752) clsACode
   z : CodeAt im (pcOf 26754) clsZCode
-  zr : CodeAt im (pcOf 26757) clsZRCode
-  t : CodeAt im (pcOf 26758) clsTCode
-  h : CodeAt im (pcOf 26762) clsHCode
-  k : CodeAt im (pcOf 26766) clsKCode
-  c : CodeAt im (pcOf 26771) clsCCode
-  d : CodeAt im (pcOf 26774) clsDCode
-  bj : CodeAt im (pcOf 26779) clsBJCode
-  cj : CodeAt im (pcOf 26780) clsCJCode
-  rj : CodeAt im (pcOf 26781) clsRJCode
+  zr : CodeAt im (pcOf 26758) clsZRCode
+  t : CodeAt im (pcOf 26759) clsTCode
+  h : CodeAt im (pcOf 26768) clsHCode
+  k : CodeAt im (pcOf 26772) clsKCode
+  c : CodeAt im (pcOf 26777) clsCCode
+  d : CodeAt im (pcOf 26781) clsDCode
+  bj : CodeAt im (pcOf 26786) clsBJCode
+  cj : CodeAt im (pcOf 26787) clsCJCode
+  rj : CodeAt im (pcOf 26788) clsRJCode
 
 theorem cls_slices {im : Image} (hc : CodeAt im (pcOf 26752) clsCode) : ClsAt im :=
   ⟨SigGolfCandidate.FtsGrind.codeAt_sub 0 hc (by decide) (by rfl),SigGolfCandidate.FtsGrind.codeAt_sub 2 hc (by decide) (by rfl),
-    SigGolfCandidate.FtsGrind.codeAt_sub 5 hc (by decide) (by rfl),SigGolfCandidate.FtsGrind.codeAt_sub 6 hc (by decide) (by rfl),
-    SigGolfCandidate.FtsGrind.codeAt_sub 10 hc (by decide) (by rfl),SigGolfCandidate.FtsGrind.codeAt_sub 14 hc (by decide) (by rfl),
-    SigGolfCandidate.FtsGrind.codeAt_sub 19 hc (by decide) (by rfl),SigGolfCandidate.FtsGrind.codeAt_sub 22 hc (by decide) (by rfl),
-    SigGolfCandidate.FtsGrind.codeAt_sub 27 hc (by decide) (by rfl),SigGolfCandidate.FtsGrind.codeAt_sub 28 hc (by decide) (by rfl),
-    SigGolfCandidate.FtsGrind.codeAt_sub 29 hc (by decide) (by rfl)⟩
+    SigGolfCandidate.FtsGrind.codeAt_sub 6 hc (by decide) (by rfl),SigGolfCandidate.FtsGrind.codeAt_sub 7 hc (by decide) (by rfl),
+    SigGolfCandidate.FtsGrind.codeAt_sub 16 hc (by decide) (by rfl),SigGolfCandidate.FtsGrind.codeAt_sub 20 hc (by decide) (by rfl),
+    SigGolfCandidate.FtsGrind.codeAt_sub 25 hc (by decide) (by rfl),SigGolfCandidate.FtsGrind.codeAt_sub 29 hc (by decide) (by rfl),
+    SigGolfCandidate.FtsGrind.codeAt_sub 34 hc (by decide) (by rfl),SigGolfCandidate.FtsGrind.codeAt_sub 35 hc (by decide) (by rfl),
+    SigGolfCandidate.FtsGrind.codeAt_sub 36 hc (by decide) (by rfl)⟩
 
 #print axioms save_run
 #print axioms start_run

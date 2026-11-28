@@ -1187,9 +1187,9 @@ share it (`2^16 - 2^11 · (coordinate / 2)`); odd coordinates add `0xc0000` (= 7
 def chainPrefix (index coord child : Nat) : Nat :=
   index * 2 ^ 33 + (2 ^ 16 - 2 ^ 11 * (coord % 16 / 2)) + 786432 * (coord % 2) + child * ClaudeWCT.WCT9.ftsSelMul coord
 /-- C47 (C): coordinate 8's chain word is reflected around pair 3's base (`sub t6,tp,a5`):
-`child * 2^20 + 8704 + 256 * chain + step - index * 2^33` modulo `2^64`. -/
+`child * 2^20 + G + 6656 + 256 * chain + step - index * 2^33` modulo `2^64` (C48g, `G = GateG.gateG`). -/
 def chainLow (index coord child chain step : Nat) : Nat :=
-  if coord = 8 then (child * 2 ^ 20 + 8704 + (256 * chain + step) + (2 ^ 64 - index * 2 ^ 33)) % 2 ^ 64
+  if coord = 8 then (child * 2 ^ 20 + 1045961009576493568 + (256 * chain + step) + (2 ^ 64 - index * 2 ^ 33)) % 2 ^ 64
   else SigGolfCandidate.T3.ftsBias (chainPrefix index coord child + (256 * chain + step) + 1)
 abbrev HeaderPad := BitVec 64
 /-- Witness stack: F chains (0, 2, 4, 5) hash `a | header | c | value`, G chains (1, 3) hash
@@ -1228,7 +1228,7 @@ def chainProgram (w : WBytes) (index : Nat) (k : Fin 9) (j : Fin 128)
       (chainPadA w k.val t.val) (chainPadB w k.val t.val)
       (chainPadC w k.val t.val) (reveal w k.val t.val d)
 def leafLow (index coord child : Nat) : Nat := ClaudeWCT.WCT9.ftsLeafLow index coord child
-/-- C46: the pair-shared tag base `a5` (`ftsNodeLow2`, = `index * 2^33 - 2048 * (coord / 2 + 1)` mod 2^64). -/
+/-- C46: the pair-shared tag base `a5` (`ftsNodeLow2`; C48g: `index * 2^33 - G - 2048 * (coord / 2)` mod 2^64). -/
 def nodeLow (coord index : Nat) : Nat := ClaudeWCT.WCT9.ftsNodeLow2 index coord
 /-- Node tweak as the verifier writes it: packed heaps (`8..127`) carry subtraction of the heap (and C46: of 1024 on odd
 coordinates; C47: of 512 on coordinate 8) modulo 2^64 and a witness high word `hp`; the other heaps carry `nodeLow` and
@@ -1796,7 +1796,7 @@ def ftsStep (w : WBytes) (output : HashOutput) (state : Option (List (Digest × 
   pure (some (pairs ++ [pair]))
 
 def ftsP (w : WBytes) (output : HashOutput) : M (Option (Digest × Digest)) := do
-  if !(decide (output.toNat / 2^242 % 16384 < 929) : Bool) then return none
+  if !(decide (output.toNat / 2^192 % 2^64 < SigGolfCandidate.T3.GateG.gateG) : Bool) then return none
   let some pairs ← (List.finRange 9).foldlM (ftsStep w output) (some []) | pure none
   pure (some (pairs.getLastD (SharedV3.initialPair w)))
 
@@ -1915,11 +1915,12 @@ theorem ftsP_success (answers : Answers) (w : WBytes) (output : HashOutput) (top
     queried answers (SharedV3.forest w (WCT9.digestIndex output)
       (rawChildFromOutput output) (fun k => WCT9.embed (forestRank output k.val))) =
       queried answers (ftsP w output) := by
-  have hg : output.toNat / 2^242 % 16384 < 929 := by
+  have hgG : output.toNat / 2^192 % 2^64 < SigGolfCandidate.T3.GateG.gateG := by
     by_contra hn
     simp only [ftsP, hn, decide_false, Bool.not_false, ↓reduceIte, evalWithAnswerFn_pure] at h
     cases h
-  simp only [ftsP, hg, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+  have hg : output.toNat / 2^242 % 16384 < 929 := SigGolfCandidate.T3.GateG.old_of_new _ hgG
+  simp only [ftsP, hgG, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
     evalWithAnswerFn_bind] at h
   cases hf : evalWithAnswerFn answers ((List.finRange 9).foldlM (ftsStep w output) (some [])) with
   | none => rw [hf] at h; simp at h
@@ -1928,7 +1929,7 @@ theorem ftsP_success (answers : Answers) (w : WBytes) (output : HashOutput) (top
       obtain ⟨hr, he, hq⟩ := fts_fold_success answers w output (List.finRange 9) [] pairs hf
       refine ⟨hg, fun coord => hr coord (List.mem_finRange coord), ?_, ?_⟩
       · exact he.trans h
-      · simp only [ftsP, hg, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+      · simp only [ftsP, hgG, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
           queried_bind, hf, queried_pure, List.append_nil]
         exact hq
 end ClaudeWCT.W9.T3M.Paired

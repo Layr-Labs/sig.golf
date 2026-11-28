@@ -30,6 +30,7 @@ theorem pc_return (base site : Nat) : pcOf (base+site+2)-4#64=pcOf (base+site+1)
 theorem run {im : Image} {sk : BitVec 256} (j : Fin 128) (coord : Fin 9) (index : Nat)
     (hc1 : 1≤coord.val) (hc8 : coord.val=8) (hi : index<2^31)
     (hc : CodeAt im (pcOf (W9Drv.SharedCProof.childBase j.val)) (OuterNodeBankLayout.cWords j.val))
+    (hg : OuterNodeBankLayout.GrindCodeAt im j.val)
     {leaf pads sibs tws : Nat→Digest} {u s : MachineState}
     (hu : ChildPre j.val (coordRegion coord.val) coord.val index leaf pads sibs tws u)
     (v : Digest) (hs : Mid j.val (coordRegion coord.val) coord.val index u 5 v s) :
@@ -37,7 +38,7 @@ theorem run {im : Image} {sk : BitVec 256} (j : Fin 128) (coord : Fin 9) (index 
       (OuterGroundCore.nodeAt coord.val index (heapOf 5 j.val)
         (if bitAt j.val 5=0 then v else sibs 5) (if bitAt j.val 5=0 then sibs 5 else v))
       (Post coord.val j.val u) := by
-  have h:=OuterNodeHandRunC.run (sk:=sk) j coord index hc1 hc8 hi hc hu v hs
+  have h:=OuterNodeHandRunC.run (sk:=sk) j coord index hc1 hc8 hi hc hg hu v hs
   have ht : TBSim im sk s (77843+1)
       (OuterGroundCore.nodeAt coord.val index (heapOf 5 j.val)
         (if bitAt j.val 5=0 then v else sibs 5) (if bitAt j.val 5=0 then sibs 5 else v) >>= fun res=>pure res)

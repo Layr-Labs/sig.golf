@@ -6529,8 +6529,9 @@ def writes (L : Layout) (k : Fin 9) (raw : Fin 128) (A : Nat) : Prop :=
 structure Post (L : Layout) (k : Fin 9) (raw : Fin 128) (u : MachineState)
     (computed : Digest) (t : MachineState) : Prop where
   /-- A/B return with `jalr zero,300(ra)`; the singleton (Cm, stage 2) with `jalr zero,316(ra)`, i.e. to word 854 for
-  `returnWord 8 = 775`, the L3 entry. -/
-  pc : t.pc = pcOf (L.returnWord k + (if k.val = 8 then 508 else 503))
+  `returnWord 8 = 775`, the L3 entry. C48g: the even (A) paths return with `jalr zero,2016(ra)` (`+ 504` words; their
+  dispatch link is one word earlier), the odd (B) ones with `2012` (`+ 503`), coordinate 8 with `2032` (`+ 508`). -/
+  pc : t.pc = pcOf (L.returnWord k + (if k.val = 8 then 508 else if k.val % 2 = 0 then 504 else 503))
   hashLen : t.getReg .x11 = 64
   top : DigAt t (handAddr L k raw) computed
   a2 : t.getReg .x12 = BitVec.ofNat 64 (outputAddr L k raw)
@@ -8395,17 +8396,17 @@ theorem mergeByteBias (a p q : Nat) (ha : a % 256 = 0) (hp : p < 256) (hq : q < 
     StoreKind.merge .b (BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBias (a+p+1))) 0 (BitVec.ofNat 64 q) =
       BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBias (a+q+1)) := by
   have h (n : Nat) : BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBias (n+1)) =
-      BitVec.ofNat 64 (n+(2^64-67072)) := by
+      BitVec.ofNat 64 (n+(2^64-1045961009576551936)) := by
     apply BitVec.eq_of_toNat_eq
     simp only [SigGolfCandidate.T3.ftsBias, BitVec.toNat_ofNat, Nat.mod_mod]
     exact congrArg (fun a : Nat => a % 2^64) (by omega :
-      n + 1 + 2^64 - 67073 = n + (2^64 - 67072))
+      n + 1 + 2^64 - 1045961009576551937 = n + (2^64 - 1045961009576551936))
   rw [h,h]
-  have ha' : (a+(2^64-67072)) % 256 = 0 := by
+  have ha' : (a+(2^64-1045961009576551936)) % 256 = 0 := by
     rw [Nat.add_mod, ha]
     norm_num
   simpa only [Nat.add_assoc, Nat.add_left_comm, Nat.add_comm] using
-    mergeByteZero (a+(2^64-67072)) p q ha' hp hq
+    mergeByteZero (a+(2^64-1045961009576551936)) p q ha' hp hq
 theorem stepByte (w : Word) (L J m : Nat) (hL : L < 256) (hm : m < 256) (hJ : J < 2 ^ 48)
     (h1 : w.toNat % 256 = L) (h2 : w.toNat / 2 ^ 16 = J) :
     StoreKind.merge .b w 1 (BitVec.ofNat 64 m) = BitVec.ofNat 64 (L + 256 * m + 2 ^ 16 * J) := by
@@ -9788,10 +9789,11 @@ theorem leafLow_eq (index coord child : Nat) (hi : index < 2 ^ 31) (hk : coord <
   rw [if_neg h8, Nat.mod_eq_of_lt (by omega : coord < 16), Nat.mod_eq_of_lt hj, Nat.mod_eq_of_lt hi]
   apply congrArg SigGolfCandidate.T3.ftsBiasN
   ring_nf
-/-- C47: coordinate 8's reflected chain word (`child · 2^20 + 8704 + 256 chain + digit - index · 2^33`) as a word. -/
+/-- C47: coordinate 8's reflected chain word (`child · 2^20 + 8704 + 256 chain + digit - index · 2^33`) as a word;
+C48g: the constant is `G + 6656 = 1045961009576493568`. -/
 theorem chainLow8_word (index child chain digit : Nat) (hi : index < 2 ^ 31) :
     BitVec.ofNat 64 (V3.chainLow index 8 child chain digit) =
-      BitVec.ofNat 64 (child * 2 ^ 20 + 8704 + 256 * chain + (2 ^ 64 - index * 2 ^ 33) + digit) := by
+      BitVec.ofNat 64 (child * 2 ^ 20 + 1045961009576493568 + 256 * chain + (2 ^ 64 - index * 2 ^ 33) + digit) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat]
   unfold V3.chainLow
@@ -9811,21 +9813,21 @@ theorem chainLow8_eq (index child chain digit : Nat) (hi : index < 2 ^ 31) (hj :
   omega
 theorem wordBias (n : Nat) :
     BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBias n) =
-      BitVec.ofNat 64 n + BitVec.ofNat 64 (2^64-67073) := by
+      BitVec.ofNat 64 n + BitVec.ofNat 64 (2^64-1045961009576551937) := by
   calc
-    BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBias n) = BitVec.ofNat 64 (n+(2^64-67073)) := by
+    BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBias n) = BitVec.ofNat 64 (n+(2^64-1045961009576551937)) := by
       apply BitVec.eq_of_toNat_eq
       simp only [SigGolfCandidate.T3.ftsBias, BitVec.toNat_ofNat, Nat.mod_mod]
-      rw [Nat.add_sub_assoc (by norm_num : 67073 ≤ 2^64)]
+      rw [Nat.add_sub_assoc (by norm_num : 1045961009576551937 ≤ 2^64)]
     _ = _ := BitVec.ofNat_add _ _
 theorem wordBiasN (n : Nat) :
     BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBiasN n) =
-      BitVec.ofNat 64 n + BitVec.ofNat 64 (2^64-69121) := by
+      BitVec.ofNat 64 n + BitVec.ofNat 64 (2^64-1045961009576553985) := by
   calc
-    BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBiasN n) = BitVec.ofNat 64 (n+(2^64-69121)) := by
+    BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBiasN n) = BitVec.ofNat 64 (n+(2^64-1045961009576553985)) := by
       apply BitVec.eq_of_toNat_eq
       simp only [SigGolfCandidate.T3.ftsBiasN, BitVec.toNat_ofNat, Nat.mod_mod]
-      rw [Nat.add_sub_assoc (by norm_num : 69121 ≤ 2^64)]
+      rw [Nat.add_sub_assoc (by norm_num : 1045961009576553985 ≤ 2^64)]
     _ = _ := BitVec.ofNat_add _ _
 set_option maxRecDepth 100000 in
 theorem packedHeader_eval (s : MachineState) (index coord child chain digit : Nat)
@@ -9840,8 +9842,8 @@ theorem packedHeader_eval (s : MachineState) (index coord child chain digit : Na
   rw [leafLow_eq _ _ _ hi hk h8 hj, chainLow_add _ _ _ _ _ h8 hc hd]
   rw [wordBiasN, wordBias]
   simp only [BitVec.ofNat_add]
-  rw [show (BitVec.ofNat 64 (2^64-69121)) =
-      BitVec.ofNat 64 (2^64-67073) + BitVec.ofNat 64 18446744073709551104 - 1536#64 by decide,
+  rw [show (BitVec.ofNat 64 (2^64-1045961009576553985)) =
+      BitVec.ofNat 64 (2^64-1045961009576551937) + BitVec.ofNat 64 18446744073709551104 - 1536#64 by decide,
     show (1537#64) = 1536#64 + 1#64 by decide]
   abel
 theorem packedPos_eval (s : MachineState) (digit : Nat) (hd : digit < 4)
@@ -9881,14 +9883,16 @@ end W9Machine.Frozen
 
 namespace W9Machine.SharedLayout
 /-- The chain proof uses raw child labels. B tables permute their physical
-authentication paths internally while retaining raw labels in leaf headers. -/
+authentication paths internally while retaining raw labels in leaf headers. C48g: the even (A) path of child `c`
+starts at word `235811 + 64 c` (offset 35 of the coordinate-8 slot `c`), entered at `childWord + 1`. -/
 def childWord (coordinate child : Nat) : Nat :=
-  if coordinate < 8 ∧ coordinate % 2 = 0 then 231616 + 32 * child
+  if coordinate < 8 ∧ coordinate % 2 = 0 then 235810 + 64 * child
   else if coordinate = 8 then 235776 + 64 * child
   else 246464 + 64 * child
-/-- `start k + length k` of the shared dispatcher (`W9Drv.SharedDispatch`); coordinate 8's dispatcher is 9 words
+/-- `start k + length k` of the shared dispatcher (`W9Drv.SharedDispatch`; C48g: the even blocks are one word
+shorter); coordinate 8's dispatcher is 9 words
 (765..773) after the dispatch hoist, so its children receive `ra = pcOf 774` and return with `320(ra)`. -/
-def returnWord (k : Fin 9) : Nat := [304,817,1328,1839,2352,2863,3375,3886,4397].getD k.val 0
+def returnWord (k : Fin 9) : Nat := [303,817,1327,1839,2351,2863,3374,3886,4397].getD k.val 0
 def layout (coordinate : Fin 9) : W9Machine.Layout :=
   ⟨Frozen.image, Frozen.layout.chainWord, fun j => childWord coordinate.val j.val, returnWord, 0⟩
 theorem image_eq (k : Fin 9) : (layout k).image = Frozen.image := rfl
@@ -12209,7 +12213,8 @@ structure SetupMask (u : MachineState) : Prop where
   child : u.getMem (BitVec.ofNat 64 (dataBase7 + 368)) = BitVec.ofNat 64 0xf1b02
   jt : u.getMem (BitVec.ofNat 64 (dataBase7 + 376)) = BitVec.ofNat 64 0xfff01
   coord : u.getMem (BitVec.ofNat 64 (dataBase7 + 464)) = BitVec.ofNat 64 10879
-  gate : u.getMem (BitVec.ofNat 64 (dataBase7 + 352)) = BitVec.ofNat 64 (929 * 2^50)
+  /-- C48g: the gate threshold `G` (also the FTS pair-base constant, `t4`). -/
+  gate : u.getMem (BitVec.ofNat 64 (dataBase7 + 352)) = BitVec.ofNat 64 SigGolfCandidate.T3.GateG.gateG
   d0 : u.getMem (BitVec.ofNat 64 dataBase7) = BitVec.ofNat 64 0xfff
   /-- C42: the even path-table base `+ 4` (heap 4's label in `s4`). -/
   aTable : u.getMem (BitVec.ofNat 64 (dataBase7 + 56)) = BitVec.ofNat 64 0xe3304

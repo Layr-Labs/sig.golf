@@ -194,7 +194,7 @@ theorem bytesLE16_tag (hdr : BitVec 128) :
   simp [bytesLE, List.getD_eq_getElem?_getD, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
 theorem canonicalHeader_fts_words (high low : BitVec 64)
     (hm : low.toNat % 256 < 4)
-    (ht : (130 ≤ low.toNat / 256 % 256 ∨ (34 ≤ low.toNat / 256 % 256 ∧ low.toNat / 256 % 256 < 40)) ∧
+    (ht : (130 ≤ low.toNat / 256 % 256 ∨ (66 ≤ low.toNat / 256 % 256 ∧ low.toNat / 256 % 256 < 72)) ∧
       2 ≤ low.toNat / 256 % 256 % 8) :
     canonicalHeader (bytesLE 16 (high ++ low)) = bytesLE 8 low ++ List.replicate 8 0 := by
   rw [bytesLE_header_words]
@@ -206,8 +206,8 @@ theorem canonicalHeader_fts_words (high low : BitVec 64)
   exact ⟨hm,ht⟩
 theorem canonicalHeader_marker_ne (hdr : BitVec 128)
     (hm : hdr.toNat % 256 < 128)
-    (ht : ¬ (hdr.toNat % 256 < 4 ∧ (130 ≤ hdr.toNat / 256 % 256 ∨ (34 ≤ hdr.toNat / 256 % 256 ∧
-      hdr.toNat / 256 % 256 < 40)) ∧ 2 ≤ hdr.toNat / 256 % 256 % 8)) :
+    (ht : ¬ (hdr.toNat % 256 < 4 ∧ (130 ≤ hdr.toNat / 256 % 256 ∨ (66 ≤ hdr.toNat / 256 % 256 ∧
+      hdr.toNat / 256 % 256 < 72)) ∧ 2 ≤ hdr.toNat / 256 % 256 % 8)) :
     canonicalHeader (bytesLE 16 hdr) = bytesLE 16 hdr := by
   apply canonicalHeader_unmarked
   · rw [bytesLE16_marker]; omega

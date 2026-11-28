@@ -28,8 +28,8 @@ theorem expand : OuterRoutePool.ExpandAt OuterImages.expandImage := by
     rw [OuterImagePatchWindows.expand_window 54324 14 (by decide),old1]
     decide +kernel
   · exact codeAt_of_window_eq (source:=Images.expandImage) (target:=OuterImages.expandImage) (start:=88339)
-      (count:=147437) (by decide) (by decide +kernel) (by decide)
-      (OuterImageWindows.high_window 88339 147437 (by decide) (by decide)).symm old.2
+      (count:=143278) (by decide) (by decide +kernel) (by decide)
+      (OuterImageWindows.high_window 88339 143278 (by decide) (by decide)).symm old.2
 
 #print axioms sign
 #print axioms expand

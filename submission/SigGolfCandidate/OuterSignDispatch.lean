@@ -30,12 +30,13 @@ theorem read_word {A D : Nat} {pre right : List UInt8} {s u : MachineState} {pc 
     (by unfold Work;rcases hoff with rfl|rfl <;> omega)]
 
 /-- C47: steps of the outer-root route (address test, hook, classifier): coordinate 8 heap 2 / 3 `10` / `11`, odd
-coordinates heap 2 / 3 `23` / `28`. -/
+coordinates heap 2 / 3 `23` / `28`. C48g (`G` built in seven words, the `addi t2,t2,0` spacers, the field test
+`24..27`): `11` / `16`, `29` / `34`. -/
 def routeSteps (coord heap : Nat) : Nat :=
-  if coord=8 then (if heap=2 then 10 else 11) else (if heap=2 then 23 else 28)
+  if coord=8 then (if heap=2 then 11 else 16) else (if heap=2 then 29 else 34)
 
-theorem routeSteps_le (coord heap : Nat) : routeSteps coord heap≤28 := by unfold routeSteps;split_ifs <;> omega
-theorem routeSteps_le8 (heap : Nat) : routeSteps 8 heap≤11 := by unfold routeSteps;split_ifs <;> omega
+theorem routeSteps_le (coord heap : Nat) : routeSteps coord heap≤34 := by unfold routeSteps;split_ifs <;> omega
+theorem routeSteps_le8 (heap : Nat) : routeSteps 8 heap≤16 := by unfold routeSteps;split_ifs <;> omega
 
 theorem route {im : Image} {A D coord index heap : Nat} {left right : Digest} {s u : MachineState}
     (F : Input A D (OuterNodeRawModel.pre coord index heap left) (OuterNodeRawModel.rightBytes right) s)
@@ -63,7 +64,7 @@ theorem route {im : Image} {A D coord index heap : Nat} {left right : Digest} {s
       rw [read_word F hxv 16 (Or.inl rfl),hlo,if_pos (OuterSignFields.fts_low11 8 index (by decide))] at hyv
       obtain ⟨t,ht,htv⟩:=clsCJ_step cls.cj hyv
       refine ⟨t,?_,htv⟩
-      rw [show routeSteps 8 2=3+(1+(2+(3+1))) from rfl]
+      rw [show routeSteps 8 2=3+(1+(2+(4+1))) from rfl]
       exact hs.trans (hw.trans (hx.trans (hy.trans ht)))
     · have hne : ¬ ftsNodeWord 8 index=0#64 := fun he=>ftsNodeWord_ne_zero 8 index (by rw [he];rfl)
       simp only [show ¬ (3:Nat)=2 by decide,if_false] at hlo hhi
@@ -72,26 +73,26 @@ theorem route {im : Image} {A D coord index heap : Nat} {left right : Digest} {s
       rw [read_word F hxv 16 (Or.inl rfl),hlo,if_pos rfl] at hyv
       obtain ⟨t,ht,htv⟩:=clsCJ_step cls.cj hyv
       refine ⟨t,?_,htv⟩
-      rw [show routeSteps 8 3=3+(1+(2+(4+1))) from rfl]
+      rw [show routeSteps 8 3=3+(1+(2+(9+1))) from rfl]
       exact hs.trans (hw.trans (hx.trans (hy.trans ht)))
   · have ho : coord%2=1 := by omega
     rw [if_neg h8]
-    -- the field tests from 26771
-    have tail : ∀ v : MachineState,Ready s A D (pcOf 26771) v →
-        ∃ t,Steps im v 9 9 t ∧ Ready s A D (pcOf 26175) t := by
+    -- the field tests from 26777
+    have tail : ∀ v : MachineState,Ready s A D (pcOf 26777) v →
+        ∃ t,Steps im v 10 10 t ∧ Ready s A D (pcOf 26175) t := by
       intro v hv
       have hlo:=(OuterNodeInputHeader.input_odd F hc9 hh ho).1
       have va : v.getReg .x10=BitVec.ofNat 64 A := by rw [hv.regs.get (by decide)];exact F.x10
-      obtain ⟨p,hp,hpv⟩:=clsC_step cls.c hv va F.ahi F.alo F.aa
-      rw [read_word F hv 16 (Or.inl rfl),hlo,if_pos (OuterSignFields.fts_low11 coord index hc9)] at hpv
-      have pa : p.getReg .x10=BitVec.ofNat 64 A := by rw [hpv.regs.get (by decide)];exact F.x10
-      obtain ⟨q,hq,hqv⟩:=clsD_step cls.d hpv pa F.ahi F.alo F.aa
-      rw [read_word F hpv 16 (Or.inl rfl),hlo,if_neg (OuterSignFields.field_ge coord index hc9)] at hqv
+      obtain ⟨p,hp,hpv,hp7⟩:=clsC_step cls.c hv va F.ahi F.alo F.aa
+      rw [read_word F hv 16 (Or.inl rfl),hlo] at hpv hp7
+      rw [if_pos (OuterSignFields.fts_low11 coord index hc9)] at hpv
+      obtain ⟨q,hq,hqv⟩:=clsD_step cls.d hpv hp7
+      rw [if_pos (OuterSignFields.field_in coord index hc9)] at hqv
       obtain ⟨t,ht,htv⟩:=clsBJ_step cls.bj hqv
       exact ⟨t,hp.trans (hq.trans ht),htv⟩
-    -- the label tests from 26758 (`hi` the high word: `0xf1b02` on heap 2, `K` on heap 3)
+    -- the label tests from 26759 (`hi` the high word: `0xf1b02` on heap 2, `K` on heap 3)
     have front : ∀ hi : BitVec 64, s.getMem (BitVec.ofNat 64 (A+24))=hi → hi≠0#64 →
-        ∃ z,Steps im u 14 14 z ∧ Ready s A D (if hi=989954#64 then pcOf 26771 else pcOf 26766) z ∧
+        ∃ z,Steps im u 19 19 z ∧ Ready s A D (if hi=989954#64 then pcOf 26777 else pcOf 26772) z ∧
           z.getReg .x6=hi := by
       intro hi hhi hnz
       have hlo:=(OuterNodeInputHeader.input_odd F hc9 hh ho).1
@@ -109,7 +110,7 @@ theorem route {im : Image} {A D coord index heap : Nat} {left right : Digest} {s
       rw [if_pos rfl] at hzv
       obtain ⟨t,ht,htv⟩:=tail z hzv
       refine ⟨t,?_,htv⟩
-      have e : routeSteps coord 2=14+9 := by unfold routeSteps;rw [if_neg h8,if_pos rfl]
+      have e : routeSteps coord 2=19+10 := by unfold routeSteps;rw [if_neg h8,if_pos rfl]
       rw [e];exact hz.trans ht
     · simp only [show ¬ (3:Nat)=2 by decide,if_false] at hhi
       obtain ⟨z,hz,hzv,hz6⟩:=front 3879747587#64 hhi (by decide)
@@ -118,7 +119,7 @@ theorem route {im : Image} {A D coord index heap : Nat} {left right : Digest} {s
       rw [if_pos rfl] at hkv
       obtain ⟨t,ht,htv⟩:=tail k hkv
       refine ⟨t,?_,htv⟩
-      have e : routeSteps coord 3=14+(5+9) := by unfold routeSteps;rw [if_neg h8,if_neg (by decide)]
+      have e : routeSteps coord 3=19+(5+10) := by unfold routeSteps;rw [if_neg h8,if_neg (by decide)]
       rw [e];exact hz.trans (hk.trans ht)
 
 #print axioms route

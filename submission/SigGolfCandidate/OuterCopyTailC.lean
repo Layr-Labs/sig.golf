@@ -35,6 +35,7 @@ theorem run {im : Image} {sk : BitVec 256} (j : Fin 128) (coord : Fin 9) (index 
     (hc1 : 1≤coord.val) (hc8 : coord.val=8) (hi : index<2^31)
     (hcode : CopyCodeAt im j.val)
     (hc : CodeAt im (pcOf (childBase j.val)) (OuterNodeBankLayout.cWords j.val))
+    (hgr : OuterNodeBankLayout.GrindCodeAt im j.val)
     (hS : CodeAt im (pcOf SEARCH) searchWords)
     (hT : CodeAt im (pcOf (trampOf j.val)) (trampWords (trampOf j.val) SEARCH (siteB j.val+1)))
     {leaf pads sibs tws : Nat→Digest} {u s : MachineState}
@@ -53,7 +54,7 @@ theorem run {im : Image} {sk : BitVec 256} (j : Fin 128) (coord : Fin 9) (index 
     intro r mid hground
     have hg:=hground
     obtain ⟨u',leaf',pads',sibs',tws',hpre,hmid,hvirt,hregs,hframe,hpads,hsibs,_⟩:=hground
-    have ht:=OuterNodeBankTailC.run (sk:=sk) j coord index hc1 hc8 hi hc hpre 1 4 r.2 rfl hmid
+    have ht:=OuterNodeBankTailC.run (sk:=sk) j coord index hc1 hc8 hi hc hgr hpre 1 4 r.2 rfl hmid
     rw [tail_eq coord.val index j.val pads sibs tws pads' sibs' tws' hpads hsibs r.2] at ht
     have hh:=TBSim.bind ht (fun out t hout=>TBSim.pure (a:=(r.1,out)) (Q:=Post coord.val index j.val pads sibs u)
       ⟨mid,r.2,u',hg,hvirt,hregs,hframe,hout⟩)

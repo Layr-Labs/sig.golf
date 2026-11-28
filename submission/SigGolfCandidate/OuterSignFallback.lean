@@ -21,14 +21,14 @@ theorem addr_step {im : Image} {A D : Nat} {s u : MachineState}
 
 /-- C47: the classifier falls back to the plain hash unless the call is the node-buffer call and either (high word
 `0`, zero low 11 bits), or (high word nonzero, low word `929 * 2^50`), or (high word `0xf1b02` or `K = 0xe7404003`,
-zero low 11 bits, pair field `≥ 28`). -/
+zero low 11 bits, pair field `≥ 28`). C48g: low word `G`, pair field in `24..27`. -/
 def Bad (A : Nat) (s : MachineState) : Prop :=
   A≠328448 ∨
     (s.getMem (BitVec.ofNat 64 (A+24))=0#64 ∧ s.getMem (BitVec.ofNat 64 (A+16)) <<< 53≠0#64) ∨
-    (s.getMem (BitVec.ofNat 64 (A+24))≠0#64 ∧ s.getMem (BitVec.ofNat 64 (A+16))≠1045961013456797696#64 ∧
+    (s.getMem (BitVec.ofNat 64 (A+24))≠0#64 ∧ s.getMem (BitVec.ofNat 64 (A+16))≠1045961009576486912#64 ∧
       ((s.getMem (BitVec.ofNat 64 (A+24))≠989954#64 ∧ s.getMem (BitVec.ofNat 64 (A+24))≠3879747587#64) ∨
         s.getMem (BitVec.ofNat 64 (A+16)) <<< 53≠0#64 ∨
-        ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat<28))
+        ¬ (24 ≤ ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat ∧ ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat<28)))
 
 theorem read_header {A D : Nat} {input : List UInt8} {s u : MachineState} {pc : Word}
     (F : OuterSignPlain.Input A D input s) (hu : Ready s A D pc u) (off : Nat) (hoff : off=16 ∨ off=24) :
@@ -40,7 +40,7 @@ theorem read_header {A D : Nat} {input : List UInt8} {s u : MachineState} {pc : 
 /-- C46: a classifier reject jumps to the plain hash. -/
 theorem reject {im : Image} {sk : BitVec 256} {A D : Nat} {input : List UInt8} {s u : MachineState}
     (F : OuterSignPlain.Input A D input s) (cplain : CodeAt im (pcOf 26203) [0x73])
-    (cd : CodeAt im (pcOf 26204) doneCode) (cls : ClsAt im) (hu : Ready s A D (pcOf 26781) u) :
+    (cd : CodeAt im (pcOf 26204) doneCode) (cls : ClsAt im) (hu : Ready s A D (pcOf 26788) u) :
     TBSim im sk u 12 (publicHash input) (OuterSignPlain.Out s D) := by
   obtain ⟨t,ht,htr⟩:=clsRJ_step cls.rj hu
   exact TBSim.steps ht (OuterSignPlain.run F cplain cd htr)
@@ -48,32 +48,30 @@ theorem reject {im : Image} {sk : BitVec 256} {A D : Nat} {input : List UInt8} {
 /-- C47: past the label tests, a bad low word or pair field rejects. -/
 theorem tail_reject {im : Image} {sk : BitVec 256} {A D : Nat} {input : List UInt8} {s u : MachineState}
     (F : OuterSignPlain.Input A D input s) (cplain : CodeAt im (pcOf 26203) [0x73])
-    (cd : CodeAt im (pcOf 26204) doneCode) (cls : ClsAt im) (hu : Ready s A D (pcOf 26771) u)
+    (cd : CodeAt im (pcOf 26204) doneCode) (cls : ClsAt im) (hu : Ready s A D (pcOf 26777) u)
     (hbad : s.getMem (BitVec.ofNat 64 (A+16)) <<< 53≠0#64 ∨
-      ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat<28) :
-    TBSim im sk u 20 (publicHash input) (OuterSignPlain.Out s D) := by
+      ¬ (24 ≤ ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat ∧ ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat<28)) :
+    TBSim im sk u 21 (publicHash input) (OuterSignPlain.Out s D) := by
   have ua : u.getReg .x10=BitVec.ofNat 64 A := by rw [hu.regs.get (by decide)];exact F.x10
-  obtain ⟨y,hy,hyr⟩:=clsC_step cls.c hu ua F.ahi F.alo F.aa
-  rw [read_header F hu 16 (Or.inl rfl)] at hyr
+  obtain ⟨y,hy,hyr,hy7⟩:=clsC_step cls.c hu ua F.ahi F.alo F.aa
+  rw [read_header F hu 16 (Or.inl rfl)] at hyr hy7
   by_cases hlo : s.getMem (BitVec.ofNat 64 (A+16)) <<< 53=0#64
   · rw [if_pos hlo] at hyr
-    have ya : y.getReg .x10=BitVec.ofNat 64 A := by rw [hyr.regs.get (by decide)];exact F.x10
-    obtain ⟨z,hz,hzr⟩:=clsD_step cls.d hyr ya F.ahi F.alo F.aa
-    rw [read_header F hyr 16 (Or.inl rfl)] at hzr
-    have hfld : ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat<28 := by
+    obtain ⟨z,hz,hzr⟩:=clsD_step cls.d hyr hy7
+    have hfld : ¬ (24 ≤ ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat ∧ ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat<28) := by
       rcases hbad with hb|hb
       · exact (hb hlo).elim
       · exact hb
-    rw [if_pos hfld] at hzr
+    rw [if_neg hfld] at hzr
     exact TBSim.steps (hy.trans hz) (reject F cplain cd cls hzr)
   · rw [if_neg hlo] at hyr
     exact (TBSim.steps hy (reject F cplain cd cls hyr)).mono (by omega) (by intros;assumption)
 
-/-- C47: at most `2 + 3 + 1 + 2 + 4 + 4 + 5 + 20` steps to the plain hash. -/
+/-- C47: at most `2 + 3 + 1 + 2 + 4 + 4 + 5 + 20` steps to the plain hash. C48g: `2 + 3 + 1 + 2 + 9 + 4 + 5 + 21`. -/
 theorem run {im : Image} {sk : BitVec 256} {A D : Nat} {input : List UInt8} {s : MachineState}
     (F : OuterSignPlain.Input A D input s) (hbad : Bad A s)
     (hc : CodeAt im (pcOf 26156) OuterSignImageLayout.code) (cls : ClsAt im) (hp : s.pc=pcOf 26156) :
-    TBSim im sk s 41 (publicHash input) (OuterSignPlain.Out s D) := by
+    TBSim im sk s 47 (publicHash input) (OuterSignPlain.Out s D) := by
   obtain ⟨c0,ca,cl,cf,ce,cc,bs,bq,bc,bf,bj,cs,cq,cck,cfx,cj,cp,cd⟩:=OuterSignImageLayout.slices hc
   have ck : CodeAt im (pcOf 26161) hookCode := codeAt_sub 5 hc (by decide) (by rfl)
   have cplain : CodeAt im (pcOf 26203) [0x73] := codeAt_sub 47 hc (by decide) (by rfl)
@@ -103,10 +101,10 @@ theorem run {im : Image} {sk : BitVec 256} {A D : Nat} {input : List UInt8} {s :
       exact (TBSim.steps (hs.trans (hv.trans (hw.trans (hx.trans (hy.trans hz)))))
         (OuterSignPlain.run F cplain cd hzr)).mono (by omega) (by intros;assumption)
     · rw [if_neg h0] at hxr
-      obtain ⟨hT,hrest⟩ : s.getMem (BitVec.ofNat 64 (A+16))≠1045961013456797696#64 ∧
+      obtain ⟨hT,hrest⟩ : s.getMem (BitVec.ofNat 64 (A+16))≠1045961009576486912#64 ∧
           ((s.getMem (BitVec.ofNat 64 (A+24))≠989954#64 ∧ s.getMem (BitVec.ofNat 64 (A+24))≠3879747587#64) ∨
             s.getMem (BitVec.ofNat 64 (A+16)) <<< 53≠0#64 ∨
-            ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat<28) := by
+            ¬ (24 ≤ ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat ∧ ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat<28)) := by
         rcases hbad with hb|hb|hb
         · exact (hb hA).elim
         · exact (h0 hb.1).elim
@@ -119,7 +117,7 @@ theorem run {im : Image} {sk : BitVec 256} {A D : Nat} {input : List UInt8} {s :
       by_cases h2 : s.getMem (BitVec.ofNat 64 (A+24))=989954#64
       · rw [if_pos h2] at hzr
         have hb : s.getMem (BitVec.ofNat 64 (A+16)) <<< 53≠0#64 ∨
-            ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat<28 := by
+            ¬ (24 ≤ ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat ∧ ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat<28) := by
           rcases hrest with hb|hb
           · exact (hb.1 h2).elim
           · exact hb
@@ -130,7 +128,7 @@ theorem run {im : Image} {sk : BitVec 256} {A D : Nat} {input : List UInt8} {s :
         by_cases hK : s.getMem (BitVec.ofNat 64 (A+24))=3879747587#64
         · rw [if_pos hK] at hkr
           have hb : s.getMem (BitVec.ofNat 64 (A+16)) <<< 53≠0#64 ∨
-              ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat<28 := by
+              ¬ (24 ≤ ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat ∧ ((s.getMem (BitVec.ofNat 64 (A+16)) <<< 48) >>> 59).toNat<28) := by
             rcases hrest with hb|hb
             · exact (hb.2 hK).elim
             · exact hb

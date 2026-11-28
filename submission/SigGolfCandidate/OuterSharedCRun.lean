@@ -16,6 +16,7 @@ theorem run {L : W9Machine.Layout} {sk : BitVec 256} (k : Fin 9) (raw : Fin 128)
     (hchild : L.childWord raw=copyBase (SharedV3.physical k.val raw.val)) (hret : L.returnWord k=4397)
     (hcode : CopyCodeAt L.image (SharedV3.physical k.val raw.val))
     (hbank : CodeAt L.image (pcOf (childBase (SharedV3.physical k.val raw.val))) (OuterNodeBankLayout.cWords (SharedV3.physical k.val raw.val)))
+    (hgrind : OuterNodeBankLayout.GrindCodeAt L.image (SharedV3.physical k.val raw.val))
     (hS : CodeAt L.image (pcOf SEARCH) searchWords)
     (hT : CodeAt L.image (pcOf (trampOf (SharedV3.physical k.val raw.val)))
       (trampWords (trampOf (SharedV3.physical k.val raw.val)) SEARCH (siteB (SharedV3.physical k.val raw.val)+1)))
@@ -38,7 +39,7 @@ theorem run {L : W9Machine.Layout} {sk : BitVec 256} (k : Fin 9) (raw : Fin 128)
       (V3.leafFields k.val index raw.val (SharedV3.leafPad w k.val) ends)
       (SharedV3.nodePad w k.val j.val) (SharedV3.sibling w k.val j.val) (SharedV3.nodeTw w k.val j.val) (bankPc j.val x) := by
     simpa only [hbase] using hp
-  have H:=OuterCopyChildC.run (sk:=sk) j k index hc1 hc hi hcode hbank hS hT hS16 hT16 hp' rfl (by rw [hx.pc,hchild])
+  have H:=OuterCopyChildC.run (sk:=sk) j k index hc1 hc hi hcode hbank hgrind hS hT hS16 hT16 hp' rfl (by rw [hx.pc,hchild])
   rw [OuterChildModelC.program_eq w index k raw ends hf hc]
   exact TBSim.bind H (fun r t ht=>TBSim.pure (a:=(r.2.2.2,r.1,r.2.1,r.2.2.1))
     (OuterSharedCPost.post_of w index k raw ends x hf hc hx hbase r t

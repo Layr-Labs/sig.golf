@@ -50,11 +50,11 @@ theorem input_odd {A D coord index heap : Nat} {left right : Digest} {s : Machin
   rw [ftsHeapLabelC_odd ho]
   rcases hh with rfl|rfl <;> rfl
 
-/-- C47: coordinate 8's outer roots: heap 2 `(a5', 0)`, heap 3 swapped `(929 * 2^50, a5')`. -/
+/-- C47: coordinate 8's outer roots: heap 2 `(a5', 0)`, heap 3 swapped `(929 * 2^50, a5')`; C48g: heap 3 `(G, a5')`. -/
 theorem input_eight {A D index heap : Nat} {left right : Digest} {s : MachineState}
     (F : Input A D (OuterNodeRawModel.pre 8 index heap left) (OuterNodeRawModel.rightBytes right) s)
     (hh : heap=2 ∨ heap=3) :
-    s.getMem (BitVec.ofNat 64 (A+16))=(if heap=2 then ftsNodeWord 8 index else 1045961013456797696#64) ∧
+    s.getMem (BitVec.ofNat 64 (A+16))=(if heap=2 then ftsNodeWord 8 index else 1045961009576486912#64) ∧
     s.getMem (BitVec.ofNat 64 (A+24))=(if heap=2 then 0#64 else ftsNodeWord 8 index) := by
   obtain ⟨h1,h2⟩:=words F
   rw [wctNodeHeader_low (by decide),if_neg (not_new hh)] at h1

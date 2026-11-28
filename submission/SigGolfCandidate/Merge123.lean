@@ -831,7 +831,7 @@ theorem goodQP_frozen {P : Hash → Prop} {s : MachineState} {N C A : Nat} {Q : 
 
 theorem fts_installed {P : Hash → Prop} :
     FtsGoodByCost W9Drv.SharedGate.Pre installedOut installedFts
-      (fun answer => 844 + SigGolfCandidate.Research.SharedForest.jointAccountingCost answer) P := by
+      (fun answer => 840 + SigGolfCandidate.Research.SharedForest.jointAccountingCost answer) P := by
   intro pk w answer state N C A Q K hstate hnone hnext
   have h := W9Drv.SharedCoord.fts_good (P := P) pk w answer state N C A Q K hstate hnone
     (fun top next hnextState => goodQP_frozen.mpr (hnext top next hnextState))
@@ -858,7 +858,7 @@ theorem paired_ftsP_eq (w : ClaudeWCT.W9.T3M.WBytes) (output : HashOutput) :
     funext (fun state => funext (fun coord => paired_ftsStep_eq w output state coord))
   rw [hs]
   unfold W9Drv.SharedCoord.ftsN
-  cases h : decide (output.toNat / 2^242 % 16384 < 929) <;>
+  cases h : decide (output.toNat / 2^192 % 2^64 < SigGolfCandidate.T3.GateG.gateG) <;>
     try simp only [Bool.not_false,Bool.not_true,Bool.false_eq_true,↓reduceIte]
   rfl
 

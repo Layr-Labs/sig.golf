@@ -30,6 +30,7 @@ theorem post_of {L : W9Machine.Layout} (w : ClaudeWCT.W9.T3M.WBytes) (index : Na
   have hsel:=(OuterChildModel.widths k).2
   refine ⟨?_,ht.a1,?_,?_,?_,?_,?_,?_,?_,?_,ht.nle16,?_,fun _=>ht.outer,?_,ht.saves,ht.scr,?_,?_⟩
   · rw [ht.pc,if_neg hc]
+    simp only [hf,Bool.false_eq_true,↓reduceIte]
     change (x.getReg .x1+_) &&& _=_
     rw [hx.returnPC]
     change (pcOf (L.returnWord k)+BitVec.ofNat 64 (4*503)) &&& ~~~1#64=_

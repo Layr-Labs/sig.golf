@@ -19,6 +19,7 @@ def program (coord index j l n : Nat) (pads sibs tws : Nat→Digest) (v : Digest
 theorem run {im : Image} {sk : BitVec 256} (j : Fin 128) (coord : Fin 9) (index : Nat)
     (hc1 : 1≤coord.val) (hc8 : coord.val=8) (hi : index<2^31)
     (hc : CodeAt im (pcOf (childBase j.val)) (OuterNodeBankLayout.cWords j.val))
+    (hg : OuterNodeBankLayout.GrindCodeAt im j.val)
     {leaf pads sibs tws : Nat→Digest} {u s : MachineState}
     (hu : ChildPre j.val (coordRegion coord.val) coord.val index leaf pads sibs tws u)
     (n l : Nat) (v : Digest) (hln : l+n=5)
@@ -27,7 +28,7 @@ theorem run {im : Image} {sk : BitVec 256} (j : Fin 128) (coord : Fin 9) (index 
       (OuterNodeHandFinishC.Post coord.val j.val u) := by
   unfold program
   exact TBSim.bind (OuterNodeBankStepsC.rest_tbsim (sk:=sk) j.isLt hc hu n l v s hln hs)
-    (fun v5 s5 hmid=>OuterNodeHandFinishC.run j coord index hc1 hc8 hi hc hu v5 hmid)
+    (fun v5 s5 hmid=>OuterNodeHandFinishC.run j coord index hc1 hc8 hi hc hg hu v5 hmid)
 
 #print axioms run
 end OuterNodeBankTailC

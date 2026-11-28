@@ -24,6 +24,7 @@ def Post (coord index j : Nat) (u : MachineState) (res : Nat×Digest) (t : Machi
 theorem run {im : Image} {sk : BitVec 256} (j : Fin 128) (coord : Fin 9) (index : Nat)
     (hc1 : 1≤coord.val) (hc8 : coord.val=8) (hi : index<2^31)
     (hc : CodeAt im (pcOf (W9Drv.SharedCProof.childBase j.val)) (OuterNodeBankLayout.cWords j.val))
+    (hg : OuterNodeBankLayout.GrindCodeAt im j.val)
     {leaf pads sibs tws : Nat→Digest} {u s : MachineState}
     (hu : ChildPre j.val (coordRegion coord.val) coord.val index leaf pads sibs tws u)
     (v : Digest) (hs : Mid j.val (coordRegion coord.val) coord.val index u 5 v s) :
@@ -41,7 +42,7 @@ theorem run {im : Image} {sk : BitVec 256} (j : Fin 128) (coord : Fin 9) (index 
       (OuterNodeRawModel.pre 8 index (heapOf 5 j.val) (if bitAt j.val 5=0 then v else sibs 5))
       (OuterNodeRawModel.rightBytes (if bitAt j.val 5=0 then sibs 5 else v)) mid := by
     simpa only [hc8] using F
-  have he:=OuterNodeBankCall.runC (sk:=sk) j hh F' hc hpc
+  have he:=OuterNodeBankCall.runC (sk:=sk) j hh F' hc hg hpc
   have he' : TBSim im sk mid 77839
       (OuterGroundCore.nodeAt coord.val index (heapOf 5 j.val)
         (if bitAt j.val 5=0 then v else sibs 5) (if bitAt j.val 5=0 then sibs 5 else v))

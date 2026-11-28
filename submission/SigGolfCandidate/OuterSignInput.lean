@@ -42,7 +42,7 @@ end OuterSignInput
 
 namespace OuterSignClassifier
 open SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGolfCandidate.Rv SigGolfCandidate.T3M
-/-- C47: the outer-root classifier (sign words 26752..26781) is installed in the patched sign image. -/
+/-- C47: the outer-root classifier (C48g: sign words 26752..26788) is installed in the patched sign image. -/
 theorem cls_code : CodeAt OuterImages.signImage (pcOf 26752) OuterSignBlocks.clsCode :=
   OuterSignTransfers.code_tail (by decide) (by decide) (by sign_slice_fast)
 theorem cls_at : OuterSignEntry.ClsAt OuterImages.signImage := OuterSignEntry.cls_slices cls_code

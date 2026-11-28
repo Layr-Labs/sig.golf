@@ -68,8 +68,8 @@ theorem V_two {β : Type} (secret : BitVec 256) (z f₁ f₂ B : ENNReal)
 theorem header_ne_top (coord index heap heap' : Nat) (hc : coord<9) :
     SigGolfCandidate.T3.nodeTweak 3 0 0 heap'≠ClaudeWCT.WCT9.wctNodeHeader coord index heap := by
   -- C31: separated by the low word (coordinate 1's two-word tag 240 equals the special top label's tag). C47: the FTS
-  -- node words are `≥ 2 ^ 32` (top labels that large have tags 113 and 0); coordinate 8's swapped heaps carry the
-  -- labels 929 * 2^50, 0x1fc0c0000, 0x7f00000, 21684, none a top label.
+  -- node words are `≥ 2 ^ 32` (C48g: `≥ 0xE7480000`; top labels that large have tags 113 and 0); coordinate 8's
+  -- swapped heaps carry the labels G (C48g), 0x1fc0c0000, 0x7f00000, 21684, none a top label.
   intro he
   have hl:=congrArg SigGolfCandidate.T3.tweakLow he
   have ht:=congrArg SigGolfCandidate.T3.tweakTag he

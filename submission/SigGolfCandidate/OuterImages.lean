@@ -29,6 +29,9 @@ def expandPatch (i : Nat) (w : BitVec 32) : BitVec 32 :=
   else if i=88280 then 0x73
   else if 88300 ≤ i  ∧  i < 88338 then OuterCodecMachine.unpackCode.getD (i-88300) 0
   else if i=88338 then jump i 87500
+  -- C48g: the c8 grinders (expand only) in the vacated even path table, block `b`'s at `231617 + 32 b`.
+  else if 231617 ≤ i ∧ i < 235713 ∧ (i-231617)%32 < 26 then
+    (OuterNodeHelper.cCode (i-(i-231617)%32)).getD ((i-231617)%32) 0
   else w
 
 def expandPrefix : List (BitVec 32) := (Images.expandCode.take 235776).mapIdx expandPatch
@@ -41,7 +44,7 @@ def signImage : SigGolfCandidate.Legacy.Riscv.Image := ⟨signCode,Images.signDa
 def expandImage : SigGolfCandidate.Legacy.Riscv.Image := ⟨expandCode,Images.expandData⟩
 def images : ClaudeWCT.W9.T3M.Images := ⟨signImage,expandImage,Images.verifyImage⟩
 
-theorem sign_length : signCode.length=26782 := by
+theorem sign_length : signCode.length=27372 := by
   simp only [signCode,List.length_append,List.length_mapIdx,List.length_take,List.length_drop,Images.signCode_length]
   decide +kernel
 

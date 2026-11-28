@@ -11903,9 +11903,9 @@ section
 namespace SigGolfCandidate.T3M.Extract
 open SigGolfCandidate.T3
 /-- FTS chain words (byte 0 = step < 4, high word a witness pad): tag byte `≥ 130` (C47: or coordinate 8's reflected
-chain tags `34..39`) and not `0` mod 8 (two-word FTS node words and leaf words have tags `0` mod 8). -/
+chain tags, C48g: `66..71`) and not `0` mod 8 (two-word FTS node words and leaf words have tags `0` mod 8). -/
 def ftsChainMark (hdr : HashInput) : Prop :=
-  (hdr.getD 0 0).toNat < 4 ∧ (130 ≤ (hdr.getD 1 0).toNat ∨ (34 ≤ (hdr.getD 1 0).toNat ∧ (hdr.getD 1 0).toNat < 40)) ∧
+  (hdr.getD 0 0).toNat < 4 ∧ (130 ≤ (hdr.getD 1 0).toNat ∨ (66 ≤ (hdr.getD 1 0).toNat ∧ (hdr.getD 1 0).toNat < 72)) ∧
     2 ≤ (hdr.getD 1 0).toNat % 8
 instance (hdr : HashInput) : Decidable (ftsChainMark hdr) := inferInstanceAs (Decidable (_ ∧ _ ∧ _))
 /-- C47: the low word `21684` (coordinate 8's swapped heap 6, byte 0 = 180, whose high word the verifier writes) is

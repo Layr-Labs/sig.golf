@@ -38,7 +38,8 @@ def recW16 (B : Nat) (A : Nat) : Prop :=
 /-- After a copy routine: `Post` with the record, the zeroed scratch and the widened frame. -/
 structure PostC (L : Layout) (k : Fin 9) (raw : Fin 128) (u : MachineState)
     (res : Digest × Nat × Nat) (t : MachineState) : Prop where
-  pc : t.pc = pcOf (L.returnWord k + (if k.val = 8 then 508 else 503))
+  /-- C48g: even (A) children return with `jalr zero,2016(ra)` (`+ 504`). -/
+  pc : t.pc = pcOf (L.returnWord k + (if k.val = 8 then 508 else if SharedV3.first k.val then 504 else 503))
   hashLen : t.getReg .x11 = 64
   top : DigAt t (handAddr L k raw) res.1
   a2 : t.getReg .x12 = BitVec.ofNat 64 (outputAddr L k raw)
@@ -143,8 +144,8 @@ theorem postC_of {L : W9Machine.Layout} (w : ClaudeWCT.W9.T3M.WBytes) (index : N
   · rw [ht.pc]
     change (x.getReg .x1 + _) &&& _ = _
     rw [hx.returnPC]
-    simp only [hc, ↓reduceIte]
-    change (pcOf (L.returnWord k)+BitVec.ofNat 64 (4*503)) &&& ~~~1#64 = _
+    simp only [hc, hf, ↓reduceIte]
+    change (pcOf (L.returnWord k)+BitVec.ofNat 64 (4*504)) &&& ~~~1#64 = _
     rw [W9Drv.SharedBank.pcOf_add_words,pcOf_and_not1]
   · rw [← hh]; exact ht.top
   · rw [ht.a2, ho]
@@ -285,7 +286,7 @@ theorem postC_of {L : W9Machine.Layout} (w : ClaudeWCT.W9.T3M.WBytes) (index : N
   · rw [ht.pc]
     change (x.getReg .x1 + _) &&& _ = _
     rw [hx.returnPC]
-    simp only [hc, ↓reduceIte]
+    simp only [hc, hf, Bool.false_eq_true, ↓reduceIte]
     change (pcOf (L.returnWord k)+BitVec.ofNat 64 (4*503)) &&& ~~~1#64 = _
     rw [W9Drv.SharedBank.pcOf_add_words,pcOf_and_not1]
   · rw [← hh]; exact ht.top

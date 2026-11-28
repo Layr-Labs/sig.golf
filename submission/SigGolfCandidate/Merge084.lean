@@ -1306,7 +1306,7 @@ theorem step_S (hcode : Fetch im) {c i j index w : Nat} (hc : c < 9) (hi : i < 6
     (hpc : s.pc = pcOf (qI c i + 5)) (h18 : s.getReg .x18 = BitVec.ofNat 64 j)
     (h22 : s.getReg .x22 = BitVec.ofNat 64 index) (hj : j < 128)
     (h25 : s.getReg .x25 = BitVec.ofNat 64 w) (hw : w < 2 ^ 64) (hd : w / 8 ^ i % 8 ≤ 4) :
-    ∃ t, Steps im s (if c = 0 then 17 else 15) (if c = 0 then 17 else 15) t ∧ t.pc = pcOf (chkI c i 0) ∧
+    ∃ t, Steps im s (if c = 0 then 24 else 22) (if c = 0 then 24 else 22) t ∧ t.pc = pcOf (chkI c i 0) ∧
       t.getReg .x26 = BitVec.ofNat 64 (4 - w / 8 ^ i % 8) ∧
       t.getMem (BitVec.ofNat 64 (CHAINW + 16)) = BitVec.ofNat 64 (chainW0 c i j index 0) ∧
       t.getMem (BitVec.ofNat 64 (CHAINW + 24)) = 0 ∧

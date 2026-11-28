@@ -14,8 +14,9 @@ open ClaudeWCT.W9.Machine.Expand
 open ClaudeWCT.W9.Machine.Expand.SharedForestRun (RecInv RecInv16 pcWord eRegion)
 open OuterForestInv (Inv witness_view)
 
-/-- C42: the dispatch runs the step stub (`length k + 8 ≤ 47`); C46: `length k + 20 ≤ 59`; C47: `length k + 27 ≤ 66`. -/
-def stepW : Nat := 77831+66+89+102+SigGolfCandidate.FtsGrind.W_SEARCH 2+SigGolfCandidate.FtsGrind.W_SEARCH16
+/-- C42: the dispatch runs the step stub (`length k + 8 ≤ 47`); C46: `length k + 20 ≤ 59`; C47: `length k + 27 ≤ 66`;
+C48g: `length k + 27 + extra k ≤ 81` (the pair-base and `t4 = G` constant stubs). -/
+def stepW : Nat := 77831+81+89+102+SigGolfCandidate.FtsGrind.W_SEARCH 2+SigGolfCandidate.FtsGrind.W_SEARCH16
 
 theorem step_tbsim (image : Image) (sk : BitVec 256)
     (hstub : CodeAt image (pcOf 88780) SharedDispatch.stub)
@@ -75,13 +76,14 @@ theorem step_tbsim (image : Image) (sk : BitVec 256)
     exact TBSim.pure ⟨OuterForestInv.next hu.1 hp ht,OuterForestRecords.rec_next hu.2.1 hp ht,OuterForestRecords.rec16_next hu.2.2.1 hp ht,OuterForestCompactRecords.next hu.2.2.2 hp ht⟩
   have hh:=TBSim.steps hs hj'
   have hlen:SharedDispatch.length k.val≤39:=by fin_cases k <;> decide
+  have hext:SharedDispatch.extra k.val≤15:=by fin_cases k <;> decide
   have hcost:OuterSharedBank.cost k≤77831+102+SigGolfCandidate.FtsGrind.W_SEARCH 2+SigGolfCandidate.FtsGrind.W_SEARCH16:=by
     unfold OuterSharedBank.cost W9Drv.SharedBank.costG SigGolfCandidate.FtsGrind.W_SEARCH SigGolfCandidate.FtsGrind.FUEL
       SigGolfCandidate.FtsGrind.ftsWidth SigGolfCandidate.FtsGrind.W16 SigGolfCandidate.FtsGrind.W_SEARCH16
       SigGolfCandidate.FtsGrind.W_PLAIN16
     split_ifs <;> omega
   simpa only [OuterCoordinateModel.coordinate,N600.program,(show N600.embed=ClaudeWCT.WCT9.embed from N600.embed_eq_c1),bind_assoc,pure_bind] using
-    hh.mono (show SharedDispatch.length k.val+27+((89+OuterSharedBank.cost k)+0)≤ stepW by unfold stepW; omega)
+    hh.mono (show SharedDispatch.length k.val+27+SharedDispatch.extra k.val+((89+OuterSharedBank.cost k)+0)≤ stepW by unfold stepW; omega)
       (fun _ _ h=>h)
 
 

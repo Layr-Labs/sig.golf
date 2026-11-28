@@ -70,8 +70,10 @@ theorem outC_of_equal {heap A D : Nat} {s u t : MachineState} {ret : Word} {res 
 
 theorem jump_slicesB : ∀ j : Fin 128,
     ((OuterNodeBankLayout.bWords j.val).drop (OuterNodeBankLayout.bSite j.val)).take 1=jumpCode := by decide +kernel
+/-- C48g: the c8 site holds the far `jal zero,cHelperAt j`. -/
 theorem jump_slicesC : ∀ j : Fin 128,
-    ((OuterNodeBankLayout.cWords j.val).drop (OuterNodeBankLayout.cSite j.val)).take 1=jumpCode := by decide +kernel
+    ((OuterNodeBankLayout.cWords j.val).drop (OuterNodeBankLayout.cSite j.val)).take 1=[OuterNodeBankLayout.cJump j.val] := by
+  decide +kernel
 
 theorem runB {im : Image} {sk : BitVec 256} {A D coord index heap : Nat} {left right : Digest}
     {s : MachineState} (j : Fin 128) (hc8 : coord≠8)
@@ -92,26 +94,29 @@ theorem runB {im : Image} {sk : BitVec 256} {A D coord index heap : Nat} {left r
   have he:=OuterNodeSourceSim.runB (sk:=sk) hc8 F' (OuterNodeBankLayout.b_helper_code j hc) hpu'
   exact (TBSim.steps hs he).mono (by omega) (fun a t ht=>out_of_equal ht hg hm)
 
-/-- C47: the c8 grinder exits with `jal zero,46862` (expand's continuation), recording its nonce at `0x7fb000`. -/
+/-- C47: the c8 grinder exits with `jal zero,46862` (expand's continuation), recording its nonce at `0x7fb000`.
+C48g: the site jumps (far `jal`) to the grinder at `cHelperAt j`, whose code is given separately (`hg`). -/
 theorem runC {im : Image} {sk : BitVec 256} {A D index heap : Nat} {left right : Digest}
     {s : MachineState} (j : Fin 128) (hh : heap=2 ∨ heap=3)
     (F : Input A D (OuterNodeRawModel.pre 8 index heap left) (OuterNodeRawModel.rightBytes right) s)
     (hc : CodeAt im (pcOf (W9Drv.SharedCProof.childBase j.val)) (OuterNodeBankLayout.cWords j.val))
+    (hg : OuterNodeBankLayout.GrindCodeAt im j.val)
     (hp : s.pc=pcOf (W9Drv.SharedCProof.childBase j.val+OuterNodeBankLayout.cSite j.val)) :
     TBSim im sk s 77839 (OuterGroundCore.nodeAt 8 index heap left right)
       (SourceOutC heap s A D (pcOf 46862)) := by
   have hlen:=(OuterNodeBankLayout.c_slices j).1
   have hspace:=OuterNodeBankLayout.c_space j
-  have hj:=codeAt_sub (seg:=jumpCode) (OuterNodeBankLayout.cSite j.val) hc (by rw [hlen];change _+1≤64;omega) (jump_slicesC j)
-  obtain ⟨u,hs,hpu,hg,hm⟩:=jump_run hj hp
-  have F':=input_of_equal F hg hm
-  have hpu' : u.pc=pcOf (OuterNodeBankLayout.cHelperAt j.val) := by
-    rw [hpu]
-    simp only [OuterNodeBankLayout.cHelperAt,pcOf,Nat.mul_add,ofNat_add_ofNat]
-    rfl
+  have hj:=codeAt_sub (seg:=[OuterNodeBankLayout.cJump j.val]) (OuterNodeBankLayout.cSite j.val) hc
+    (by rw [hlen];change _+1≤64;omega) (jump_slicesC j)
+  have hs:=jal_step (rd:=0) (r:=.x0) (by decide) rfl hj hspace.2.2.2 (by have:=hspace.2.2.1;omega) s hp
+  let u:=(s.setReg .x0 (pcOf (W9Drv.SharedCProof.childBase j.val+OuterNodeBankLayout.cSite j.val+1))).setPC
+    (pcOf (OuterNodeBankLayout.cHelperAt j.val))
+  have hg' : ∀ r,u.getReg r=s.getReg r := fun r => by cases r <;> rfl
+  have hm : ∀ a,u.getMem a=s.getMem a := fun _ => rfl
+  have F':=input_of_equal F hg' hm
   have he:=OuterNodeSourceSim.runC (sk:=sk) hh (OuterNodeInputHeader.input_hi8 F' hh) F'
-    (OuterNodeBankLayout.c_helper_lt j) (OuterNodeBankLayout.c_helper_code j hc) hpu'
-  exact (TBSim.steps hs he).mono (by omega) (fun a t ht=>outC_of_equal ht hg hm)
+    (OuterNodeBankLayout.c_helper_lt j) hg rfl
+  exact (TBSim.steps hs he).mono (by omega) (fun a t ht=>outC_of_equal ht hg' hm)
 
 #print axioms runB
 #print axioms runC

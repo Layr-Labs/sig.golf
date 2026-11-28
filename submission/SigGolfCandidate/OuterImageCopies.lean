@@ -129,7 +129,8 @@ theorem copies : SharedBank.CopyCodes expandImage := by
   · exact mid_code (by decide) (by rw [search16Words_length];decide) SharedBank.installed_copies.search16
 
 theorem codes : OuterSharedBank.Codes expandImage :=
-  ⟨copies,OuterImageBankA.code,(fun j hj=>OuterImageBanks.b_child ⟨j,hj⟩),(fun j hj=>OuterImageBanks.c_child ⟨j,hj⟩)⟩
+  ⟨copies,OuterImageBankA.code,(fun j hj=>OuterImageBanks.b_child ⟨j,hj⟩),(fun j hj=>OuterImageBanks.c_child ⟨j,hj⟩),
+    (fun j hj=>OuterImageWindows.c_grind ⟨j,hj⟩)⟩
 
 #print axioms copies
 #print axioms codes

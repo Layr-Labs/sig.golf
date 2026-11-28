@@ -7605,12 +7605,13 @@ theorem ftsChainHeaderP_firstByte (index coord selected chain step : Nat) (high 
     (ftsChainHeaderP index coord selected chain step high).toNat % 256 = step % 4 := by
   rw [ftsChainHeaderP_toNat, ← ftsChainLow_byte0 index coord selected chain step]
   omega
+/-- C48g: chain tags `218 + chain - 8 p` (coordinate 8: `66 + chain`). -/
 theorem ftsChainHeaderP_byte1 (index coord selected chain step : Nat) (high : BitVec 64) :
     (ftsChainHeaderP index coord selected chain step high).toNat / 2 ^ 8 % 256 =
-      if coord = 8 then 34 + chain % 8 else (506 + chain % 8 - 8 * (coord % 16 / 2)) % 256 := by
+      if coord = 8 then 66 + chain % 8 else 218 + chain % 8 - 8 * (coord % 16 / 2) := by
   rw [ftsChainHeaderP_toNat]
   have := ftsChainLow_tag index coord selected chain step
-  generalize (if coord = 8 then 34 + chain % 8 else (506 + chain % 8 - 8 * (coord % 16 / 2)) % 256) = T at this ⊢
+  generalize (if coord = 8 then 66 + chain % 8 else 218 + chain % 8 - 8 * (coord % 16 / 2)) = T at this ⊢
   omega
 theorem ftsChainHeaderP_ne_header (index coord selected chain step : Nat) (high : BitVec 64)
     (tag lay tree position idx : Nat) (ht : tag % 256 < 34) (hchain : chain < 6) :
@@ -7701,7 +7702,7 @@ theorem ftsLeafHeader_ne_ftsChainHeaderP (index coord selected : Nat) (i k j t s
   have := Nat.mod_lt k (show 0 < 16 by decide)
   split_ifs at hc <;> omega
 
-/-- C47: a packed FTS node word's tag byte is at least 128 (219..247; coordinate 8: 221). -/
+/-- C48g: a packed FTS node word's tag byte is at least 128 (155..215; coordinate 8: 189). -/
 theorem ftsNodeLowN_byte1_ge {coord : Nat} (hk : coord < 9) (index : Nat) {heap : Nat} (hn : FtsNew heap) :
     128 ≤ ftsNodeLowN index coord heap / 256 % 256 := by
   obtain ⟨h8, h128⟩ := hn
@@ -7716,7 +7717,7 @@ theorem wctNodeHeader_ne_chainHeader (coord index heap : Nat) (lay : Layer) (tre
     wctNodeHeader coord index heap ≠ chainHeader lay tree leaf i st := by
   intro h
   by_cases hn : coord < 9 ∧ FtsNew heap
-  · -- C46: byte 1 (packed FTS tag `247 - 8 (coord / 2) - 4 (coord % 2) >= 215` against a chain byte 1 `< 128`).
+  · -- C46: byte 1 (C48g: packed FTS tag `215 - 8 (coord / 2) - 4 (coord % 2) >= 155` against a chain byte 1 `< 128`).
     have hw := (chainHeader_low_bytes lay tree leaf i st).2.2
     rw [← h, wctNodeHeader_low hn.1, if_pos hn.2, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (ftsNodeLowN_lt ..)] at hw
@@ -7758,7 +7759,8 @@ theorem wctNodeHeader_low_ne_chainHeader {coord : Nat} (hk : coord < 9) (index h
     omega
   · rw [if_neg hn] at hw hb
     by_cases hs : ftsSwap8 coord heap
-    · -- C47: coordinate 8's swapped labels: low 16 bits 0 (byte 0 = 0) or 21684 (below `2 ^ 28`).
+    · -- C47: coordinate 8's swapped labels: low 16 bits 0 or (C48g, heap 3's `G`) `0x2800` (byte 0 = 0), or 21684
+      -- (below `2 ^ 28`).
       rw [if_pos hs] at hw hb
       obtain ⟨-, h3, h6⟩ := hs
       have hlt := ftsSwapLabel8_lt h3 h6
@@ -7766,7 +7768,7 @@ theorem wctNodeHeader_low_ne_chainHeader {coord : Nat} (hk : coord < 9) (index h
       rw [Nat.mod_eq_of_lt (lt_trans hlt (by decide))] at hw hb
       by_cases e6 : heap = 6
       · subst e6; rw [show ftsSwapLabel8 6 = 21684 from rfl] at hb; omega
-      · rw [if_neg e6] at h16; omega
+      · rw [if_neg e6] at h16; split_ifs at h16 <;> omega
     · rw [if_neg hs, Nat.mod_eq_of_lt h2lt] at hw
       omega
 theorem wctNodeHeader_ne_header {coord : Nat} (hk : coord < 9) (index heap tag lay tree position idx : Nat)
@@ -7804,9 +7806,9 @@ theorem wctNodeHeader_ne_ftsChainHeaderP (coord index heap : Nat) (i k j t s : N
 
 theorem ftsLeafHeader_tweakMarker (index coord selected : Nat) : tweakMarker (ftsLeafHeader index coord selected) = 0 :=
   ftsLeafHeader_firstByte index coord selected
-/-- C47: leaf tags `248 - 8 p` (coordinate 8: `32`). -/
+/-- C48g: leaf tags `216 - 8 p` (coordinate 8: `64`). -/
 theorem ftsLeafHeader_tweakTag (index coord selected : Nat) :
-    tweakTag (ftsLeafHeader index coord selected) = if coord = 8 then 32 else 248 - 8 * (coord % 16 / 2) := by
+    tweakTag (ftsLeafHeader index coord selected) = if coord = 8 then 64 else 216 - 8 * (coord % 16 / 2) := by
   unfold tweakTag; have := ftsLeafHeader_byte1 index coord selected
   rw [show (2 : Nat) ^ 8 = 256 from rfl] at this; exact this
 theorem wctNodeHeader_tweakMarker (coord index heap : Nat) :
@@ -7815,12 +7817,13 @@ theorem wctNodeHeader_tweakMarker (coord index heap : Nat) :
   wctNodeHeader_firstByte coord index heap
 theorem wctNodeHeader_tweakMarker_ne_digest (coord index heap : Nat) : tweakMarker (wctNodeHeader coord index heap) ≠ 128 :=
   wctNodeHeader_firstByte_ne_digest coord index heap
-/-- C47: node tags (coordinate 8: packed 221, two-word 224, swapped heaps 3..6: 0, heap 6: 84). -/
+/-- C48g: node tags (packed `215 - 8 p - 4 (coord % 2)`, two-word `216 - 8 p`; coordinate 8: packed 189, two-word 192,
+swapped heaps 3..6: 0, heap 6: 84, heap 3: 40). -/
 theorem wctNodeHeader_tweakTag {coord : Nat} (hk : coord < 9) (index heap : Nat) :
     tweakTag (wctNodeHeader coord index heap) =
-      if FtsNew heap then (if coord = 8 then 221 else (247 - 4 * (coord % 2)) - 8 * (coord / 2))
-      else if ftsSwap8 coord heap then (if heap = 6 then 84 else 0)
-      else if coord = 8 then 224 else 248 - 8 * (coord / 2) := by
+      if FtsNew heap then (if coord = 8 then 189 else (215 - 4 * (coord % 2)) - 8 * (coord / 2))
+      else if ftsSwap8 coord heap then (if heap = 6 then 84 else if heap = 3 then 40 else 0)
+      else if coord = 8 then 192 else 216 - 8 * (coord / 2) := by
   unfold tweakTag; have := wctNodeHeader_byte1 hk index heap
   rw [show (2 : Nat) ^ 8 = 256 from rfl] at this; exact this
 theorem ftsChainHeaderP_tweakMarker (index coord selected chain step : Nat) (high : BitVec 64) :
@@ -8364,8 +8367,8 @@ theorem lowerTweak_ne_of_tag {heap : Nat} (hh : heap < 128) (lay tree : Nat) {x 
     lowerTweak lay tree heap ≠ x :=
   lowerTweak_ne_of_low hh lay tree hx hy
 /-- C41: an FTS chain word is below 4096 or at least `2 ^ 18` (any arguments): the child field is a multiple of
-`2 ^ 20`, the instance field of `2 ^ 33`, and the translation `ftsBias` wraps small words to `≥ 2 ^ 64 - 67073`.
-C47: coordinate 8's reflected index-0 child-0 words lie in `[8704, 10752)`, between the two pair bands. -/
+`2 ^ 20`, the instance field of `2 ^ 33`. C48g: every FTS chain word has low 20 bits in `[0x4a200, 0x8e104)` (the
+translation by `G + 65025` shifts them, coordinate 8's by `-(G + 6656)`), so it is `≥ 2 ^ 18`. -/
 theorem ftsChainLow_lt_or_ge (index coord selected chain step : Nat) :
     ftsChainLow index coord selected chain step < 4096 ∨ 2 ^ 18 ≤ ftsChainLow index coord selected chain step ∨
       (8192 ≤ ftsChainLow index coord selected chain step ∧ ftsChainLow index coord selected chain step < 2 ^ 17) := by
@@ -8393,9 +8396,9 @@ theorem lowerTweak_ne_ftsChainHeaderP {heap : Nat} (hh : heap < 128) (lay tree :
     rw [Nat.mod_eq_of_lt hlt, ftsChainLow_tag]; split_ifs <;> omega
   · rw [e, ftsChainHeaderP_low, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
     exact ftsChainLow_lt_or_ge index coord selected chain step
-/-- C47 (C): coordinate 8's swapped labels. -/
+/-- C47 (C): coordinate 8's swapped labels (C48g: heap 3's is `G`). -/
 theorem _root_.SigGolfCandidate.T3.ftsSwapLabel8_cases {heap : Nat} (h3 : 3 ≤ heap) (h6 : heap ≤ 6) :
-    ftsSwapLabel8 heap = 1045961013456797696 ∨ ftsSwapLabel8 heap = 8523612160 ∨ ftsSwapLabel8 heap = 133169152 ∨
+    ftsSwapLabel8 heap = 1045961009576486912 ∨ ftsSwapLabel8 heap = 8523612160 ∨ ftsSwapLabel8 heap = 133169152 ∨
       ftsSwapLabel8 heap = 21684 := by
   interval_cases heap <;> decide
 theorem lowerTweak_ne_wctNodeHeader {heap : Nat} (hh : heap < 128) (lay tree : Nat) {coord : Nat} (hk : coord < 9)

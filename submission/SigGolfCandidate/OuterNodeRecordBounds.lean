@@ -6,6 +6,10 @@ namespace OuterNodeRecordBounds
 open RiscvZkvm.Rv64 SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv SigGolfCandidate.Rv
 open SigGolfCandidate.T3M OuterNodeMachinePost
 
+/-- C48g: `n ||| 2036` for a nibble `n < 16` lies in `[2036, 2047]` (pure-Nat core). -/
+theorem or_range (n : Nat) (hn : n < 16) : 2036 ≤ 2036 ||| n ∧ (2036 ||| n) < 2048 := by
+  interval_cases n <;> decide
+
 theorem bounds (s : MachineState) : 2^22 ≤ (recordAddr s).toNat ∧ (recordAddr s).toNat < 2^23 ∧
     (recordAddr s).toNat % 8=0 := by
   let n : Word := (s.getMem (s.getReg .x10+16#64) >>> 11) &&& 15#64
@@ -13,16 +17,13 @@ theorem bounds (s : MachineState) : 2^22 ≤ (recordAddr s).toNat ∧ (recordAdd
     dsimp only [n]
     rw [BitVec.toNat_and]
     exact lt_of_le_of_lt Nat.and_le_right (by decide)
-  have he : n=BitVec.ofNat 64 n.toNat := by simp
-  have hv : n ||| 2032#64=BitVec.ofNat 64 (2032+n.toNat) := by
-    conv_lhs => rw [he,BitVec.or_comm]
-    exact ofNat_or_add _ 127 4 hn
-  have hr : recordAddr s=BitVec.ofNat 64 ((2032+n.toNat)*4096) := by
-    change (n ||| 2032#64) <<< 12=_
-    rw [hv,ofNat_shl]
+  have hv : (n ||| 2036#64).toNat=2036 ||| n.toNat := by
+    rw [BitVec.toNat_or,Nat.lor_comm]
     rfl
-  rw [hr,BitVec.toNat_ofNat]
-  have hbig : (2032+n.toNat)*4096<2^64 := by omega
+  have hr : recordAddr s=(n ||| 2036#64) <<< 12 := rfl
+  have hb := or_range n.toNat hn
+  rw [hr,BitVec.toNat_shiftLeft,hv,Nat.shiftLeft_eq]
+  have hbig : (2036 ||| n.toNat)*2^12<2^64 := by omega
   rw [Nat.mod_eq_of_lt hbig]
   omega
 

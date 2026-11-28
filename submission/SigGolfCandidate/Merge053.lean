@@ -5323,22 +5323,22 @@ theorem ftsChainLow_ge20 {coord : Nat} (hc : coord < 15) (h8 : coord ≠ 8) (ind
   rw [SigGolfCandidate.T3.ftsBias_eq _ (by omega)] <;>
   rw [Nat.mod_eq_of_lt (show chain < 8 by omega)] <;> split_ifs <;> omega
 /-- C41: an FTS leaf word is `≥ 2 ^ 18` (any arguments), above both layer-1 pair label bands: the child field is a
-multiple of `2 ^ 20`, the instance field of `2 ^ 33`, and `ftsBiasN` wraps the small words to `≥ 2 ^ 64 - 69121`. -/
+multiple of `2 ^ 20`, the instance field of `2 ^ 33` (C48g: the low 20 bits are in `[0x4a000, 0x8d801)`). -/
 theorem ftsLeafLow_ge18 (index coord selected : Nat) :
     2 ^ 18 ≤ WCT9.ftsLeafLow index coord selected ∨ WCT9.ftsLeafLow index coord selected = 8192 := by
   by_cases h8 : coord = 8
-  · -- C47 (C): coordinate 8's reflected leaf words: `8192` (index 0, child 0), `≥ 2 ^ 20` (index 0) or `≥ 2 ^ 33`.
+  · -- C48g: coordinate 8's reflected leaf words have low 20 bits `0x74000` (the `8192` disjunct of C47 no longer
+    -- occurs).
     subst h8
+    left
     rw [WCT9.ftsLeafLow_eight]
     have hi := Nat.mod_lt index (show 0 < 2 ^ 31 by decide)
     have hs := Nat.mod_lt selected (show 0 < 128 by decide)
     generalize index % 2 ^ 31 = I at hi ⊢
     generalize selected % 128 = S at hs ⊢
     rcases Nat.eq_zero_or_pos I with rfl | hI
-    · rcases Nat.eq_zero_or_pos S with rfl | hS
-      · right; norm_num
-      · left; omega
-    · left; omega
+    · omega
+    · omega
   left
   rw [WCT9.ftsLeafLow_of_ne h8]
   have := Nat.mod_lt coord (show 0 < 16 by decide)
@@ -5349,24 +5349,27 @@ theorem ftsLeafLow_ge18 (index coord selected : Nat) :
   have hc2 : coord % 16 / 2 ≤ 7 := by omega
   -- C46: split on the pair bit (`786432 * (coord % 2)`).
   rcases Nat.mod_two_eq_zero_or_one coord with hp | hp <;> rw [hp] <;> omega
-/-- C47: a packed FTS node word is `≥ 2 ^ 32` (any arguments): index 0 wraps to `≥ 2 ^ 64 - 69121`, a positive index
-gives `≥ 2 ^ 33 - 69121`. -/
-theorem ftsNodeLowN_ge32 (index coord heap : Nat) : 2 ^ 32 ≤ WCT9.ftsNodeLowN index coord heap := by
+/-- C47: a packed FTS node word is `≥ 2 ^ 32`. C48g: `≥ 0xE7480000` (any arguments): the pair base
+`index * 2 ^ 33 - G` comes closest to 0 at `index = 0x7420000` (`2 ^ 32 - 0x18B72800`); still above the label
+K = `0xE7404003`. -/
+theorem ftsNodeLowN_ge32 (index coord heap : Nat) : 3880255488 ≤ WCT9.ftsNodeLowN index coord heap := by
   have hi := Nat.mod_lt index (show 0 < 2 ^ 31 by decide)
   have hc := Nat.mod_lt coord (show 0 < 16 by decide)
   rw [WCT9.ftsNodeLowN_eq]; unfold SigGolfCandidate.T3.ftsBiasN
   have hA : 1537 + 1536 * (coord % 16 / 8) - heap - 1024 * (coord % 2) ≤ 3073 := by omega
-  have hB : 2 ^ 16 - 2 ^ 11 * (coord % 16 / 2) ≤ 2 ^ 16 := by omega
+  have hB : 51200 ≤ 2 ^ 16 - 2 ^ 11 * (coord % 16 / 2) ∧ 2 ^ 16 - 2 ^ 11 * (coord % 16 / 2) ≤ 2 ^ 16 := by omega
   generalize 1537 + 1536 * (coord % 16 / 8) - heap - 1024 * (coord % 2) = A at hA ⊢
   generalize 2 ^ 16 - 2 ^ 11 * (coord % 16 / 2) = B at hB ⊢
   generalize index % 2 ^ 31 = I at hi ⊢
   omega
-/-- C47: a two-word FTS node low word is `≥ 2 ^ 32` (coordinate 8 adds `2 ^ 11` to pair 4's base, i.e. pair 3's). -/
-theorem ftsNodeLow2_ge32 (index coord : Nat) : 2 ^ 32 ≤ WCT9.ftsNodeLow2 index coord := by
+/-- C47: a two-word FTS node low word is `≥ 2 ^ 32` (coordinate 8 adds `2 ^ 11` to pair 4's base, i.e. pair 3's).
+C48g: `≥ 0xE7480000` (as `ftsNodeLowN_ge32`). -/
+theorem ftsNodeLow2_ge32 (index coord : Nat) : 3880255488 ≤ WCT9.ftsNodeLow2 index coord := by
   have hi := Nat.mod_lt index (show 0 < 2 ^ 31 by decide)
   have hc := Nat.mod_lt coord (show 0 < 16 by decide)
   unfold WCT9.ftsNodeLow2 SigGolfCandidate.T3.ftsBiasN
-  have hBJ : 2 ^ 16 - 2 ^ 11 * (coord % 16 / 2) + 2 ^ 11 * (coord % 16 / 8) ≤ 2 ^ 16 := by omega
+  have hBJ : 51200 ≤ 2 ^ 16 - 2 ^ 11 * (coord % 16 / 2) ∧
+      2 ^ 16 - 2 ^ 11 * (coord % 16 / 2) + 2 ^ 11 * (coord % 16 / 8) ≤ 2 ^ 16 := by omega
   generalize 2 ^ 16 - 2 ^ 11 * (coord % 16 / 2) = B at hBJ ⊢
   generalize coord % 16 / 8 = J at hBJ ⊢
   generalize index % 2 ^ 31 = I at hi ⊢
@@ -5374,9 +5377,10 @@ theorem ftsNodeLow2_ge32 (index coord : Nat) : 2 ^ 32 ≤ WCT9.ftsNodeLow2 index
 /-- C41: a packed FTS node word is `≥ 2 ^ 18` (any arguments). -/
 theorem ftsNodeLowN_ge18 (index coord heap : Nat) : 2 ^ 18 ≤ WCT9.ftsNodeLowN index coord heap :=
   le_trans (by norm_num) (ftsNodeLowN_ge32 index coord heap)
-/-- C40: a tweak with tag byte `≥ 130`, other than 254 or with low word `≥ 2 ^ 18`, is no height-9 top label. -/
+/-- C40: a tweak with tag byte `≥ 130`, other than 254 or with low word `≥ 2 ^ 18`, is no height-9 top label. C48g:
+tag 189 (the sp label's, and coordinate 8's packed tag) is excluded by a low word `≥ 2 ^ 24` instead. -/
 theorem not_topNine_of_tag {h : BitVec 128} (ht : 130 ≤ tweakTag h) (hl : tweakTag h ≠ 254 ∨ 2 ^ 18 ≤ tweakLow h)
-    (hs : tweakTag h ≠ 189) :
+    (hs : tweakTag h ≠ 189 ∨ 2 ^ 24 ≤ tweakLow h) :
     ¬ (SigGolfCandidate.T3.TopNine (tweakLow h) ∨ SigGolfCandidate.T3.TopStep (tweakLow h)) := by
   intro hn
   have := TopNS.tag hn
@@ -5392,7 +5396,7 @@ def keyClass (len : Nat) (h : BitVec 128) : Nat :=
     (SigGolfCandidate.T3.TopNine (tweakLow h) ∨ SigGolfCandidate.T3.TopStep (tweakLow h)) ∨ (4096 ≤ tweakLow h ∧ tweakLow h < 8192) ∨
     (131072 ≤ tweakLow h ∧ tweakLow h < 262144 ∧ tweakLow h % 32 = 0) then 1
   else if (128 ≤ tweakMarker h ∧ tweakLow h ≠ 21684) ∨
-    (tweakMarker h < 4 ∧ (130 ≤ tweakTag h ∨ (34 ≤ tweakTag h ∧ tweakTag h < 40)) ∧ 2 ≤ tweakTag h % 8) then 0
+    (tweakMarker h < 4 ∧ (130 ≤ tweakTag h ∨ (66 ≤ tweakTag h ∧ tweakTag h < 72)) ∧ 2 ≤ tweakTag h % 8) then 0
   else 5
 /-- C40: off the height-9 labels (C41: and off the pair label bands; C42: and off the heap-4/5/6 labels) the key class
 is decided by the old top test. -/
@@ -5405,7 +5409,7 @@ theorem keyClass_of_not_topNine (len : Nat) {h : BitVec 128}
       else if len = 320 then 6
       else if (1 ≤ tweakLow h ∧ tweakLow h < 4096) ∨ tweakLow h = 520192 ∨ tweakLow h = 14336 then 1
       else if (128 ≤ tweakMarker h ∧ tweakLow h ≠ 21684) ∨
-    (tweakMarker h < 4 ∧ (130 ≤ tweakTag h ∨ (34 ≤ tweakTag h ∧ tweakTag h < 40)) ∧ 2 ≤ tweakTag h % 8) then 0
+    (tweakMarker h < 4 ∧ (130 ≤ tweakTag h ∨ (66 ≤ tweakTag h ∧ tweakTag h < 72)) ∧ 2 ≤ tweakTag h % 8) then 0
       else 5 := by
   unfold keyClass; simp only [hN, hP, or_false]
 /-- C41: a lower node is of class 1 (keyed by its low word, like the top folds) exactly when it is a layer-1 pair
@@ -5504,9 +5508,9 @@ theorem nodeTweak_top_ne_lowerTweak {lay0 : Nat} (h0 : lay0 = 0) {heap' : Nat} (
   · have := SigGolfCandidate.T3.TopNine.cases h; omega
   · -- C42: the heap-4/5/6 labels are below `2 ^ 28` (outside both pair bands) or in `[2 ^ 56, 193 * 2 ^ 56)`.
     unfold SigGolfCandidate.T3.TopStep at h; omega
-/-- C47 (C): coordinate 8's swapped labels. -/
+/-- C47 (C): coordinate 8's swapped labels (C48g: heap 3's is `G`). -/
 theorem ftsSwapLabel8_cases {heap : Nat} (h3 : 3 ≤ heap) (h6 : heap ≤ 6) :
-    ftsSwapLabel8 heap = 1045961013456797696 ∨ ftsSwapLabel8 heap = 8523612160 ∨ ftsSwapLabel8 heap = 133169152 ∨
+    ftsSwapLabel8 heap = 1045961009576486912 ∨ ftsSwapLabel8 heap = 8523612160 ∨ ftsSwapLabel8 heap = 133169152 ∨
       ftsSwapLabel8 heap = 21684 := by
   interval_cases heap <;> decide
 theorem Pos.keyClass_eq {p : Pos} (hb : p.Bounded) : keyClass p.len p.hdr = p.cls := by
@@ -5534,10 +5538,10 @@ theorem Pos.keyClass_eq {p : Pos} (hb : p.Bounded) : keyClass p.len p.hdr = p.cl
   | wctChain index coord child t step =>
       obtain ⟨hi, hk, hc, ht, hs⟩ := hb
       by_cases h8 : coord = 8
-      · -- C47 (C): coordinate 8's reflected chain word (low 16 bits `8704 + 256 t + step`, tag `34 + t`).
+      · -- C47 (C): coordinate 8's reflected chain word (C48g: low 20 bits `0x74200 + 256 t + step`, tag `66 + t`).
         subst h8
         have he : tweakLow (WCT9.ftsChainHeader index 8 child t step) =
-            (child * 2 ^ 20 + 8704 + t * 2 ^ 8 + step + (2 ^ 64 - index * 2 ^ 33)) % 2 ^ 64 := by
+            (child * 2 ^ 20 + 1045961009576493568 + t * 2 ^ 8 + step + (2 ^ 64 - index * 2 ^ 33)) % 2 ^ 64 := by
           unfold WCT9.ftsChainHeader
           rw [tweakLow_eq_low, WCT9.ftsChainHeaderP_low, BitVec.toNat_ofNat,
             Nat.mod_eq_of_lt (WCT9.ftsChainLow_lt _ _ _ _ _), WCT9.ftsChainLow_eight, Nat.mod_eq_of_lt hi,
@@ -5583,7 +5587,7 @@ theorem Pos.keyClass_eq {p : Pos} (hb : p.Bounded) : keyClass p.len p.hdr = p.cl
         rw [tweakLow_eq_low, WCT9.ftsChainHeaderP_low, BitVec.toNat_ofNat,
           Nat.mod_eq_of_lt (WCT9.ftsChainLow_lt _ _ _ _ _)]
         exact ftsChainLow_ge20 (by omega) h8 _ _ _ _ (by omega)
-      have hN := not_topNine_of_tag hT.1 (Or.inr (le_trans (by norm_num) hL20)) hT.2.2
+      have hN := not_topNine_of_tag hT.1 (Or.inr (le_trans (by norm_num) hL20)) (Or.inl hT.2.2)
       have hP : ¬ ((4096 ≤ tweakLow (WCT9.ftsChainHeader index coord child t step) ∧
             tweakLow (WCT9.ftsChainHeader index coord child t step) < 8192) ∨
           (131072 ≤ tweakLow (WCT9.ftsChainHeader index coord child t step) ∧
@@ -5684,9 +5688,12 @@ theorem Pos.keyClass_eq {p : Pos} (hb : p.Bounded) : keyClass p.len p.hdr = p.cl
       -- C41: FTS fold words are `≥ 2 ^ 18`, above both pair label bands (C47: `≥ 2 ^ 32`).
       have hgeN32 := ftsNodeLowN_ge32 index coord (2 ^ (7 - level - 1) + nd)
       have hgeL32 := ftsNodeLow2_ge32 index coord
-      -- C40: FTS node tags are `(247 or 248) - 8 coord` in `[183, 248]`, never a height-9 label's (254, 113, 46, 47).
+      -- C40: FTS node tags (C48g: `(215 or 216) - 8 coord` in `[155, 216]`) are never a height-9 label's (254, 113, 46,
+      -- 47); coordinate 8's packed tag 189 (the sp label's) is excluded by the low word (`≥ 2 ^ 32`).
       have hN : ¬ (SigGolfCandidate.T3.TopNine (tweakLow (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd))) ∨ SigGolfCandidate.T3.TopStep (tweakLow (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)))) := by
-        refine not_topNine_of_tag ?_ (Or.inl ?_) ?_ <;> rw [htag] <;> split_ifs <;> omega
+        have h24 : 2 ^ 24 ≤ tweakLow (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) := by
+          unfold tweakLow; rw [hlow]; split_ifs <;> omega
+        refine not_topNine_of_tag ?_ (Or.inl ?_) (Or.inr h24) <;> rw [htag] <;> split_ifs <;> omega
       have hP : ¬ ((4096 ≤ tweakLow (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) ∧
             tweakLow (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) < 8192) ∨
           (131072 ≤ tweakLow (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) ∧
@@ -5700,8 +5707,8 @@ theorem Pos.keyClass_eq {p : Pos} (hb : p.Bounded) : keyClass p.len p.hdr = p.cl
       · have hn := hiff.mpr hl4
         rw [if_pos hn] at hlow htag
         rw [if_pos hk, if_pos hn] at hm
-        have htagB : (coord = 8 ∧ tweakTag (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) = 221) ∨
-            (coord ≠ 8 ∧ tweakTag (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) = (247 - 4 * (coord % 2)) - 8 * (coord / 2)) := by
+        have htagB : (coord = 8 ∧ tweakTag (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) = 189) ∨
+            (coord ≠ 8 ∧ tweakTag (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) = (215 - 4 * (coord % 2)) - 8 * (coord / 2)) := by
           rw [htag]; split_ifs with h <;> simp [h]
         obtain ⟨h8, h128⟩ := hn
         have hspecial : tweakLow (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) ≠ 520192 := by
@@ -5718,7 +5725,7 @@ theorem Pos.keyClass_eq {p : Pos} (hb : p.Bounded) : keyClass p.len p.hdr = p.cl
       · have hn : ¬ FtsNew (2 ^ (7 - level - 1) + nd) := fun h => hl4 (hiff.mp h)
         rw [if_neg hn] at hlow htag
         rw [if_pos hk, if_neg hn] at hm
-        have htagB : (coord = 8 ∧ tweakTag (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) = 224) ∨ (coord ≠ 8 ∧ tweakTag (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) = 248 - 8 * (coord / 2)) := by
+        have htagB : (coord = 8 ∧ tweakTag (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) = 192) ∨ (coord ≠ 8 ∧ tweakTag (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) = 216 - 8 * (coord / 2)) := by
           rw [htag]; split_ifs with h <;> simp [h]
         have hspecial : tweakLow (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) ≠ 520192 := by
           -- C31: coordinate 1's two-word node tag is 240 like the top special label; separate by value.
@@ -8639,7 +8646,7 @@ theorem ftsChainHeader_ne_header' (index coord selected t step : Nat) :
 
 theorem hdrTag_ftsChain {input : HashInput} {index coord selected t step : Nat}
     (h : SigGolfCandidate.T3M.Extract.hdrBlock input = bytesLE 16 (ftsChainHeader index coord selected t step)) :
-    Security.BPB.hdrTag input = if coord = 8 then 34 + t % 8 else (506+t%8-8*(coord%16/2))%256 := by
+    Security.BPB.hdrTag input = if coord = 8 then 66 + t % 8 else 218 + t % 8 - 8 * (coord % 16 / 2) := by
   unfold Security.BPB.hdrTag
   rw [h, bytesLE16_first_toNat, show (ftsChainHeader index coord selected t step).toNat % 256 = step % 4
     from ftsChainHeaderP_firstByte _ _ _ _ _ 0, if_neg (by omega)]
@@ -8651,7 +8658,7 @@ theorem hdrTag_ftsChain {input : HashInput} {index coord selected t step : Nat}
   exact ftsChainHeaderP_byte1 _ _ _ _ _ 0
 theorem hdrTag_ftsLeaf {input : HashInput} {index coord selected : Nat}
     (h : SigGolfCandidate.T3M.Extract.hdrBlock input = bytesLE 16 (ftsLeafHeader index coord selected)) :
-    Security.BPB.hdrTag input = if coord = 8 then 32 else 248 - 8 * (coord % 16 / 2) := by
+    Security.BPB.hdrTag input = if coord = 8 then 64 else 216 - 8 * (coord % 16 / 2) := by
   unfold Security.BPB.hdrTag
   rw [h, bytesLE16_first_toNat, ftsLeafHeader_firstByte, if_neg (by decide)]
   have hb : ((bytesLE 16 (ftsLeafHeader index coord selected)).getD 1 0).toNat =
@@ -8775,7 +8782,7 @@ end Mask
 section Programs
 variable (index : Nat)
 namespace Enc
-/-- Z6 option F / C31: FTS chains `t < 6` (tag byte `(506 + t - 8 coord) % 256`); a chain 6 or 7 word can carry the marker format's `0, 0`. -/
+/-- Z6 option F / C31: FTS chains `t < 6` (C48g: tag byte `218 + t - 8 p`, coordinate 8: `66 + t`). -/
 theorem respects_chain (coord selected t start count : Nat) (value : Digest) (ht6 : t < 6) :
     Wots.Mask.Respects Wots.Enc.NonEnc (WCT9.chain index coord selected t start count value) := by
   unfold WCT9.chain

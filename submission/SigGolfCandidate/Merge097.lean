@@ -3031,8 +3031,10 @@ theorem ftsP_accepted (w : WBytes) (output : HashOutput)
   have he : ftsP w output =
       ((List.finRange 9).foldlM (ftsStep w output) (some []) >>=
         W9Drv.SharedAcceptedFold.finish (SharedV3.initialPair w)) := by
+    have hgG : output.toNat / 2^192 % 2^64 < SigGolfCandidate.T3.GateG.gateG :=
+      SigGolfCandidate.T3.GateG.new_of_old _ hg (hr ⟨7, by decide⟩)
     unfold ftsP
-    simp only [hg,decide_true,Bool.not_true,Bool.false_eq_true,↓reduceIte]
+    simp only [hgG,decide_true,Bool.not_true,Bool.false_eq_true,↓reduceIte]
     congr 1
     funext state
     cases state <;> rfl

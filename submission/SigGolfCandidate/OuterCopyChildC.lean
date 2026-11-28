@@ -38,6 +38,7 @@ def W (coord j : Nat) : Nat := 17+(cycR j 0 2+(lvlSt j 2+1+W16 (decide (SEL16≤
 theorem run {im : Image} {sk : BitVec 256} (j : Fin 128) (coord : Fin 9) (index : Nat)
     (hc1 : 1≤coord.val) (hc8 : coord.val=8) (hi : index<2^31) (hcode : CopyCodeAt im j.val)
     (hc : CodeAt im (pcOf (childBase j.val)) (OuterNodeBankLayout.cWords j.val))
+    (hg : OuterNodeBankLayout.GrindCodeAt im j.val)
     (hS : CodeAt im (pcOf SEARCH) searchWords)
     (hT : CodeAt im (pcOf (trampOf j.val)) (trampWords (trampOf j.val) SEARCH (siteB j.val+1)))
     (hS16 : CodeAt im (pcOf SEARCH16) search16Words)
@@ -54,7 +55,7 @@ theorem run {im : Image} {sk : BitVec 256} (j : Fin 128) (coord : Fin 9) (index 
         (Post coord.val index j.val u) := by
     intro r2 s6 h6
     obtain ⟨pads2,hpre,hmid,hpads,hframe⟩:=OuterCopyLayer2C.prepare j hu hb.2 hb.1 r2 h6
-    have ht:=OuterCopyTailC.run (sk:=sk) j coord index hc1 hc8 hi hcode hc hS hT hpre hb.1 hb.2 (selD j.val 3 r2.2) hmid
+    have ht:=OuterCopyTailC.run (sk:=sk) j coord index hc1 hc8 hi hcode hc hg hS hT hpre hb.1 hb.2 (selD j.val 3 r2.2) hmid
     have hf:=ht.mono le_rfl (fun out t hout=>OuterCopyFlatC.flatten coord j index pads2 sibs _ t out hout)
     rw [tail_eq coord.val index j.val pads pads2 sibs tws hpads] at hf
     have hh:=TBSim.bind hf (fun out t hout=>TBSim.pure (a:=(out.1,r2.1,out.2)) (Q:=Post coord.val index j.val u) ⟨s6,r2.2,h6,hout⟩)

@@ -16,6 +16,8 @@ structure Codes (im : Image) : Prop where
   bankA : ∀ j,j<128 → SharedAProof.ChildCodeAt im j
   bankB : ∀ j,j<128 → CodeAt im (pcOf (SharedBProof.childBase j)) (OuterNodeBankLayout.bWords j)
   bankC : ∀ j,j<128 → CodeAt im (pcOf (SharedCProof.childBase j)) (OuterNodeBankLayout.cWords j)
+  /-- C48g: the c8 grinders (vacated even path table). -/
+  grindC : ∀ j,j<128 → OuterNodeBankLayout.GrindCodeAt im j
 
 def cost (k : Fin 9) : Nat := SharedBank.costG k+77831
 
@@ -69,7 +71,7 @@ theorem run (L : W9Machine.Layout) (sk : BitVec 256) (k : Fin 9) (raw : Fin 128)
         rw [hchild]
         unfold SharedBank.copyWord SharedCProof.copyBase SharedCProof.cSlot
         rw [if_neg hn,if_pos hc,hraw]
-      have H:=OuterSharedCRun.run (sk:=sk) k raw index hf hc hi he (hret hc) (codes.copies.copyC _ hpj) (codes.bankC _ hpj)
+      have H:=OuterSharedCRun.run (sk:=sk) k raw index hf hc hi he (hret hc) (codes.copies.copyC _ hpj) (codes.bankC _ hpj) (codes.grindC _ hpj)
         codes.copies.search (codes.copies.trampC _ hpj) codes.copies.search16 (codes.copies.tramp16C _ hpj) hbase w ends x hx
       refine H.mono ?_ (fun _ _ h=>h)
       have hb:=SharedBank.copy_cost_C ⟨_,hpj⟩

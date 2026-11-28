@@ -109,8 +109,8 @@ theorem posOf_row_none {x : HashInput} {lay : Layer} {tree leaf : Nat} {hi : Bit
     omega
   have ht : ¬ ((hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat % 256 < 4 ∧
       (130 ≤ (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 ∨
-        (34 ≤ (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 ∧
-          (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 < 40)) ∧
+        (66 ≤ (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 ∧
+          (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 < 72)) ∧
       2 ≤ (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 % 8) := by
     have htag := append64_tag hi ((rowTweak lay tree leaf).extractLsb' 0 64)
     have hrow := rowTweak_tag lay tree leaf
@@ -966,8 +966,8 @@ theorem posOf_row_none {x : HashInput} {lay : Layer} {tree leaf : Nat} {hi : Bit
     omega
   have ht : ¬ ((hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat % 256 < 4 ∧
       (130 ≤ (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 ∨
-        (34 ≤ (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 ∧
-          (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 < 40)) ∧
+        (66 ≤ (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 ∧
+          (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 < 72)) ∧
       2 ≤ (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 % 8) := by
     have htag := append64_tag hi ((rowTweak lay tree leaf).extractLsb' 0 64)
     have hrow := rowTweak_tag lay tree leaf

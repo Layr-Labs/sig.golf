@@ -24,7 +24,7 @@ theorem gap_window : (expandImage.code.drop 243968).take 2496=(Images.expandImag
   exact h
 
 def Clean (b n : Nat) : Prop := (1≤b ∧ b+n≤54334) ∨ (54335≤b ∧ b+n≤84218) ∨
-  (84219≤b ∧ b+n≤88260) ∨ (88339≤b ∧ b+n≤235776) ∨ (243968≤b ∧ b+n≤246464)
+  (84219≤b ∧ b+n≤88260) ∨ (88339≤b ∧ b+n≤231617) ∨ (243968≤b ∧ b+n≤246464)
 instance (b n : Nat) : Decidable (Clean b n) := by unfold Clean;infer_instance
 
 theorem code {b : Nat} {words : List (BitVec 32)} (hb : Clean b words.length)
@@ -34,8 +34,8 @@ theorem code {b : Nat} {words : List (BitVec 32)} (hb : Clean b words.length)
       h.1 h.2 (by decide) OuterInstalledDispatch.window.symm hc
   · exact OuterImageCopies.mid_code h.1 h.2 hc
   · exact OuterImageCopies.late_code h.1 h.2 hc
-  · exact codeAt_of_window_eq (source:=Images.expandImage) (target:=expandImage) (start:=88339) (count:=147437)
-      h.1 h.2 (by decide) (OuterImageWindows.high_window 88339 147437 (by decide) (by decide)).symm hc
+  · exact codeAt_of_window_eq (source:=Images.expandImage) (target:=expandImage) (start:=88339) (count:=143278)
+      h.1 h.2 (by decide) (OuterImageWindows.high_window 88339 143278 (by decide) (by decide)).symm hc
   · exact codeAt_of_window_eq (source:=Images.expandImage) (target:=expandImage) (start:=243968) (count:=2496)
       h.1 h.2 (by decide) gap_window.symm hc
 

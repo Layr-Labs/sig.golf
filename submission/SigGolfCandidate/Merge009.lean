@@ -256,10 +256,10 @@ def leafTweak (lay : Layer) (tree leaf : Nat) : BitVec 128 :=
 def rowTweak (lay : Layer) (tree leaf : Nat) : BitVec 128 :=
   1#64 ++ hyperWord lay.val (tree * 2 ^ height lay + leaf)
 /-- A bijective translation of the packed FTS word, modulo its 64-bit width. -/
-def ftsBias (n : Nat) : Nat := (n + 2^64 - 67073) % 2^64
+def ftsBias (n : Nat) : Nat := (n + 2^64 - 1045961009576551937) % 2^64
  theorem ftsBias_lt (n : Nat) : ftsBias n < 2^64 := Nat.mod_lt _ (by decide)
 theorem ftsBias_eq (n : Nat) (hn : n < 2^64) :
-    ftsBias n = if n < 67073 then n + 2^64 - 67073 else n - 67073 := by
+    ftsBias n = if n < 1045961009576551937 then n + 2^64 - 1045961009576551937 else n - 1045961009576551937 := by
   unfold ftsBias
   split_ifs <;> omega
 theorem ftsBias_injective {a b : Nat} (ha : a < 2^64) (hb : b < 2^64)
@@ -267,15 +267,15 @@ theorem ftsBias_injective {a b : Nat} (ha : a < 2^64) (hb : b < 2^64)
   rw [ftsBias_eq a ha, ftsBias_eq b hb] at h
   split_ifs at h <;> omega
 theorem ftsBias_range {n : Nat} (hn : n < 2^58) :
-    ftsBias n < 2^58 ∨ 2^64 - 67073 ≤ ftsBias n := by
+    ftsBias n < 2^58 ∨ 2^64 - 1045961009576551937 ≤ ftsBias n := by
   rw [ftsBias_eq n (lt_trans hn (by decide))]
   split_ifs <;> omega
 /-- Z6 option F: the node/leaf translation, 2048 below the chain translation `ftsBias` (two-word FTS node words get low
 half `0xF800`, packed ones `0xF7xx`, leaves `0xF800`). -/
-def ftsBiasN (n : Nat) : Nat := (n + 2^64 - 69121) % 2^64
+def ftsBiasN (n : Nat) : Nat := (n + 2^64 - 1045961009576553985) % 2^64
 theorem ftsBiasN_lt (n : Nat) : ftsBiasN n < 2^64 := Nat.mod_lt _ (by decide)
 theorem ftsBiasN_eq (n : Nat) (hn : n < 2^64) :
-    ftsBiasN n = if n < 69121 then n + 2^64 - 69121 else n - 69121 := by
+    ftsBiasN n = if n < 1045961009576553985 then n + 2^64 - 1045961009576553985 else n - 1045961009576553985 := by
   unfold ftsBiasN
   split_ifs <;> omega
 theorem ftsBiasN_injective {a b : Nat} (ha : a < 2^64) (hb : b < 2^64)
@@ -283,7 +283,7 @@ theorem ftsBiasN_injective {a b : Nat} (ha : a < 2^64) (hb : b < 2^64)
   rw [ftsBiasN_eq a ha, ftsBiasN_eq b hb] at h
   split_ifs at h <;> omega
 theorem ftsBiasN_range {n : Nat} (hn : n < 2^58) :
-    ftsBiasN n < 2^58 ∨ 2^64 - 69121 ≤ ftsBiasN n := by
+    ftsBiasN n < 2^58 ∨ 2^64 - 1045961009576553985 ≤ ftsBiasN n := by
   rw [ftsBiasN_eq n (lt_trans hn (by decide))]
   split_ifs <;> omega
 /-- C46: FTS pairs (0,1), (2,3), (4,5), (6,7) share the coordinate field `2 ^ 16 - 2 ^ 11 * (coord / 2)` (the
@@ -303,7 +303,7 @@ def ftsHeapLabel (heap : Nat) : Nat := if heap = 1 then 1048321 else if heap = 1
 4..7 take the verifier's free FTS-phase constants t4 = 929 * 2^50, s2 = 0x1fc0c0000, s11 = 0x7f00000, s1 = 0xfff01
 as high words (heap 2: a3 = 0xf1b02, heap 3: s3 = 3, as for the even coordinates). An involution of Nat. -/
 def ftsHeapLabelO (heap : Nat) : Nat := if heap = 2 then 989954 else if heap = 989954 then 2
-  else if heap = 4 then 1045961013456797696 else if heap = 1045961013456797696 then 4
+  else if heap = 4 then 1045961009576486912 else if heap = 1045961009576486912 then 4
   else if heap = 5 then 8523612160 else if heap = 8523612160 then 5
   else if heap = 6 then 133169152 else if heap = 133169152 then 6
   else if heap = 7 then 1048321 else if heap = 1048321 then 7
@@ -320,7 +320,7 @@ def ftsHeapLabel8 (heap : Nat) : Nat := if heap = 2 then 0 else if heap = 0 then
   else if heap = 7 then 21684 else if heap = 21684 then 7 else heap
 /-- C47 (C): coordinate 8's swapped heaps 3..6 (node word HIGH, label LOW): the verifier's FTS-phase constants
 t4 = 929 * 2^50, s2 = 0x1fc0c0000, s11 = 0x7f00000 and ra = 21684. An involution of Nat. -/
-def ftsSwapLabel8 (heap : Nat) : Nat := if heap = 3 then 1045961013456797696 else if heap = 1045961013456797696 then 3
+def ftsSwapLabel8 (heap : Nat) : Nat := if heap = 3 then 1045961009576486912 else if heap = 1045961009576486912 then 3
   else if heap = 4 then 8523612160 else if heap = 8523612160 then 4
   else if heap = 5 then 133169152 else if heap = 133169152 then 5
   else if heap = 6 then 21684 else if heap = 21684 then 6 else heap
