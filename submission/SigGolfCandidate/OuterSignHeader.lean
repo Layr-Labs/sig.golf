@@ -58,12 +58,12 @@ theorem packed_lowN (coord index heap : Nat) (hh : FtsNew heap) (hc : coord<9) :
 /-- C47: an FTS node word is never the high-word labels `0`, `0xf1b02`, `K` of the classifier's `b` test... except
 through its low half: its low 16 bits are `0xF800 - 2048 p`. -/
 theorem node_ne (coord index : Nat) (hc : coord<9) :
-    ftsNodeWord coord index≠989954#64 ∧ ftsNodeWord coord index≠3879747587#64 := by
+    ftsNodeWord coord index≠989954#64 ∧ ftsNodeWord coord index≠3872399363#64 := by
   have h:=OuterHeaderFields.low16 coord index hc
   have hp : ftsPair coord ≤ 3 := by unfold ftsPair; split_ifs <;> omega
   constructor
   · intro he;rw [he] at h;change 989954%65536=_ at h;omega
-  · intro he;rw [he] at h;change 3879747587%65536=_ at h;omega
+  · intro he;rw [he] at h;change 3872399363%65536=_ at h;omega
 
 /-- C46: heaps `4..127` fail the classifier. C47: a packed node (high word 0) has nonzero low 11 bits; a two-word node
 of heaps `4..7` has a nonzero high word that is neither `0xf1b02` nor `K`, and a low word other than `929 * 2^50`
@@ -89,7 +89,7 @@ theorem fallback {A D coord index heap : Nat} {left right : Digest} {s : Machine
       interval_cases heap <;> decide
     · rw [if_neg hs,if_neg hs,← ftsNodeWord_eq_low2 hc index]
       have hv : ftsHeapLabelC coord heap≠0 ∧ ftsHeapLabelC coord heap≠989954 ∧
-          ftsHeapLabelC coord heap≠3879747587 ∧ ftsHeapLabelC coord heap<2^64 := by
+          ftsHeapLabelC coord heap≠3872399363 ∧ ftsHeapLabelC coord heap<2^64 := by
         rcases Nat.mod_two_eq_zero_or_one coord with hc2|hc2
         · by_cases hc8 : coord<8
           · rw [ftsHeapLabelC_evenLow hc2 hc8]

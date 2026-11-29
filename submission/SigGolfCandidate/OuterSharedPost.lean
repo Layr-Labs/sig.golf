@@ -16,8 +16,8 @@ def Writes (L : W9Machine.Layout) (k : Fin 9) (raw : Fin 128) (X : Nat) : Prop :
   (SharedChild.writes L k raw X ∨ SharedChild.recW (Chain.base L k) X ∨ SharedChild.scratchW X ∨ SharedChild.recW16 (Chain.base L k) X) ∨ Extra k.val X
 
 structure Post (L : W9Machine.Layout) (k : Fin 9) (raw : Fin 128) (u : MachineState) (res : Digest×Nat×Nat×Nat) (t : MachineState) : Prop where
-  /-- C48g: even (A) children return with `jalr zero,2016(ra)` (`+ 504`). -/
-  pc : t.pc=(if k.val=8 then pcOf 46862 else pcOf (L.returnWord k+(if SharedV3.first k.val then 504 else 503)))
+  /-- C48g: even (A) children return with `jalr zero,2016(ra)` (`+ 504`); C51: `jalr zero,2020(ra)` (`+ 505`). -/
+  pc : t.pc=(if k.val=8 then pcOf 46862 else pcOf (L.returnWord k+(if SharedV3.first k.val then 505 else 503)))
   hashLen : t.getReg .x11=64
   top : DigAt t (SharedChild.handAddr L k raw) res.1
   a2 : t.getReg .x12=BitVec.ofNat 64 (SharedChild.outputAddr L k raw)

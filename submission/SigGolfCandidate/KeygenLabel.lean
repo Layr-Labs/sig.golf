@@ -15,13 +15,17 @@ def stub : List (BitVec 32) := [0x1830333,0xfff30193,0x11b193,0x33b7,0x7ff38393,
 def chain : List (BitVec 32) := [0xff830193,0x19863,0x337,0x30313,0x94cff06f,0xff730193,0x2019463,0x71c72337,0xc7130313,0xb31313,0x63830313,0xb31313,0x71c30313,0xa31313,0x1c730313,0x920ff06f,0xff630193,0x19863,0x3337,0xf2030313,0x90cff06f,0xff530193,0x19863,0x3337,0xfd030313,0x8f8ff06f,0xff430193,0x19863,0x3337,0xef030313,0x8e4ff06f,0xff330193,0x19863,0x3337,0xec030313,0x8d0ff06f,0xff230193,0x19863,0x3337,0xf8030313,0x8bcff06f,0xff130193,0x19863,0x3337,0xf5030313,0x8a8ff06f,0x40006f]
 /-- C42: the label chain of heaps 4/5/6 (keygen words 1238..1255, entered from `1237: jal 1238`), C46: then heap 2
 (1256..1261): for `h = 4, 5, 6, 2`; C47: heap 5's label is `0xffbde0`, `addi gp,t1,-h; bne gp,zero,next; t1 := topNodeWord h; jal 254`, then `jal 254`. -/
-def chain2 : List (BitVec 32) := [0xffc30193,0x19863,0xe3337,0x30430313,0x890ff06f,0xffb30193,0x19863,0xffc337,0xde030313,0x87cff06f,0xffa30193,0x19e63,0x60060337,0x831313,0x330313,0x1231313,0x630313,0x85cff06f,0xffe30193,0x19863,0xf2337,0xb0230313,0x848ff06f,0x300006f]
+def chain2 : List (BitVec 32) := [0xffc30193,0x19863,0xd3337,0xc0430313,0x890ff06f,0xffb30193,0x19863,0xffc337,0xde030313,0x87cff06f,0xffa30193,0x19e63,0xca5ff06f,0x13,0x13,0x13,0x13,0x85cff06f,0xffe30193,0x19863,0xf2337,0xb0230313,0x848ff06f,0x300006f]
+/-- C51: heap 6's label `M'` (keygen words 1035..1041, in the unused NOP run; entered from `1250: jal 1035`):
+`t1 := M'` (6 words), `jal 254`. -/
+def chain6 : List (BitVec 32) := [0xc00c337,0xf30313,0x1031313,0x330313,0x1231313,0x630313,0xbb4ff06f]
 /-- C47: the heap-3 label (keygen words 1273..1280, entered from `1261: jal 1273`): `addi gp,t1,-3; bne gp,zero,1280;
-t1 := 0xe7404003 (lui; addi; slli; addi); jal 254`, then `jal 254`. -/
-def chain3 : List (BitVec 32) := [0xffd30193,0x19c63,0x73a02337,0x130313,0x131313,0x130313,0xffdfe06f,0xff9fe06f]
+t1 := 0xe7404003 (lui; addi; slli; addi; C51: `S3' = 0xe6d02003`); jal 254`, then `jal 254`. -/
+def chain3 : List (BitVec 32) := [0xffd30193,0x19c63,0x73337,0x68130313,0xd31313,0x330313,0xffdfe06f,0xff9fe06f]
 def look (n : Nat) : Option (BitVec 32) :=
   if 237 ≤ n ∧ n < 257 then pre[n-237]? else if 1177 ≤ n ∧ n < 1262 then (stub ++ chain ++ chain2)[n-1177]?
-  else if 1273 ≤ n ∧ n < 1281 then chain3[n-1273]? else none
+  else if 1273 ≤ n ∧ n < 1281 then chain3[n-1273]?
+  else if 1035 ≤ n ∧ n < 1042 then chain6[n-1035]? else none
 /-- Path class of the raw label word: `0` heap 7, `1 + k` heap `8 + k` (`k < 8`), (C42) `9`, `10`, `11` heaps 4, 5, 6,
 (C46) `12` heap 2, (C47) `13` heap 3, `14` every other word. -/
 def clsTbl : List Word := [7#64, 8#64, 9#64, 10#64, 11#64, 12#64, 13#64, 14#64, 15#64, 4#64, 5#64, 6#64, 2#64, 3#64]
@@ -153,15 +157,19 @@ theorem tail_prefix : stub ++ chain ++ chain2 <+: Images.keygenImage.code.drop 1
   exact List.prefix_append _ _
 theorem tail_prefix3 : chain3 <+: Images.keygenImage.code.drop 1273 := by
   rw [show Images.keygenImage.code.drop 1273 = chain3 by decide +kernel]
+theorem tail_prefix6 : chain6 <+: Images.keygenImage.code.drop 1035 := by
+  rw [show Images.keygenImage.code.drop 1035 = chain6 ++ Images.keygenImage.code.drop 1042 by decide +kernel]
+  exact List.prefix_append _ _
 
 theorem look_ok : LookOK Images.keygenImage look := by
   intro n w hw
   unfold look at hw
-  split_ifs at hw with h1 h2 h3
+  split_ifs at hw with h1 h2 h3 h4
   · rcases h1 with ⟨hn0, hn1⟩
     interval_cases n <;> norm_num [pre] at hw <;> subst w <;> decide +kernel
   · exact prefix_get tail_prefix h2.1 hw
   · exact prefix_get tail_prefix3 h3.1 hw
+  · exact prefix_get tail_prefix6 h4.1 hw
 
 /-- The label word stored at `NODE + 16` (C41: heap 8 -> 0; C42: heaps 4/5/6; C47: heaps 3/5 -> K/0xffbde0): `T3.topNodeWord` on the heaps `1..4095`
 (`remapWord_ofNat`). -/
@@ -169,8 +177,8 @@ def remapWord (x : Word) : Word :=
   if x = 1#64 then 14336#64 else if x = 7#64 then 520192#64 else if x = 8#64 then 0#64
   else if x = 9#64 then 8198552921648689607#64 else if x = 10#64 then 12064#64 else if x = 11#64 then 12240#64
   else if x = 12#64 then 12016#64 else if x = 13#64 then 11968#64 else if x = 14#64 then 12160#64
-  else if x = 15#64 then 12112#64 else if x = 4#64 then 930564#64 else if x = 5#64 then 16760288#64
-  else if x = 6#64 then 108112779336744966#64 else if x = 2#64 then 989954#64 else if x = 3#64 then 3879747587#64 else x
+  else if x = 15#64 then 12112#64 else if x = 4#64 then 863236#64 else if x = 5#64 then 16760288#64
+  else if x = 6#64 then 3459609196449497094#64 else if x = 2#64 then 989954#64 else if x = 3#64 then 3872399363#64 else x
 
 theorem remapWord_ofNat (heap : Nat) (h1 : 1 ≤ heap) (h : heap < 4096) :
     remapWord (BitVec.ofNat 64 heap) = BitVec.ofNat 64 (T3.topNodeWord heap) := by

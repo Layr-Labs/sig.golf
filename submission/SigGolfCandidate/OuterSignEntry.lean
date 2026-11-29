@@ -150,20 +150,20 @@ theorem clsZ_step {im : Image} {A D : Nat} {s u : MachineState}
   intro a;rfl
 
 /-- C48g: high word nonzero: `ld t2,16(a0); t1 := G` (seven words) `; beq t2,t1`: the c8 heap-3 label takes the `c`
-search. -/
+search. C51: `G'`. -/
 theorem clsT_step {im : Image} {A D : Nat} {s u : MachineState}
     (hc : CodeAt im (pcOf 26759) clsTCode) (hu : Ready s A D (pcOf 26759) u)
     (ha : u.getReg .x10=BitVec.ofNat 64 A) (hi : A<2^20) (hlo : 2048≤A) (hma : A%8=0) :
     ∃ t,Steps im u 9 9 t ∧ Ready s A D
-      (if u.getMem (u.getReg .x10+16#64)=1045961009576486912#64 then pcOf 26787 else pcOf 26768) t := by
+      (if u.getMem (u.getReg .x10+16#64)=1045961009583835136#64 then pcOf 26787 else pcOf 26768) t := by
   let t:=clsT.res.toState u
   have hr : RegsExcept u t [.x6,.x7] := by intro r hr;cases r <;> simp at hr <;> rfl
   have ho : clsT.res.obligs u := by
     simp [clsT.res,Result.obligs,Oblig.all,Oblig.holds,Addr.eval,E.eval,ha,ofNat_add_ofNat,
       memAccessValid_iff,BitVec.toNat_ofNat,MEMORY_BYTES]
     omega
-  have hp : t.pc=(if u.getMem (u.getReg .x10+16#64)=1045961009576486912#64 then pcOf 26787 else pcOf 26768) := by
-    by_cases h0 : u.getMem (u.getReg .x10+16#64)=1045961009576486912#64 <;>
+  have hp : t.pc=(if u.getMem (u.getReg .x10+16#64)=1045961009583835136#64 then pcOf 26787 else pcOf 26768) := by
+    by_cases h0 : u.getMem (u.getReg .x10+16#64)=1045961009583835136#64 <;>
       simp [t,Result.toState_pc,clsT.res,E.eval,Addr.eval,BinOp.eval,CmpOp.eval,h0]
   refine ⟨t,symRun_sound clsT hc u hu.at_pc ho,hu.readOnly hp hr ?_⟩
   intro a;rfl
@@ -189,14 +189,15 @@ theorem clsH_step {im : Image} {A D : Nat} {s u : MachineState}
   refine ⟨t,symRun_sound clsH hc u hu.at_pc ho,hu.readOnly hp hr ?_,h6⟩
   intro a;rfl
 
-/-- C48g: `t2 := K = 0xe7404003; bne t1,t2` (odd heap 3 to the field tests 26777, else reject). -/
+/-- C48g: `t2 := K = 0xe7404003; bne t1,t2` (odd heap 3 to the field tests 26777, else reject). C51:
+`S3' = 0xe6d02003`. -/
 theorem clsK_step {im : Image} {A D : Nat} {s u : MachineState} {w : BitVec 64}
     (hc : CodeAt im (pcOf 26772) clsKCode) (hu : Ready s A D (pcOf 26772) u) (h6 : u.getReg .x6=w) :
-    ∃ t,Steps im u 5 5 t ∧ Ready s A D (if w=3879747587#64 then pcOf 26777 else pcOf 26788) t := by
+    ∃ t,Steps im u 5 5 t ∧ Ready s A D (if w=3872399363#64 then pcOf 26777 else pcOf 26788) t := by
   let t:=clsK.res.toState u
   have hr : RegsExcept u t [.x6,.x7] := by intro r hr;cases r <;> simp at hr <;> rfl
-  have hp : t.pc=(if w=3879747587#64 then pcOf 26777 else pcOf 26788) := by
-    by_cases h0 : w=3879747587#64 <;>
+  have hp : t.pc=(if w=3872399363#64 then pcOf 26777 else pcOf 26788) := by
+    by_cases h0 : w=3872399363#64 <;>
       simp [t,Result.toState_pc,clsK.res,E.eval,Addr.eval,BinOp.eval,CmpOp.eval,RegFile.get,h6,h0]
   refine ⟨t,symRun_sound clsK hc u hu.at_pc (by simp [clsK.res,Result.obligs,Oblig.all]),hu.readOnly hp hr ?_⟩
   intro a;rfl
@@ -223,36 +224,37 @@ theorem clsC_step {im : Image} {A D : Nat} {s u : MachineState}
   refine ⟨t,symRun_sound clsC hc u hu.at_pc ho,hu.readOnly hp hr ?_,h7⟩
   intro a;rfl
 
-/-- C48g: the pair-field test `(field - 24) <u 4` on the 5-bit field (`decide +kernel` over the 32 field values). -/
+/-- C48g: the pair-field test `(field - 24) <u 4` on the 5-bit field (`decide +kernel` over the 32 field values). C51:
+`(field - 20) <u 4`. -/
 theorem field_ult_aux : ∀ n : Fin 32,
-    BitVec.ult (BitVec.ofNat 64 n.val + 18446744073709551592#64) 4#64 = decide (24 ≤ n.val ∧ n.val < 28) := by
+    BitVec.ult (BitVec.ofNat 64 n.val + 18446744073709551596#64) 4#64 = decide (20 ≤ n.val ∧ n.val < 24) := by
   decide +kernel
 theorem field_lt (w : BitVec 64) : ((w <<< 48) >>> 59).toNat < 32 := by
   have hx := (w <<< 48).isLt
   rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
   omega
 theorem field_ult (w : BitVec 64) :
-    BitVec.ult ((w <<< 48) >>> 59 + 18446744073709551592#64) 4#64 =
-      decide (24 ≤ ((w <<< 48) >>> 59).toNat ∧ ((w <<< 48) >>> 59).toNat < 28) := by
+    BitVec.ult ((w <<< 48) >>> 59 + 18446744073709551596#64) 4#64 =
+      decide (20 ≤ ((w <<< 48) >>> 59).toNat ∧ ((w <<< 48) >>> 59).toNat < 24) := by
   have h := field_ult_aux ⟨_, field_lt w⟩
   have e : BitVec.ofNat 64 ((w <<< 48) >>> 59).toNat = (w <<< 48) >>> 59 :=
     BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (BitVec.isLt _))
   simpa only [e] using h
 
 /-- C48g: `slli t2,t2,48; srli t2,t2,59; addi t2,t2,-24; sltiu t2,t2,4; beq t2,zero`: a pair field (bits 11..15 of
-the low word in `t2`) in `24..27` takes the `b` jump (26786), else reject. -/
+the low word in `t2`) in `24..27` takes the `b` jump (26786), else reject. C51: `addi t2,t2,-20`, field `20..23`. -/
 theorem clsD_step {im : Image} {A D : Nat} {s u : MachineState} {w : BitVec 64}
     (hc : CodeAt im (pcOf 26781) clsDCode) (hu : Ready s A D (pcOf 26781) u) (h7 : u.getReg .x7=w) :
     ∃ t,Steps im u 5 5 t ∧ Ready s A D
-      (if 24 ≤ ((w <<< 48) >>> 59).toNat ∧ ((w <<< 48) >>> 59).toNat<28 then pcOf 26786 else pcOf 26788) t := by
+      (if 20 ≤ ((w <<< 48) >>> 59).toNat ∧ ((w <<< 48) >>> 59).toNat<24 then pcOf 26786 else pcOf 26788) t := by
   let t:=clsD.res.toState u
   have hr : RegsExcept u t [.x6,.x7] := by intro r hr;cases r <;> simp at hr <;> rfl
-  have e : t.pc=(if BitVec.ult ((w <<< 48) >>> 59 + 18446744073709551592#64) 4#64 then pcOf 26786 else pcOf 26788) := by
-    by_cases h0 : BitVec.ult ((w <<< 48) >>> 59 + 18446744073709551592#64) 4#64 <;>
+  have e : t.pc=(if BitVec.ult ((w <<< 48) >>> 59 + 18446744073709551596#64) 4#64 then pcOf 26786 else pcOf 26788) := by
+    by_cases h0 : BitVec.ult ((w <<< 48) >>> 59 + 18446744073709551596#64) 4#64 <;>
       simp [t,Result.toState_pc,clsD.res,E.eval,Addr.eval,BinOp.eval,CmpOp.eval,RegFile.get,h7,h0]
-  have hp : t.pc=(if 24 ≤ ((w <<< 48) >>> 59).toNat ∧ ((w <<< 48) >>> 59).toNat<28 then pcOf 26786 else pcOf 26788) := by
+  have hp : t.pc=(if 20 ≤ ((w <<< 48) >>> 59).toNat ∧ ((w <<< 48) >>> 59).toNat<24 then pcOf 26786 else pcOf 26788) := by
     rw [e, field_ult]
-    by_cases hq : 24 ≤ ((w <<< 48) >>> 59).toNat ∧ ((w <<< 48) >>> 59).toNat<28 <;> simp [hq]
+    by_cases hq : 20 ≤ ((w <<< 48) >>> 59).toNat ∧ ((w <<< 48) >>> 59).toNat<24 <;> simp [hq]
   refine ⟨t,symRun_sound clsD hc u hu.at_pc (by simp [clsD.res,Result.obligs,Oblig.all]),hu.readOnly hp hr ?_⟩
   intro a;rfl
 

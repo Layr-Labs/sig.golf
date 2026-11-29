@@ -1909,20 +1909,21 @@ theorem g0_dispatch_step {p : Nat} (hp : p<257181) (hrun : vrun p 5=some g0DispR
   simpa [g0DispR,r6DispR,r6Pos] using
     r6_dispatch_step (h:=1) (by decide) (by decide) hp hrun s V hpc hs
 
-/-- The checksum dispatch (end of the r7 pair, q16 fold): `s8 = T - a`, cell imm `1696 - 256 m`: pc at `ckWord (a+m)`. -/
+/-- The checksum dispatch (end of the r7 pair, q16 fold; C48c one word `jalr zero,(2044-256 m)(s8)`): pre-shifted
+`s8 = s8K 16 - 256 a`: pc at `ckWord (a+m)`. -/
 theorem ck_dispatch_step {p : Nat} (hp : p < 257181) (m : Nat) (hm : m ≤ 12) (hrun : vrun p 5 = some (ckDispR m))
     (s : MachineState) (a : Nat) (ha : a+m ≤ 231) (hpc : s.pc = pcOf p)
-    (h24 : s.getReg .x24 = BitVec.ofNat 64 s8T - BitVec.ofNat 64 a) :
-    ∃ t, Steps Images.verifyImage s 2 2 t ∧ t.pc = pcOf (ckWord (a+m)) ∧ RegsExcept s t [.x14] ∧
+    (h24 : s.getReg .x24 = BitVec.ofNat 64 (s8K 16) - BitVec.ofNat 64 (256*a)) :
+    ∃ t, Steps Images.verifyImage s 1 1 t ∧ t.pc = pcOf (ckWord (a+m)) ∧ RegsExcept s t [.x14] ∧
       Frame s t (fun _ => False) := by
   refine ⟨(ckDispR m).toState s, piece_steps45 hrun hp s hpc (by simp [ckDispR]), ?_, ?_, ?_⟩
   · rw [Result.toState_pc]
-    show (((s.getReg .x24 <<< ((8#64).toNat % 64))) + BitVec.ofNat 64 (2^64+1696-256*m)) &&& ~~~1#64 = _
+    show ((s.getReg .x24) + BitVec.ofNat 64 (2^64+2044-256*m)) &&& ~~~1#64 = _
     rw [h24]; exact ck_target a m ha hm
-  · intro r hr
+  · intro r _
     rw [Result.toState_getReg]
     simp only [ckDispR]
-    rw [RegFile.get_set_ne _ _ (show r ≠ .x14 by simpa using hr), RegFile.init_get_eval]
+    rw [RegFile.init_get_eval]
   · intro A _ _
     simp [ckDispR, rv_simp]
 /-- Sparse checksum dispatch preserves both valid arms and all invalid traps. -/
@@ -2163,10 +2164,10 @@ theorem r5Rank9_eq (V : Digest) : T3.r5Rank V 9 = (254 - V.toNat/2^64%128) % 128
   rw [T3.r5Rank9_raw]
   have : V.toNat/2^64%128 < 128 := Nat.mod_lt _ (by norm_num)
   omega
-/-- Reverse checksum `s8T - (digits of the chains of groups 0..q)` (q = 16: chains 0..47 only; the q16 fold puts the
-r7 pair's digits into its dispatch imm, not into s8). -/
+/-- C48c pre-shifted reverse checksum `s8K q - 256 (digits of the chains of groups 0..q)` (= `256 (s8T - sum) - 348 -
+1792 (15 - q)`; q = 16: chains 0..47 only; the q16 fold puts the r7 pair's digits into its dispatch imm, not into s8). -/
 def s8v (c : NCtx) (q : Nat) : Word :=
-  BitVec.ofNat 64 s8T-BitVec.ofNat 64 (((List.range (if q=16 then 48 else 3*q+nCh q)).map c.dig).sum)
+  BitVec.ofNat 64 (s8K q)-BitVec.ofNat 64 (256*((List.range (if q=16 then 48 else 3*q+nCh q)).map c.dig).sum)
 def set24 (b : MachineState) (x : Word) : MachineState := b.setReg .x24 x
 theorem set24_regs (b : MachineState) (x : Word) (r : Reg) (hr : r≠.x24) : (set24 b x).getReg r=b.getReg r := by
   unfold set24
@@ -2222,18 +2223,20 @@ theorem kss_group (c : NCtx) (hds : c.DigitsOk) (q : Nat) (hq : q<17) :
     omega
   · rw [h3, c.kss_kOf hds q (by omega), sum_range_three]
 theorem s8v_succ (c : NCtx) (hds : c.DigitsOk) (q : Nat) (hq : q<15) :
-    c.s8v q+(-BitVec.ofNat 64 (kss (q+1) (c.kOf (q+1))))=c.s8v (q+1) := by
+    c.s8v q+(BitVec.ofNat 64 1792-BitVec.ofNat 64 (256*kss (q+1) (c.kOf (q+1))))=c.s8v (q+1) := by
   have hS : ((List.range (3*(q+1)+nCh (q+1))).map c.dig).sum =
       ((List.range (3*q+nCh q)).map c.dig).sum+kss (q+1) (c.kOf (q+1)) := by
     rw [c.kss_group hds (q+1) (by omega)]
     have hn : nCh q = 3 := by unfold nCh; rw [if_neg (by omega)]
     rw [hn, show 3*(q+1) = 3*q+3 by ring]
+  have hK : s8K (q+1) = s8K q+1792 := by unfold s8K s8T; omega
   unfold s8v
-  rw [if_neg (show q≠16 by omega), if_neg (show q+1≠16 by omega), hS,BitVec.ofNat_add]
+  rw [if_neg (show q≠16 by omega), if_neg (show q+1≠16 by omega), hS, hK, Nat.mul_add 256, BitVec.ofNat_add,
+    BitVec.ofNat_add]
   simp only [BitVec.sub_eq_add_neg,BitVec.neg_add]
   ac_rfl
 theorem s8v0 (c : NCtx) (hds : c.DigitsOk) :
-    c.s8v 0 = BitVec.ofNat 64 s8T-BitVec.ofNat 64 (kss 0 (c.kOf 0)) := by
+    c.s8v 0 = BitVec.ofNat 64 (s8K 0)-BitVec.ofNat 64 (256*kss 0 (c.kOf 0)) := by
   have h : ((List.range (3*0+nCh 0)).map c.dig).sum = kss 0 (c.kOf 0) := by
     rw [c.kss_kOf hds 0 (by omega)]
     show ((List.range 3).map c.dig).sum = c.dig 0 + c.dig 1 + c.dig 2
@@ -2309,7 +2312,6 @@ theorem entry_step (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {b : MachineState} 
     unfold startPc leadPc leadOff entryBody
     simp only [if_neg hz,show 3*(q+1)<50 by omega,show 3*(q+1)%3=0 by omega,if_true,show 3*(q+1)/3=q+1 by omega]
 def s8w (c : NCtx) (n : Nat) : Word := BitVec.ofNat 64 s8T-BitVec.ofNat 64 (((List.range n).map c.dig).sum)
-theorem s8v_eq (c : NCtx) (q : Nat) (hq : q≠16) : c.s8v q=c.s8w (3*q+nCh q) := by unfold s8v; rw [if_neg hq]; rfl
 theorem sum_range_add (f : Nat → Nat) (n k : Nat) :
     ((List.range (n+k)).map f).sum = ((List.range n).map f).sum + ((List.range' n k).map f).sum := by
   induction k with
@@ -2602,9 +2604,9 @@ theorem data_sum_le (c : NCtx) (hds : c.DigitsOk) : ((List.range 50).map c.dig).
 theorem end_ck (c : NCtx) (hds : c.DigitsOk) {s0 : MachineState} (acc : List Digest) (s : MachineState)
     (hs : c.EndInv s0 49 acc s) (ds : Nat) (hdsum : ((List.range 50).map c.dig).sum = ds)
     (h24 : s.getReg .x24 = c.s8v 16) :
-    (topT - 5 ≤ ds ∧ ds ≤ topT → ∃ t, Steps vimage s 2 2 t ∧ c.Base s0 (c.Wr (49+1)) acc t ∧ acc.length = 49+1 ∧
+    (topT - 5 ≤ ds ∧ ds ≤ topT → ∃ t, Steps vimage s 1 1 t ∧ c.Base s0 (c.Wr (49+1)) acc t ∧ acc.length = 49+1 ∧
         t.pc = pcOf (ckArm (topT - ds))) ∧
-      (¬ (topT - 5 ≤ ds ∧ ds ≤ topT) → ∃ t, Steps vimage s 2 2 t ∧ fetch vimage t = none) := by
+      (¬ (topT - 5 ≤ ds ∧ ds ≤ topT) → ∃ t, Steps vimage s 1 1 t ∧ fetch vimage t = none) := by
   have he49 : c.endPc 49 = gX 16 (c.kOf 16) := by
     have := c.endPc_group 16 (by omega); simpa [nCh] using this
   have hpc' : s.pc = pcOf (gX 16 (c.kOf 16)) := by rw [hs.2.2, he49]
@@ -2624,7 +2626,7 @@ theorem end_ck (c : NCtx) (hds : c.DigitsOk) {s0 : MachineState} (acc : List Dig
     have h3 := kdig16_two (c.kOf 16) (c.kOf16_lt hds)
     have hm6 : mx 16 = 6 := rfl
     unfold kss; omega
-  have h24' : s.getReg .x24 = BitVec.ofNat 64 s8T - BitVec.ofNat 64 (((List.range 48).map c.dig).sum) := by
+  have h24' : s.getReg .x24 = BitVec.ofNat 64 (s8K 16) - BitVec.ofNat 64 (256*((List.range 48).map c.dig).sum) := by
     rw [h24]; unfold s8v; rw [if_pos rfl]
   obtain ⟨t, st, pt, rt, ft⟩ := ck_dispatch_step hbound (kss 16 (c.kOf 16)) hm hr s
     (((List.range 48).map c.dig).sum) (by omega) hpc' h24'
@@ -2747,7 +2749,8 @@ theorem g0_group (c : NCtx) {V : Digest} (hf : c.Fit6 V) (s : MachineState)
     unfold entW; simp
   · have h40 : ¬ 40 ≤ T3.r6Raw V 0 := fun h => hv ((gValid_g0 V).mpr h)
     exact g0_bad _ s (by omega) hpc
-/-- Group 0's cell word `addi s8,s2,-609-kss` (s2 = 0xFFF, a known register): the T51 top-region entry into chain 0. -/
+/-- Group 0's cell word (C48c) `addi s8,s4,256(3486-kss)-890464` (s4 = 863236, a known register): the T51 top-region
+entry into chain 0. -/
 theorem g0_entry (c : NCtx) (hds : c.DigitsOk) {b : MachineState} (hkn : ∀p∈c.known,b.getReg p.1=p.2)
     (acc : List Digest) (s : MachineState)
     (hs : c.GroupIn b 0 acc s) :
@@ -2767,8 +2770,8 @@ theorem g0_entry (c : NCtx) (hds : c.DigitsOk) {b : MachineState} (hkn : ∀p∈
     · subst x
       simp only [hr,guardR]
       rw [RegFile.get_set_self _ _ (by decide +kernel),addC_eval,set24_24]
-      have h18 : s.getReg .x8 = 0xFFF := (hR .x8 (by decide +kernel)).trans (hkn (.x8, 0xFFF) (by simp [known]))
-      simp only [E.eval,h18]
+      have h20 : s.getReg .x20 = 863236 := (hR .x20 (by decide +kernel)).trans (hkn (.x20, 863236) (by simp [known]))
+      simp only [E.eval,h20]
       rw [c.s8v0 hds]
       exact guard_s8 _ (by
         have h1 := kdig_le_mx 0 (c.kOf 0) 0; have h2 := kdig_le_mx 0 (c.kOf 0) 1
@@ -2961,10 +2964,10 @@ def TopOut (c : NCtx) (s0 : MachineState) (acc : List Digest) (s : MachineState)
 /-- The checksum digit of a context: chain 50's digit is `topT - (data digit sum)` whenever that lies in `0..5`. -/
 def CkOk (c : NCtx) : Prop :=
   ∀ ds, ((List.range 50).map c.dig).sum = ds → topT-5 ≤ ds → ds ≤ topT → c.dig 50 = topT-ds
-theorem s8v16_eq (c : NCtx) : c.s8v 16 = BitVec.ofNat 64 s8T - BitVec.ofNat 64 (((List.range 48).map c.dig).sum) := by
+theorem s8v16_eq (c : NCtx) : c.s8v 16 = BitVec.ofNat 64 (s8K 16) - BitVec.ofNat 64 (256*((List.range 48).map c.dig).sum) := by
   unfold s8v; rw [if_pos rfl]
 /-- The r7 pair (entered from the end of group 15) and the checksum chain 50: q15's dispatch (3), the pair's cell
-word (0, q16 fold), chains 48/49, the checksum dispatch (2; M0 P5), chain 50. -/
+word (0, q16 fold), chains 48/49, the checksum dispatch (C48c: 1), chain 50. -/
 theorem pair_ck_good (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) (hck : c.CkOk) {s0 : MachineState}
     (hk : ∀p∈c.known,s0.getReg p.1=p.2) (h0 : c.Orig0 s0) {V : Digest} (he : Encoded0 V s0) (hf : c.Fit6 V)
     (hv16 : gValid V 16)
@@ -2972,7 +2975,7 @@ theorem pair_ck_good (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) (hck : c.CkOk) {s
     (K : List Digest → OracleComp Legacy.HashSpec Verify.Obs) (N C A : Nat) (Q : Prop)
     (hK : ∀ acc t,c.TopOut s0 acc t → Verify.GoodQP P t N C Q A (K acc))
     (acc : List Digest) (s : MachineState) (hs : c.EndInv (c.bq s0 15) 47 acc s) :
-    Verify.GoodQP P s (N+130) (C+c.chainsCost 48 3+5) Q (A+c.chainsCost 48 3+5)
+    Verify.GoodQP P s (N+130) (C+c.chainsCost 48 3+4) Q (A+c.chainsCost 48 3+4)
       (Verify.ccM ((List.range' 48 3).foldlM c.chainF acc) K) := by
   have hkS := setTab_known c hk
   have h0S := setTab_orig c h0
@@ -3000,7 +3003,7 @@ theorem pair_ck_good (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) (hck : c.CkOk) {s
   rw [show (48+2:Nat) = 50 from rfl] at ec
   have H := c.group_good hc hds hkB h0B 16 (by omega)
     (fun ends => Verify.ccM ((List.range' 50 1).foldlM c.chainF ends) K)
-    (N+46) (C+c.chainsCost 50 1+2) (A+c.chainsCost 50 1+2) Q
+    (N+46) (C+c.chainsCost 50 1+1) (A+c.chainsCost 50 1+1) Q
     (fun ends u2 hu2 => by
       rw [hn16] at hu2
       have h24 : u2.getReg .x24 = c.s8v 16 := by
@@ -3042,14 +3045,14 @@ theorem top_full (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) (hck : c.CkOk) {s0 : 
     (K : List Digest → OracleComp Legacy.HashSpec Verify.Obs) (N C A : Nat) (Q : Prop)
     (hK : ∀ acc t,c.TopOut s0 acc t → Verify.GoodQP P t N C Q A (K acc))
     (s : MachineState) (hs : c.GroupIn s0 0 [] s) :
-    Verify.GoodQP P s (N+2146) (C+c.chainsCost 0 51+66) Q (A+c.chainsCost 0 51+66)
+    Verify.GoodQP P s (N+2146) (C+c.chainsCost 0 51+65) Q (A+c.chainsCost 0 51+65)
       (Verify.ccM c.topP K) := by
   unfold topP
   rw [show (51:Nat)=3*16+3 from rfl,← List.range'_append_1,List.foldlM_append,Verify.ccM_bind]
   have ec := c.chainsCost_add' 0 (3*16) 3
   have H := c.groups_zero hc hds hk h0 he hf hmask 16 (le_refl _) (by decide +kernel) (fun q hq => hval q (by omega))
     (fun ends => Verify.ccM ((List.range' (0+3*16) 3).foldlM c.chainF ends) K)
-    (N+130) (C+c.chainsCost 48 3+5) (A+c.chainsCost 48 3+5) Q
+    (N+130) (C+c.chainsCost 48 3+4) (A+c.chainsCost 48 3+4) Q
     (fun acc t ht => c.pair_ck_good hc hds hck hk h0 he hf (hval 16 (by omega)) hin K N C A Q hK acc t
       (by simpa using ht))
     s hs
@@ -3223,30 +3226,7 @@ def g0Target (V : BitVec 128) : Word :=
 end SigGolfCandidate.T3M.Verify.Nonbinary
 end
 -- ==== merged from T3M_Verify_Nonbinary_TopAlias ====
-section
-
-namespace SigGolfCandidate.T3M.Verify.Nonbinary
-open SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGolfCandidate.Rv
-set_option maxRecDepth 10000
-set_option maxHeartbeats 1000000
-
-/-- The relocated legacy table entry always takes the rejection exit. -/
-def aliasRejectSpec (n : Nat) : Spec :=
-  ⟨[(.x5,.c 1),(.x10,.c 1)],[],60129,true,n,[],none,n⟩
-
-set_option debug.skipKernelTC false in
-theorem alias_reject_check :
-    specB [] [] [] (runAt [] [] 245834 []) (aliasRejectSpec 8) [] [] [] = true := by decide +kernel
-
-theorem alias_reject (s : MachineState) (hp : s.pc = pcOf 245834) :
-    ∃ t, Steps image s 8 8 t ∧ fetch image t = some (.base .ECALL) ∧
-      t.getReg .x5 = 1 ∧ t.getReg .x10 = 1 := by
-  obtain ⟨t,ht⟩ := spec_run alias_reject_check s hp (by simp [KnownOK]) (by simp [aliasRejectSpec]) (by simp)
-  exact ⟨t,ht.steps,ht.ecall rfl,ht.regs (.x5,.c 1) (by simp [aliasRejectSpec]),
-    ht.regs (.x10,.c 1) (by simp [aliasRejectSpec])⟩
-
-end SigGolfCandidate.T3M.Verify.Nonbinary
-end
+-- C51: removed the unused `alias_reject` (pc 245834 now holds odd path code: the odd path table moved to 245185 + 64c).
 -- ==== merged from T3M_Verify_LayerRuns ====
 section
 
@@ -3299,21 +3279,21 @@ def rowA (lay c : Nat) : Nat := 0x10A0 + mkBase (lay + 1) + 16 * plan (lay + 1) 
 def bufferBias (lay : Nat) : Nat := [14336,17968,21224,24480].getD lay 0
 def bufferBase (lay : Nat) : Nat := [15288,18752,22008,25264].getD lay 0
 def preK (lay : Nat) : List (Reg × Word) :=
-  if lay = 3 then [(.x5, 0)] ++ [(.x8, BitVec.ofNat 64 4095), (.x11, 64), (.x26, 108112779336744966), (.x13, 989954), 
-    (.x2, BitVec.ofNat 64 0xffbde0), (.x19, 3879747587), (.x20, 930564), (.x6, 0)]
+  if lay = 3 then [(.x5, 0)] ++ [(.x8, BitVec.ofNat 64 4095), (.x11, 64), (.x26, 3459609196449497094), (.x13, 989954), 
+    (.x2, BitVec.ofNat 64 0xffbde0), (.x19, 3872399363), (.x20, 863236), (.x6, 0)]
   else baseK ++ [(.x6, 0), (.x9, 0x7fc01),
     (.x1, BitVec.ofNat 64 M1c), (.x24, BitVec.ofNat 64 M2c), (.x11, 64),
-    (.x13, 989954), (.x19, 3879747587), (.x20, 930564), (.x26, 108112779336744966), 
+    (.x13, 989954), (.x19, 3872399363), (.x20, 863236), (.x26, 3459609196449497094), 
     (.x5, 0), (.x2, BitVec.ofNat 64 0xffbde0), (.x27, 0x3fe00), (.x4, BitVec.ofNat 64 (bufferBias (lay+1)))]
 def layK (lay : Nat) : List (Reg × Word) :=
   baseK ++ [(.x6, 0), (.x11, 64),
-    (.x13, 989954), (.x19, 3879747587), (.x20, 930564), (.x26, 108112779336744966), 
+    (.x13, 989954), (.x19, 3872399363), (.x20, 863236), (.x26, 3459609196449497094), 
     (.x2, BitVec.ofNat 64 0xffbde0)] ++
     (if lay = 3 then [] else [(.x9, 0x7fc01), (.x1, BitVec.ofNat 64 M1c), (.x24, BitVec.ofNat 64 M2c), (.x5, 0), (.x27, 0x3fe00), (.x4, BitVec.ofNat 64 (bufferBias lay))])
 def chainK (lay : Nat) : List (Reg × Word) :=
   baseK ++ [(.x6, 0), (.x9, 0x7fc01),
     (.x1, BitVec.ofNat 64 M1c), (.x24, BitVec.ofNat 64 M2c), (.x11, 64),
-    (.x13, 989954), (.x19, 3879747587), (.x20, 930564), (.x26, 108112779336744966), 
+    (.x13, 989954), (.x19, 3872399363), (.x20, 863236), (.x26, 3459609196449497094), 
     (.x5, 0), (.x27, 0x3fe00), (.x4, BitVec.ofNat 64 (bufferBias lay))]
 def bK (lay : Nat) : List (Reg × Word) := layK lay ++ [(.x10, 4256)]
 def rReg (lay : Nat) : Reg := if lay = 3 then .x22 else .x31

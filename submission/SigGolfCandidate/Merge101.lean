@@ -109,8 +109,8 @@ theorem posOf_row_none {x : HashInput} {lay : Layer} {tree leaf : Nat} {hi : Bit
     omega
   have ht : ¬ ((hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat % 256 < 4 ∧
       (130 ≤ (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 ∨
-        (66 ≤ (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 ∧
-          (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 < 72)) ∧
+        (98 ≤ (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 ∧
+          (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 < 104)) ∧
       2 ≤ (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 % 8) := by
     have htag := append64_tag hi ((rowTweak lay tree leaf).extractLsb' 0 64)
     have hrow := rowTweak_tag lay tree leaf
@@ -162,11 +162,8 @@ theorem posOf_digest (rho : Digest) (message : Message) (counter : BitVec 32) :
   cases p with
   | chain lay tree leaf i step => exact (chainHeader_ne_digestHeader _ _ _ _ _ counter).symm hh
   | wctChain index coord child c step =>
-      have hn := congrArg tweakTag hh
-      simp only [Extract.Pos.hdr, WCT9.ftsChainHeader, digestHeader_tag] at hn
-      change 101 = (WCT9.ftsChainHeaderP index coord child c step 0).toNat / 2^8 % 256 at hn
-      rw [WCT9.ftsChainHeaderP_byte1] at hn
-      split_ifs at hn <;> omega
+      -- C51: by byte 0 (coordinate 8's chain tag 101 equals the digest header's).
+      exact (WCT9.ftsChainHeaderP_ne_digestHeader index coord child c step 0 counter).symm hh
   | wctNode index coord level nd =>
       simp only [Extract.Pos.hdr, WCT9.wctNodeHeader] at hh
       exact digestHeader_ne_nodeTweak _ _ _ _ _ hh
@@ -205,7 +202,7 @@ theorem sat_digestSearch (T : Answers) (rho : Digest) (message : Message) :
   ClaudeWCT.WCT9.Wots.Structural.sat_digestSearch_of T _ rho message fun _ => Or.inl (posOf_digest _ _ _)
 private theorem canonicalHeader_low (hdr : Digest) :
     (Extract.canonicalHeader (bytesLE 16 hdr)).take 8 = bytesLE 8 (hdr.extractLsb' 0 64) := by
-  -- C47: via the generic `take 8` lemmas (unfolding the marked test, now with the 21684 exclusion, recursed deeply in
+  -- C47: via the generic `take 8` lemmas (unfolding the marked test, now with the 21688 exclusion, recursed deeply in
   -- the kernel).
   rw [ClaudeWCT.W9.T3.Security.WotsExtract.canonicalHeader_take8 (by simp [bytesLE_length]),
     ClaudeWCT.W9.T3.Security.WotsExtract.take8_bytesLE16]
@@ -286,7 +283,7 @@ theorem posOf_chain_offgraph (lay : Layer) (tree leaf i step : Nat) (value : Dig
       rcases Extract.Pos.hdr_marker_lt hb (by simp only [Extract.Pos.cls]; (try split) <;> omega)
           (by simp only [Extract.Pos.cls]; (try split) <;> omega) with hr | hr
       · exact low_ne_of_firstByte _ _ (chainHeader_firstByte lay tree leaf i step) hr hlo
-      · -- C47: the unmarked low word 21684 (coordinate 8's heap 6) is below every chain word (via `tweakLow`: a `simp`
+      · -- C47: the unmarked low word 21688 (coordinate 8's heap 6) is below every chain word (via `tweakLow`: a `simp`
         -- on the `extractLsb'` values recursed deeply in the kernel).
         have hv := congrArg BitVec.toNat hlo
         rw [← Extract.tweakLow_eq_low, ← Extract.tweakLow_eq_low] at hv
@@ -966,8 +963,8 @@ theorem posOf_row_none {x : HashInput} {lay : Layer} {tree leaf : Nat} {hi : Bit
     omega
   have ht : ¬ ((hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat % 256 < 4 ∧
       (130 ≤ (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 ∨
-        (66 ≤ (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 ∧
-          (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 < 72)) ∧
+        (98 ≤ (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 ∧
+          (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 < 104)) ∧
       2 ≤ (hi ++ (rowTweak lay tree leaf).extractLsb' 0 64).toNat / 256 % 256 % 8) := by
     have htag := append64_tag hi ((rowTweak lay tree leaf).extractLsb' 0 64)
     have hrow := rowTweak_tag lay tree leaf
@@ -1019,11 +1016,8 @@ theorem posOf_digest (rho : Digest) (message : Message) (counter : BitVec 32) :
   cases p with
   | chain lay tree leaf i step => exact (chainHeader_ne_digestHeader _ _ _ _ _ counter).symm hh
   | wctChain index coord child c step =>
-      have hn := congrArg tweakTag hh
-      simp only [Extract.Pos.hdr, WCT9.ftsChainHeader, digestHeader_tag] at hn
-      change 101 = (WCT9.ftsChainHeaderP index coord child c step 0).toNat / 2^8 % 256 at hn
-      rw [WCT9.ftsChainHeaderP_byte1] at hn
-      split_ifs at hn <;> omega
+      -- C51: by byte 0 (coordinate 8's chain tag 101 equals the digest header's).
+      exact (WCT9.ftsChainHeaderP_ne_digestHeader index coord child c step 0 counter).symm hh
   | wctNode index coord level nd =>
       simp only [Extract.Pos.hdr, WCT9.wctNodeHeader] at hh
       exact digestHeader_ne_nodeTweak _ _ _ _ _ hh
@@ -1062,7 +1056,7 @@ theorem sat_digestSearch (T : Answers) (rho : Digest) (message : Message) :
   ClaudeWCT.WCT9.Wots.Structural.sat_digestSearch_of T _ rho message fun _ => Or.inl (posOf_digest _ _ _)
 private theorem canonicalHeader_low (hdr : Digest) :
     (Extract.canonicalHeader (bytesLE 16 hdr)).take 8 = bytesLE 8 (hdr.extractLsb' 0 64) := by
-  -- C47: via the generic `take 8` lemmas (unfolding the marked test, now with the 21684 exclusion, recursed deeply in
+  -- C47: via the generic `take 8` lemmas (unfolding the marked test, now with the 21688 exclusion, recursed deeply in
   -- the kernel).
   rw [ClaudeWCT.W9.T3.Security.WotsExtract.canonicalHeader_take8 (by simp [bytesLE_length]),
     ClaudeWCT.W9.T3.Security.WotsExtract.take8_bytesLE16]
@@ -1143,7 +1137,7 @@ theorem posOf_chain_offgraph (lay : Layer) (tree leaf i step : Nat) (value : Dig
       rcases Extract.Pos.hdr_marker_lt hb (by simp only [Extract.Pos.cls]; (try split) <;> omega)
           (by simp only [Extract.Pos.cls]; (try split) <;> omega) with hr | hr
       · exact low_ne_of_firstByte _ _ (chainHeader_firstByte lay tree leaf i step) hr hlo
-      · -- C47: the unmarked low word 21684 (coordinate 8's heap 6) is below every chain word (via `tweakLow`: a `simp`
+      · -- C47: the unmarked low word 21688 (coordinate 8's heap 6) is below every chain word (via `tweakLow`: a `simp`
         -- on the `extractLsb'` values recursed deeply in the kernel).
         have hv := congrArg BitVec.toNat hlo
         rw [← Extract.tweakLow_eq_low, ← Extract.tweakLow_eq_low] at hv

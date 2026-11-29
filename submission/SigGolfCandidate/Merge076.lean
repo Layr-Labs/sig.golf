@@ -680,6 +680,8 @@ class Code (im : Image) : Prop where
   e_hdrChain2_at : CodeAt im (pcOf 88800) ExpandLabel.chain2
   -- C47: the heap-3 label (88831..88838).
   e_hdrChain3_at : CodeAt im (pcOf 88831) ExpandLabel.chain3
+  -- C51: heap 6's `M'` label stub (88987..88993).
+  e_hdrChain6_at : CodeAt im (pcOf 88987) ExpandLabel.chain6
   -- C41: the layer-1 label stub, the grind wrapper's band check and the nonce slot's band check.
   e_l1_at : CodeAt im (pcOf 88700) e_l1
   codeAt_band : CodeAt im (pcOf 88730) cBand
@@ -1953,7 +1955,12 @@ theorem rl1119_spec (hpc : s.pc = pcOf 1119) (lay tree leaf hh j : Nat) (hlay : 
         have h := (Code.e_hdrChain3_at (im := im)).2.2.2
         change ExpandLabel.chain3 <+: im.code.drop 88831 at h
         exact h
-      obtain ⟨n, hn, hst⟩ := ExpandLabel.steps (ExpandLabel.look_ok hwin hjump hpad hchain hchain2 hchain3) c t2 p2 rfl
+      have hchain6 : ExpandLabel.chain6 <+: im.code.drop 88987 := by
+        have h := (Code.e_hdrChain6_at (im := im)).2.2.2
+        change ExpandLabel.chain6 <+: im.code.drop 88987 at h
+        exact h
+      obtain ⟨n, hn, hst⟩ := ExpandLabel.steps (ExpandLabel.look_ok hwin hjump hpad hchain hchain2 hchain3 hchain6) c t2 p2
+        rfl
       refine ⟨_, n, by simpa using hn, hst, ExpandLabel.post_pc c t2, ?_, ?_, ?_, ?_⟩
       · rw [wlo]
         exact ExpandLabel.post_word_ofNat t2 heap hheap1 hheap2 x6

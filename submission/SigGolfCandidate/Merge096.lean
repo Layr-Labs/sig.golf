@@ -4996,7 +4996,7 @@ theorem step_unit (hcode : Fetch im) {c i j index sel w : Nat} {word : WCT9.Rank
       regs := RegsExcept.refl _ _
       frame := Frame.refl _ _
       nosel := fun _ _ _ _ _ => rfl }
-  have hk3 : (if c = 0 then 24 else 22) ≤ 24 := by split <;> omega
+  have hk3 : (if c = 0 then 24 else if c % 2 = 1 ∧ c ≠ 1 then 23 else 22) ≤ 24 := by split_ifs <;> omega
   refine (TBSim.steps ((s1.trans s2).trans s3) (TBSim.bind (W₂ := 0)
     (chain_from hcode hc hi hj hsel hidx hw hd4 4 le_rfl _ t3 hst) (fun r t ht => ?_))).mono
     (by unfold stepC; omega) (fun _ _ h => h)
@@ -5251,7 +5251,7 @@ theorem hash_unit {im : Image} {sk : BitVec 256} {c j index sel w : Nat} {pad : 
     (hlook:LookOK im (look c)) (hc:c<9) (hj:j<128) (hidx:index<2^31)
     (rows : List Digest × List Digest) {s : MachineState} (hpc:s.pc=pcOf (entry c))
     (hb:BodySt sk j index sel w s) (hr:RowsAt c j sel 6 rows s) (hp:PadAt c j pad s) :
-    TBSim im sk s 55 (WCT9.leafHashH (128+physical c j) index c j pad rows.1) (fun root t=>
+    TBSim im sk s 56 (WCT9.leafHashH (128+physical c j) index c j pad rows.1) (fun root t=>
       t.pc=pcOf (hashPc c)+4 ∧ BodySt sk j index sel w t ∧
       t.getReg .x12=BitVec.ofNat 64 (HEAPW+16*(128+physical c j)) ∧
       (physical c j%2=1 → DigAt t (HEAPW+16*(128+physical c j)) root) ∧
@@ -5347,7 +5347,7 @@ theorem child_unit {im : Image} {sk : BitVec 256} (hfetch:SharedReuse.Fetch im)
     (hword:∀i:Fin 6,w/8^i.val%8=WCT9.wordDigit word i) (hlen:coefs.length=42)
     {s : MachineState} (hpc:s.pc=pcOf (leafI c)) (hb:BodySt sk j index sel w s)
     (hcoef:ClaudeWCT.W9.Machine.Sign.SharedReuse.CoefAt s coefs) (hpad:PadAt c j pad s) :
-    TBSim im sk s (6*stepC+56) (WCT9.buildChildH (128+physical c j) index c j word coefs pad) (fun rv t=>
+    TBSim im sk s (6*stepC+57) (WCT9.buildChildH (128+physical c j) index c j word coefs pad) (fun rv t=>
       t.pc=pcOf (hashPc c)+4 ∧ BodySt sk j index sel w t ∧
       t.getReg .x12=BitVec.ofNat 64 (HEAPW+16*(128+physical c j)) ∧
       (physical c j%2=1 → DigAt t (HEAPW+16*(128+physical c j)) rv.1) ∧
@@ -5356,7 +5356,7 @@ theorem child_unit {im : Image} {sk : BitVec 256} (hfetch:SharedReuse.Fetch im)
       RegsExcept s t bodyRegs ∧ Frame s t (childW c j) ∧
       (j≠sel → ∀A,A<2^64→slotV c 0≤A→A<slotV c 6→t.getMem (BitVec.ofNat 64 A)=s.getMem (BitVec.ofNat 64 A))) := by
   rw[buildChildH_factorS]
-  refine TBSim.bind (W₂:=56) (SharedReuse.rows_unit hfetch hc hj hsel hidx hw hword hlen hpc hb hcoef) (fun rows t4 h4=>?_)
+  refine TBSim.bind (W₂:=57) (SharedReuse.rows_unit hfetch hc hj hsel hidx hw hword hlen hpc hb hcoef) (fun rows t4 h4=>?_)
   have p4:t4.pc=pcOf (lI c):=by rw[h4.pc,if_neg (by omega)]
   obtain ⟨t5,s5,p5,r5,f5⟩:=step_hook hhook hc t4 p4
   have hb5:BodySt sk j index sel w t5:=h4.body.of r5 (by simp) f5 (by simp)
@@ -5426,8 +5426,8 @@ structure Inv (sk : BitVec 256) (c index sel w : Nat) (s0 : MachineState) (j : N
   frame : Frame s0 t (loopW c)
 
 /-- One child (`6*stepC+56`; C48g: the leaf constant stub, +7) and its next-step block with the C1 leaf stub (at
-most 16). -/
-def cost : Nat := 6*stepC+72
+most 16). C51: `6*stepC+57` (coordinate 5's leaf stub is one word longer). -/
+def cost : Nat := 6*stepC+73
 
 theorem pad_not_loopW {c j : Nat} (hc:c<9) (hj:j<128) (off : Nat) (ho:off=0∨off=8) :
     ¬loopW c (SharedLeaf.padBase c j+off) := by
@@ -5619,7 +5619,8 @@ def hashProgram (c index h : Nat) (pad L R : Digest) : M Digest :=
 
 /-- C42: at most `38 + 7 + 12` (an odd coordinate, heap 6: the heap-label stub's longest path). C46: on the paths
 the heaps take (`mode_lab`) the longest is `38 + 7 + 11` (an odd coordinate, heap 7). C48g: plus the node constant
-stub (`constC c ≤ 7`) and the `G` label stub (odd heap 4: `labN = 12`; coordinate 8 heap 3: `16`): `64`. -/
+stub (`constC c ≤ 7`) and the `G` label stub (odd heap 4: `labN = 12`; coordinate 8 heap 3: `16`): `64`. C51: the even
+heap-6 `M'` stub (`labN = 14`) stays within it (`62`). -/
 theorem cycles_le (c m p : Nat) (hmp : pathOk c m p) : cycles c m p≤64 := by
   unfold pathOk at hmp
   unfold cycles constC
@@ -5633,7 +5634,7 @@ theorem cycles_le (c m p : Nat) (hmp : pathOk c m p) : cycles c m p≤64 := by
     · have hm : m=1 := hmp.mpr hp
       rw [if_pos hm,if_neg (by omega : m≠0)]
       rcases Nat.mod_two_eq_zero_or_one c with hc|hc
-      · have hl : labN c p≤12 := by unfold labN;split_ifs <;> omega
+      · have hl : labN c p≤14 := by unfold labN;split_ifs <;> omega
         split_ifs <;> omega
       · have hl : labN c p≤12 := by unfold labN;split_ifs <;> omega
         split_ifs <;> omega
@@ -14986,7 +14987,7 @@ set_option maxHeartbeats 1500000
 set_option maxRecDepth 100000
 
 /-- C1 (stage 1): the leaf stub adds at most 9 steps per leaf and the fold stub at most 6 per node
-(`SharedLeaves.cost` 6·stepC+72, node bound 64; C48g constant stubs); still far below `CYCLE_LIMIT`. -/
+(`SharedLeaves.cost` 6·stepC+73, node bound 64; C48g constant stubs, C51 +1 leaf); still far below `CYCLE_LIMIT`. -/
 theorem signCost_lt : signCost+1<CYCLE_LIMIT := by decide +kernel
 
 theorem initialState_paired (sk : SecretKey) (cache : Bytes 131072) (msg : SigGolfCandidate.T3.Message) :

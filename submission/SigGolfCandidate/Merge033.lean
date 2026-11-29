@@ -7605,13 +7605,13 @@ theorem ftsChainHeaderP_firstByte (index coord selected chain step : Nat) (high 
     (ftsChainHeaderP index coord selected chain step high).toNat % 256 = step % 4 := by
   rw [ftsChainHeaderP_toNat, ← ftsChainLow_byte0 index coord selected chain step]
   omega
-/-- C48g: chain tags `218 + chain - 8 p` (coordinate 8: `66 + chain`). -/
+/-- C51: chain tags `186 + chain - 8 p` (coordinate 8: `98 + chain`). -/
 theorem ftsChainHeaderP_byte1 (index coord selected chain step : Nat) (high : BitVec 64) :
     (ftsChainHeaderP index coord selected chain step high).toNat / 2 ^ 8 % 256 =
-      if coord = 8 then 66 + chain % 8 else 218 + chain % 8 - 8 * (coord % 16 / 2) := by
+      if coord = 8 then 98 + chain % 8 else 186 + chain % 8 - 8 * (coord % 16 / 2) := by
   rw [ftsChainHeaderP_toNat]
   have := ftsChainLow_tag index coord selected chain step
-  generalize (if coord = 8 then 66 + chain % 8 else 218 + chain % 8 - 8 * (coord % 16 / 2)) = T at this ⊢
+  generalize (if coord = 8 then 98 + chain % 8 else 186 + chain % 8 - 8 * (coord % 16 / 2)) = T at this ⊢
   omega
 theorem ftsChainHeaderP_ne_header (index coord selected chain step : Nat) (high : BitVec 64)
     (tag lay tree position idx : Nat) (ht : tag % 256 < 34) (hchain : chain < 6) :
@@ -7702,7 +7702,7 @@ theorem ftsLeafHeader_ne_ftsChainHeaderP (index coord selected : Nat) (i k j t s
   have := Nat.mod_lt k (show 0 < 16 by decide)
   split_ifs at hc <;> omega
 
-/-- C48g: a packed FTS node word's tag byte is at least 128 (155..215; coordinate 8: 189). -/
+/-- C51: a packed FTS node word's tag byte is at least 128 (123..183; coordinate 8: 157). -/
 theorem ftsNodeLowN_byte1_ge {coord : Nat} (hk : coord < 9) (index : Nat) {heap : Nat} (hn : FtsNew heap) :
     128 ≤ ftsNodeLowN index coord heap / 256 % 256 := by
   obtain ⟨h8, h128⟩ := hn
@@ -7717,19 +7717,19 @@ theorem wctNodeHeader_ne_chainHeader (coord index heap : Nat) (lay : Layer) (tre
     wctNodeHeader coord index heap ≠ chainHeader lay tree leaf i st := by
   intro h
   by_cases hn : coord < 9 ∧ FtsNew heap
-  · -- C46: byte 1 (C48g: packed FTS tag `215 - 8 (coord / 2) - 4 (coord % 2) >= 155` against a chain byte 1 `< 128`).
+  · -- C46: byte 1 (C51: packed FTS tag `183 - 8 (coord / 2) - 4 (coord % 2) >= 155` against a chain byte 1 `< 128`).
     have hw := (chainHeader_low_bytes lay tree leaf i st).2.2
     rw [← h, wctNodeHeader_low hn.1, if_pos hn.2, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (ftsNodeLowN_lt ..)] at hw
     have := ftsNodeLowN_byte1_ge hn.1 index hn.2
     omega
   · by_cases h6 : coord = 8 ∧ heap = 6
-    · -- C47: coordinate 8's swapped heap 6 has low word 21684, below every chain word (`≥ 2 ^ 28`).
+    · -- C47: coordinate 8's swapped heap 6 has low word 21688, below every chain word (`≥ 2 ^ 28`).
       obtain ⟨rfl, rfl⟩ := h6
       have hl := congrArg (fun x : BitVec 128 => (x.extractLsb' 0 64).toNat) h
       rw [wctNodeHeader_low (by decide), if_neg (show ¬ FtsNew 6 by unfold FtsNew; decide),
         if_pos (show ftsSwap8 8 6 from ⟨rfl, by decide, by decide⟩),
-        show (BitVec.ofNat 64 (ftsSwapLabel8 6)).toNat = 21684 from rfl] at hl
+        show (BitVec.ofNat 64 (ftsSwapLabel8 6)).toNat = 21688 from rfl] at hl
       have hb := chainHeader_low_band lay tree leaf i st
       rw [← hl] at hb
       omega
@@ -7759,7 +7759,7 @@ theorem wctNodeHeader_low_ne_chainHeader {coord : Nat} (hk : coord < 9) (index h
     omega
   · rw [if_neg hn] at hw hb
     by_cases hs : ftsSwap8 coord heap
-    · -- C47: coordinate 8's swapped labels: low 16 bits 0 or (C48g, heap 3's `G`) `0x2800` (byte 0 = 0), or 21684
+    · -- C47: coordinate 8's swapped labels: low 16 bits 0 or (C51, heap 3's `G`) `0x4800` (byte 0 = 0), or 21688
       -- (below `2 ^ 28`).
       rw [if_pos hs] at hw hb
       obtain ⟨-, h3, h6⟩ := hs
@@ -7767,7 +7767,7 @@ theorem wctNodeHeader_low_ne_chainHeader {coord : Nat} (hk : coord < 9) (index h
       have h16 := ftsSwapLabel8_low16 h3 h6
       rw [Nat.mod_eq_of_lt (lt_trans hlt (by decide))] at hw hb
       by_cases e6 : heap = 6
-      · subst e6; rw [show ftsSwapLabel8 6 = 21684 from rfl] at hb; omega
+      · subst e6; rw [show ftsSwapLabel8 6 = 21688 from rfl] at hb; omega
       · rw [if_neg e6] at h16; split_ifs at h16 <;> omega
     · rw [if_neg hs, Nat.mod_eq_of_lt h2lt] at hw
       omega
@@ -7806,24 +7806,24 @@ theorem wctNodeHeader_ne_ftsChainHeaderP (coord index heap : Nat) (i k j t s : N
 
 theorem ftsLeafHeader_tweakMarker (index coord selected : Nat) : tweakMarker (ftsLeafHeader index coord selected) = 0 :=
   ftsLeafHeader_firstByte index coord selected
-/-- C48g: leaf tags `216 - 8 p` (coordinate 8: `64`). -/
+/-- C51: leaf tags `184 - 8 p` (coordinate 8: `96`). -/
 theorem ftsLeafHeader_tweakTag (index coord selected : Nat) :
-    tweakTag (ftsLeafHeader index coord selected) = if coord = 8 then 64 else 216 - 8 * (coord % 16 / 2) := by
+    tweakTag (ftsLeafHeader index coord selected) = if coord = 8 then 96 else 184 - 8 * (coord % 16 / 2) := by
   unfold tweakTag; have := ftsLeafHeader_byte1 index coord selected
   rw [show (2 : Nat) ^ 8 = 256 from rfl] at this; exact this
 theorem wctNodeHeader_tweakMarker (coord index heap : Nat) :
     tweakMarker (wctNodeHeader coord index heap) =
-      if coord < 9 then (if FtsNew heap then 256 - heap else if coord = 8 ∧ heap = 6 then 180 else 0) else 1 :=
+      if coord < 9 then (if FtsNew heap then 256 - heap else if coord = 8 ∧ heap = 6 then 184 else 0) else 1 :=
   wctNodeHeader_firstByte coord index heap
 theorem wctNodeHeader_tweakMarker_ne_digest (coord index heap : Nat) : tweakMarker (wctNodeHeader coord index heap) ≠ 128 :=
   wctNodeHeader_firstByte_ne_digest coord index heap
-/-- C48g: node tags (packed `215 - 8 p - 4 (coord % 2)`, two-word `216 - 8 p`; coordinate 8: packed 189, two-word 192,
-swapped heaps 3..6: 0, heap 6: 84, heap 3: 40). -/
+/-- C51: node tags (packed `183 - 8 p - 4 (coord % 2)`, two-word `184 - 8 p`; coordinate 8: packed 157, two-word 160,
+swapped heaps 3..6: 0, heap 6: 84, heap 3: 72). -/
 theorem wctNodeHeader_tweakTag {coord : Nat} (hk : coord < 9) (index heap : Nat) :
     tweakTag (wctNodeHeader coord index heap) =
-      if FtsNew heap then (if coord = 8 then 189 else (215 - 4 * (coord % 2)) - 8 * (coord / 2))
-      else if ftsSwap8 coord heap then (if heap = 6 then 84 else if heap = 3 then 40 else 0)
-      else if coord = 8 then 192 else 216 - 8 * (coord / 2) := by
+      if FtsNew heap then (if coord = 8 then 157 else (183 - 4 * (coord % 2)) - 8 * (coord / 2))
+      else if ftsSwap8 coord heap then (if heap = 6 then 84 else if heap = 3 then 72 else 0)
+      else if coord = 8 then 160 else 184 - 8 * (coord / 2) := by
   unfold tweakTag; have := wctNodeHeader_byte1 hk index heap
   rw [show (2 : Nat) ^ 8 = 256 from rfl] at this; exact this
 theorem ftsChainHeaderP_tweakMarker (index coord selected chain step : Nat) (high : BitVec 64) :
@@ -7886,10 +7886,11 @@ theorem ftsChainHeaderP_ne_leafTweak (index coord selected chain step : Nat) (hi
 
 theorem ftsChainHeaderP_ne_digestHeader (index coord selected chain step : Nat) (high : BitVec 64)
     (counter : BitVec 32) : ftsChainHeaderP index coord selected chain step high ≠ digestHeader counter := by
+  -- C51: by byte 0 (step `< 4` against the digest's 128); coordinate 8's chain tag 101 equals the digest's.
   intro h
-  have ht := ftsChainHeaderP_byte1 index coord selected chain step high
+  have ht := ftsChainHeaderP_firstByte index coord selected chain step high
   rw [h, digestHeader_toNat] at ht
-  split_ifs at ht <;> omega
+  omega
 
 theorem pairs_bytes_length (pairs : List (Digest × Digest)) :
     (pairs.flatMap (fun p => bytesLE 16 p.1 ++ bytesLE 16 p.2)).length = 32 * pairs.length := by
@@ -8398,8 +8399,8 @@ theorem lowerTweak_ne_ftsChainHeaderP {heap : Nat} (hh : heap < 128) (lay tree :
     exact ftsChainLow_lt_or_ge index coord selected chain step
 /-- C47 (C): coordinate 8's swapped labels (C48g: heap 3's is `G`). -/
 theorem _root_.SigGolfCandidate.T3.ftsSwapLabel8_cases {heap : Nat} (h3 : 3 ≤ heap) (h6 : heap ≤ 6) :
-    ftsSwapLabel8 heap = 1045961009576486912 ∨ ftsSwapLabel8 heap = 8523612160 ∨ ftsSwapLabel8 heap = 133169152 ∨
-      ftsSwapLabel8 heap = 21684 := by
+    ftsSwapLabel8 heap = 1045961009583835136 ∨ ftsSwapLabel8 heap = 266221387776 ∨ ftsSwapLabel8 heap = 133169152 ∨
+      ftsSwapLabel8 heap = 21688 := by
   interval_cases heap <;> decide
 theorem lowerTweak_ne_wctNodeHeader {heap : Nat} (hh : heap < 128) (lay tree : Nat) {coord : Nat} (hk : coord < 9)
     (index heap' : Nat) : lowerTweak lay tree heap ≠ wctNodeHeader coord index heap' := by
@@ -8422,7 +8423,7 @@ theorem lowerTweak_ne_wctNodeHeader {heap : Nat} (hh : heap < 128) (lay tree : N
     apply lowerTweak_ne_of_tag hh <;> rw [hv] <;> omega
   rw [if_neg hn] at hv
   by_cases hs : ftsSwap8 coord heap'
-  · -- C47: the swapped low word is a label (tag 0 or 84; `≥ 2 ^ 18`, or 21684 between the pair bands).
+  · -- C47: the swapped low word is a label (tag 0 or 84; `≥ 2 ^ 18`, or 21688 between the pair bands).
     rw [if_pos hs] at hv
     obtain ⟨-, h3, h6⟩ := hs
     have hl := ftsSwapLabel8_lt h3 h6
@@ -11239,10 +11240,10 @@ def selectionFromOutput (output : HashOutput) (pair : Fin 4) : Selection where
 
 def forestSelectionFromOutput (output : HashOutput) : ForestSelection where
   pairs := selectionFromOutput output
-  singleton := ⟨physicalChild false (output.toNat / 2 ^ 185 % 128),
+  singleton := ⟨physicalChild false (output.toNat / 2 ^ 0 % 128),
     physicalChild_lt false _ (Nat.mod_lt _ (by decide))⟩
 
-def rankBase (coord : Nat) : Nat := [8, 97, 72, 109, 136, 161, 200, 225, 173].getD coord 0
+def rankBase (coord : Nat) : Nat := [8, 102, 72, 114, 136, 166, 200, 178, 230].getD coord 0
 
 def rawForestRank (output : HashOutput) (coord : Nat) : Nat :=
   output.toNat / 2 ^ rankBase coord % 1024
@@ -11890,7 +11891,7 @@ namespace SigGolfCandidate.Research.SharedForest
 open SigGolfCandidate.T3 ClaudeWCT.WCT9
 
 def firstCoord (coord : Nat) : Bool := decide (coord < 8 ∧ coord % 2 = 0)
-def rawChildBase (coord : Nat) : Nat := [20, 26, 84, 90, 148, 154, 212, 218, 185].getD coord 0
+def rawChildBase (coord : Nat) : Nat := [20, 26, 84, 90, 148, 154, 212, 218, 0].getD coord 0
 
 def rawChildFromOutput (output : HashOutput) (coord : Fin 9) : Child :=
   ⟨output.toNat / 2 ^ rawChildBase coord.val % 128, Nat.mod_lt _ (by decide)⟩
@@ -12302,7 +12303,7 @@ theorem accountingCorrection_field (output : HashOutput) (coord : Fin 9) :
     omega
 
 theorem costFieldBases : (List.range 9).map costFieldBase =
-    [20, 27, 84, 91, 148, 155, 212, 219, 186] := by decide +kernel
+    [20, 27, 84, 91, 148, 155, 212, 219, 1] := by decide +kernel
 
 /-- All nine5-bit cost fields, nine10-bit rank fields, the31-bit index,
 and14-bit gate occupy disjoint ranges of the256-bit digest. -/
@@ -14340,16 +14341,16 @@ def bitsEquiv (n : Nat) : BitVec n ≃ (Fin n → Bool) where
 
 set_option maxRecDepth 10000
 set_option maxHeartbeats 0
-def costBase (k : Nat) : Nat := [20, 27, 84, 91, 148, 155, 212, 219, 186].getD k 0
-def rankBase (k : Nat) : Nat := [8, 97, 72, 109, 136, 161, 200, 225, 173].getD k 0
-def spareBase (k : Nat) : Nat := [0, 1, 2, 3, 4, 5, 6, 7, 18, 19, 25, 26, 32, 64, 65, 66, 67, 68, 69, 70, 71, 82, 83, 89, 90, 96, 107, 108, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 146, 147, 153, 154, 160, 171, 172, 183, 184, 185, 191, 192, 193, 194, 195, 196, 197, 198, 199, 210, 211, 217, 218, 224, 235, 236, 237, 238, 239, 240, 241].getD k 0
+def costBase (k : Nat) : Nat := [20, 27, 84, 91, 148, 155, 212, 219, 1].getD k 0
+def rankBase (k : Nat) : Nat := [8, 102, 72, 114, 136, 166, 200, 178, 230].getD k 0
+def spareBase (k : Nat) : Nat := [0, 6, 7, 18, 19, 25, 26, 32, 64, 65, 66, 67, 68, 69, 70, 71, 82, 83, 89, 90, 96, 97, 98, 99, 100, 101, 112, 113, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 146, 147, 153, 154, 160, 161, 162, 163, 164, 165, 176, 177, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 210, 211, 217, 218, 224, 225, 226, 227, 228, 229, 240, 241].getD k 0
 def position (i : Nat) : Nat :=
   if i < 45 then costBase (i / 5) + i % 5
   else if i < 135 then rankBase ((i-45)/10) + (i-45)%10
   else if i < 166 then 33 + (i-135)
   else if i < 180 then 242 + (i-166)
   else spareBase (i-180)
-def inversePosition (i : Nat) : Nat := [180, 181, 182, 183, 184, 185, 186, 187, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 188, 189, 0, 1, 2, 3, 4, 190, 191, 5, 6, 7, 8, 9, 192, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 193, 194, 195, 196, 197, 198, 199, 200, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 201, 202, 10, 11, 12, 13, 14, 203, 204, 15, 16, 17, 18, 19, 205, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 206, 207, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 225, 226, 20, 21, 22, 23, 24, 227, 228, 25, 26, 27, 28, 29, 229, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 230, 231, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 232, 233, 234, 40, 41, 42, 43, 44, 235, 236, 237, 238, 239, 240, 241, 242, 243, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 244, 245, 30, 31, 32, 33, 34, 246, 247, 35, 36, 37, 38, 39, 248, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 249, 250, 251, 252, 253, 254, 255, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179].getD i 0
+def inversePosition (i : Nat) : Nat := [180, 40, 41, 42, 43, 44, 181, 182, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 183, 184, 0, 1, 2, 3, 4, 185, 186, 5, 6, 7, 8, 9, 187, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 188, 189, 190, 191, 192, 193, 194, 195, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 196, 197, 10, 11, 12, 13, 14, 198, 199, 15, 16, 17, 18, 19, 200, 201, 202, 203, 204, 205, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 206, 207, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 220, 221, 20, 21, 22, 23, 24, 222, 223, 25, 26, 27, 28, 29, 224, 225, 226, 227, 228, 229, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 230, 231, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 244, 245, 30, 31, 32, 33, 34, 246, 247, 35, 36, 37, 38, 39, 248, 249, 250, 251, 252, 253, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 254, 255, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179].getD i 0
 theorem inversePosition_bound : ∀ i : Fin 256, inversePosition i.val < 256 := by decide +kernel
 theorem inversePosition_correct : ∀ i : Fin 256, position (inversePosition i.val) = i.val := by decide +kernel
 abbrev Fields := (Fin 9 → BitVec 5) × (Fin 9 → BitVec 10) × BitVec 31 × BitVec 14
@@ -15764,23 +15765,23 @@ abbrev PairSelector := Fin 2 × Fin 64 × Fin 64
 abbrev Selectors := (Fin 4 → PairSelector) × Fin 128
 abbrev RawFields := Selectors × (Fin 9 → Fin 1024) × Fin (2^31) × Fin (2^14)
 abbrev Coordinates := RawFields × (Fin 62 → Bool)
-def rankBase (k : Nat) : Nat := [8,97,72,109,136,161,200,225,173].getD k 0
-def spareBase (k : Nat) : Nat := [0, 1, 2, 3, 4, 5, 6, 7, 18, 19, 64, 65, 66, 67, 68, 69, 70, 71, 82, 83, 107, 108, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 146, 147, 171, 172, 183, 184, 192, 193, 194, 195, 196, 197, 198, 199, 210, 211, 235, 236, 237, 238, 239, 240, 241].getD k 0
+def rankBase (k : Nat) : Nat := [8,102,72,114,136,166,200,178,230].getD k 0
+def spareBase (k : Nat) : Nat := [7, 18, 19, 64, 65, 66, 67, 68, 69, 70, 71, 82, 83, 97, 98, 99, 100, 101, 112, 113, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 146, 147, 161, 162, 163, 164, 165, 176, 177, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 210, 211, 225, 226, 227, 228, 229, 240, 241].getD k 0
 def position (i : Nat) : Nat :=
   if i < 52 then 64*(i/13)+20+i%13
-  else if i < 59 then 185+(i-52)
+  else if i < 59 then 0+(i-52)
   else if i < 149 then rankBase ((i-59)/10)+(i-59)%10
   else if i < 180 then 33+(i-149)
   else if i < 194 then 242+(i-180)
   else spareBase (i-194)
-def inversePosition (k : Nat) : Nat := [194, 195, 196, 197, 198, 199, 200, 201, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 202, 203, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 204, 205, 206, 207, 208, 209, 210, 211, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 212, 213, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 214, 215, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 233, 234, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 235, 236, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 237, 238, 52, 53, 54, 55, 56, 57, 58, 239, 240, 241, 242, 243, 244, 245, 246, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 247, 248, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 249, 250, 251, 252, 253, 254, 255, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193].getD k 0
+def inversePosition (k : Nat) : Nat := [52, 53, 54, 55, 56, 57, 58, 194, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 195, 196, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 197, 198, 199, 200, 201, 202, 203, 204, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 205, 206, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 207, 208, 209, 210, 211, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 212, 213, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 226, 227, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 228, 229, 230, 231, 232, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 233, 234, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 247, 248, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 249, 250, 251, 252, 253, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 254, 255, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193].getD k 0
 theorem inverse_bound : ∀ k : Fin 256, inversePosition k.val < 256 := by decide +kernel
 theorem inverse_correct : ∀ k : Fin 256, position (inversePosition k.val) = k.val := by decide +kernel
 
 def rawFields (a : HashOutput) : RawFields :=
   ((fun k => ((a.extractLsb' (64*k.val+26) 1).toFin,
       (a.extractLsb' (64*k.val+20) 6).toFin, (a.extractLsb' (64*k.val+27) 6).toFin),
-    (a.extractLsb' 185 7).toFin),
+    (a.extractLsb' 0 7).toFin),
     fun k => (a.extractLsb' (rankBase k.val) 10).toFin,
     (a.extractLsb' 33 31).toFin, (a.extractLsb' 242 14).toFin)
 def coordinates (a : HashOutput) : Coordinates :=

@@ -684,7 +684,7 @@ theorem chainHeaderLow_byte1_mod8 (lay : Layer) (tree leaf i step : Nat) :
     generalize tree % 2^31 / 2^(32-height lay) + (leaf % 4096 / 2^height lay) * 2^(height lay-1) = E
     omega
 /-- C46: byte 1 of every chain header's low word is below 128 (honest: the step code; legacy: step + 8·(extra/2 mod 16)),
-below every packed FTS tag (`>= 187`). -/
+below every packed FTS tag (`>= 155`). -/
 theorem chainHeaderLow_byte1_lt128 (lay : Layer) (tree leaf i step : Nat) :
     (chainHeaderLow lay tree leaf i step).toNat / 256 % 256 < 128 := by
   by_cases hA : chainHonest lay tree leaf
@@ -753,7 +753,7 @@ theorem chainHeader_ne_nodeTweak (lay : Layer) (tree leaf i step : Nat) (hst : s
   have hb1 := chainHeaderLow_byte1_lt128 lay tree leaf i step
   by_cases hf : tag = 3 ∧ 4 ≤ lay' ∧ lay' < 13 ∧ FtsNew heap
   · obtain ⟨rfl, h4, h13, hn⟩ := hf
-    -- C46/C47: a chain word has byte 1 below 128, a packed FTS word byte 1 `>= 187`.
+    -- C46/C47: a chain word has byte 1 below 128, a packed FTS word byte 1 `>= 155`.
     simp only [nodeTweak_ftsN h4 h13 _ hn, append64_low] at hw
     have ht1 := ftsNodeWordH_tag hn (lay' - 4) tree'
     generalize (chainHeaderLow lay tree leaf i step).toNat = W at hw hb h0 hb1
@@ -769,7 +769,7 @@ theorem chainHeader_ne_nodeTweak (lay : Layer) (tree leaf i step : Nat) (hst : s
       generalize (chainHeaderLow lay tree leaf i step).toNat = W at hw hb h0 hb1
       split_ifs at hw <;> omega
     · by_cases h6 : tag = 3 ∧ lay' = 12 ∧ heap = 6
-      · -- C47 (C): coordinate 8's swapped heap 6 has low word `21684`, below every chain word.
+      · -- C47 (C): coordinate 8's swapped heap 6 has low word `21688`, below every chain word.
         obtain ⟨rfl, rfl, rfl⟩ := h6
         have hl := congrArg tweakLow h
         rw [nodeTweak_fts_low (lay := 12) (by decide) (by decide), if_neg (show ¬ FtsNew 6 by unfold FtsNew; decide),

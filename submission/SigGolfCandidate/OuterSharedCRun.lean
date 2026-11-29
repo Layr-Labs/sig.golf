@@ -13,7 +13,7 @@ open ClaudeWCT.W9.Machine.Expand.SharedScatter (coordRegion)
 
 theorem run {L : W9Machine.Layout} {sk : BitVec 256} (k : Fin 9) (raw : Fin 128) (index : Nat)
     (hf : SharedV3.first k.val=false) (hc : k.val=8) (hi : index<2^31)
-    (hchild : L.childWord raw=copyBase (SharedV3.physical k.val raw.val)) (hret : L.returnWord k=4397)
+    (hchild : L.childWord raw=copyBase (SharedV3.physical k.val raw.val)) (hret : L.returnWord k=4398)
     (hcode : CopyCodeAt L.image (SharedV3.physical k.val raw.val))
     (hbank : CodeAt L.image (pcOf (childBase (SharedV3.physical k.val raw.val))) (OuterNodeBankLayout.cWords (SharedV3.physical k.val raw.val)))
     (hgrind : OuterNodeBankLayout.GrindCodeAt L.image (SharedV3.physical k.val raw.val))

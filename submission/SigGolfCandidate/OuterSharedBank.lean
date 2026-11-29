@@ -30,7 +30,7 @@ theorem first_program (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9) (r
 
 theorem run (L : W9Machine.Layout) (sk : BitVec 256) (k : Fin 9) (raw : Fin 128)
     (codes : Codes L.image) (hchild : L.childWord raw=SharedBank.copyWord k.val raw.val)
-    (hret : k.val=8 → L.returnWord k=4397) (hbase : Chain.base L k=coordRegion k.val) (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (hi : index<2^31)
+    (hret : k.val=8 → L.returnWord k=4398) (hbase : Chain.base L k=coordRegion k.val) (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (hi : index<2^31)
     (ends : List Digest) (x : MachineState) (hx : SharedChild.Pre L w index k raw ends x) :
     TBSim L.image sk x (cost k) (OuterChildModel.childProgram w index k raw ends) (OuterSharedPost.Post L k raw x) := by
   have hk:=k.isLt
