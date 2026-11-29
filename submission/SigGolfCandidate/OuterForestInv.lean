@@ -53,6 +53,39 @@ theorem witness_view {w : W9Machine.WBytes} {index : Nat} {raw : Fin 9 → Fin 1
     rw [hb]
     simpa only [W9Machine.OrigWD,he] using hw
 
+/-- C52+Z: the chain's witness view taken after the dispatch (whose register stub zeroes the frame's `+ 664`): every
+word but `+ 664` is the dispatch's input memory as seen by `witness_view`. -/
+theorem witness_view_dispatch {w : W9Machine.WBytes} {index : Nat} {raw : Fin 9 → Fin 128}
+    {ranks : Fin 9 → Fin 563} {initial u : MachineState} {k : Fin 9} {prev : Digest×Digest}
+    (hu : Inv w index raw ranks initial k.val prev u) (h8 : k.val = 8 → u.getReg .x8 = BitVec.ofNat 64 3591) :
+    ∀off,off<848 → off%8=0 → off≠664 → u.getMem (BitVec.ofNat 64 (coordinateBase k - 1352+off))=
+      (SharedV3.viewWB 2904 w k.val ((SharedDispatch.result k.val).toState u)).extractLsb'
+        (8*(V3.regionOffset k.val+off)) 64 := by
+  intro off ho h8' h6
+  have hk:=k.isLt
+  have hr8:=V3.regionOffset_mod k.val
+  rw [witness_view hu off ho h8', SharedV3.view_wordB 2904 w k.val u _ (by omega) (by unfold V3.regionOffset;omega),
+    SharedV3.view_wordB 2904 w k.val _ _ (by omega) (by unfold V3.regionOffset;omega)]
+  have ha : 2904+(V3.regionOffset k.val+off)=coordinateBase k - 1352+off := by
+    unfold coordinateBase V3.regionOffset; omega
+  split_ifs with hh
+  all_goals first
+    | (rw [ha, SharedDispatch.result_mem k u _ (SharedDispatch.store_ne k u h8 off (by omega) h6)])
+    | rfl
+
+theorem view_high_dispatch (w : W9Machine.WBytes) (k : Fin 9) (u : MachineState)
+    (h8 : k.val = 8 → u.getReg .x8 = BitVec.ofNat 64 3591) :
+    (SharedV3.viewWB 2904 w k.val ((SharedDispatch.result k.val).toState u)).extractLsb'
+      (8*(V3.regionOffset k.val+664)) 64=0 := by
+  have hk:=k.isLt
+  have hr8:=V3.regionOffset_mod k.val
+  rw [SharedV3.view_wordB 2904 w k.val _ _ (by omega) (by unfold V3.regionOffset;omega),
+    if_pos ⟨by omega, by unfold SharedV3.isHand; omega⟩]
+  have ha : 2904+(V3.regionOffset k.val+664)=coordinateBase k - 1352+664 := by
+    unfold coordinateBase V3.regionOffset; omega
+  rw [ha]
+  exact SharedDispatch.result_high k u h8
+
 theorem next_other {image : Image} (w : W9Machine.WBytes) (k : Fin 9) (raw : Fin 128)
     (u t : MachineState) (hf : Frame u t (childW (SharedDispatch.layout image k) k raw)) (off : Nat)
     (hoff : off=SharedV3.handL (k.val+1) ∨ off=SharedV3.handR (k.val+1))
@@ -105,7 +138,7 @@ theorem next_other {image : Image} (w : W9Machine.WBytes) (k : Fin 9) (raw : Fin
 theorem next {image : Image} {w : W9Machine.WBytes} {index : Nat} {raw : Fin 9 → Fin 128}
     {ranks : Fin 9 → Fin 563} {initial u entry t : MachineState} {k : Fin 9} {prev : Digest×Digest}
     {ends : List Digest} {computed : Digest × Nat × Nat × Nat} (hu : Inv w index raw ranks initial k.val prev u)
-    (hp : Chain.Post (SharedDispatch.layout image k) (SharedV3.viewWB 2904 w k.val u) index k (raw k)
+    (hp : Chain.Post (SharedDispatch.layout image k) (SharedV3.viewWB 2904 w k.val ((SharedDispatch.result k.val).toState u)) index k (raw k)
       ((SharedDispatch.result k.val).toState u) ends entry)
     (ht : OuterSharedPost.Post (SharedDispatch.layout image k) k (raw k) entry computed t) :
     Inv w index raw ranks initial (k.val+1)

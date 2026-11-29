@@ -4502,12 +4502,37 @@ theorem buildChildF_factor (index coord sel : Nat) (word : WCT9.Rank) (coefs : L
       let root ← WCT9.leafHashP index coord sel padL rows.1
       pure (root, rows.2)) := rfl
 
-/-- C1: `WCT9.buildChildH` (leaf of heap `heap`) factors through the same six chains. -/
+/-- C52: chains 1..5 of one child (`buildChildH`'s first fold; `chainC` is `chain` off chain 0). -/
+def hChildRows (index coord sel : Nat) (word : WCT9.Rank) (coefs : List Digest) : M (List Digest × List Digest) :=
+  ((List.finRange 6).tail).foldlM (fChildStep index coord sel word coefs) ([], [])
+theorem foldlM_congr_mem {m : Type → Type} [Monad m] {α β : Type} (f g : β → α → m β) :
+    ∀ (l : List α) (b : β), (∀ a ∈ l, ∀ b, f b a = g b a) → l.foldlM f b = l.foldlM g b
+  | [], _, _ => rfl
+  | a :: l, b, h => by
+    simp only [List.foldlM_cons]
+    rw [h a (List.mem_cons_self ..) b]
+    congr 1
+    funext b'
+    exact foldlM_congr_mem f g l b' (fun x hx => h x (List.mem_cons_of_mem _ hx))
+/-- C52: `WCT9.buildChildH` = chains 1..5, chain 0 (`chainRest0`, pads `(padL, E1)`), then the leaf of heap `heap`. -/
 theorem buildChildH_factorS (heap index coord sel : Nat) (word : WCT9.Rank) (coefs : List Digest) (padL : Digest) :
     WCT9.buildChildH heap index coord sel word coefs padL = (do
-      let rows ← fChildRows index coord sel word coefs
-      let root ← WCT9.leafHashH heap index coord sel padL rows.1
-      pure (root, rows.2)) := rfl
+      let rows ← hChildRows index coord sel word coefs
+      let r0 ← SharedLeaf.chainRest0 index coord sel (WCT9.wordDigit word 0) (padL, rows.1.getD 0 0) 4
+        [WCT9.ftsFamilySeed coefs sel 0]
+      let root ← WCT9.leafHashH heap index coord sel padL (r0.2 :: rows.1)
+      pure (root, r0.1 :: rows.2)) := by
+  unfold WCT9.buildChildH hChildRows
+  rw [foldlM_congr_mem _ (fChildStep index coord sel word coefs) _ _ (fun a ha b => ?_)]
+  · congr 1
+    funext rows
+    rw [← SharedLeaf.chain0_4_eq index coord sel _ (WCT9.wordDigit_le_four word 0)]
+    simp only [bind_assoc, pure_bind]
+  · have ha0 : a.val ≠ 0 := by
+      have h : ∀ a ∈ (List.finRange 6).tail, a.val ≠ 0 := by decide
+      exact h a ha
+    unfold fChildStep
+    simp only [WCT9.chainC_of_ne ha0]
 
 /-- The 128 children of one coordinate (leaf roots, selected child's chain values). -/
 def fCoordRows (index : Nat) (coord : WCT9.Coord) (selected : WCT9.Child) (word : WCT9.Rank)
@@ -4560,7 +4585,7 @@ theorem fChildStep_eq (index c j : Nat) (word : WCT9.Rank) (coefs : List Digest)
 def bodyRegs : List Reg := [.x1, .x3, .x6, .x7, .x10, .x11, .x12, .x13, .x14, .x15, .x16, .x17, .x26, .x28, .x29]
 def bodyW (c : Nat) (A : Nat) : Prop :=
   (PRIVW + 16 ≤ A ∧ A < PRIVW + 32) ∨ (PAIRW ≤ A ∧ A < PAIRW + 32) ∨ (CHAINW + 16 ≤ A ∧ A < CHAINW + 32) ∨
-    (CHAINW + 48 ≤ A ∧ A < CHAINW + 112) ∨ (LEAFW ≤ A ∧ A < LEAFW + 128) ∨ (slotV c 0 ≤ A ∧ A < slotV c 6)
+    (CHAINW + 48 ≤ A ∧ A < CHAINW + 112) ∨ (LEAFW - 16 ≤ A ∧ A < LEAFW + 128) ∨ (slotV c 0 ≤ A ∧ A < slotV c 6)
 structure BodySt (sk : BitVec 256) (j index sel w : Nat) (t : MachineState) : Prop where
   x5 : t.getReg .x5 = 0
   x18 : t.getReg .x18 = BitVec.ofNat 64 j
@@ -4943,12 +4968,13 @@ set_option linter.unusedSimpArgs false
 variable {im : Image}
 variable {sk : BitVec 256}
 theorem step_unit (hcode : Fetch im) {c i j index sel w : Nat} {word : WCT9.Rank} {coefs : List Digest}
-    (hc : c < 9) (hi : i < 6) (hj : j < 128) (hsel : sel < 128) (hidx : index < 2 ^ 31) (hw : w < 2 ^ 64)
+    (hc : c < 9) (hi1 : 1 ≤ i) (hi : i < 6) (hj : j < 128) (hsel : sel < 128) (hidx : index < 2 ^ 31) (hw : w < 2 ^ 64)
     (hword : ∀ i : Fin 6, w / 8 ^ i.val % 8 = WCT9.wordDigit word i) (hlen : coefs.length = 42)
-    {rows : List Digest × List Digest} {s : MachineState} (hpc : s.pc = pcOf (qI c i))
-    (hb : BodySt sk j index sel w s) (hr : RowsAt c j sel i rows s) (hcoef : ClaudeWCT.W9.Machine.Sign.SharedReuse.CoefAt s coefs) :
+    {pre rows : List Digest × List Digest} {s : MachineState} (hpc : s.pc = pcOf (qI c i))
+    (hb : BodySt sk j index sel w s) (hr : RowsAt c j sel i (pre.1 ++ rows.1, pre.2 ++ rows.2) s)
+    (hcoef : ClaudeWCT.W9.Machine.Sign.SharedReuse.CoefAt s coefs) :
     TBSim im sk s stepC (fChildStep index c j word coefs rows ⟨i, hi⟩) (fun rows' t =>
-      t.pc = pcOf (lcEnd c i) ∧ BodySt sk j index sel w t ∧ RowsAt c j sel (i + 1) rows' t ∧
+      t.pc = pcOf (lcEnd c i) ∧ BodySt sk j index sel w t ∧ RowsAt c j sel (i + 1) (pre.1 ++ rows'.1, pre.2 ++ rows'.2) t ∧
         RegsExcept s t bodyRegs ∧ Frame s t (bodyW c) ∧
         (j ≠ sel → ∀ A, A < 2 ^ 64 → slotV c 0 ≤ A → A < slotV c 6 →
           t.getMem (BitVec.ofNat 64 A) = s.getMem (BitVec.ofNat 64 A)) ∧
@@ -4962,7 +4988,7 @@ theorem step_unit (hcode : Fetch im) {c i j index sel w : Nat} {word : WCT9.Rank
   change c2 ≤ Sign.hornC at hc2
   have p2' : t2.pc = pcOf (qI c i + 5) := by rw [p2, x1, pcOf_ret]
   have g2 : ∀ r, r ∉ [Reg.x1, .x6] ++ hornRegs → t2.getReg r = s.getReg r := r1.trans r2
-  obtain ⟨t3, s3, p3, x26, m16, m24, r3, f3⟩ := step_S hcode hc hi t2 p2'
+  obtain ⟨t3, s3, p3, x26, m16, m24, r3, f3⟩ := step_S hcode hc hi1 hi t2 p2'
     (by rw [g2 _ (by simp [hornRegs])]; exact hb.x18) (by rw [g2 _ (by simp [hornRegs])]; exact hb.x22) hj
     (by rw [g2 _ (by simp [hornRegs])]; exact hb.x25) hw hd4
   have g3 : ∀ r, r ∉ ([Reg.x1, .x6] ++ hornRegs) ++ [.x6, .x7, .x26, .x29] → t3.getReg r = s.getReg r :=
@@ -5010,14 +5036,128 @@ theorem step_unit (hcode : Fetch im) {c i j index sel w : Nat} {word : WCT9.Rank
   have rst : RegsExcept s t bodyRegs := (((r1.trans r2).trans r3).trans tregs).mono
     (by simp [hornRegs, chainRegs, bodyRegs])
   refine TBSim.pure ⟨tpc, hb.of_body hc rst (fun _ h => h) fst (fun _ h => h), ?_, rst, fst, ?_, tx29⟩
-  · have hr3 : RowsAt c j sel i rows t3 := hr.frame hc (by omega) f13 (fun i' hi' => by
+  · have hr3 : RowsAt c j sel i (pre.1 ++ rows.1, pre.2 ++ rows.2) t3 := hr.frame hc (by omega) f13 (fun i' hi' => by
       have := leafOff_lt i' (by omega)
       unfold slotV
       refine ⟨?_, ?_, ?_, ?_⟩ <;> (intro h; simp only [false_or] at h; rcases h with (h | h) | (h | h) <;> aoh))
-    exact (hr3.frame hc (by omega) tframe (fun i' hi' => chainW_other hc hi (by omega) (by omega))).snoc tleaf tsig
+    simpa only [List.append_assoc] using
+      (hr3.frame hc (by omega) tframe (fun i' hi' => chainW_other hc hi (by omega) (by omega))).snoc tleaf tsig
   · intro hjs A hA h1 h2
     rw [tnos hjs A hA h1 h2, m3 A hA (by unfold slotV at h1 h2; aoh) (by unfold slotV at h1 h2; aoh)
       (by unfold slotV at h1 h2; aoh) (by unfold slotV at h1 h2; aoh)]
+end ClaudeWCT.W9.Machine.Sign.SharedReuse
+
+
+namespace ClaudeWCT.W9.Machine.Sign.SharedReuse
+open OracleComp SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGolfCandidate.Rv
+open SigGolfCandidate.T3M SigGolfCandidate.T3M.Verify
+open SigGolfCandidate.T3 (M Digest header pad64 shortHash privatePair privateInput)
+set_option maxHeartbeats 1000000
+set_option maxRecDepth 100000
+set_option linter.unusedSimpArgs false
+open Gf ClaudeWCT.Arith
+/-! C52: HORN also leaves its result in `a0`/`a1` (chain 0's seed step stores them at the leaf buffer). -/
+section hornx
+variable {im : Image}
+theorem step_HF_exitX (hcode : Fetch im) (s : MachineState) (hpc : s.pc = pcOf hfI) {A : Nat}
+    (h7 : s.getReg .x7 = BitVec.ofNat 64 A) (hA : A % 8 = 0) (hA' : A + 16 ≤ MEMORY_BYTES)
+    (heq : s.getReg .x7 = s.getReg .x28) :
+    ∃ t, Steps im s 17 17 t ∧ t.pc = s.getReg .x1 &&& BitVec.ofNat 64 (2 ^ 64 - 2) ∧
+      t.getMem (BitVec.ofNat 64 (CHAINW + 48)) =
+        foldLo (s.getReg .x13) (s.getReg .x15) ^^^ s.getMem (BitVec.ofNat 64 A) ∧
+      t.getMem (BitVec.ofNat 64 (CHAINW + 56)) = s.getReg .x14 ^^^ s.getMem (BitVec.ofNat 64 (A + 8)) ∧
+      t.getReg .x10 = t.getMem (BitVec.ofNat 64 (CHAINW + 48)) ∧
+      t.getReg .x11 = t.getMem (BitVec.ofNat 64 (CHAINW + 56)) ∧
+      RegsExcept s t (.x29 :: hfRegs.unzip.1) ∧ Frame s t (fun B => B = CHAINW + 48 ∨ B = CHAINW + 56) := by
+  have hbr : ∀ b ∈ (expHF false).brs, b.holds s := by
+    intro b hb
+    simp only [expHF, Bool.false_eq_true, if_false, List.mem_singleton] at hb
+    subst hb
+    show (s.getReg .x7 != s.getReg .x28) = false
+    simp [heq]
+  have hobl : ∀ o ∈ (expHF false).st.obl, o.holds s := hfObl_holds s h7 hA hA'
+  obtain ⟨hst, -⟩ := run_sound (horn_look hcode) (runHF_eq false) s hpc hobl hbr
+  have hm : ∀ a, ((expHF false).toState s).getMem a =
+      memEval s [mwc (CHAINW + 56) (.bin .xor (.reg .x14) c1E), mwc (CHAINW + 48) (.bin .xor foldE c0E)] a :=
+    fun a => rfl
+  refine ⟨_, hst, rfl, ?_, ?_, ?_, ?_, fun x hx => ?_, frame_of_memEval hm _ (fun p hp => ?_)⟩
+  · rw [hm, memEval_mwc_ne _ _ _ (by ao) (by ao) (by ao), memEval_mwc_self _ _ _ _ (by ao)]
+    show BinOp.eval .xor (foldE.eval s) (c0E.eval s) = _
+    rw [eval_foldE, eval_c0E s h7]; rfl
+  · rw [hm, memEval_mwc_self _ _ _ _ (by ao)]
+    show BinOp.eval .xor (s.getReg .x14) (c1E.eval s) = _
+    rw [eval_c1E s h7]; rfl
+  · rw [hm, memEval_mwc_ne _ _ _ (by ao) (by ao) (by ao), memEval_mwc_self _ _ _ _ (by ao), PRes.toState_getReg']
+    rfl
+  · rw [hm, memEval_mwc_self _ _ _ _ (by ao), PRes.toState_getReg']
+    rfl
+  · rw [PRes.toState_getReg']
+    show ((regsOf (hfRegs ++ [(.x29, cE CHAINW)])).get x).eval s = _
+    rw [regsOf_get_ne _ _ (fun p hp he => hx (by
+      simp only [hfRegs, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hp
+      rcases hp with rfl | rfl | rfl | rfl | rfl <;> (subst he; simp [hfRegs]))), RegFile.init_get_eval]
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl <;> refine ⟨rfl, ?_⟩ <;> rw [off_mwc _ _ (by ao)] <;> simp
+theorem horner_loopX (hcode : Fetch im) {s0 : MachineState} {d : Nat} {coefs : List Digest} {N : Nat}
+    (hN : N ≤ 54) (hd : d < 2 ^ 10) (hlen : coefs.length = N) (hcoef : CoefAtN N s0 coefs) :
+    ∀ m, m < N → ∀ t, HkSt s0 d coefs (m + 1) t →
+      ∃ u n c, Steps im t n c u ∧ c ≤ hornStepC * (m + 1) + 5 ∧
+        u.pc = s0.getReg .x1 &&& BitVec.ofNat 64 (2 ^ 64 - 2) ∧ DigAt u (CHAINW + 48) (familyEval coefs d) ∧
+        u.getReg .x10 = u.getMem (BitVec.ofNat 64 (CHAINW + 48)) ∧
+        u.getReg .x11 = u.getMem (BitVec.ofNat 64 (CHAINW + 56)) ∧
+        RegsExcept s0 u hornRegs ∧ Frame s0 u (fun A => A = CHAINW + 48 ∨ A = CHAINW + 56) := by
+  intro m
+  induction m with
+  | zero =>
+    intro _ t ht
+    obtain ⟨u, n, su, hn, upc, u7, u28, -, upr, uregs, uframe⟩ := horner_mul hcode hd ht
+    obtain ⟨v, sv, vpc, v48, v56, v10, v11, vregs, vframe⟩ := step_HF_exitX hcode u upc (A := COEF + 16 * 0) u7
+      (by unfold COEF; omega) (by unfold COEF MEMORY_BYTES; omega) (by rw [u7, u28])
+    have hl := horner_limbs upr (coef_limbs hN hcoef uframe (m := 0) (by omega))
+    rw [← familyEval_drop coefs 0 (by omega), List.drop_zero] at hl
+    obtain ⟨l0, l1⟩ := limbs_of_lim2 hl
+    refine ⟨v, _, _, su.trans sv, by unfold hornStepC; omega, ?_, ⟨by rw [v48, l0], by rw [v56, ← l1]⟩, v10, v11, ?_, ?_⟩
+    · rw [vpc, uregs.get (by simp [hornRegs])]
+    · exact (uregs.trans vregs).mono (by simp [hornRegs, hfRegs])
+    · exact (uframe.trans vframe).mono (fun _ _ h => by simpa using h)
+  | succ m ih =>
+    intro hm t ht
+    obtain ⟨u, n, su, hn, upc, u7, u28, u6, upr, uregs, uframe⟩ := horner_mul hcode hd ht
+    have hne : u.getReg .x7 ≠ u.getReg .x28 := by
+      rw [u7, u28]; intro h; rw [ofNat_inj (by unfold COEF; omega) (by unfold COEF; omega)] at h; omega
+    obtain ⟨v, sv, vpc, v10, v11, vregs, vframe⟩ := step_HF_cont hcode u upc u7
+      (by unfold COEF; omega) (by unfold COEF MEMORY_BYTES; omega) hne
+    have hl := horner_limbs upr (coef_limbs hN hcoef uframe (m := m + 1) (by omega))
+    rw [← familyEval_drop coefs (m + 1) (by omega)] at hl
+    have hv : HkSt s0 d coefs (m + 1) v := by
+      refine ⟨vpc, ?_, ?_, ?_, ?_, (uregs.trans vregs).mono (by simp [hornRegs, hfRegs]),
+        (uframe.trans vframe).mono (fun _ _ h => by simpa using h)⟩
+      · rw [vregs.get (by simp [hfRegs]), u6]
+      · rw [vregs.get (by simp [hfRegs]), u7]
+      · rw [vregs.get (by simp [hfRegs]), u28]
+      · rw [v10, v11]; exact hl
+    obtain ⟨w, n', c', sw, hc', wpc, wd, w10, w11, wregs, wframe⟩ := ih (by omega) v hv
+    refine ⟨w, _, _, (su.trans sv).trans sw, ?_, wpc, wd, w10, w11, wregs, wframe⟩
+    unfold hornStepC at *
+    omega
+
+theorem horn_runX (hcode : Fetch im) (s : MachineState) (hpc : s.pc = pcOf hornI) {d : Nat} (hd : d < 2 ^ 10)
+    (h6 : s.getReg .x6 = BitVec.ofNat 64 d) {coefs : List Digest} (hlen : coefs.length = 42)
+    (hcoef : CoefAt s coefs) :
+    ∃ u n c, Steps im s n c u ∧ c ≤ hornC ∧ u.pc = s.getReg .x1 &&& BitVec.ofNat 64 (2 ^ 64 - 2) ∧
+      DigAt u (CHAINW + 48) (familyEval coefs d) ∧
+      u.getReg .x10 = u.getMem (BitVec.ofNat 64 (CHAINW + 48)) ∧
+      u.getReg .x11 = u.getMem (BitVec.ofNat 64 (CHAINW + 56)) ∧ RegsExcept s u hornRegs ∧
+      Frame s u (fun A => A = CHAINW + 48 ∨ A = CHAINW + 56) := by
+  obtain ⟨t, st, tpc, t7, t10, t11, t28, tregs, tframe⟩ := step_H0 hcode s hpc
+  have ht : HkSt s d coefs (41 + 1) t := by
+    refine ⟨tpc, by rw [tregs.get (by simp)]; exact h6, t7, t28, ?_, tregs.mono (by simp [hornRegs]), tframe⟩
+    rw [t10, t11, List.drop_eq_nil_of_le (by omega)]
+    rfl
+  obtain ⟨u, n, c, su, hc, upc, ud, u10, u11, uregs, uframe⟩ :=
+    horner_loopX hcode (by decide : 42 ≤ 54) hd hlen hcoef 41 (by norm_num) t ht
+  exact ⟨u, _, _, st.trans su, by unfold hornC; omega, upc, ud, u10, u11, uregs, uframe⟩
+end hornx
 end ClaudeWCT.W9.Machine.Sign.SharedReuse
 
 namespace ClaudeWCT.W9.Machine.Sign.SharedReuse
@@ -5027,31 +5167,85 @@ open SigGolfCandidate.T3 (M Digest)
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 100000
 variable {im : Image} {sk : BitVec 256}
-/-- Compute six complete FTS chains and retain exactly the selected openings, ending before the new leaf hook. -/
+/-- C52: chains 1..5 of `hChildRows` as a `List.range'` fold. -/
+theorem hChildRows_fold (index c j : Nat) (word : WCT9.Rank) (coefs : List Digest) :
+    hChildRows index c j word coefs = (List.range' 1 5).foldlM
+      (fun st k => if h : k < 6 then fChildStep index c j word coefs st ⟨k, h⟩ else pure st) ([], []) := by
+  unfold hChildRows
+  rw [show (List.finRange 6).tail = [1, 2, 3, 4, 5] from rfl, show List.range' 1 5 = [1, 2, 3, 4, 5] from rfl]
+  simp only [List.foldlM_cons, List.foldlM_nil]
+  rfl
+/-- C52: the cost of chain 0's seed part plus chains 1..5 fits six step units (`hornC` kept opaque: `omega` would
+evaluate it). -/
+theorem stepC_seed_bound {c2 : Nat} (h : c2 ≤ Sign.hornC) : 5 + c2 + 5 + 5 * stepC ≤ 6 * stepC := by
+  unfold stepC
+  generalize Sign.hornC = H at h ⊢
+  omega
+/-- C52: one child's in-loop part: chain 0's seed (Horner, stored at `LEAFW`), then chains 1..5. The selected child's
+opening slot 0 keeps an arbitrary value (`junk`) until chain 0 runs at leaf time. -/
 theorem rows_unit (hcode : Fetch im) {c j index sel w : Nat} {word : WCT9.Rank} {coefs : List Digest}
     (hc : c < 9) (hj : j < 128) (hsel : sel < 128) (hidx : index < 2 ^ 31) (hw : w < 2 ^ 64)
     (hword : ∀ i : Fin 6, w / 8 ^ i.val % 8 = WCT9.wordDigit word i) (hlen : coefs.length = 42) {s : MachineState}
     (hpc : s.pc = pcOf (leafI c)) (hb : BodySt sk j index sel w s) (hcoef : ClaudeWCT.W9.Machine.Sign.SharedReuse.CoefAt s coefs) :
-    TBSim im sk s (6 * stepC) (fChildRows index c j word coefs) (StepInv sk c j index sel w s 6) := by
-  rw [fChildRows_fold]
-  have h0 : StepInv sk c j index sel w s 0 ([], []) s :=
-    ⟨by rw [if_pos (by norm_num), ← leafI_qI c hc]; exact hpc, hb,
-      ⟨rfl, rfl, fun i hi => absurd hi (by omega), fun _ i hi => absurd hi (by omega)⟩,
-      RegsExcept.refl _ _, Frame.refl _ _, fun _ _ _ _ _ => rfl, fun h => absurd h (by omega)⟩
-  refine TBSim.foldlM_range' 0 6 _ _ (StepInv sk c j index sel w s) stepC ?_ h0
-  intro k hk rows t ht
-  simp only [Nat.zero_add, dif_pos hk]
-  have hpc' : t.pc = pcOf (qI c k) := by rw [ht.pc, if_pos hk]
-  refine (step_unit hcode hc hk hj hsel hidx hw hword hlen hpc' ht.body ht.rws
+    TBSim im sk s (6 * stepC) (hChildRows index c j word coefs) (fun rows t =>
+      ∃ junk, StepInv sk c j index sel w s 6 ([WCT9.ftsFamilySeed coefs j 0] ++ rows.1, [junk] ++ rows.2) t) := by
+  obtain ⟨t1, s1, p1, x1, x6, r1, f1⟩ :=
+    step_Q hcode hc (by norm_num : 0 < 6) s (by rw [hpc, leafI_qI c hc]) hb.x18 hj
+  obtain ⟨t2, n2, c2, s2, hc2, p2, seed2, a2, b2, r2, f2⟩ :=
+    horn_runX hcode t1 p1 (d := 6 * j + 0 + 1) (by omega) x6 hlen (hcoef.frame f1 (fun _ _ _ h => h))
+  change c2 ≤ Sign.hornC at hc2
+  have p2' : t2.pc = pcOf (qI c 0 + 5) := by rw [p2, x1, pcOf_ret]
+  obtain ⟨t3, s3, p3, x29, m0, m8, r3, f3⟩ := step_S0 hcode hc t2 p2'
+  have dseed : DigAt t3 LEAFW (WCT9.ftsFamilySeed coefs j 0) := by
+    have h2 : DigAt t2 (CHAINW + 48) (WCT9.ftsFamilySeed coefs j 0) := by
+      unfold WCT9.ftsFamilySeed WCT9.ftsPoint WCT9.ftsOrdinal; exact seed2
+    exact ⟨by rw [m0, a2]; exact h2.1, by rw [m8, b2]; exact h2.2⟩
+  let junk : Digest := t3.getMem (BitVec.ofNat 64 (slotV c 0 + 8)) ++ t3.getMem (BitVec.ofNat 64 (slotV c 0))
+  have djunk : DigAt t3 (slotV c 0) junk :=
+    ⟨BitVec.extractLsb'_append_eq_right.symm, BitVec.extractLsb'_append_eq_left.symm⟩
+  have r13 : RegsExcept s t3 bodyRegs := ((r1.trans r2).trans r3).mono (by simp [hornRegs, bodyRegs])
+  have f13 : Frame s t3 (bodyW c) := ((f1.trans f2).trans f3).mono (fun A _ hA => by
+    unfold bodyW
+    rcases hA with (hA | hA) | hA
+    · exact hA.elim
+    · right; right; right; left; rcases hA with rfl | rfl <;> constructor <;> ao
+    · right; right; right; right; left; rcases hA with rfl | rfl <;> constructor <;> ao)
+  have h1 : StepInv sk c j index sel w s 1 ([WCT9.ftsFamilySeed coefs j 0], [junk]) t3 := by
+    refine ⟨?_, hb.of_body hc r13 (fun _ h => h) f13 (fun _ h => h),
+      ⟨rfl, rfl, fun i hi => ?_, fun _ i hi => ?_⟩, r13, f13, ?_, fun _ => x29⟩
+    · rw [if_pos (by norm_num)]; exact p3
+    · have : i = 0 := by omega
+      subst this
+      simpa [leafOff] using dseed
+    · have : i = 0 := by omega
+      subst this
+      simpa using djunk
+    · intro _ A hA h1 h2
+      exact ((f1.trans f2).trans f3).get hA (fun hA' => by
+        rcases hA' with (hA' | hA') | hA'
+        · exact hA'
+        · unfold slotV at h1 h2; rcases hA' with rfl | rfl <;> aoh
+        · unfold slotV at h1 h2; rcases hA' with rfl | rfl <;> aoh)
+  rw [hChildRows_fold]
+  refine (TBSim.steps ((s1.trans s2).trans s3) (TBSim.foldlM_range' 1 5 _ ([], [])
+    (fun jj acc t => StepInv sk c j index sel w s (1 + jj) ([WCT9.ftsFamilySeed coefs j 0] ++ acc.1, [junk] ++ acc.2) t)
+    stepC (fun jj hjj acc t ht => ?_) h1)).mono (stepC_seed_bound hc2) (fun rows t h => ⟨junk, h⟩)
+  show TBSim im sk t stepC (if h : 1 + jj < 6 then fChildStep index c j word coefs acc ⟨1 + jj, h⟩ else pure acc) _
+  rw [dif_pos (show 1 + jj < 6 by omega)]
+  have hpc' : t.pc = pcOf (qI c (1 + jj)) := by rw [ht.pc, if_pos (by omega)]
+  refine (step_unit hcode hc (i := 1 + jj) (by omega) (by omega) hj hsel hidx hw hword hlen
+    (pre := ([WCT9.ftsFamilySeed coefs j 0], [junk])) hpc' ht.body ht.rws
     (hcoef.frame ht.frame (fun A h1 h2 => coef_not_bodyW hc h1 h2))).mono le_rfl (fun rows' u hu => ?_)
   obtain ⟨upc, ub, ur, ureg, ufr, unos, ux29⟩ := hu
+  have e : 1 + jj + 1 = 1 + (jj + 1) := by omega
+  rw [e] at ur
   refine ⟨?_, ub, ur, (ht.regs.trans ureg).mono (by simp [bodyRegs]),
     (ht.frame.trans ufr).mono (fun A _ hA => by rcases hA with hA | hA <;> exact hA),
     fun hjs A hA h1 h2 => by rw [unos hjs A hA h1 h2, ht.nos hjs A hA h1 h2], fun _ => ux29⟩
   rw [upc]; unfold lcEnd
-  by_cases h6 : k = 5
-  · subst h6; rw [if_pos rfl, if_neg (by omega)]
-  · rw [if_neg h6, if_pos (by omega)]
+  by_cases h6 : 1 + jj = 5
+  · rw [if_pos h6, if_neg (by omega)]
+  · rw [if_neg h6, if_pos (show 1 + (jj + 1) < 6 by omega), e]
 end ClaudeWCT.W9.Machine.Sign.SharedReuse
 
 namespace ClaudeWCT.W9.Machine.Sign.SharedReuse
@@ -5233,7 +5427,9 @@ theorem step_hook {im : Image} {c : Nat} (hlook:LookOK im (hookLook c)) (hc:c<9)
   obtain ⟨hs,_⟩:=run_pres hlook (optBeq_eq (hook_run c hc)) s hpc (no_obl s) (no_br s)
   exact ⟨_,hs,rfl,pres_regsExcept _ _ _ _ _ _ _ s,fun _ _ _=>rfl⟩
 
-def hashW (c j : Nat) (A : Nat) : Prop := writes A ∨
+/-- C52: what the leaf code (prologue, chain 0 at leaf time, epilogue, leaf hash) writes: the CZ scratch and leaf words
+`LEAFW - 16 .. LEAFW + 48`, the opening slot 0 and the leaf's heap slot. -/
+def hashW (c j : Nat) (A : Nat) : Prop := (LEAFW - 16 ≤ A ∧ A < LEAFW + 48) ∨ A = slotV c 0 ∨ A = slotV c 0 + 8 ∨
   HEAPW+16*(128+physical c j) ≤ A ∧ A<HEAPW+16*(128+physical c j)+32
 
 /-- C1: the leaf of physical child `p` uses the HIGH half of its answer iff `128 + p` is even. -/
@@ -5245,70 +5441,153 @@ theorem ftsHighHeap_leaf (p : Nat) : WCT9.ftsHighHeap (128+p)=decide (p%2=0) := 
     · rfl
     · exact absurd ((WCT9.ftsHighHeap_iff (by omega)).mp hy).2 (by omega)
 
-/-- C1: after the leaf `ecall` the answer is at `a2 = HEAPW + 16 (128 + p)`; the leaf value (`leafHashH`) is its
-LOW half for odd `p` and its HIGH half (at `a2 + 16`) for even `p`. The hook stub then moves it to `a2`. -/
-theorem hash_unit {im : Image} {sk : BitVec 256} {c j index sel w : Nat} {pad : Digest}
-    (hlook:LookOK im (look c)) (hc:c<9) (hj:j<128) (hidx:index<2^31)
-    (rows : List Digest × List Digest) {s : MachineState} (hpc:s.pc=pcOf (entry c))
-    (hb:BodySt sk j index sel w s) (hr:RowsAt c j sel 6 rows s) (hp:PadAt c j pad s) :
-    TBSim im sk s 56 (WCT9.leafHashH (128+physical c j) index c j pad rows.1) (fun root t=>
-      t.pc=pcOf (hashPc c)+4 ∧ BodySt sk j index sel w t ∧
-      t.getReg .x12=BitVec.ofNat 64 (HEAPW+16*(128+physical c j)) ∧
-      (physical c j%2=1 → DigAt t (HEAPW+16*(128+physical c j)) root) ∧
-      (physical c j%2=0 → DigAt t (HEAPW+16*(128+physical c j)+16) root) ∧
-      (j=sel → ∀i,i<6 → DigAt t (slotV c i) (rows.2.getD i 0)) ∧
-      RegsExcept s t bodyRegs ∧ Frame s t (hashW c j)) := by
-  obtain ⟨u,su,ec,upc,x10,x11,x12,m16,m24,hpad,ru,fu⟩:=step_leaf hlook hc hj s hpc hb.x18 hb.x22 hp
+theorem cyclesAB_le : ∀ c, c < 9 → cyclesA c ≤ 29 ∧ cyclesB c ≤ 30 := by decide
+/-- C52: from the leaf entry (chains 1..5 done; `RowsAt` with chain 0's seed and a junk opening in front): the leaf
+prologue, chain 0 at leaf time (`chainRest0` with pads `(P, E1)`, capture of the selected child's opening), the leaf
+epilogue and the leaf hash (the answer's half follows the heap `128 + p`, as before). -/
+theorem hash_unit {im : Image} {sk : BitVec 256} {c j index sel w : Nat} {pad seed junk : Digest}
+    {acc : List Digest × List Digest}
+    (hlook:LookOK im (lookZ c)) (hc:c<9) (hj:j<128) (hsel:sel<128) (hidx:index<2^31) (hw:w<2^64) (hd:w%8≤4)
+    {s : MachineState} (hpc:s.pc=pcOf (entry c))
+    (hb:BodySt sk j index sel w s) (hr:RowsAt c j sel 6 ([seed] ++ acc.1, [junk] ++ acc.2) s) (hp:PadAt c j pad s) :
+    TBSim im sk s 172 (chainRest0 index c j (w % 8) (pad, acc.1.getD 0 0) 4 [seed] >>= fun r0 =>
+        WCT9.leafHashH (128+physical c j) index c j pad (r0.2 :: acc.1) >>= fun root => pure (root, r0.1 :: acc.2))
+      (fun rv t=> t.pc=pcOf (hashPc c)+4 ∧ BodySt sk j index sel w t ∧
+        t.getReg .x12=BitVec.ofNat 64 (HEAPW+16*(128+physical c j)) ∧
+        (physical c j%2=1 → DigAt t (HEAPW+16*(128+physical c j)) rv.1) ∧
+        (physical c j%2=0 → DigAt t (HEAPW+16*(128+physical c j)+16) rv.1) ∧
+        (j=sel → rv.2.length=6 ∧ ∀i,i<6 → DigAt t (slotV c i) (rv.2.getD i 0)) ∧
+        RegsExcept s t bodyRegs ∧ Frame s t (hashW c j) ∧
+        (j≠sel → ∀A,A<2^64→slotV c 0≤A→A<slotV c 6→t.getMem (BitVec.ofNat 64 A)=s.getMem (BitVec.ofNat 64 A))) := by
+  have hlen1 : acc.1.length = 5 := by have := hr.len1; simp at this; omega
+  have hlen2 : acc.2.length = 5 := by have := hr.len2; simp at this; omega
+  have hab := cyclesAB_le c hc
   have hphys:=physical_lt c hj
-  have hrows:RowsAt c j sel 6 rows u:=hr.frame hc (by omega) fu (fun i hi=>by
-    have hl:=leafOff_lt i (by omega)
-    unfold writes slotV leafOff
-    refine ⟨?_,?_,?_,?_⟩ <;> (try split_ifs) <;> ao)
-  have hub:BodySt sk j index sel w u:=hb.of ru (by simp) fu (by
-    unfold writes
-    refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> ao)
-  have hq:=hashInput_leaf u rows.1 hrows.len1 hc hidx hj x10 x11 hrows.leaf m16 m24 hpad.1 hpad.2
-  have hbl:(toQ (pad64 (leafIn index c j pad rows.1))).blocks=2:=by
-    rw [pad64_of_aligned _ (by rw [leafIn_len _ _ _ _ _ hrows.len1]),
-      blocks_toQ ⟨by rw [leafIn_len _ _ _ _ _ hrows.len1];norm_num,
-        by rw [leafIn_len _ _ _ _ _ hrows.len1]⟩,leafIn_len _ _ _ _ _ hrows.len1]
-  have hargs:=hashArgs_const u LEAFW 128 (HEAPW+16*(128+physical c j)) x10 x11 x12
+  obtain ⟨t1,s1,p1,x28,x29,m16,m24,dpad,r1,f1⟩ := step_leafA hlook hc hj s hpc hb.x18 hb.x22 hb.x25 hw hd hp
+  have hrow : ∀ i, i < 6 → DigAt t1 (LEAFW + leafOff i) (([seed] ++ acc.1).getD i 0) := fun i hi => by
+    have hl := leafOff_lt i hi
+    have hl0 : leafOff i = 0 ∨ 48 ≤ leafOff i := by unfold leafOff; split_ifs <;> omega
+    exact (hr.leaf i hi).frame f1 (by ao) (by unfold writes; rcases hl0 with h | h <;> ao)
+      (by unfold writes; rcases hl0 with h | h <;> ao)
+  have hseed : DigAt t1 LEAFW seed := by simpa [leafOff] using hrow 0 (by norm_num)
+  have he1 : DigAt t1 (LEAFW + 48) (acc.1.getD 0 0) := by simpa [leafOff] using hrow 1 (by norm_num)
+  have hst : CzSt c j index sel (w % 8) 4 pad (acc.1.getD 0 0) [seed] t1 t1 :=
+    { pc := by rw [p1]
+      x5 := by rw [r1.get (by simp)]; exact hb.x5
+      x18 := by rw [r1.get (by simp)]; exact hb.x18
+      x24 := by rw [r1.get (by simp)]; exact hb.x24
+      x28 := x28
+      x29 := x29
+      len := rfl
+      val := hseed
+      h16 := m16
+      h24 := m24
+      pad := dpad
+      e1 := he1
+      op := fun _ h => absurd h (by omega)
+      regs := RegsExcept.refl _ _
+      frame := Frame.refl _ _
+      nosel := fun _ => Frame.refl _ _ }
+  refine (TBSim.steps s1 (TBSim.bind (W₂ := cyclesB c + 16)
+    (cz_from hlook hc hj hsel hidx (by omega) 4 le_rfl [seed] t1 hst) (fun r0 t2 h2 => ?_))).mono (by omega)
+    (fun _ _ h => h)
+  obtain ⟨p2, v2, o2, pad2, e12, x29', r2, f2, n2⟩ := h2
+  have r12 : RegsExcept s t2 ([.x6, .x7, .x28, .x29] ++ czRegs) := r1.trans r2
+  obtain ⟨t3,s3,ec,p3,x10,x11,x12,m16',m24',r3,f3⟩ := step_leafB hlook hc hj t2 p2
+    (by rw [r12.get (by simp [czRegs])]; exact hb.x18) (by rw [r12.get (by simp [czRegs])]; exact hb.x22) x29'
+  have f123 : Frame s t3 (bodyW c) := ((f1.trans f2).trans f3).mono (fun A _ hA => by
+    unfold bodyW
+    rcases hA with (hA | hA) | hA
+    · right; right; right; right; left; unfold writes at hA; rcases hA with rfl | rfl | rfl | rfl <;> constructor <;> ao
+    · unfold czW at hA
+      rcases hA with hA | hA | hA
+      · right; right; right; right; left; obtain ⟨h1, h2⟩ := hA; constructor <;> aoh
+      · right; right; right; right; right; subst hA; unfold slotV; constructor <;> omega
+      · right; right; right; right; right; subst hA; unfold slotV; constructor <;> omega
+    · right; right; right; right; left; rcases hA with rfl | rfl <;> constructor <;> ao)
+  have r123 : RegsExcept s t3 bodyRegs := (r12.trans r3).mono (by simp [czRegs, bodyRegs])
+  have hb3 : BodySt sk j index sel w t3 := hb.of_body hc r123 (fun _ h => h) f123 (fun _ h => h)
+  -- the leaf input: E0 (chain 0's end), header, zero word, pad, E1..E5
+  have hends : ∀ i, i < 6 → DigAt t3 (LEAFW + leafOff i) ((r0.2 :: acc.1).getD i 0) := fun i hi => by
+    by_cases hi0 : i = 0
+    · subst hi0
+      simpa [leafOff] using v2.frame f3 (by ao) (by ao) (by ao)
+    · have hl := leafOff_lt i hi
+      have hl48 : 48 ≤ leafOff i := by unfold leafOff; split_ifs <;> omega
+      have hg : (r0.2 :: acc.1).getD i 0 = ([seed] ++ acc.1).getD i 0 := by
+        obtain ⟨k, rfl⟩ : ∃ k, i = k + 1 := ⟨i - 1, by omega⟩
+        simp
+      rw [hg]
+      exact ((hrow i hi).frame f2 (by ao) (by unfold czW slotV; ao) (by unfold czW slotV; ao)).frame f3 (by ao)
+        (by ao) (by ao)
+  have pad3 := pad2.frame f3 (by ao) (by ao) (by ao)
+  have hq:=hashInput_leaf t3 (r0.2 :: acc.1) (by simp [hlen1]) hc hidx hj x10 x11 hends m16' m24' pad3.1 pad3.2
+  have hbl:(toQ (pad64 (leafIn index c j pad (r0.2 :: acc.1)))).blocks=2:=by
+    have hl6 : (r0.2 :: acc.1).length = 6 := by simp [hlen1]
+    rw [pad64_of_aligned _ (by rw [leafIn_len _ _ _ _ _ hl6]),
+      blocks_toQ ⟨by rw [leafIn_len _ _ _ _ _ hl6];norm_num, by rw [leafIn_len _ _ _ _ _ hl6]⟩,leafIn_len _ _ _ _ _ hl6]
+  have hargs:=hashArgs_const t3 LEAFW 128 (HEAPW+16*(128+physical c j)) x10 x11 x12
     (by ao) (by norm_num) (by ao) (by ao) (by ao)
+  have hx5 : t3.getReg .x5 = 0 := hb3.x5
   have post:∀(a:BitVec 256) (root:Digest),
       root=(if physical c j%2=0 then a.extractLsb' 128 128 else a.extractLsb' 0 128) →
-      (writeHash u a).pc=pcOf (hashPc c)+4 ∧ BodySt sk j index sel w (writeHash u a) ∧
-      (writeHash u a).getReg .x12=BitVec.ofNat 64 (HEAPW+16*(128+physical c j)) ∧
-      (physical c j%2=1 → DigAt (writeHash u a) (HEAPW+16*(128+physical c j)) root) ∧
-      (physical c j%2=0 → DigAt (writeHash u a) (HEAPW+16*(128+physical c j)+16) root) ∧
-      (j=sel → ∀i,i<6 → DigAt (writeHash u a) (slotV c i) (rows.2.getD i 0)) ∧
-      RegsExcept s (writeHash u a) bodyRegs ∧ Frame s (writeHash u a) (hashW c j) := by
+      (writeHash t3 a).pc=pcOf (hashPc c)+4 ∧ BodySt sk j index sel w (writeHash t3 a) ∧
+      (writeHash t3 a).getReg .x12=BitVec.ofNat 64 (HEAPW+16*(128+physical c j)) ∧
+      (physical c j%2=1 → DigAt (writeHash t3 a) (HEAPW+16*(128+physical c j)) root) ∧
+      (physical c j%2=0 → DigAt (writeHash t3 a) (HEAPW+16*(128+physical c j)+16) root) ∧
+      (j=sel → (r0.1 :: acc.2).length=6 ∧ ∀i,i<6 → DigAt (writeHash t3 a) (slotV c i) ((r0.1 :: acc.2).getD i 0)) ∧
+      RegsExcept s (writeHash t3 a) bodyRegs ∧ Frame s (writeHash t3 a) (hashW c j) ∧
+      (j≠sel → ∀A,A<2^64→slotV c 0≤A→A<slotV c 6→
+        (writeHash t3 a).getMem (BitVec.ofNat 64 A)=s.getMem (BitVec.ofNat 64 A)) := by
     intro a root hroot
-    have fh:=Frame.writeHash u a (HEAPW+16*(128+physical c j)) x12 (by ao)
-    refine ⟨by rw[pc_writeHash,upc],?_,by rw[getReg_writeHash];exact x12,fun ho=>?_,fun he=>?_,?_,?_,?_⟩
-    · exact hub.of (fun x _=>getReg_writeHash u a x : RegsExcept u (writeHash u a) []) (by simp) fh
+    have fh:=Frame.writeHash t3 a (HEAPW+16*(128+physical c j)) x12 (by ao)
+    refine ⟨by rw[pc_writeHash,p3],?_,by rw[getReg_writeHash];exact x12,fun ho=>?_,fun he=>?_,fun hjs=>⟨by simp [hlen2],
+      fun i hi=>?_⟩,?_,?_,fun hjs A hA h0 h6=>?_⟩
+    · exact hb3.of (fun x _=>getReg_writeHash t3 a x : RegsExcept t3 (writeHash t3 a) []) (by simp) fh
         (by refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> ao)
     · rw[hroot,if_neg (by omega)]
-      exact DigAt.writeHash_lo u a _ x12 (by ao)
+      exact DigAt.writeHash_lo t3 a _ x12 (by ao)
     · rw[hroot,if_pos he]
-      exact DigAt.writeHash_hi u a _ x12 (by ao)
-    · intro hjs i hi
-      exact (hrows.sig hjs i hi).frame fh (by unfold slotV;ao) (by unfold slotV;ao) (by unfold slotV;ao)
-    · exact (ru.trans (fun x _=>getReg_writeHash u a x : RegsExcept u (writeHash u a) [])).mono (by simp[bodyRegs])
-    · exact (fu.trans fh).mono (fun _ _ h=>h)
+      exact DigAt.writeHash_hi t3 a _ x12 (by ao)
+    · have hs3 : DigAt t3 (slotV c i) ((r0.1 :: acc.2).getD i 0) := by
+        by_cases hi0 : i = 0
+        · subst hi0
+          exact (o2 hjs).frame f3 (by unfold slotV; ao) (by unfold slotV; ao) (by unfold slotV; ao)
+        · have hg : (r0.1 :: acc.2).getD i 0 = ([junk] ++ acc.2).getD i 0 := by
+            obtain ⟨k, rfl⟩ : ∃ k, i = k + 1 := ⟨i - 1, by omega⟩
+            simp
+          rw [hg]
+          exact (((hr.sig hjs i hi).frame f1 (by unfold slotV; ao) (by unfold writes slotV; ao)
+            (by unfold writes slotV; ao)).frame f2 (by unfold slotV; ao) (by unfold czW slotV; ao)
+            (by unfold czW slotV; ao)).frame f3 (by unfold slotV; ao) (by unfold slotV; ao) (by unfold slotV; ao)
+      exact hs3.frame fh (by unfold slotV; ao) (by unfold slotV; ao) (by unfold slotV; ao)
+    · exact (r123.trans (fun x _=>getReg_writeHash t3 a x : RegsExcept t3 (writeHash t3 a) [])).mono (by simp)
+    · refine ((((f1.trans f2).trans f3).trans fh)).mono (fun A _ hA => ?_)
+      unfold hashW
+      rcases hA with ((hA | hA) | hA) | hA
+      · left; unfold writes at hA; rcases hA with rfl | rfl | rfl | rfl <;> constructor <;> ao
+      · unfold czW at hA
+        rcases hA with hA | hA | hA
+        · left; obtain ⟨h1, h2⟩ := hA; constructor <;> aoh
+        · right; left; exact hA
+        · right; right; left; exact hA
+      · left; rcases hA with rfl | rfl <;> constructor <;> ao
+      · right; right; right; exact hA
+    · rw [fh.get hA (by unfold slotV at h0 h6; aoh), f3.get hA (by unfold slotV at h0 h6; aoh),
+        (n2 hjs).get hA (by unfold slotV at h0 h6; aoh), f1.get hA (by unfold writes slotV at *; aoh)]
   rw [leafHashH_eq',WCT9.ftsHash_eq,ftsHighHeap_leaf]
   by_cases hev:physical c j%2=0
-  · have hd:decide (physical c j%2=0)=true:=decide_eq_true hev
-    rw[if_pos hd]
+  · have hd':decide (physical c j%2=0)=true:=decide_eq_true hev
+    rw[if_pos hd']
     unfold WCT9.highHash
-    refine (TBSim.steps su (TBSim.publicHash_bind' (W:=0) (f:=fun o=>pure (o.extractLsb' 128 128)) ec hub.x5
-      hargs hq (fun a=>TBSim.pure ?_))).mono
-      (by rw[hbl];unfold cycles;split_ifs <;> omega) (fun _ _ h=>h)
+    simp only [bind_assoc, pure_bind]
+    refine (TBSim.steps s3 (TBSim.publicHash_bind' (W:=0) ec hx5 hargs hq (fun a=>TBSim.pure ?_))).mono
+      (by rw[hbl] <;> omega) (fun _ _ h=>h)
     exact post a _ (by rw[if_pos hev])
-  · have hd:¬decide (physical c j%2=0)=true:=fun hx=>hev (of_decide_eq_true hx)
-    rw[if_neg hd]
-    refine (TBSim.steps su (TBSim.shortHash_bind' (W:=0) (f:=fun root=>pure root) ec hub.x5 hargs hq
-      (fun a=>TBSim.pure ?_))).mono
-      (by rw[hbl];unfold cycles;split_ifs <;> omega) (fun _ _ h=>h)
+  · have hd':¬decide (physical c j%2=0)=true:=fun hx=>hev (of_decide_eq_true hx)
+    rw[if_neg hd']
+    refine (TBSim.steps s3 (TBSim.shortHash_bind' (W:=0) (f:=fun root=>pure (root, r0.1 :: acc.2)) ec hx5 hargs hq
+      (fun a=>TBSim.pure ?_))).mono (by rw[hbl] <;> omega) (fun _ _ h=>h)
     exact post a _ (by rw[if_neg hev])
 end ClaudeWCT.W9.Machine.Sign.SharedLeaf
 
@@ -5342,12 +5621,12 @@ def childW (c j : Nat) (A : Nat) : Prop := bodyW c A ∨
 
 theorem child_unit {im : Image} {sk : BitVec 256} (hfetch:SharedReuse.Fetch im)
     {c j index sel w : Nat} {word : WCT9.Rank} {coefs : List Digest} {pad : Digest}
-    (hlook:LookOK im (look c)) (hhook:LookOK im (hookLook c))
+    (hlook:LookOK im (lookZ c)) (hhook:LookOK im (hookLook c))
     (hc:c<9) (hj:j<128) (hsel:sel<128) (hidx:index<2^31) (hw:w<2^64)
     (hword:∀i:Fin 6,w/8^i.val%8=WCT9.wordDigit word i) (hlen:coefs.length=42)
     {s : MachineState} (hpc:s.pc=pcOf (leafI c)) (hb:BodySt sk j index sel w s)
     (hcoef:ClaudeWCT.W9.Machine.Sign.SharedReuse.CoefAt s coefs) (hpad:PadAt c j pad s) :
-    TBSim im sk s (6*stepC+57) (WCT9.buildChildH (128+physical c j) index c j word coefs pad) (fun rv t=>
+    TBSim im sk s (6*stepC+173) (WCT9.buildChildH (128+physical c j) index c j word coefs pad) (fun rv t=>
       t.pc=pcOf (hashPc c)+4 ∧ BodySt sk j index sel w t ∧
       t.getReg .x12=BitVec.ofNat 64 (HEAPW+16*(128+physical c j)) ∧
       (physical c j%2=1 → DigAt t (HEAPW+16*(128+physical c j)) rv.1) ∧
@@ -5356,29 +5635,36 @@ theorem child_unit {im : Image} {sk : BitVec 256} (hfetch:SharedReuse.Fetch im)
       RegsExcept s t bodyRegs ∧ Frame s t (childW c j) ∧
       (j≠sel → ∀A,A<2^64→slotV c 0≤A→A<slotV c 6→t.getMem (BitVec.ofNat 64 A)=s.getMem (BitVec.ofNat 64 A))) := by
   rw[buildChildH_factorS]
-  refine TBSim.bind (W₂:=57) (SharedReuse.rows_unit hfetch hc hj hsel hidx hw hword hlen hpc hb hcoef) (fun rows t4 h4=>?_)
+  have hd0 : WCT9.wordDigit word 0 = w % 8 := by
+    have h := hword ⟨0, by norm_num⟩
+    simp only [pow_zero, Nat.div_one] at h
+    exact h.symm
+  have hd4 : w % 8 ≤ 4 := by rw [← hd0]; exact WCT9.wordDigit_le_four word 0
+  refine TBSim.bind (W₂:=173) (SharedReuse.rows_unit hfetch hc hj hsel hidx hw hword hlen hpc hb hcoef) (fun rows t4 h4=>?_)
+  obtain ⟨junk, h4⟩ := h4
   have p4:t4.pc=pcOf (lI c):=by rw[h4.pc,if_neg (by omega)]
   obtain ⟨t5,s5,p5,r5,f5⟩:=step_hook hhook hc t4 p4
   have hb5:BodySt sk j index sel w t5:=h4.body.of r5 (by simp) f5 (by simp)
-  have hr5:RowsAt c j sel 6 rows t5:=h4.rws.frame hc (by omega) f5 (by simp)
+  have hr5:=h4.rws.frame hc (by omega) f5 (by simp)
   have hp4:=hpad.frame hc hj h4.frame (pad_not_bodyW hc hj 0 (Or.inl rfl)) (pad_not_bodyW hc hj 8 (Or.inr rfl))
   have hp5:=hp4.frame hc hj f5 (by simp) (by simp)
-  refine TBSim.steps s5 (TBSim.bind (W₂:=0) (hash_unit hlook hc hj hidx rows p5 hb5 hr5 hp5) (fun root t ht=>?_))
-  obtain ⟨pt,bt,x12t,dlo,dhi,vt,rt,ft⟩:=ht
-  refine TBSim.pure ⟨pt,bt,x12t,dlo,dhi,fun h=>⟨h4.rws.len2,vt h⟩,?_,?_,?_⟩
+  rw [hd0]
+  refine (TBSim.steps s5 (hash_unit hlook hc hj hsel hidx hw hd4 p5 hb5 hr5 hp5)).mono (by omega) (fun rv t ht => ?_)
+  obtain ⟨pt,bt,x12t,dlo,dhi,vt,rt,ft,nt⟩:=ht
+  refine ⟨pt,bt,x12t,dlo,dhi,vt,?_,?_,?_⟩
   · exact ((h4.regs.trans r5).trans rt).mono (by simp[bodyRegs])
   · refine ((h4.frame.trans f5).trans ft).mono (fun A _ hA=>?_)
     rcases hA with (hA|hA)|hA
     · exact Or.inl hA
     · exact hA.elim
-    · rcases hA with hA|hA
-      · left;unfold bodyW;right;right;right;right;left
-        unfold writes at hA
-        rcases hA with rfl|rfl|rfl|rfl <;> constructor <;> ao
+    · unfold hashW at hA
+      rcases hA with hA|hA|hA|hA
+      · left; unfold bodyW; right; right; right; right; left; obtain ⟨h1, h2⟩ := hA; constructor <;> aoh
+      · left; unfold bodyW; right; right; right; right; right; subst hA; unfold slotV; constructor <;> omega
+      · left; unfold bodyW; right; right; right; right; right; subst hA; unfold slotV; constructor <;> omega
       · exact Or.inr hA
   · intro hjs A hA h0 h6
-    rw[ft.get hA (by unfold hashW writes slotV at *;intro ha;rcases ha with (ha|ha|ha|ha)|ha <;> aoh),
-      f5.get hA id,h4.nos hjs A hA h0 h6]
+    rw[nt hjs A hA h0 h6, f5.get hA id, h4.nos hjs A hA h0 h6]
 end ClaudeWCT.W9.Machine.Sign.SharedLeaf
 
 namespace ClaudeWCT.W9.Machine.Sign.SharedLeaves
@@ -5426,8 +5712,9 @@ structure Inv (sk : BitVec 256) (c index sel w : Nat) (s0 : MachineState) (j : N
   frame : Frame s0 t (loopW c)
 
 /-- One child (`6*stepC+56`; C48g: the leaf constant stub, +7) and its next-step block with the C1 leaf stub (at
-most 16). C51: `6*stepC+57` (coordinate 5's leaf stub is one word longer). -/
-def cost : Nat := 6*stepC+73
+most 16). C51: `6*stepC+57` (coordinate 5's leaf stub is one word longer). C52: `6*stepC+173` (chain 0 at leaf time:
+prologue <= 29, four steps and five checks 97, epilogue <= 30, leaf hash 16, hook 1). -/
+def cost : Nat := 6*stepC+189
 
 theorem pad_not_loopW {c j : Nat} (hc:c<9) (hj:j<128) (off : Nat) (ho:off=0∨off=8) :
     ¬loopW c (SharedLeaf.padBase c j+off) := by
@@ -5452,7 +5739,7 @@ theorem body_with18 {j j' index sel w : Nat} {u v : MachineState} {W : Nat → P
     by rw [g _ (by ao)]; exact h.z40⟩
 
 theorem step (hf:SharedReuse.Fetch im) {c index sel w : Nat} {word : WCT9.Rank} {coefs : List Digest}
-    (hl:LookOK im (SharedLeaf.look c)) (hh:LookOK im (SharedLeaf.hookLook c))
+    (hl:LookOK im (SharedLeaf.lookZ c)) (hh:LookOK im (SharedLeaf.hookLook c))
     (hn:LookOK im (SharedNext.look c)) (hc:c<9) (hsel:sel<128) (hi:index<2^31) (hw:w<2^64)
     (hword:∀i:Fin 6,w/8^i.val%8=WCT9.wordDigit word i) (hlen:coefs.length=42)
     {s0 : MachineState} (hcoef:ClaudeWCT.W9.Machine.Sign.SharedReuse.CoefAt s0 coefs) {pads : Nat→Digest}
@@ -5551,7 +5838,7 @@ theorem Inv.init {c index sel w : Nat} {s0 : MachineState}
     fun _ _ _ _ _=>rfl,RegsExcept.refl _ _,Frame.refl _ _⟩
 
 theorem leaf_loop (hf:SharedReuse.Fetch im) {c index sel w : Nat} {word : WCT9.Rank} {coefs : List Digest}
-    (hl:LookOK im (SharedLeaf.look c)) (hh:LookOK im (SharedLeaf.hookLook c))
+    (hl:LookOK im (SharedLeaf.lookZ c)) (hh:LookOK im (SharedLeaf.hookLook c))
     (hn:LookOK im (SharedNext.look c)) (hc:c<9) (hsel:sel<128) (hi:index<2^31) (hw:w<2^64)
     (hword:∀i:Fin 6,w/8^i.val%8=WCT9.wordDigit word i) (hlen:coefs.length=42)
     {s0 : MachineState} (hcoef:ClaudeWCT.W9.Machine.Sign.SharedReuse.CoefAt s0 coefs) {pads : Nat→Digest}
@@ -6167,7 +6454,7 @@ theorem nextNode_eq (c : Nat) (hc:c < 9) : SharedNext.nodePc c=SharedNode.entry 
   exact h c hc
 
 theorem rows_heap (hf:SharedReuse.Fetch im) {c index sel w : Nat} {word : WCT9.Rank} {coefs : List Digest}
-    (hl:LookOK im (SharedLeaf.look c)) (hh:LookOK im (SharedLeaf.hookLook c))
+    (hl:LookOK im (SharedLeaf.lookZ c)) (hh:LookOK im (SharedLeaf.hookLook c))
     (hn:LookOK im (SharedNext.look c)) (hnode:LookOK im (SharedNode.look c)) (ht:LookOK im (SharedTail.look c))
     (hg:SharedNode.GrindCode im)
     (hc:c < 9) (hsel:sel < 128) (hi:index < 2^31) (hw:w < 2^64)
@@ -6344,7 +6631,7 @@ theorem value_frame {c i : Nat} (hc:c < 9) (hi:i < 6) {s t : MachineState} {d : 
     | (simp only[SharedEnd.target,slotP,slotV]at h ⊢;rcases h.2 with h|h <;> omega)
 
 theorem rows_finish (hf:SharedReuse.Fetch im) {c index sel w : Nat} {word : WCT9.Rank} {coefs : List Digest}
-    (hl:LookOK im (SharedLeaf.look c)) (hh:LookOK im (SharedLeaf.hookLook c))
+    (hl:LookOK im (SharedLeaf.lookZ c)) (hh:LookOK im (SharedLeaf.hookLook c))
     (hn:LookOK im (SharedNext.look c)) (hnode:LookOK im (SharedNode.look c)) (ht:LookOK im (SharedTail.look c))
     (hfinish:LookOK im (SharedFinish.look c)) (hpath:LookOK im (SharedPath.look c)) (hend:LookOK im (SharedEnd.look c))
     (hg:SharedNode.GrindCode im)
@@ -6415,7 +6702,7 @@ theorem padR_coefFrame {c h : Nat} {pad : Digest} {s t : MachineState}
   · exact hp
 
 theorem coefs_rows_finish (hf:SharedReuse.Fetch im) {c old index sel w : Nat} {word : WCT9.Rank}
-    (hl:LookOK im (SharedLeaf.look c)) (hh:LookOK im (SharedLeaf.hookLook c))
+    (hl:LookOK im (SharedLeaf.lookZ c)) (hh:LookOK im (SharedLeaf.hookLook c))
     (hn:LookOK im (SharedNext.look c)) (hnode:LookOK im (SharedNode.look c)) (ht:LookOK im (SharedTail.look c))
     (hfinish:LookOK im (SharedFinish.look c)) (hpath:LookOK im (SharedPath.look c)) (hend:LookOK im (SharedEnd.look c))
     (hg:SharedNode.GrindCode im)
@@ -6503,7 +6790,7 @@ variable {im : Image} {sk : BitVec 256}
 
 structure Code (im : Image) (c : Nat) : Prop where
   field : LookOK im (SharedField.look c)
-  leaf : LookOK im (SharedLeaf.look c)
+  leaf : LookOK im (SharedLeaf.lookZ c)
   hook : LookOK im (SharedLeaf.hookLook c)
   next : LookOK im (SharedNext.look c)
   node : LookOK im (SharedNode.look c)
@@ -11009,6 +11296,17 @@ theorem installed_look (c : Nat) (hc : c<9) : LookOK Images.signImage (look c) :
       have he := SharedReuse.codeAt_get_word (by decide : c4StubPc < 2^30) installed_c4Stub hw
       simpa [Nat.add_sub_cancel' hstub.2] using he
     · cases hw
+/-- C52: the CZ stubs (sign words 27400..28185). -/
+theorem installed_cz : CodeAt Images.signImage (pcOf 27400) czCode := by
+  sign_slice_fast
+theorem installed_lookZ (c : Nat) (hc : c<9) : LookOK Images.signImage (lookZ c) := by
+  intro n w hw
+  unfold lookZ at hw
+  split at hw
+  · rename_i hle
+    have he := SharedReuse.codeAt_get_word (by decide : 27400 < 2^30) installed_cz hw
+    simpa [Nat.add_sub_cancel' hle] using he
+  · exact installed_look c hc n w hw
 end ClaudeWCT.W9.Machine.Sign.SharedLeaf
 
 namespace ClaudeWCT.W9.Machine.Sign.SharedNode
@@ -11274,7 +11572,7 @@ end ClaudeWCT.W9.Machine.Sign.SharedField
 namespace ClaudeWCT.W9.Machine.Sign.SharedCoordinate
 open SigGolfCandidate.T3M
 theorem installed_Code (c : Nat) (hc : c<9) : Code Images.signImage c :=
-  ⟨SharedField.installed_look c hc, SharedLeaf.installed_look c hc,
+  ⟨SharedField.installed_look c hc, SharedLeaf.installed_lookZ c hc,
    SharedLeaf.installed_hookLook c hc, SharedNext.installed_look c hc,
    SharedNode.installed_look c hc, SharedTail.installed_look c hc,
    SharedFinish.installed_look c hc, SharedPath.installed_look c hc,

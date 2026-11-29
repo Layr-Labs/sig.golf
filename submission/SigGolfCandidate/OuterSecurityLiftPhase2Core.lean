@@ -13,12 +13,10 @@ structure Scan where
 def worldReplacement (n : Name) : Option Name := Id.run do
   if n==`ClaudeWCT.W9.T3.Security.WPair.Paired.queried_length_buildSharedCoordinate_world then return some `OuterCanonicalCount.coordinate_world
   if n==`ClaudeWCT.W9.T3.Security.WPair.Paired.queried_length_buildPair_world then return some `OuterCanonicalForestCount.pair_world
-  if n==`ClaudeWCT.W9.T3.Security.WPair.Paired.queried_length_buildForest_world then return some `OuterCanonicalForestCount.forest_world
   if n==`ClaudeWCT.W9.T3.Security.WPair.Paired.sharedNodes_world then return some `OuterCanonicalWorld.nodes_world
   if n==`ClaudeWCT.W9.T3.Security.WPair.Paired.firstNodes_world then return some `OuterCanonicalWorld.firstNodes_world
   if n==`ClaudeWCT.W9.T3.Security.WPair.Paired.secondNodes_world then return some `OuterCanonicalWorld.secondNodes_world
   if n==`ClaudeWCT.W9.T3.Security.WPair.Paired.expectedPairRoot_world then return some `OuterCanonicalWorld.root_world
-  if n==`ClaudeWCT.W9.T3.Security.WPair.Paired.forestCommitment_world then return some `OuterCanonicalWorld.commitment_world
   return none
 
 def sourceInfo (env : Environment) (n : Name) : Option ConstantInfo := do
@@ -55,6 +53,10 @@ partial def reach (rev : Std.HashMap Name (Array Name)) (todo : List Name) (seen
     else reach rev (((rev[n]?).getD #[]).toList++rest) (seen.insert n)
 
 def candidate (env : Environment) (n : Name) : Option Name := Id.run do
+  -- C52: the auxiliary proofs of `chainSlots` are closed (`NeZero 6`) and number differently in the native twin
+  -- `OuterResidualGroundChildren.chainSlots`, so they are kept as the original constants.
+  if (`ClaudeWCT.W9.T3.Security.LargeResidual.Paired.chainSlots).isPrefixOf n &&
+      n != `ClaudeWCT.W9.T3.Security.LargeResidual.Paired.chainSlots then return none
   if n==`ClaudeWCT.W9.T3.Security.CanonicalExtract.checkForgery_canonical_or_collision then
     return some `OuterExpansionSecurity.checkForgery_canonical_or_collision
   for k in [`coordTrialDeps,`msgDeps] do
@@ -119,6 +121,12 @@ def candidate (env : Environment) (n : Name) : Option Name := Id.run do
       (`ClaudeWCT.W9.T3M.Extract.Paired.nodes,`OuterExtractModel.nodes),
       (`ClaudeWCT.W9.T3M.Extract.Paired.honestFtsNonce,`OuterExtractModel.honestFtsNonce),
       (`ClaudeWCT.W9.T3M.Extract.Paired.honestInput,`OuterExtractModel.honestInput),
+      (`ClaudeWCT.W9.T3M.Extract.Paired.chainPd,`OuterExtractModel.chainPd),
+      (`ClaudeWCT.W9.T3M.Extract.Paired.wctValueC,`OuterExtractModel.wctValueC),
+      (`ClaudeWCT.W9.T3M.Extract.Paired.wctEndsC,`OuterExtractModel.wctEndsC),
+      (`ClaudeWCT.W9.T3M.Extract.Paired.wctValueC_of_ne,`OuterExtractModel.wctValueC_of_ne),
+      (`ClaudeWCT.W9.T3M.Extract.Paired.wctEndsC_length,`OuterExtractModel.wctEndsC_length),
+      (`ClaudeWCT.W9.T3M.Extract.Paired.honestInput_wctChain,`OuterExtractModel.honestInput_wctChain),
       (`ClaudeWCT.W9.T3M.Extract.Paired.nodes_shared,`OuterExtractModel.nodes_shared),
       (`ClaudeWCT.W9.T3M.Extract.Paired.nodes_graph,`OuterExtractModel.nodes_graph),
       (`ClaudeWCT.W9.T3M.Extract.Paired.instDecidableFtsNonceLevel,`OuterExtractGround.instDecidableFtsNonceLevel),
@@ -138,7 +146,6 @@ def candidate (env : Environment) (n : Name) : Option Name := Id.run do
       (`SigGolfCandidate.Research.SharedForest.recoverSharedInner_honest,`OuterCanonicalHonest.inner_honest),
       (`ClaudeWCT.W9.T3.Security.Wots.CanonicalRef.sharedHeap_short,`OuterCanonicalShort.hybrid_short),
       (`ClaudeWCT.W9.T3.Security.WPair.Paired.searchPreparedLayers_free,`OuterWorldFree.layers_free),
-      (`ClaudeWCT.W9.T3.Security.WPair.Paired.queried_length_buildForest_world,`OuterCanonicalForestCount.forest_world),
       (`ClaudeWCT.W9.T3.Security.WPair.Paired.queried_length_buildPair_world,`OuterCanonicalForestCount.pair_world),
       (`ClaudeWCT.W9.T3.Security.WPair.Paired.queried_length_buildSharedCoordinate_world,`OuterCanonicalCount.coordinate_world),
       (`SigGolfCandidate.Research.SharedForest.buildForest_commitment,`OuterCanonicalModel.forest_result),
@@ -159,7 +166,6 @@ def candidate (env : Environment) (n : Name) : Option Name := Id.run do
       (`ClaudeWCT.W9.T3.Security.WPair.Paired.firstNodes_world,`OuterCanonicalWorld.firstNodes_world),
       (`ClaudeWCT.W9.T3.Security.WPair.Paired.secondNodes_world,`OuterCanonicalWorld.secondNodes_world),
       (`ClaudeWCT.W9.T3.Security.WPair.Paired.expectedPairRoot_world,`OuterCanonicalWorld.root_world),
-      (`ClaudeWCT.W9.T3.Security.WPair.Paired.forestCommitment_world,`OuterCanonicalWorld.commitment_world),
       (`ClaudeWCT.W9.T3.Security.Wots.PairedReference.Ref.shared_signPayload_hashOnly,`OuterHashOnly.signPayload),
       (`SigGolfCandidate.Research.SharedForest.hashOnly_signPayload,`OuterHashOnly.signPayload),
       (`SigGolfCandidate.Research.SharedForest.hashOnly_sign,`OuterHashOnly.sign),

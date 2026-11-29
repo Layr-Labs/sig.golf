@@ -13,7 +13,7 @@ open OuterForestFrame
 theorem rec_next {image : Image} {w : W9Machine.WBytes} {index : Nat} {raw : Fin 9 → Fin 128}
     {u entry t : MachineState} {k : Fin 9} {ns : List Nat}
     {ends : List Digest} {res : Digest × Nat × Nat × Nat} (hr : RecInv raw k.val ns u)
-    (hp : Chain.Post (SharedDispatch.layout image k) (SharedV3.viewWB 2904 w k.val u) index k (raw k)
+    (hp : Chain.Post (SharedDispatch.layout image k) (SharedV3.viewWB 2904 w k.val ((SharedDispatch.result k.val).toState u)) index k (raw k)
       ((SharedDispatch.result k.val).toState u) ends entry)
     (ht : OuterSharedPost.Post (SharedDispatch.layout image k) k (raw k) entry res t) :
     RecInv raw (k.val+1) (ns++[res.2.1]) t := by
@@ -78,7 +78,7 @@ theorem rec_next {image : Image} {w : W9Machine.WBytes} {index : Nat} {raw : Fin
 theorem rec16_next {image : Image} {w : W9Machine.WBytes} {index : Nat} {raw : Fin 9 → Fin 128}
     {u entry t : MachineState} {k : Fin 9} {ns : List Nat}
     {ends : List Digest} {res : Digest × Nat × Nat × Nat} (hr : RecInv16 raw k.val ns u)
-    (hp : Chain.Post (SharedDispatch.layout image k) (SharedV3.viewWB 2904 w k.val u) index k (raw k)
+    (hp : Chain.Post (SharedDispatch.layout image k) (SharedV3.viewWB 2904 w k.val ((SharedDispatch.result k.val).toState u)) index k (raw k)
       ((SharedDispatch.result k.val).toState u) ends entry)
     (ht : OuterSharedPost.Post (SharedDispatch.layout image k) k (raw k) entry res t) :
     RecInv16 raw (k.val+1) (ns++[res.2.2.1]) t := by

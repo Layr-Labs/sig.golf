@@ -21,17 +21,20 @@ theorem run (L : W9Machine.Layout) (sk : BitVec 256) (codes : OuterSharedBank.Co
       TBSim L.image sk u 89 (N600.program w index k raw rank) (N600.Post L w index k raw u))
     (w : W9Machine.WBytes) (index : Nat) (hi : index<2^31) (snapshot u : MachineState) (padL padR : Digest)
     (hu : N600.Pre L (SharedV3.viewWB 2904 w k.val snapshot) index k raw rank u)
+    (hH : snapshot.getMem (BitVec.ofNat 64 (2904+V3.regionOffset k.val+664))=0)
     (hL : DigAt snapshot (2904+V3.regionOffset k.val+672) padL)
     (hR : DigAt snapshot (2904+V3.regionOffset k.val+160) padR) :
     TBSim L.image sk u (89+OuterSharedBank.cost k)
-      (N600.program w index k raw rank >>=fun ends=>OuterChildModel.child w index k raw ends padL padR)
+      (V3.chainProgramP w index k raw (N600.embed rank) padL 0 >>=fun ends=>OuterChildModel.child w index k raw ends 0 padL padR)
       (Post L (SharedV3.viewWB 2904 w k.val snapshot) index k raw u) := by
-  have hspec : (N600.program w index k raw rank >>=fun ends=>OuterChildModel.child w index k raw ends padL padR)=
+  -- C52+Z: chain 0's pads and the leaf header-high pad are hand-window words of the view (incoming P; the zero store).
+  have hspec : (V3.chainProgramP w index k raw (N600.embed rank) padL 0 >>=fun ends=>
+        OuterChildModel.child w index k raw ends 0 padL padR)=
       (N600.program (SharedV3.viewWB 2904 w k.val snapshot) index k raw rank >>=fun ends=>
         OuterChildModel.childProgram (SharedV3.viewWB 2904 w k.val snapshot) index k raw ends) := by
     unfold N600.program
-    rw [SharedV3.chainProgram_viewB]
-    simp only [fun ends=>OuterChildView.view 2904 w index k snapshot raw ends padL padR hL hR]
+    rw [SharedV3.chainProgram_viewB 2904 w index k snapshot raw (N600.embed rank) padL 0 hL hH]
+    simp only [fun ends=>OuterChildView.view 2904 w index k snapshot raw ends 0 padL padR hH hL hR]
   rw [hspec]
   refine TBSim.bind (hchain _ _ _ hu) ?_
   intro ends childEntry hp

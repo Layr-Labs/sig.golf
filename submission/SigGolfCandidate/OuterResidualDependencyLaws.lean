@@ -55,6 +55,12 @@ theorem cellDepsP_known (st : RouterState) {N : Node}
     rcases List.mem_append.mp hc with hc|hc
     · obtain ⟨cs,hcs,rfl⟩:=List.mem_map.mp hc;exact hall cs hcs
     · exact Known.base (Or.inl (padDeps_keygen hc))
+  | wctChain p=>
+    rcases List.mem_append.mp hc with hc|hc
+    · obtain ⟨cs,hcs,rfl⟩:=List.mem_map.mp hc;exact hall cs hcs
+    · split_ifs at hc
+      · exact Known.base (Or.inl (padTrialDeps_keygen hc))
+      · cases hc
   | _=>obtain ⟨cs,hcs,rfl⟩:=List.mem_map.mp hc;exact hall cs hcs
 #print axioms cellDepsP_known
 theorem cellDepsP_sub_base (M : Node) : ∀c∈cellDepsP M,c∈cellDepsP M.base := by

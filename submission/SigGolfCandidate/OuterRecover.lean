@@ -26,7 +26,7 @@ theorem heap_pair7 (f : Nat → Digest) (selected level : Nat) (hs : selected<12
 
 theorem honest (answers : A) (index coord : Nat) (selected : Child) (word : Rank) (pads : Nat → PairRoot)
     (values : Fin 6 → Digest) (path : Nat → Digest)
-    (hv : ∀ i,values i=chainValue answers index coord (rawChild false selected.val) word i)
+    (hv : ∀ i,values i=chainValueH answers index coord (rawChild false selected.val) (pads (selected.val / 64)).1 word i)
     (hp : ∀ level,level<7→path level=authAt (nodes answers index coord pads) selected.val level) :
     (evalWithAnswerFn answers (recover index coord selected word values path (pads (selected.val/64)))).1=
       ((nodes answers index coord pads).getD 2 0,(nodes answers index coord pads).getD 3 0) := by

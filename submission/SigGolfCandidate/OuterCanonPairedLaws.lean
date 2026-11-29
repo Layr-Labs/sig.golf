@@ -46,15 +46,30 @@ theorem cell_congr (secrets : Secrets) (node : Node) (left right : Labels)
     (h : ∀other:Node,other.depth<node.depth→left other=right other) :
     cell secrets node left=cell secrets node right := by
   cases node with
+  | wctChain p=>
+    have hv : wctValueL secrets left p.1 p.2.val = wctValueL secrets right p.1 p.2.val := by
+      unfold wctValueL
+      split_ifs with hz
+      · rfl
+      · rw [h _ (by simp only [Node.depth]; have := p.2.isLt; split_ifs <;> omega)]
+    by_cases h0 : p.1.2.2.2.val = 0
+    · -- C52: chain 0 also reads its leaf pad `P` (the previous coordinate) and chain 1's end `E1`.
+      have hd : (Node.wctChain p).depth = 4096 * (4 + 7 * p.1.2.1.val) + p.2.val := by
+        simp only [Node.depth, h0, if_true]
+      have hpd : chainPdL left p.1 = chainPdL right p.1 := by
+        unfold chainPdL wctEndLabel
+        rw [pads_congr left right p.1.1 p.1.2.1 (p.1.2.2.1.val % 2) (fun other ho => h other (by rw [hd]; omega))]
+        rw [h (.wctChain ((p.1.1, p.1.2.1, p.1.2.2.1, 1), 3)) (by rw [hd]; simp only [Node.depth]; split_ifs <;> omega)]
+      simp only [cell, hv, hpd]
+    · simp only [cell, WCT9.ftsChainInputC_of_ne h0, hv]
   | wctLeaf L=>
     have hends : (List.ofFn fun t:Fin 6=>wctEndLabel left (L.index,L.coord,L.child,t))=
-        (List.ofFn fun t:Fin 6=>wctEndLabel right (L.index,L.coord,L.child,t)) := by
-      congr 1
-      funext t
-      unfold wctEndLabel
-      rw [h _ (by show 3<4096*(4+7*L.coord.val);omega)]
+        (List.ofFn fun t:Fin 6=>wctEndLabel right (L.index,L.coord,L.child,t)) :=
+      congrArg List.ofFn (funext fun t => by
+        unfold wctEndLabel
+        rw [h _ (by show _<4096*(4+7*L.coord.val)+4;simp only [Node.depth];split_ifs <;> omega)])
     have hpad:=pads_congr left right L.index L.coord (L.child.val%2)
-      (fun other ho=>h other ho)
+      (fun other ho=>h other (by show other.depth<4096*(4+7*L.coord.val)+4;omega))
     simp only [cell,hends,hpad]
   | wctNode n=>
     have hl:=ftsLabel_congr left right n.1.index n.1.coord n.1.level.val (2*n.1.idx.val)
@@ -102,7 +117,7 @@ theorem cell_length_le (secrets : Secrets) (node : Node) (labels : Labels) :
   | chain v=>exact OuterCanonBase.cell_length_le secrets (.chain v) labels
   | leaf v=>exact OuterCanonBase.cell_length_le secrets (.leaf v) labels
   | node v=>exact OuterCanonBase.cell_length_le secrets (.node v) labels
-  | wctChain v=>exact OuterCanonBase.cell_length_le secrets (.wctChain v) labels
+  | wctChain v=>simp only [cell, WCT9.ftsChainInputC_length]; omega
   | forest v=>exact OuterCanonBase.cell_length_le secrets (.forest v) labels
 
 set_option maxRecDepth 100000 in

@@ -396,12 +396,12 @@ def rowTwo : Array Nat := #[352612681295428448396172791108902059552,352612681295
 
 def rowThree : Array Nat := #[346392468380410506360041506152193172870,346392468380410506360041506152193172870,346392468380410506360041506152193172870,346392468380410506360041506152193172870,346392468380410506360041506152193172870,346392468380410506360041506152193172870,346392468380410506360041506152193172870,346422798711260043659664756183007185051,346422798711260043659664756183007185051,346422798711260043659664756183007185051,346460279725781155150018544300909622867,346529032465451250776282062177075741170,346644527947109546871316909355684626988,346824914030882939614283080109694444571,347091795546336059624676619734915663881,347471515686477147551866825822431651025,347996347905236981335692233184330509377,348707294243901970966084821913545920749,349660268081829943241119579942967464887,350934350949002364148403670145172476625,352641175485290899052446115431802450285,354941042705806846609426754317504579062,358074454925092001380302616975234182803]
 
-def ftsNum : Nat := 929 * 563 ^ 9 * 51697785130018558464839655637843407521710080
+def ftsNum : Nat := 929 * 563 ^ 9 * 51897662881797864713781344533180655788078080
 
 def ftsDen : Nat := 2 ^ 14 * 1024 ^ 9 * 52416169542617085727767971710947931910569984
 
--- Y5 (R6 + hint trim, gate 929, cap 776; Z7/f25ef952 gate 926: 347462792622825567876369213796780908797; gate 934: 347400003606808234325958177402775843607)
-def ftsBound : Nat := 347439117349498029391840054617058610528
+-- C52+Z: cap 767 (count above). Y5 (R6 + hint trim, gate 929, cap 776; Z7/f25ef952 gate 926: 347462792622825567876369213796780908797; gate 934: 347400003606808234325958177402775843607)
+def ftsBound : Nat := 347410976537879220030312590799706437726
 
 def acceptedMass (hist : List (Nat × Nat)) (floor : Nat) : Nat :=
   (hist.filter (fun e => decide (floor ≤ e.1))).foldl (fun n e => n + e.2) 0
@@ -521,20 +521,21 @@ set_option maxHeartbeats 4000000
 
 def radix : Nat := 2 ^ 256
 
-def rankPacked : Nat := routineCosts.foldl (fun s c => s + (1 <<< (256 * (c - 75)))) 0
+def rankPacked : Nat := routineCosts.foldl (fun s c => s + (1 <<< (256 * (c - 73)))) 0
 
 /-- C1 (stage 1): per-child accounting corrections `2 - skips′` over the 128 children: 52 children with 0, 64
-with 1, 12 with 2 (A, B and C use the same table). -/
-def childA : Nat := 52 + 64 * radix + 12 * radix ^ 2
+with 1, 12 with 2. C52+Z: on coordinates 0..7 a direction-0 child (hand-off into the next frame) pays one more cycle
+(`childA`: 26, 58, 38, 6 children with corrections 0..3); coordinate 8 keeps the table (`childBC`). -/
+def childA : Nat := 26 + 58 * radix + 38 * radix ^ 2 + 6 * radix ^ 3
 
 def childBC : Nat := 52 + 64 * radix + 12 * radix ^ 2
 
-def forestPacked : Nat := (rankPacked * childA) ^ 4 * (rankPacked * childBC) ^ 5
+def forestPacked : Nat := (rankPacked * childA) ^ 8 * (rankPacked * childBC)
 
-/-- Joint cap 777, i.e. retained weights `≤ 777 - 675 = 102`. -/
-def retained : Nat := forestPacked % radix ^ 102 % (radix - 1)
+/-- C52+Z: joint cap 767, i.e. retained weights `≤ 767 - 657 = 110` (routine costs `≥ 73`). -/
+def retained : Nat := forestPacked % radix ^ 111 % (radix - 1)
 
-def count : Nat := 51697785130018558464839655637843407521710080
+def count : Nat := 51897662881797864713781344533180655788078080
 
 def total : Nat := 52416169542617085727767971710947931910569984
 
@@ -548,16 +549,17 @@ theorem retained_fraction : total * 9862946030 ≤ count * 10000000000 := by dec
 
 
 
-/-- C1 (stage 1): the same corrections over the 32 low-field classes: 13, 16 and 3 classes. -/
-def fieldA : Nat := 13 + 16 * radix + 3 * radix ^ 2
+/-- C1 (stage 1): the same corrections over the 32 low-field classes: 13, 16 and 3 classes (coordinate 8); C52+Z:
+on coordinates 0..7 every class splits into two direction-0 and two direction-1 children (`fieldA` counts pairs). -/
+def fieldA : Nat := 13 + 29 * radix + 19 * radix ^ 2 + 3 * radix ^ 3
 
 def fieldBC : Nat := 13 + 16 * radix + 3 * radix ^ 2
 
-def fieldForestPacked : Nat := (rankPacked * fieldA) ^ 4 * (rankPacked * fieldBC) ^ 5
+def fieldForestPacked : Nat := (rankPacked * fieldA) ^ 8 * (rankPacked * fieldBC)
 
-def fieldRetained : Nat := fieldForestPacked % radix ^ 102 % (radix - 1)
+def fieldRetained : Nat := fieldForestPacked % radix ^ 111 % (radix - 1)
 
-theorem field_retained_eq : fieldRetained * 4 ^ 9 = count := by decide +kernel
+theorem field_retained_eq : fieldRetained * (2 ^ 8 * 4) = count := by decide +kernel
 
 theorem field_total_eq : (32 * 563) ^ 9 * 4 ^ 9 = total := by decide +kernel
 

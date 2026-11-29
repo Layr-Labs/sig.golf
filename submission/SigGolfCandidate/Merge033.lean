@@ -5710,6 +5710,28 @@ theorem eval_chain_walk (answers : Answers) (index coord selected i start count 
         (chain index coord selected i start count initial)))) = _
     rw [eval_proj _ _ _ (ftsChainInputW_length _ _ _ _ _ _), ih]
     rfl
+theorem eval_chainC_add (answers : Answers) (index coord selected i start a b : Nat) (pd : Digest × Digest)
+    (initial : Digest) :
+    evalWithAnswerFn answers (chainC index coord selected i start (a + b) pd initial) =
+      evalWithAnswerFn answers (chainC index coord selected i (start + a) b pd
+        (evalWithAnswerFn answers (chainC index coord selected i start a pd initial))) := by
+  rw [chainC_add, evalWithAnswerFn_bind]
+/-- C52: the current scheme's FTS chain (`chainC`: chain 0 is the H chain with pads `pd`) as a `walk` of projected
+answers. -/
+theorem eval_chainC_walk (answers : Answers) (index coord selected i start count : Nat) (pd : Digest × Digest)
+    (initial : Digest) :
+    evalWithAnswerFn answers (chainC index coord selected i start count pd initial) =
+      walk (fun step current => projAnswer answers (ftsChainHighC i step)
+        (ftsChainInputC index coord selected i step pd current)) start count initial := by
+  induction count with
+  | zero => rfl
+  | succ count ih =>
+    rw [eval_chainC_add]
+    change evalWithAnswerFn answers (projHash (ftsChainHighC i (start + count)) (ftsChainInputC index coord selected i
+      (start + count) pd (evalWithAnswerFn answers
+        (chainC index coord selected i start count pd initial)))) = _
+    rw [eval_proj _ _ _ (ftsChainInputC_length _ _ _ _ _ _ _), ih]
+    rfl
 def CarryOk (answers : Answers) (pairQuery : Nat → M (Digest × Digest)) (q : Nat) (carry : Digest) : Prop :=
   q % 2 = 1 → carry = (evalWithAnswerFn answers (pairQuery (q / 2))).2
 theorem eval_packedSecret (answers : Answers) (pairQuery : Nat → M (Digest × Digest)) (q : Nat) (carry : Digest)
@@ -5798,6 +5820,46 @@ theorem recover_eq (answers : Answers) (index coord selected : Nat) (word : Rank
       recover (stepFn answers index coord selected) (embed word) values i := by
   unfold recover stepFn
   exact eval_chain_walk _ _ _ _ _ _ _ _
+/-! ### C52: the current scheme's chains (chains 1..5 legacy, chain 0 the H chain with pads `(leaf pad, E1)`)
+`chainValue` / `chainEnd` stay the legacy (F) scheme's values (`buildChildF`); the current scheme (`buildChildH`,
+the shared forest) uses `chainValueH` / `chainEndH`, which differ only on chain 0. -/
+/-- C52: chain 0's pads for child `selected` with leaf pad `pad`: `(pad, E1)`, `E1` the end of chain 1. -/
+def chainPdH (answers : Answers) (index coord selected : Nat) (pad : Digest) : Digest × Digest :=
+  (pad, chainEnd answers index coord selected 1)
+def chainValueH (answers : Answers) (index coord selected : Nat) (pad : Digest) (word : Rank)
+    (i : Fin 6) : Digest :=
+  evalWithAnswerFn answers (chainC index coord selected i.val 0 (4 - wordDigit word i)
+    (chainPdH answers index coord selected pad) (seed answers index coord selected i))
+def chainEndH (answers : Answers) (index coord selected : Nat) (pad : Digest) (i : Fin 6) : Digest :=
+  evalWithAnswerFn answers (chainC index coord selected i.val 0 4
+    (chainPdH answers index coord selected pad) (seed answers index coord selected i))
+theorem chainValueH_of_ne (answers : Answers) (index coord selected : Nat) (pad : Digest) (word : Rank)
+    {i : Fin 6} (h : i ≠ 0) :
+    chainValueH answers index coord selected pad word i = chainValue answers index coord selected word i := by
+  unfold chainValueH chainValue
+  rw [chainC_of_ne (fun e => h (Fin.ext e))]
+theorem chainEndH_of_ne (answers : Answers) (index coord selected : Nat) (pad : Digest) {i : Fin 6} (h : i ≠ 0) :
+    chainEndH answers index coord selected pad i = chainEnd answers index coord selected i := by
+  unfold chainEndH chainEnd
+  rw [chainC_of_ne (fun e => h (Fin.ext e))]
+theorem chainValueH_succ (answers : Answers) (index coord selected : Nat) (pad : Digest) (word : Rank)
+    (j : Fin 5) :
+    chainValueH answers index coord selected pad word j.succ = chainValue answers index coord selected word j.succ :=
+  chainValueH_of_ne answers index coord selected pad word (Fin.succ_ne_zero j)
+theorem chainEndH_succ (answers : Answers) (index coord selected : Nat) (pad : Digest) (j : Fin 5) :
+    chainEndH answers index coord selected pad j.succ = chainEnd answers index coord selected j.succ :=
+  chainEndH_of_ne answers index coord selected pad (Fin.succ_ne_zero j)
+theorem valueH_completes (answers : Answers) (index coord selected : Nat) (pad : Digest) (word : Rank)
+    (i : Fin 6) :
+    evalWithAnswerFn answers (chainC index coord selected i.val (4 - wordDigit word i) (wordDigit word i)
+      (chainPdH answers index coord selected pad) (chainValueH answers index coord selected pad word i)) =
+      chainEndH answers index coord selected pad i := by
+  unfold chainValueH chainEndH
+  have hd := wordDigit_le_four word i
+  have hc := eval_chainC_add answers index coord selected i.val 0 (4 - wordDigit word i) (wordDigit word i)
+    (chainPdH answers index coord selected pad) (seed answers index coord selected i)
+  rw [Nat.zero_add, Nat.sub_add_cancel hd] at hc
+  exact hc.symm
 theorem getD_append_singleton {α : Type} (xs : List α) (x d : α) (n : Nat) :
     (xs ++ [x]).getD n d = if n < xs.length then xs.getD n d else if n = xs.length then x else d := by
   by_cases hn : n < xs.length
@@ -5910,45 +5972,122 @@ theorem eval_ftsHash (answers : Answers) (heap : Nat) (input : HashInput) :
     evalWithAnswerFn answers (ftsHash heap input) = ftsHalf heap (answers (.inl (.inr (pad64 input)))) := by
   unfold ftsHash ftsHalf
   cases ftsHighHeap heap <;> rfl
+/-- C52: one of chains 1..5 of the current scheme's child build (`buildChildH`); the pads `(padL, 0)` are not read
+(`chainC_of_ne`). -/
+def childStepH (index coord selected : Nat) (word : Rank) (coefs : List Digest) (padL : Digest)
+    (state : List Digest × List Digest) (i : Fin 6) : M (List Digest × List Digest) := do
+  let secret := ftsFamilySeed coefs selected i.val
+  let deficit := wordDigit word i
+  let value ← chainC index coord selected i.val 0 (4 - deficit) (padL, 0) secret
+  let last ← chainC index coord selected i.val (4 - deficit) deficit (padL, 0) value
+  pure (state.1 ++ [last], state.2 ++ [value])
+/-- C52: chains 1..5 of the current scheme's child build (ends and values in chain order `1..5`). -/
+def childRowsH (index coord selected : Nat) (word : Rank) (coefs : List Digest) (padL : Digest) :
+    M (List Digest × List Digest) :=
+  ((List.finRange 6).tail).foldlM (childStepH index coord selected word coefs padL) ([], [])
+/-- C52: `buildChildH` computes chains 1..5 (`childRowsH`), then chain 0 with pads `(pad, E1)`, then the leaf. -/
 theorem buildChildH_factor (heap index coord selected : Nat) (word : Rank) (coefs : List Digest) (pad : Digest) :
     buildChildH heap index coord selected word coefs pad = (do
-      let rows ← childRows index coord selected word coefs
-      let root ← leafHashH heap index coord selected pad rows.1
-      pure (root, rows.2)) := by
+      let rows ← childRowsH index coord selected word coefs pad
+      let pd : Digest × Digest := (pad, rows.1.getD 0 0)
+      let value0 ← chainC index coord selected 0 0 (4 - wordDigit word 0) pd (ftsFamilySeed coefs selected 0)
+      let last0 ← chainC index coord selected 0 (4 - wordDigit word 0) (wordDigit word 0) pd value0
+      let root ← leafHashH heap index coord selected pad (last0 :: rows.1)
+      pure (root, value0 :: rows.2)) := by
   rfl
-/-- C1: honest FTS leaf of raw child `selected` placed at heap `heap`, with leaf pad `pad`. -/
+theorem finRange_six_tail : (List.finRange 6).tail = (List.finRange 5).map Fin.succ := by
+  rw [List.finRange_succ]; rfl
+def RowsH (answers : Answers) (index coord selected : Nat) (word : Rank) (done : Nat)
+    (rows : List Digest × List Digest) : Prop :=
+  rows.1.length = done ∧ rows.2.length = done ∧
+    (∀ j : Fin 5, j.val < done → rows.1.getD j.val 0 = chainEnd answers index coord selected j.succ) ∧
+    (∀ j : Fin 5, j.val < done → rows.2.getD j.val 0 = chainValue answers index coord selected word j.succ)
+theorem rows_stepH (answers : Answers) (index coord selected : Nat) (word : Rank) (padL : Digest)
+    (j : Fin 5) (rows : List Digest × List Digest)
+    (hrows : RowsH answers index coord selected word j.val rows) :
+    RowsH answers index coord selected word (j.val + 1)
+      (evalWithAnswerFn answers (childStepH index coord selected word
+        (List.ofFn (ftsCoef answers index coord)) padL rows j.succ)) := by
+  rcases hrows with ⟨he, hv, hend, hval⟩
+  have hne : j.succ.val ≠ 0 := Nat.succ_ne_zero _
+  unfold childStepH
+  simp only [evalWithAnswerFn_bind, evalWithAnswerFn_pure, chainC_of_ne hne]
+  change RowsH answers index coord selected word (j.val + 1)
+    (rows.1 ++ [evalWithAnswerFn answers (chain index coord selected j.succ.val
+      (4 - wordDigit word j.succ) (wordDigit word j.succ) (chainValue answers index coord selected word j.succ))],
+     rows.2 ++ [chainValue answers index coord selected word j.succ])
+  rw [value_completes]
+  refine ⟨by simp [he], by simp [hv], ?_, ?_⟩
+  · intro k hk
+    rw [getD_append_singleton, he]
+    by_cases hkj : k.val < j.val
+    · rw [if_pos hkj]; exact hend k hkj
+    · have hkj' : k = j := Fin.ext (by omega)
+      subst k
+      simp
+  · intro k hk
+    rw [getD_append_singleton, hv]
+    by_cases hkj : k.val < j.val
+    · rw [if_pos hkj]; exact hval k hkj
+    · have hkj' : k = j := Fin.ext (by omega)
+      subst k
+      simp
+theorem eval_childRowsH (answers : Answers) (index coord selected : Nat) (word : Rank) (padL : Digest) :
+    RowsH answers index coord selected word 5
+      (evalWithAnswerFn answers (childRowsH index coord selected word
+        (List.ofFn (ftsCoef answers index coord)) padL)) := by
+  unfold childRowsH
+  rw [finRange_six_tail, List.foldlM_map]
+  have key := eval_foldlM_list_inv answers (List.finRange 5)
+    (fun state (j : Fin 5) => childStepH index coord selected word (List.ofFn (ftsCoef answers index coord)) padL
+      state j.succ)
+    (fun i rows => RowsH answers index coord selected word i rows) ([], [])
+    (by simp [RowsH]) (by
+      intro i hi rows hrows
+      have hi5 : i < 5 := by simpa using hi
+      simp only [List.getElem_finRange, Fin.cast_mk]
+      exact rows_stepH answers index coord selected word padL ⟨i, hi5⟩ rows hrows)
+  simp only [List.length_finRange] at key
+  exact key
+theorem eval_childRowsH_eq (answers : Answers) (index coord selected : Nat) (word : Rank) (padL : Digest) :
+    evalWithAnswerFn answers (childRowsH index coord selected word (List.ofFn (ftsCoef answers index coord)) padL) =
+      (List.ofFn (fun j : Fin 5 => chainEnd answers index coord selected j.succ),
+        List.ofFn (fun j : Fin 5 => chainValue answers index coord selected word j.succ)) := by
+  rcases eval_childRowsH answers index coord selected word padL with ⟨he, hv, hend, hval⟩
+  apply Prod.ext
+  · apply List.ext_getElem (by simpa only [List.length_ofFn] using he)
+    intro i hi hj
+    simpa only [List.getD_eq_getElem _ _ hi, List.getElem_ofFn] using hend ⟨i, by omega⟩ (by simp only; omega)
+  · apply List.ext_getElem (by simpa only [List.length_ofFn] using hv)
+    intro i hi hj
+    simpa only [List.getD_eq_getElem _ _ hi, List.getElem_ofFn] using hval ⟨i, by omega⟩ (by simp only; omega)
+/-- C1/C52: honest FTS leaf of raw child `selected` placed at heap `heap`, with leaf pad `pad` (chain 0 is the H chain
+with pads `(pad, E1)`). -/
 def childRootH (answers : Answers) (heap index coord selected : Nat) (pad : Digest) : Digest :=
   evalWithAnswerFn answers (leafHashH heap index coord selected pad
-    (List.ofFn (fun i : Fin 6 => chainEnd answers index coord selected i)))
-theorem childRootH_of_low (answers : Answers) {heap : Nat} (h : ftsHighHeap heap = false)
-    (index coord selected : Nat) (pad : Digest) :
-    childRootH answers heap index coord selected pad = childRoot answers index coord selected pad := by
-  unfold childRootH childRoot
-  rw [leafHashH_of_low h]
+    (List.ofFn (fun i : Fin 6 => chainEndH answers index coord selected pad i)))
 theorem buildChildH_result (answers : Answers) (heap index coord selected : Nat) (word : Rank) (pad : Digest) :
     evalWithAnswerFn answers
         (buildChildH heap index coord selected word (List.ofFn (ftsCoef answers index coord)) pad) =
       (childRootH answers heap index coord selected pad,
-        List.ofFn (fun i : Fin 6 => chainValue answers index coord selected word i)) := by
-  let rows := evalWithAnswerFn answers (childRows index coord selected word
-    (List.ofFn (ftsCoef answers index coord)))
-  have hr : Rows answers index coord selected word 6 rows :=
-    eval_childRows answers index coord selected word
-  rcases hr with ⟨he, hv, hend, hval⟩
-  have hends : rows.1 = List.ofFn (fun i : Fin 6 => chainEnd answers index coord selected i) := by
-    apply List.ext_getElem (by simpa only [List.length_ofFn] using he)
-    intro i hi hj
-    simpa only [List.getD_eq_getElem _ _ hi, List.getElem_ofFn] using
-      hend ⟨i, by omega⟩ (by omega)
-  have hvals : rows.2 = List.ofFn (fun i : Fin 6 => chainValue answers index coord selected word i) := by
-    apply List.ext_getElem (by simpa only [List.length_ofFn] using hv)
-    intro i hi hj
-    simpa only [List.getD_eq_getElem _ _ hi, List.getElem_ofFn] using
-      hval ⟨i, by omega⟩ (by omega)
-  rw [buildChildH_factor, evalWithAnswerFn_bind, evalWithAnswerFn_bind, evalWithAnswerFn_pure]
-  change (evalWithAnswerFn answers (leafHashH heap index coord selected pad rows.1), rows.2) = _
-  rw [hends, hvals]
-  rfl
+        List.ofFn (fun i : Fin 6 => chainValueH answers index coord selected pad word i)) := by
+  have hrows := eval_childRowsH_eq answers index coord selected word pad
+  have he1 : (List.ofFn (fun j : Fin 5 => chainEnd answers index coord selected j.succ)).getD 0 0 =
+      chainEnd answers index coord selected 1 := by
+    rw [List.ofFn_succ]; rfl
+  rw [buildChildH_factor, evalWithAnswerFn_bind, hrows]
+  simp only [evalWithAnswerFn_bind, evalWithAnswerFn_pure, he1]
+  change (evalWithAnswerFn answers (leafHashH heap index coord selected pad
+      (evalWithAnswerFn answers (chainC index coord selected (0 : Fin 6).val (4 - wordDigit word 0) (wordDigit word 0)
+        (chainPdH answers index coord selected pad) (chainValueH answers index coord selected pad word 0)) ::
+        List.ofFn (fun j : Fin 5 => chainEnd answers index coord selected j.succ))),
+    chainValueH answers index coord selected pad word 0 ::
+      List.ofFn (fun j : Fin 5 => chainValue answers index coord selected word j.succ)) = _
+  rw [valueH_completes]
+  unfold childRootH
+  rw [List.ofFn_succ (f := fun i : Fin 6 => chainEndH answers index coord selected pad i),
+    List.ofFn_succ (f := fun i : Fin 6 => chainValueH answers index coord selected pad word i)]
+  simp only [chainEndH_succ, chainValueH_succ]
 theorem childRootH_word_independent (answers : Answers) (heap index coord selected : Nat) (left right : Rank)
     (pad : Digest) :
     (evalWithAnswerFn answers
@@ -8488,6 +8627,10 @@ inductive FtsInput (index : Nat) : HashInput → Prop
   | chain {coord selected t step : Nat} (value : Digest) (hcoord : coord < 9) (hsel : selected < 128)
       (ht : t < 6) (hstep : step < 4) :
       FtsInput index (pad64 (ftsChainInputW index coord selected t step value))
+  /-- C52: a step of the current scheme's chain 0 (H: `value | header | P | E1`, any pads `pd`). -/
+  | chainH {coord selected step : Nat} (pd : Digest × Digest) (value : Digest) (hcoord : coord < 9)
+      (hsel : selected < 128) (hstep : step < 4) :
+      FtsInput index (pad64 (ftsChainInputC index coord selected 0 step pd value))
   | leaf {coord selected : Nat} {pad : Digest} {ends : List Digest} (hcoord : coord < 9) (hsel : selected < 128)
       (hlen : ends.length = 6) :
       FtsInput index (pad64 (leafInputP index coord selected pad ends))
@@ -8515,6 +8658,10 @@ theorem FtsInput.length {index : Nat} {x : HashInput} (h : FtsInput index x) :
       left
       rw [pad64_of_mod (by rw [ftsChainInputW_length])]
       exact ftsChainInputW_length _ _ _ _ _ _
+  | chainH pd value hcoord hsel hstep =>
+      left
+      rw [pad64_of_mod (by rw [ftsChainInputC_length])]
+      exact ftsChainInputC_length _ _ _ _ _ _ _
   | leaf hcoord hsel hlen =>
       right; left
       rw [pad64_of_mod (by rw [leafInputP_length _ _ _ _ _ hlen])]
@@ -8560,6 +8707,10 @@ theorem FtsInput.hdrBlock {index : Nat} {x : HashInput} (h : FtsInput index x) :
       · rw [List.append_assoc (bytesLE 16 value ++ _), hdrBlock_pad64_prefix _ _ _ (by simp [bytesLE_length])]
       · unfold chainInput
         rw [List.append_assoc (zero16 ++ _), hdrBlock_pad64_prefix _ _ _ (by simp [zero16])]
+  | @chainH coord selected step pd value hcoord hsel hstep =>
+      refine Or.inl ⟨coord, selected, 0, step, by decide, ?_⟩
+      rw [ftsChainInputC_zero, List.append_assoc (bytesLE 16 value ++ _),
+        hdrBlock_pad64_prefix _ _ _ (by simp [bytesLE_length])]
   | @leaf coord selected pad ends hcoord hsel hlen =>
       refine Or.inr (Or.inl ⟨coord, selected, hcoord, hsel, ?_⟩)
       unfold leafInputP
@@ -8635,6 +8786,20 @@ theorem ftsBound_chain (coord selected t start count : Nat) (value : Digest)
   unfold projHash publicHash
   exact Bound.qry_bind (k := 0) (FtsInput.chain value hcoord hsel ht (by omega)) (fun _ => .pure _ 0 trivial)
     (by simp [weight, Cost.pad64_length, ftsChainInputW_length])
+/-- C52: the current scheme's chain (`chainC`; chain 0 with arbitrary pads) makes `count` FTS queries. -/
+theorem ftsBound_chainC (coord selected t start count : Nat) (pd : Digest × Digest) (value : Digest)
+    (hcoord : coord < 9) (hsel : selected < 128) (ht : t < 6) (hend : start + count ≤ 4) :
+    Bound (FtsQuery index) (fun _ => True) count (chainC index coord selected t start count pd value) := by
+  by_cases h0 : t = 0
+  · subst h0
+    unfold chainC
+    refine Bound.foldlM_range'_le start count _ (fun _ _ => True) (fun _ => 1) value trivial
+      (fun n hn value _ => ?_) (fun _ _ => trivial) (by simp)
+    unfold projHash publicHash
+    exact Bound.qry_bind (k := 0) (FtsInput.chainH pd value hcoord hsel (by omega)) (fun _ => .pure _ 0 trivial)
+      (by simp [weight, Cost.pad64_length, ftsChainInputC_length])
+  · rw [chainC_of_ne h0]
+    exact ftsBound_chain index coord selected t start count value hcoord hsel ht hend
 theorem ftsBound_leafHashP (coord selected : Nat) (pad : Digest) (ends : List Digest)
     (hcoord : coord < 9) (hsel : selected < 128) (hlen : ends.length = 6) :
     Bound (FtsQuery index) (fun _ => True) 2 (leafHashP index coord selected pad ends) := by
@@ -8733,15 +8898,45 @@ theorem ftsBound_nodeHashH (coord heap : Nat) (left right : Digest)
   rw [nodeHashH_eq]
   exact bound_ftsHashP _ _ 1 (FtsInput.node left right hcoord hlo hhi)
     (by rw [pad64_of_mod (by rw [nodeInput_length]), nodeInput_length])
+theorem ftsBound_childStepH (coord selected : Nat) (word : Rank) (coefs : List Digest) (padL : Digest)
+    (state : List Digest × List Digest) (i : Fin 6) (hcoord : coord < 9) (hsel : selected < 128) (n : Nat)
+    (hstate : state.1.length = n ∧ state.2.length = n) :
+    Bound (FtsQuery index)
+      (fun rows : List Digest × List Digest => rows.1.length = n + 1 ∧ rows.2.length = n + 1)
+      4 (childStepH index coord selected word coefs padL state i) := by
+  unfold childStepH
+  have hd := wordDigit_le_four word i
+  refine (ftsBound_chainC index coord selected _ 0 _ _ _ hcoord hsel i.isLt (by omega)).bind'
+    (l := wordDigit word i) (fun value _ => ?_) (by omega)
+  refine (ftsBound_chainC index coord selected _ _ _ _ value hcoord hsel i.isLt (by omega)).bind'
+    (l := 0) (fun last _ => ?_) (by omega)
+  exact .pure _ 0 ⟨by simp only [List.length_append, List.length_singleton]; omega,
+    by simp only [List.length_append, List.length_singleton]; omega⟩
+theorem ftsBound_childRowsH (coord selected : Nat) (word : Rank) (coefs : List Digest) (padL : Digest)
+    (hcoord : coord < 9) (hsel : selected < 128) :
+    Bound (FtsQuery index) (fun rows : List Digest × List Digest => rows.1.length = 5 ∧ rows.2.length = 5)
+      20 (childRowsH index coord selected word coefs padL) := by
+  unfold childRowsH
+  refine ((Bound.foldlM_list (P := FtsQuery index) ((List.finRange 6).tail) _
+    (fun i (rows : List Digest × List Digest) => rows.1.length = i ∧ rows.2.length = i)
+    (fun _ => 4) ([], []) ⟨rfl, rfl⟩
+    (fun i hi rows hrows => ?_)).mono (fun _ h => h) (fun rows h => by simpa using h)).mono_k (by simp)
+  exact ftsBound_childStepH index coord selected word coefs padL rows _ hcoord hsel i hrows
+/-- C52: chains 1..5 (20), chain 0 (4) and the two-block leaf: still `childCost` compressions. -/
 theorem ftsBound_buildChildH (heap coord selected : Nat) (word : Rank) (coefs : List Digest) (pad : Digest)
     (hcoord : coord < 9) (hsel : selected < 128) :
     Bound (FtsQuery index) (fun result : Digest × List Digest => result.2.length = 6)
       childCost (buildChildH heap index coord selected word coefs pad) := by
   rw [buildChildH_factor]
-  refine (ftsBound_childRows index coord selected word coefs hcoord hsel).bind' (l := 2)
+  have hd := wordDigit_le_four word 0
+  refine (ftsBound_childRowsH index coord selected word coefs pad hcoord hsel).bind' (l := 6)
     (fun rows hrows => ?_) (by unfold childCost; omega)
-  exact (ftsBound_leafHashH index heap coord selected pad rows.1 hcoord hsel hrows.1).bind' (l := 0)
-    (fun root _ => .pure _ 0 hrows.2) (by decide)
+  refine (ftsBound_chainC index coord selected 0 0 _ _ _ hcoord hsel (by decide) (by omega)).bind'
+    (l := wordDigit word 0 + 2) (fun value0 _ => ?_) (by omega)
+  refine (ftsBound_chainC index coord selected 0 _ _ _ value0 hcoord hsel (by decide) (by omega)).bind'
+    (l := 2) (fun last0 _ => ?_) (by omega)
+  exact (ftsBound_leafHashH index heap coord selected pad _ hcoord hsel (by simp [hrows.1])).bind' (l := 0)
+    (fun root _ => .pure _ 0 (by simp [hrows.2])) (by decide)
 theorem ftsBound_coordRows (coord : Coord) (selected : Child) (word : Rank) (coefs : List Digest) (pad : Digest) :
     Bound (FtsQuery index) (fun _ => True) 3328 (coordRows index coord selected word coefs pad) := by
   unfold coordRows
@@ -10945,14 +11140,22 @@ def buildPair (index pair : Nat) (s : Selection) (aWord bWord : Rank)
       fun i => b.2.getD i.val 0, fun i => authAt b.1 (secondChild s).val i.val⟩,
     (b.1.getD 2 0, b.1.getD 3 0))
 
+/-- C52: the verifier's FTS chain ends of child `selected` from the opened values: chains 1..5 in index order (legacy
+chains), then chain 0 (the H chain) with pads `(pad, E1)`, `E1` the recovered end of chain 1. The result is in chain
+order `0..5`. -/
+def recoverEndsH (index coord selected : Nat) (word : Rank) (values : Fin 6 → Digest) (pad : Digest) :
+    M (List Digest) := do
+  let rest ← (List.finRange 5).mapM fun j =>
+    chain index coord selected j.succ.val (4 - wordDigit word j.succ) (wordDigit word j.succ) (values j.succ)
+  let e0 ← chainC index coord selected 0 (4 - wordDigit word 0) (wordDigit word 0) (pad, rest.getD 0 0) (values 0)
+  pure (e0 :: rest)
+
 /-- E8: the recovered path value and the nonce of its level-3 (heap `8..15`) node; Y5 #1: and the nonce of its
 level-2 (heap `16..31`) node (`0` off the ground, i.e. on coordinates `4..8`). -/
 def recoverSharedInner (first : Bool) (index coord : Nat) (selected : Child)
     (word : Rank) (values : Fin 6 → Digest) (path : Nat → Digest)
     (prev : PairRoot) : M (Digest × Nat × Nat) := do
-  let ends ← (List.finRange 6).mapM fun i =>
-    let deficit := wordDigit word i
-    chain index coord (rawChild first selected.val) i.val (4 - deficit) deficit (values i)
+  let ends ← recoverEndsH index coord (rawChild first selected.val) word values prev.1
   let leaf ← leafHashH (128 + selected.val) index coord (rawChild first selected.val) prev.1 ends
   (List.range 5).foldlM (fun (acc : Digest × Nat × Nat) level => do
     let other := path level
@@ -11184,9 +11387,7 @@ def sharedNodeN (first : Bool) (coord index heap : Nat) (pads : Nat → PairRoot
 def recoverSharedInnerN (first : Bool) (index coord : Nat) (selected : Child)
     (word : Rank) (values : Fin 6 → Digest) (path : Nat → Digest) (nonce nonce16 : Nat)
     (prev : PairRoot) : M Digest := do
-  let ends ← (List.finRange 6).mapM fun i =>
-    let deficit := wordDigit word i
-    chain index coord (rawChild first selected.val) i.val (4 - deficit) deficit (values i)
+  let ends ← recoverEndsH index coord (rawChild first selected.val) word values prev.1
   let leaf ← leafHashH (128 + selected.val) index coord (rawChild first selected.val) prev.1 ends
   (List.range 5).foldlM (fun value level => do
     let other := path level
@@ -11293,7 +11494,8 @@ def SharedRows (answers : Answers) (first : Bool) (index coord : Nat) (selected 
     (∀ j, j < done → rows.1.getD j 0 =
       childRootH answers (128 + j) index coord (rawChild first j) (pads (j / 64)).1) ∧
     rows.2 = (if selected.val < done then
-      List.ofFn (fun i : Fin 6 => chainValue answers index coord (rawChild first selected.val) word i) else [])
+      List.ofFn (fun i : Fin 6 => chainValueH answers index coord (rawChild first selected.val)
+        (pads (selected.val / 64)).1 word i) else [])
 
 theorem shared_rows_step (answers : Answers) (first : Bool) (index coord : Nat) (selected : Child)
     (word : Rank) (pads : Nat → PairRoot) (done : Nat) (rows : List Digest × List Digest)
@@ -11301,7 +11503,8 @@ theorem shared_rows_step (answers : Answers) (first : Bool) (index coord : Nat) 
     SharedRows answers first index coord selected word pads (done + 1)
       (rows.1 ++ [childRootH answers (128 + done) index coord (rawChild first done) (pads (done / 64)).1],
        if done = selected.val then
-         List.ofFn (fun i : Fin 6 => chainValue answers index coord (rawChild first done) word i) else rows.2) := by
+         List.ofFn (fun i : Fin 6 => chainValueH answers index coord (rawChild first done) (pads (done / 64)).1 word i)
+       else rows.2) := by
   rcases hrows with ⟨hlen, hroot, hvalues⟩
   refine ⟨by simp [hlen], ?_, ?_⟩
   · intro j hj
@@ -11333,7 +11536,8 @@ theorem buildSharedCoordinate_result (answers : Answers) (first : Bool) (index c
     (selected : Child) (word : Rank) (pads : Nat → PairRoot) :
     evalWithAnswerFn answers (buildSharedCoordinate first index coord selected word pads) =
       (sharedNodes answers first index coord pads,
-       List.ofFn (fun i : Fin 6 => chainValue answers index coord (rawChild first selected.val) word i)) := by
+       List.ofFn (fun i : Fin 6 => chainValueH answers index coord (rawChild first selected.val)
+         (pads (selected.val / 64)).1 word i)) := by
   let rows := evalWithAnswerFn answers (sharedRows first index coord selected word
     (List.ofFn (ftsCoef answers index coord)) pads)
   have hr : SharedRows answers first index coord selected word pads 128 rows :=
@@ -11400,10 +11604,36 @@ theorem heap_path_pair (f : Nat → Digest) (selected level : Nat)
     rw [Nat.div_div_eq_div_mul, pow_succ]
   rw [hd]
 
+/-- C52: on the honest values the verifier's chains 1..5 then chain 0 give the honest ends (chain 0 with pads
+`(pad, E1)`). -/
+theorem eval_recoverEndsH (answers : Answers) (index coord selected : Nat) (word : Rank) (values : Fin 6 → Digest)
+    (pad : Digest) (hvalues : ∀ i, values i = chainValueH answers index coord selected pad word i) :
+    evalWithAnswerFn answers (recoverEndsH index coord selected word values pad) =
+      List.ofFn (fun i : Fin 6 => chainEndH answers index coord selected pad i) := by
+  have hrest : (List.finRange 5).map (fun j : Fin 5 => evalWithAnswerFn answers
+      (chain index coord selected j.succ.val (4 - wordDigit word j.succ) (wordDigit word j.succ) (values j.succ))) =
+      List.ofFn (fun j : Fin 5 => chainEnd answers index coord selected j.succ) := by
+    rw [List.ofFn_eq_map]
+    apply List.map_congr_left
+    intro j _
+    rw [hvalues, chainValueH_succ, value_completes]
+  have he1 : (List.ofFn (fun j : Fin 5 => chainEnd answers index coord selected j.succ)).getD 0 0 =
+      chainEnd answers index coord selected 1 := by
+    rw [List.ofFn_succ]; rfl
+  unfold recoverEndsH
+  rw [evalWithAnswerFn_bind, eval_mapM, hrest]
+  simp only [evalWithAnswerFn_bind, evalWithAnswerFn_pure, he1]
+  rw [List.ofFn_succ (f := fun i : Fin 6 => chainEndH answers index coord selected pad i)]
+  simp only [chainEndH_succ]
+  refine congrArg (fun x => x :: List.ofFn (fun j : Fin 5 => chainEnd answers index coord selected j.succ)) ?_
+  rw [hvalues 0]
+  exact valueH_completes answers index coord selected pad word 0
+
 theorem recoverSharedInner_honest (answers : Answers) (first : Bool) (index coord : Nat)
     (selected : Child) (word : Rank) (pads : Nat → PairRoot)
     (values : Fin 6 → Digest) (path : Nat → Digest)
-    (hvalues : ∀ i, values i = chainValue answers index coord (rawChild first selected.val) word i)
+    (hvalues : ∀ i, values i = chainValueH answers index coord (rawChild first selected.val)
+      (pads (selected.val / 64)).1 word i)
     (hpath : ∀ level, level < 5 → path level =
       authAt (sharedNodes answers first index coord pads) selected.val level) :
     (evalWithAnswerFn answers (recoverSharedInner first index coord selected word values path
@@ -11411,15 +11641,15 @@ theorem recoverSharedInner_honest (answers : Answers) (first : Bool) (index coor
       (sharedNodes answers first index coord pads).getD ((128 + selected.val) / 32) 0 := by
   let nodes := sharedNodes answers first index coord pads
   have hg := sharedNodes_graph answers first index coord pads
-  have hends : (List.finRange 6).map (fun i => evalWithAnswerFn answers
-      (chain index coord (rawChild first selected.val) i.val
-        (4 - wordDigit word i) (wordDigit word i) (values i))) =
-      List.ofFn (fun i : Fin 6 => chainEnd answers index coord (rawChild first selected.val) i) := by
-    simp_rw [hvalues, value_completes]
-    exact List.ofFn_eq_map.symm
+  have hends : evalWithAnswerFn answers (recoverEndsH index coord (rawChild first selected.val) word values
+      (pads (selected.val / 64)).1) =
+      List.ofFn (fun i : Fin 6 => chainEndH answers index coord (rawChild first selected.val)
+        (pads (selected.val / 64)).1 i) :=
+    eval_recoverEndsH answers index coord (rawChild first selected.val) word values _ hvalues
   have hleaf : evalWithAnswerFn answers
       (leafHashH (128 + selected.val) index coord (rawChild first selected.val) (pads (selected.val / 64)).1
-        (List.ofFn (fun i : Fin 6 => chainEnd answers index coord (rawChild first selected.val) i))) =
+        (List.ofFn (fun i : Fin 6 => chainEndH answers index coord (rawChild first selected.val)
+          (pads (selected.val / 64)).1 i))) =
       nodes.getD (128 + selected.val) 0 := by
     have hl := hg.2.1 (128 + selected.val) (by omega) (by have := selected.isLt; omega)
     rw [Nat.add_sub_cancel_left, sharedLeaves,
@@ -11500,7 +11730,8 @@ theorem ordered_top_pair (nodes : Array Digest) (selected : Nat) (hs : selected 
 theorem recoverSharedOuter_honest (answers : Answers) (index coord : Nat)
     (selected : Child) (word : Rank) (pads : Nat → PairRoot)
     (values : Fin 6 → Digest) (path : Nat → Digest)
-    (hvalues : ∀ i, values i = chainValue answers index coord (rawChild false selected.val) word i)
+    (hvalues : ∀ i, values i = chainValueH answers index coord (rawChild false selected.val)
+      (pads (selected.val / 64)).1 word i)
     (hpath : ∀ level, level < 7 → path level =
       authAt (sharedNodes answers false index coord pads) selected.val level) :
     (evalWithAnswerFn answers (recoverSharedOuter index coord selected word values path
@@ -11564,10 +11795,11 @@ def secondNodes (answers : Answers) (index pair : Nat) (prev : PairRoot) : Array
 def expectedPairOpening (answers : Answers) (index pair : Nat) (s : Selection)
     (aWord bWord : Rank) (prev : PairRoot) : PairOpening where
   firstValues := fun i => (List.ofFn (fun j : Fin 6 =>
-    chainValue answers index (2 * pair) (rawChild true (firstChild s).val) aWord j)).getD i.val 0
+    chainValueH answers index (2 * pair) (rawChild true (firstChild s).val) prev.1 aWord j)).getD i.val 0
   firstPath := fun i => authAt (firstNodes answers index pair prev) (firstChild s).val i.val
   secondValues := fun i => (List.ofFn (fun j : Fin 6 =>
-    chainValue answers index (2 * pair + 1) (rawChild false (secondChild s).val) bWord j)).getD i.val 0
+    chainValueH answers index (2 * pair + 1) (rawChild false (secondChild s).val)
+      (nodesPair (firstNodes answers index pair prev) ((secondChild s).val / 64)).1 bWord j)).getD i.val 0
   secondPath := fun i => authAt (secondNodes answers index pair prev) (secondChild s).val i.val
 
 def expectedPairRoot (answers : Answers) (index pair : Nat) (prev : PairRoot) : PairRoot :=
@@ -11900,10 +12132,17 @@ def physicalChildFromOutput (output : HashOutput) (coord : Fin 9) : Child :=
   ⟨physicalChild (firstCoord coord.val) (rawChildFromOutput output coord).val,
     physicalChild_lt _ _ (rawChildFromOutput output coord).isLt⟩
 
+/-- C52+Z: the direction of coordinate `coord`'s hand-off for raw child `raw` (the side of its computed top node in
+the next pair): bit 5 on even coordinates, bit 0 (the pair's shared bit) on odd ones; `0` is the hand-off to
+`s0+49`, whose path stores the next coordinate's leaf header high word. -/
+def handoffDir (coord raw : Nat) : Nat := if coord % 2 = 0 then raw / 32 % 2 else raw % 2
+
 /-- C1 (stage 1): the per-child cycle correction `2 - skips′` of the physical child's class (A routines fit
-their 32-word slots, so there is no spill term). -/
+their 32-word slots, so there is no spill term). C52+Z: `+ 1` on coordinates `0..7` for a direction-0 hand-off (the
+`sd zero,57(s0)` that replaced the routines' leaf header high store). -/
 def accountingCorrection (coord : Nat) (raw : Child) : Nat :=
-  2 - SharedPathPacking.saves (physicalChild (firstCoord coord) raw.val)
+  2 - SharedPathPacking.saves (physicalChild (firstCoord coord) raw.val) +
+    (if coord < 8 ∧ handoffDir coord raw.val = 0 then 1 else 0)
 
 def coordinateAccountingCost (output : HashOutput) (coord : Fin 9) : Nat :=
   routineCost (forestRank output coord.val) + accountingCorrection coord.val (rawChildFromOutput output coord)
@@ -11914,10 +12153,10 @@ def jointAccountingCost (output : HashOutput) : Nat :=
 def ranksAccepted (output : HashOutput) : Bool :=
   (List.finRange 9).all (fun coord => decide (rawForestRank output coord.val < 563))
 
-/-- Joint cap 777 (`P(joint ≤ 777 | gate, ranks) = 0.990672`). -/
+/-- C52+Z: joint cap 767 (`P(joint ≤ 767 | gate, ranks) = 0.99011`). -/
 def digestAccepted (output : HashOutput) : Bool :=
   decide (output.toNat / 2 ^ 242 % 16384 < 929) && ranksAccepted output &&
-    decide (jointAccountingCost output ≤ 776)
+    decide (jointAccountingCost output ≤ 767)
 
 theorem firstCoord_eq_shared (coord : Nat) : firstCoord coord = decide (coord < 8 ∧ coord % 2 = 0) := rfl
 
@@ -11928,7 +12167,7 @@ theorem ranksAccepted_iff (output : HashOutput) : ranksAccepted output = true �
 theorem accepted_conditions (output : HashOutput) (h : digestAccepted output = true) :
     output.toNat / 2 ^ 242 % 16384 < 929 ∧
     (∀ coord : Fin 9, rawForestRank output coord.val < 563) ∧
-    jointAccountingCost output ≤ 776 := by
+    jointAccountingCost output ≤ 767 := by
   simpa only [digestAccepted, Bool.and_eq_true, decide_eq_true_eq, ranksAccepted_iff,
     and_assoc] using h
 end SigGolfCandidate.Research.SharedForest
@@ -12271,44 +12510,55 @@ set_option maxRecDepth 100000 in
 theorem bCorrection_table : ∀ c : Fin 32, bCorrection c.val = correctionTable.getD c.val 0 := by
   decide +kernel
 
+/-- C52+Z: a coordinate's correction from the 6-bit cost field `c` it reads (the old 5-bit class and the hand-off
+direction): coordinates `0..7` read `raw % 64` (direction: bit 5 on even, bit 0 on odd coordinates), coordinate 8
+reads raw bits `1..6` (bit 6 is not used). The sign and expand images' tables `E64`/`O64` hold these values. -/
+def correction6 (k c : Nat) : Nat :=
+  if k < 8 then
+    (if k % 2 = 0 then 2 - SharedPathPacking.saves (c % 32) + (if c / 32 % 2 = 0 then 1 else 0)
+     else 2 - SharedPathPacking.saves (c / 2 % 32) + (if c % 2 = 0 then 1 else 0))
+  else 2 - SharedPathPacking.saves (c % 32)
+
+theorem correction6_eight (c : Nat) : correction6 8 c = correction6 8 (c % 32) := by
+  simp only [correction6, show ¬ (8 < 8) by decide, if_false, Nat.mod_mod]
+
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 0 in
-/-- Only five unshared selector bits influence a coordinate's accounting
-cost. The shared pair-branch bit is absent from this formula. -/
-theorem accountingCorrection_low (coord : Fin 9) (raw : Child) :
+/-- C52+Z: only the six bits of a coordinate's cost field influence its accounting correction. -/
+theorem accountingCorrection_low6 (coord : Fin 9) (raw : Child) :
     accountingCorrection coord.val raw =
-      if firstCoord coord.val then aCorrection (raw.val % 32)
-      else bCorrection (raw.val / 2 % 32) := by
+      correction6 coord.val (if coord.val < 8 then raw.val % 64 else raw.val / 2 % 64) := by
   revert coord raw
   decide +kernel
 
-def costFieldBase (coord : Nat) : Nat := rawChildBase coord + (if firstCoord coord then 0 else 1)
-def costField (output : HashOutput) (coord : Fin 9) : Fin 32 :=
-  ⟨output.toNat / 2 ^ costFieldBase coord.val % 32, Nat.mod_lt _ (by decide)⟩
+/-- C52+Z: the 6-bit cost field of coordinate `coord` (coordinates `0..7`: `raw % 64` at the raw child's base;
+coordinate 8: raw bits `1..6`). -/
+def costFieldBase (coord : Nat) : Nat := rawChildBase coord + (if coord < 8 then 0 else 1)
+def costField (output : HashOutput) (coord : Fin 9) : Fin 64 :=
+  ⟨output.toNat / 2 ^ costFieldBase coord.val % 64, Nat.mod_lt _ (by decide)⟩
 
 theorem accountingCorrection_field (output : HashOutput) (coord : Fin 9) :
     accountingCorrection coord.val (rawChildFromOutput output coord) =
-      if firstCoord coord.val then aCorrection (costField output coord).val
-      else bCorrection (costField output coord).val := by
-  rw [accountingCorrection_low]
+      correction6 coord.val (costField output coord).val := by
+  rw [accountingCorrection_low6]
   unfold rawChildFromOutput costField costFieldBase
   split
   · rename_i h
-    simp only [h, ↓reduceIte, Nat.add_zero]
+    simp only [h, ↓reduceIte, Nat.add_zero, Fin.val_mk]
     congr 1
     omega
   · rename_i h
-    simp only [h, ↓reduceIte, Nat.pow_succ, ← Nat.div_div_eq_div_mul]
+    simp only [h, ↓reduceIte, Nat.pow_succ, ← Nat.div_div_eq_div_mul, Fin.val_mk]
     congr 1
     omega
 
 theorem costFieldBases : (List.range 9).map costFieldBase =
-    [20, 27, 84, 91, 148, 155, 212, 219, 1] := by decide +kernel
+    [20, 26, 84, 90, 148, 154, 212, 218, 1] := by decide +kernel
 
 /-- All nine5-bit cost fields, nine10-bit rank fields, the31-bit index,
 and14-bit gate occupy disjoint ranges of the256-bit digest. -/
 def countingFields : List (Nat × Nat) :=
-  ((List.range 9).map fun k => (costFieldBase k, 5)) ++
+  ((List.range 9).map fun k => (costFieldBase k, 6)) ++
   ((List.range 9).map fun k => (rankBase k, 10)) ++ [(33,31), (242,14)]
 
 def countingFieldsOK : Bool :=
@@ -13309,14 +13559,12 @@ theorem eval_recoverSharedInnerN (answers : Answers) (first : Bool) (index coord
       (evalWithAnswerFn answers (recoverSharedInner first index coord selected word values path prev)).2.2 prev) =
       (evalWithAnswerFn answers (recoverSharedInner first index coord selected word values path prev)).1 := by
   have hA : recoverSharedInner first index coord selected word values path prev = (do
-      let ends ← (List.finRange 6).mapM fun i =>
-        chain index coord (rawChild first selected.val) i.val (4 - wordDigit word i) (wordDigit word i) (values i)
+      let ends ← recoverEndsH index coord (rawChild first selected.val) word values prev.1
       let leaf ← leafHashH (128 + selected.val) index coord (rawChild first selected.val) prev.1 ends
       ([0,1] ++ [2] ++ [3] ++ [4]).foldlM (innerStepA first index coord selected path prev) (leaf, 0, 0)) := rfl
   have hN (nonce nonce16 : Nat) : recoverSharedInnerN first index coord selected word values path nonce nonce16
       prev = (do
-      let ends ← (List.finRange 6).mapM fun i =>
-        chain index coord (rawChild first selected.val) i.val (4 - wordDigit word i) (wordDigit word i) (values i)
+      let ends ← recoverEndsH index coord (rawChild first selected.val) word values prev.1
       let leaf ← leafHashH (128 + selected.val) index coord (rawChild first selected.val) prev.1 ends
       ([0,1] ++ [2] ++ [3] ++ [4]).foldlM (innerStepN first index coord selected path nonce nonce16 prev) leaf) := rfl
   rw [hA, hN]
@@ -14341,48 +14589,48 @@ def bitsEquiv (n : Nat) : BitVec n ≃ (Fin n → Bool) where
 
 set_option maxRecDepth 10000
 set_option maxHeartbeats 0
-def costBase (k : Nat) : Nat := [20, 27, 84, 91, 148, 155, 212, 219, 1].getD k 0
+def costBase (k : Nat) : Nat := [20, 26, 84, 90, 148, 154, 212, 218, 1].getD k 0
 def rankBase (k : Nat) : Nat := [8, 102, 72, 114, 136, 166, 200, 178, 230].getD k 0
-def spareBase (k : Nat) : Nat := [0, 6, 7, 18, 19, 25, 26, 32, 64, 65, 66, 67, 68, 69, 70, 71, 82, 83, 89, 90, 96, 97, 98, 99, 100, 101, 112, 113, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 146, 147, 153, 154, 160, 161, 162, 163, 164, 165, 176, 177, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 210, 211, 217, 218, 224, 225, 226, 227, 228, 229, 240, 241].getD k 0
+def spareBase (k : Nat) : Nat := [0, 7, 18, 19, 32, 64, 65, 66, 67, 68, 69, 70, 71, 82, 83, 96, 97, 98, 99, 100, 101, 112, 113, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 146, 147, 160, 161, 162, 163, 164, 165, 176, 177, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 210, 211, 224, 225, 226, 227, 228, 229, 240, 241].getD k 0
 def position (i : Nat) : Nat :=
-  if i < 45 then costBase (i / 5) + i % 5
-  else if i < 135 then rankBase ((i-45)/10) + (i-45)%10
-  else if i < 166 then 33 + (i-135)
-  else if i < 180 then 242 + (i-166)
-  else spareBase (i-180)
-def inversePosition (i : Nat) : Nat := [180, 40, 41, 42, 43, 44, 181, 182, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 183, 184, 0, 1, 2, 3, 4, 185, 186, 5, 6, 7, 8, 9, 187, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 188, 189, 190, 191, 192, 193, 194, 195, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 196, 197, 10, 11, 12, 13, 14, 198, 199, 15, 16, 17, 18, 19, 200, 201, 202, 203, 204, 205, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 206, 207, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 220, 221, 20, 21, 22, 23, 24, 222, 223, 25, 26, 27, 28, 29, 224, 225, 226, 227, 228, 229, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 230, 231, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 244, 245, 30, 31, 32, 33, 34, 246, 247, 35, 36, 37, 38, 39, 248, 249, 250, 251, 252, 253, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 254, 255, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179].getD i 0
+  if i < 54 then costBase (i / 6) + i % 6
+  else if i < 144 then rankBase ((i-54)/10) + (i-54)%10
+  else if i < 175 then 33 + (i-144)
+  else if i < 189 then 242 + (i-175)
+  else spareBase (i-189)
+def inversePosition (i : Nat) : Nat := [189, 48, 49, 50, 51, 52, 53, 190, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 191, 192, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 193, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 194, 195, 196, 197, 198, 199, 200, 201, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 202, 203, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 204, 205, 206, 207, 208, 209, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 210, 211, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 224, 225, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 226, 227, 228, 229, 230, 231, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 232, 233, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 246, 247, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 248, 249, 250, 251, 252, 253, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 254, 255, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188].getD i 0
 theorem inversePosition_bound : ∀ i : Fin 256, inversePosition i.val < 256 := by decide +kernel
 theorem inversePosition_correct : ∀ i : Fin 256, position (inversePosition i.val) = i.val := by decide +kernel
-abbrev Fields := (Fin 9 → BitVec 5) × (Fin 9 → BitVec 10) × BitVec 31 × BitVec 14
+abbrev Fields := (Fin 9 → BitVec 6) × (Fin 9 → BitVec 10) × BitVec 31 × BitVec 14
 def fields (a : BitVec 256) : Fields :=
-  (fun k => a.extractLsb' (costBase k.val) 5,
+  (fun k => a.extractLsb' (costBase k.val) 6,
    fun k => a.extractLsb' (rankBase k.val) 10,
    a.extractLsb' 33 31, a.extractLsb' 242 14)
-def decompose (a : BitVec 256) : Fields × BitVec 76 :=
-  (fields a, fromBits 76 (fun i => a.getLsbD (spareBase i.val)))
+def decompose (a : BitVec 256) : Fields × BitVec 67 :=
+  (fields a, fromBits 67 (fun i => a.getLsbD (spareBase i.val)))
 theorem decompose_injective : Function.Injective decompose := by
   intro a b h
   have hb : ∀ i : Fin 256, a.getLsbD (position i.val) = b.getLsbD (position i.val) := by
     intro i
     unfold position
     split_ifs with h0 h1 h2 h3
-    · have hk : i.val / 5 < 9 := by omega
-      have e := congrArg (fun v : Fields × BitVec 76 => (v.1.1 ⟨i.val / 5,hk⟩).getLsbD (i.val % 5)) h
+    · have hk : i.val / 6 < 9 := by omega
+      have e := congrArg (fun v : Fields × BitVec 67 => (v.1.1 ⟨i.val / 6,hk⟩).getLsbD (i.val % 6)) h
       simpa only [decompose, fields, BitVec.getLsbD_extractLsb',
-        Nat.mod_lt _ (by decide : 0 < 5), decide_true, Bool.true_and] using e
-    · have hk : (i.val-45)/10 < 9 := by omega
-      have e := congrArg (fun v : Fields × BitVec 76 => (v.1.2.1 ⟨(i.val-45)/10,hk⟩).getLsbD ((i.val-45)%10)) h
+        Nat.mod_lt _ (by decide : 0 < 6), decide_true, Bool.true_and] using e
+    · have hk : (i.val-54)/10 < 9 := by omega
+      have e := congrArg (fun v : Fields × BitVec 67 => (v.1.2.1 ⟨(i.val-54)/10,hk⟩).getLsbD ((i.val-54)%10)) h
       simpa only [decompose, fields, BitVec.getLsbD_extractLsb',
         Nat.mod_lt _ (by decide : 0 < 10), decide_true, Bool.true_and] using e
-    · have hk : i.val-135 < 31 := by omega
-      have e := congrArg (fun v : Fields × BitVec 76 => v.1.2.2.1.getLsbD (i.val-135)) h
+    · have hk : i.val-144 < 31 := by omega
+      have e := congrArg (fun v : Fields × BitVec 67 => v.1.2.2.1.getLsbD (i.val-144)) h
       simpa only [decompose, fields, BitVec.getLsbD_extractLsb', hk, decide_true, Bool.true_and] using e
-    · have hk : i.val-166 < 14 := by omega
-      have e := congrArg (fun v : Fields × BitVec 76 => v.1.2.2.2.getLsbD (i.val-166)) h
+    · have hk : i.val-175 < 14 := by omega
+      have e := congrArg (fun v : Fields × BitVec 67 => v.1.2.2.2.getLsbD (i.val-175)) h
       simpa only [decompose, fields, BitVec.getLsbD_extractLsb', hk, decide_true, Bool.true_and] using e
-    · have hk : i.val-180 < 76 := by omega
-      have e := congrArg (fun v : Fields × BitVec 76 => v.2.getLsbD (i.val-180)) h
-      simpa only [decompose, fromBits_get 76 _ ⟨i.val-180,hk⟩] using e
+    · have hk : i.val-189 < 67 := by omega
+      have e := congrArg (fun v : Fields × BitVec 67 => v.2.getLsbD (i.val-189)) h
+      simpa only [decompose, fromBits_get 67 _ ⟨i.val-189,hk⟩] using e
   apply BitVec.eq_of_getLsbD_eq
   intro k hk
   have e := hb ⟨inversePosition k, inversePosition_bound ⟨k,hk⟩⟩
@@ -14393,11 +14641,11 @@ theorem decompose_bijective : Function.Bijective decompose := by
   refine ⟨decompose_injective, ?_⟩
   simp only [Fields, Fintype.card_prod, Fintype.card_fun, Fintype.card_fin, Fintype.card_bitVec]
   norm_num
-noncomputable def decomposeEquiv : BitVec 256 ≃ Fields × BitVec 76 :=
+noncomputable def decomposeEquiv : BitVec 256 ≃ Fields × BitVec 67 :=
   Equiv.ofBijective decompose decompose_bijective
 end SigGolfCandidate.Research.SharedDigestFields
 namespace SigGolfCandidate.Research.SharedDigestFields
-noncomputable def fiberEquiv (f : Fields) : {a : BitVec 256 // fields a = f} ≃ BitVec 76 where
+noncomputable def fiberEquiv (f : Fields) : {a : BitVec 256 // fields a = f} ≃ BitVec 67 where
   toFun a := (decompose a.val).2
   invFun spare := ⟨decomposeEquiv.symm (f, spare),
     congrArg Prod.fst (decomposeEquiv.apply_symm_apply (f,spare))⟩
@@ -14408,8 +14656,8 @@ noncomputable def fiberEquiv (f : Fields) : {a : BitVec 256 // fields a = f} ≃
     rw [decomposeEquiv.apply_symm_apply]
     exact Prod.ext a.property.symm rfl
   right_inv spare := congrArg Prod.snd (decomposeEquiv.apply_symm_apply (f,spare))
-theorem fiber_card (f : Fields) : Fintype.card {a : BitVec 256 // fields a = f} = 2^76 :=
-  (Fintype.card_congr (fiberEquiv f)).trans (Fintype.card_bitVec 76)
+theorem fiber_card (f : Fields) : Fintype.card {a : BitVec 256 // fields a = f} = 2^67 :=
+  (Fintype.card_congr (fiberEquiv f)).trans (Fintype.card_bitVec 67)
 end SigGolfCandidate.Research.SharedDigestFields
 namespace SigGolfCandidate.Research.SharedDigestFields
 open OracleComp OracleSpec ENNReal
@@ -14421,8 +14669,8 @@ open OracleComp OracleSpec ENNReal
     simp only [Functor.map_map]
     rfl
   have hd : 𝒮[decompose <$> ($ᵗ BitVec 256 : ProbComp (BitVec 256))] =
-      𝒮[($ᵗ (Fields × BitVec 76) : ProbComp (Fields × BitVec 76))] :=
-    evalSPMF_map_bijective_uniform_cross (α := BitVec 256) (β := Fields × BitVec 76) decompose decompose_bijective
+      𝒮[($ᵗ (Fields × BitVec 67) : ProbComp (Fields × BitVec 67))] :=
+    evalSPMF_map_bijective_uniform_cross (α := BitVec 256) (β := Fields × BitVec 67) decompose decompose_bijective
   rw [hm, evalSPMF_map, hd, ← evalSPMF_map]
   exact evalSPMF_map_fst_uniformSample_prod
 end SigGolfCandidate.Research.SharedDigestFields
@@ -14458,13 +14706,11 @@ open SigGolfCandidate.T3 ClaudeWCT.WCT9 OracleComp OracleSpec
 def decodedRank (f : Fields) (k : Fin 9) : Fin 563 :=
   ⟨(f.2.1 k).toNat % 563, Nat.mod_lt _ (by decide)⟩
 def coordinateCost (f : Fields) (k : Fin 9) : Nat :=
-  routineCost (decodedRank f k) +
-    (if SharedForest.firstCoord k.val then SharedForest.aCorrection (f.1 k).toNat
-     else SharedForest.bCorrection (f.1 k).toNat)
+  routineCost (decodedRank f k) + SharedForest.correction6 k.val (f.1 k).toNat
 def cost (f : Fields) : Nat := ((List.finRange 9).map (coordinateCost f)).sum
 def accepted (f : Fields) : Bool :=
   decide (f.2.2.2.toNat < 929) &&
-    (List.finRange 9).all (fun k => decide ((f.2.1 k).toNat < 563)) && decide (cost f ≤ 776)
+    (List.finRange 9).all (fun k => decide ((f.2.1 k).toNat < 563)) && decide (cost f ≤ 767)
 
 theorem decodedRank_fields (a : HashOutput) (k : Fin 9) :
     decodedRank (fields a) k = SharedForest.forestRank a k.val := by
@@ -14499,7 +14745,7 @@ theorem accepted_uniform :
   rw [hm, evalSPMF_map, fields_uniform, ← evalSPMF_map]
 
 noncomputable def predicateEquiv (p : Fields → Prop) :
-    {a : HashOutput // p (fields a)} ≃ {f : Fields // p f} × BitVec 76 where
+    {a : HashOutput // p (fields a)} ≃ {f : Fields // p f} × BitVec 67 where
   toFun a := (⟨fields a.val, a.property⟩, (decompose a.val).2)
   invFun v := ⟨decomposeEquiv.symm (v.1.val, v.2), by
     have h := congrArg Prod.fst (decomposeEquiv.apply_symm_apply (v.1.val,v.2))
@@ -14517,7 +14763,7 @@ noncomputable def predicateEquiv (p : Fields → Prop) :
       exact congrArg Prod.snd (decomposeEquiv.apply_symm_apply (v.1.val,v.2))
 
 theorem predicate_card (p : Fields → Prop) [DecidablePred p] :
-    Fintype.card {a : HashOutput // p (fields a)} = Fintype.card {f : Fields // p f} * 2^76 := by
+    Fintype.card {a : HashOutput // p (fields a)} = Fintype.card {f : Fields // p f} * 2^67 := by
   rw [Fintype.card_congr (predicateEquiv p), Fintype.card_prod, Fintype.card_bitVec]
 end SigGolfCandidate.Research.SharedDigestFields
 
@@ -14752,17 +14998,28 @@ theorem sharedNodeCost_16 (coord heap : Nat) (h1 : 16 ≤ heap) (h2 : heap < 32)
     sharedNodeCost coord heap = ftsC16 coord := by
   unfold ftsC16 sharedNodeCost ftsGround ftsNonceCap ftsZeroBits; split_ifs <;> omega
 
+/-- C52: the verifier's chains (1..5, then chain 0) make at most 24 FTS queries. -/
+theorem ftsBound_recoverEndsH (index coord selected : Nat) (word : Rank) (values : Fin 6 → Digest) (pad : Digest)
+    (hcoord : coord < 9) (hsel : selected < 128) :
+    Bound (FtsQuery index) (fun ends : List Digest => ends.length = 6) 24
+      (recoverEndsH index coord selected word values pad) := by
+  unfold recoverEndsH
+  have hd := wordDigit_le_four word 0
+  refine (Bound.mapM_list (P := FtsQuery index) (List.finRange 5) _ (fun _ => 4)
+    (fun j _ => (ftsBound_chain index coord selected j.succ.val (4 - wordDigit word j.succ) (wordDigit word j.succ)
+      (values j.succ) hcoord hsel j.succ.isLt (by have h := wordDigit_le_four word j.succ; omega)).mono_k
+      (wordDigit_le_four word j.succ))).bind' (l := 4) (fun rest hrest => ?_) (by simp)
+  refine (ftsBound_chainC index coord selected 0 _ _ _ (values 0) hcoord hsel (by decide) (by omega)).bind'
+    (l := 0) (fun e0 _ => .pure _ 0 (by simp [hrest])) (by omega)
+
 theorem bound_recoverSharedInner (first : Bool) (index coord : Nat) (hc : coord<9)
     (selected : Child) (word : Rank) (values : Fin 6 → Digest) (path : Nat → Digest) (prev : PairRoot) :
     CBound (fun _ => True) (29 + ftsCapOf coord + ftsC16 coord)
       (recoverSharedInner first index coord selected word values path prev) := by
   unfold recoverSharedInner
   have hj := rawChild_lt first selected.val selected.isLt
-  refine (Bound.mapM_list (P := GoodQuery) (List.finRange 6) _ (fun _ => 4)
-    (fun i _ => (cbound_of_ftsBound (ftsBound_chain index coord (rawChild first selected.val)
-      i.val (4-wordDigit word i) (wordDigit word i) (values i) hc hj i.isLt
-      (by have h := wordDigit_le_four word i; omega))).mono_k (wordDigit_le_four word i))).bind'
-      (l := 5 + ftsCapOf coord + ftsC16 coord) (fun ends hends => ?_) (by simp; omega)
+  refine (cbound_of_ftsBound (ftsBound_recoverEndsH index coord (rawChild first selected.val) word values prev.1
+    hc hj)).bind' (l := 5 + ftsCapOf coord + ftsC16 coord) (fun ends hends => ?_) (by omega)
   refine (cbound_of_ftsBound (ftsBound_leafHashH index (128 + selected.val) coord (rawChild first selected.val)
     prev.1 ends hc hj (by simpa using hends))).bind'
       (l := 3 + ftsCapOf coord + ftsC16 coord) (fun leaf _ => ?_) (by omega)
@@ -15933,19 +16190,19 @@ set_option maxRecDepth 10000
 set_option backward.isDefEq.respectTransparency false
 attribute [local instance] Classical.propDecidable
 
+/-- C52+Z: the 6-bit cost field of coordinate `k` (`SharedForest.costField`): an A coordinate's raw child modulo 64
+(its 6-bit selector), a B coordinate's raw child `2 · second + branch` modulo 64, the singleton's raw bits `1..6`. -/
 def lowField (s : Selectors) (k : Fin 9) : Nat :=
   if h : k.val < 8 then
     let pair := s.1 ⟨k.val/2,by omega⟩
-    if k.val % 2 = 0 then pair.2.1.val % 32 else pair.2.2.val % 32
-  else s.2.val / 2 % 32
+    if k.val % 2 = 0 then pair.2.1.val else (2 * pair.2.2.val + pair.1.val) % 64
+  else s.2.val / 2
 
 def coordinateCost (a : Alphabet) (k : Fin 9) : Nat :=
-  ClaudeWCT.WCT9.routineCost (a.2 k) +
-    if SharedForest.firstCoord k.val then SharedForest.aCorrection (lowField a.1 k)
-    else SharedForest.bCorrection (lowField a.1 k)
+  ClaudeWCT.WCT9.routineCost (a.2 k) + SharedForest.correction6 k.val (lowField a.1 k)
 def cost (a : Alphabet) : Nat := ((List.finRange 9).map (coordinateCost a)).sum
-/-- The producer's joint cap 777 (`SharedForest.digestAccepted`). -/
-def capOk (a : Alphabet) : Bool := decide (cost a ≤ 776)
+/-- The producer's joint cap 767 (C52+Z, `SharedForest.digestAccepted`). -/
+def capOk (a : Alphabet) : Bool := decide (cost a ≤ 767)
 def producer (a : HashOutput) : Bool := admissible a && capOk (proposal a).2
 
 theorem proposal_index (a : HashOutput) : (proposal a).1.val = ClaudeWCT.WCT9.digestIndex a := by
@@ -16025,7 +16282,8 @@ open Finset Polynomial
 set_option maxRecDepth 100000
 open ClaudeWCT.WCT9 (routineCost routineCosts routineCosts_length jointCap Coord Child Rank childExtra childSave maxChildSave)
 def pairCost (c : Fin 9 → Child × Rank) : ℕ := ∑ k, (routineCost (c k).2 + childExtra (c k).1)
-def J : ℕ := 51758331623566378875032754303375722573332992
+-- C52 (routine costs `costs52`, 73..87): the legacy cap-789 count.
+def J : ℕ := 52415267994962275606430659702134113697041408
 noncomputable def costPoly : ℕ[X] := ∑ r : Fin 563, X ^ routineCost r
 noncomputable def pairPoly : ℕ[X] := ∑ p : Child × Rank, X ^ (routineCost p.2 + childExtra p.1)
 theorem sum_routineCost {M : Type*} [AddCommMonoid M] (f : ℕ → M) :

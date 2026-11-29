@@ -33,11 +33,30 @@ noncomputable def honestFtsNonce (answers : Answers) (index coord heap : Nat) : 
   (evalWithAnswerFn answers (OuterExtractGround.nodeAt coord index heap
     ((nodes answers index coord).getD (2*heap) 0) ((nodes answers index coord).getD (2*heap+1) 0))).1
 
+/-- C52: chain 0's pads `(P, E1)` (twin of `Extract.Paired.chainPd`). -/
+def chainPd (answers : Answers) (index coord child : Nat) : Digest × Digest :=
+  ((pads answers index coord (physical coord child / 64)).1, wctValue answers index coord child 1 4)
+/-- C52: the current scheme's honest chain value (twin of `Extract.Paired.wctValueC`). -/
+def wctValueC (answers : Answers) (index coord child chain step : Nat) : Digest :=
+  evalWithAnswerFn answers (ClaudeWCT.WCT9.chainC index coord child chain 0 step (chainPd answers index coord child)
+    (wctSeed answers index coord child chain))
+def wctEndsC (answers : Answers) (index coord child : Nat) : List Digest :=
+  List.ofFn fun t : Fin 6 => wctValueC answers index coord child t.val 4
+theorem wctValueC_of_ne (answers : Answers) (index coord child : Nat) {chain : Nat} (h : chain ≠ 0) (step : Nat) :
+    wctValueC answers index coord child chain step = wctValue answers index coord child chain step := by
+  unfold wctValueC wctValue
+  rw [ClaudeWCT.WCT9.chainC_of_ne h]
+theorem wctEndsC_length (answers : Answers) (index coord child : Nat) :
+    (wctEndsC answers index coord child).length = 6 := by
+  simp [wctEndsC]
 /-- E8: the honest input of a level-3 (heap `8..15`) FTS node carries its honest (found) nonce in the pad slot; Y5:
-so does a level-2 (heap `16..31`) node of coordinates `0..3` (`ftsNonceLevel`). -/
+so does a level-2 (heap `16..31`) node of coordinates `0..3` (`ftsNonceLevel`). C52: chain positions read the pads
+`chainPd`, leaves the ends `wctEndsC`. -/
 noncomputable def honestInput (answers : Answers) : Extract.Pos → HashInput
+  | .wctChain index coord child chain step => pad64 (ClaudeWCT.WCT9.ftsChainInputC index coord child chain step
+      (chainPd answers index coord child) (wctValueC answers index coord child chain step))
   | .wctLeaf index coord child => pad64 (Extract.wctLeafInputP index coord child
-      (pads answers index coord (physical coord child/64)).1 (wctEnds answers index coord child))
+      (pads answers index coord (physical coord child/64)).1 (wctEndsC answers index coord child))
   | .wctNode index coord level node =>
       let heap := 2^(6-level)+node
       pad64 (ClaudeWCT.WCT9.wctTopInput coord index heap
@@ -47,6 +66,11 @@ noncomputable def honestInput (answers : Answers) : Extract.Pos → HashInput
             BitVec.ofNat 128 (honestFtsNonce answers index coord heap % 2 ^ 64) else 0)
         ((nodes answers index coord).getD (2*heap+1) 0))
   | position => Extract.honestInput answers position
+
+theorem honestInput_wctChain (answers : Answers) (index coord child chain step : Nat) :
+    honestInput answers (.wctChain index coord child chain step) =
+      pad64 (ClaudeWCT.WCT9.ftsChainInputC index coord child chain step (chainPd answers index coord child)
+        (wctValueC answers index coord child chain step)) := rfl
 
 theorem nodes_shared (answers : Answers) (index coord : Nat) (hc : coord < 9) :
     nodes answers index coord = OuterCanonicalModel.nodes answers (first coord) index coord

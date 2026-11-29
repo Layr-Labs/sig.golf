@@ -122,7 +122,7 @@ theorem chainDestination_source (k : Fin 9) (i : Fin 6) :
   obtain ⟨i, hi⟩ := i
   interval_cases i <;>
     simp (config := {decide := true}) [ClaudeWCT.W9.T3M.wctChainOff, ClaudeWCT.W9.T3M.wctValueOff,
-      ClaudeWCT.WCT9.ftsIsG] <;> omega
+      ClaudeWCT.WCT9.ftsIsG, ClaudeWCT.WCT9.ftsIsH] <;> omega
 
 theorem leafDestination_source (k : Fin 9) (i : Fin 6) (hi : 0 < i.val) :
     coordRegion k.val+672+16*i.val=2904+(V3.regionOffset k.val+V3.leafSlot i.val) := by
@@ -882,9 +882,14 @@ theorem ranks_data (f : Fin 563) : Images.expandSharedData.getD f.val 0=BitVec.o
   have h:∀f:Fin 563,Images.expandSharedData.getD f.val 0=BitVec.ofNat 8 (rankByte f.val):=by decide +kernel
   exact h f
 
-theorem correction_data (k : Fin 9) (j : Fin 32) : Images.expandSharedData.getD (correctionOffset true k.val+j.val) 0=BitVec.ofNat 8 (correctionByte k.val j.val) := by
-  have h:∀k:Fin 9,∀j:Fin 32,Images.expandSharedData.getD (correctionOffset true k.val+j.val) 0=BitVec.ofNat 8 (correctionByte k.val j.val):=by decide +kernel
-  exact h k j
+/-- C52+Z: the 64-entry correction tables `E64`/`O64` (data `+ 576`/`+ 640`, indexed by 6 bits) and coordinate 8's
+32-entry table (`+ 1568`). -/
+theorem correction_data (k : Fin 9) (j : Fin 64) (hj : j.val<2^costWidth k.val) :
+    Images.expandSharedData.getD (correctionOffset true k.val+j.val) 0=BitVec.ofNat 8 (correctionByte k.val j.val) := by
+  have h:∀k:Fin 9,∀j:Fin 64,j.val<2^costWidth k.val →
+      Images.expandSharedData.getD (correctionOffset true k.val+j.val) 0=BitVec.ofNat 8 (correctionByte k.val j.val):=by
+    decide +kernel
+  exact h k j hj
 
 theorem DataAt.tables {s : MachineState} (h:DataAt s) : TablesAt true s := by
   constructor
@@ -893,9 +898,10 @@ theorem DataAt.tables {s : MachineState} (h:DataAt s) : TablesAt true s := by
     exact ranks_data ⟨f,hf⟩
   · intro k hk j hj
     have hb:correctionOffset true k≤1568:=by
-      simp only [correctionOffset,↓reduceIte];split <;> omega
+      simp only [correctionOffset,↓reduceIte];split_ifs <;> omega
+    have hj64 : j<64 := lt_of_lt_of_le hj (costWidth_le k)
     rw [show tableBase true=DB by rfl,Nat.add_assoc,h _ (by omega)]
-    exact correction_data ⟨k,hk⟩ ⟨j,hj⟩
+    exact correction_data ⟨k,hk⟩ ⟨j,hj64⟩ hj
 
 end ClaudeWCT.W9.Machine.Expand.SharedInit
 
@@ -2763,7 +2769,7 @@ theorem submission_sign_valid :
   rw [submission_sign, submission_sizes, submission_layout]
   rw [Riscv.Image.Valid]
   rw [Riscv.Image.byteSize,
-    show Images.signImage.code.length = 27400 from Images.signCode_length,
+    show Images.signImage.code.length = 28186 from Images.signCode_length,
     show Images.signImage.data.length = 86144 from Images.signData_length]
   rw [layoutValid_of_data_length _ _ _ 86144 Images.signData_length]
   decide +kernel
@@ -2834,7 +2840,7 @@ theorem submission_sign_valid :
   rw [submission_sign, submission_sizes, submission_layout]
   rw [Riscv.Image.Valid]
   rw [Riscv.Image.byteSize,
-    show Images.signImage.code.length = 27400 from Images.signCode_length,
+    show Images.signImage.code.length = 28186 from Images.signCode_length,
     show Images.signImage.data.length = 86144 from Images.signData_length]
   rw [layoutValid_of_data_length _ _ _ 86144 Images.signData_length]
   decide +kernel

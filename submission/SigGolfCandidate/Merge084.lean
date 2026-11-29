@@ -1175,39 +1175,7 @@ theorem leaf_mem40 (s : MachineState) (c : Nat) :
     memEval s (leafMem c) (BitVec.ofNat 64 (LEAFW+40)) = (padLoad c 8).eval s := by
   simp [leafMem,memEval_mwc,LEAFW]
 
-theorem step_leaf {im : Image} {c j index : Nat} {pad : Digest}
-    (hlook:LookOK im (look c)) (hc:c<9) (hj:j<128)
-    (s : MachineState) (hpc:s.pc=pcOf (entry c))
-    (h18:s.getReg .x18=BitVec.ofNat 64 j) (h22:s.getReg .x22=BitVec.ofNat 64 index)
-    (hp:PadAt c j pad s) :
-    ∃t, Steps im s (cycles c) (cycles c) t ∧ fetch im t=some (.base .ECALL) ∧ t.pc=pcOf (hashPc c) ∧
-      t.getReg .x10=BitVec.ofNat 64 LEAFW ∧ t.getReg .x11=BitVec.ofNat 64 128 ∧
-      t.getReg .x12=BitVec.ofNat 64 (HEAPW+16*(128+physical c j)) ∧
-      t.getMem (BitVec.ofNat 64 (LEAFW+16))=BitVec.ofNat 64 (leafLo7 c index j) ∧
-      t.getMem (BitVec.ofNat 64 (LEAFW+24))=0 ∧
-      DigAt t (LEAFW+32) pad ∧
-      RegsExcept s t [.x6,.x7,.x10,.x11,.x12,.x28,.x29] ∧ Frame s t writes := by
-  obtain ⟨hst,hec⟩:=run_pres hlook (leaf_run hc) s hpc (leaf_obligations s hc hj h18) (no_br s)
-  refine ⟨(expected c).toState s,hst,hec rfl,rfl,?_,?_,?_,?_,?_,?_,?_,?_⟩
-  · rw[expected,pres_getReg];rfl
-  · rw[expected,pres_getReg];rfl
-  · rw[expected,pres_getReg]
-    change BinOp.eval .add ((outOffset c).eval s) (BitVec.ofNat 64 HEAPW) = _
-    rw[outOffset_eval s hj h18]
-    change BitVec.ofNat 64 (16*(128+physical c j))+BitVec.ofNat 64 HEAPW = _
-    rw[ofNat_add_ofNat]
-    congr 1
-    omega
-  · rw[expected,pres_getMem,leaf_mem16,headerE_eval s h18 h22]
-  · rw[expected,pres_getMem,leaf_mem24]
-  · change memEval s (leafMem c) (BitVec.ofNat 64 (LEAFW+32)) = _ ∧
-      memEval s (leafMem c) (BitVec.ofNat 64 (LEAFW+32+8)) = _
-    rw[leaf_mem32,show LEAFW+32+8=LEAFW+40 by omega,leaf_mem40]
-    exact padLoad_eval s hj h18 hp
-  · exact (pres_regsExcept (leafRegs c) _ _ _ _ _ _ s).mono (by simp [leafRegs])
-  · refine frame_of_memEval (ws := leafMem c) (fun a => (rfl : ((expected c).toState s).getMem a = memEval s (leafMem c) a)) _ (fun p hm => ?_)
-    simp only [leafMem,List.mem_cons,List.not_mem_nil,or_false] at hm
-    rcases hm with rfl|rfl|rfl|rfl <;> refine ⟨rfl, ?_⟩ <;> rw [off_mwc _ _ (by decide)] <;> simp [writes]
+-- C52: the whole-leaf run `step_leaf` is replaced by `step_leafA` / chain 0 at leaf time / `step_leafB` (below).
 
 end ClaudeWCT.W9.Machine.Sign.SharedLeaf
 
@@ -1308,7 +1276,7 @@ theorem chainW0_merge (c i j index p q : Nat) (hc : c < 9) (hi : i < 6) (hp : p 
   · omega
   · omega
 
-theorem step_S (hcode : Fetch im) {c i j index w : Nat} (hc : c < 9) (hi : i < 6) (s : MachineState)
+theorem step_S (hcode : Fetch im) {c i j index w : Nat} (hc : c < 9) (hi1 : 1 ≤ i) (hi : i < 6) (s : MachineState)
     (hpc : s.pc = pcOf (qI c i + 5)) (h18 : s.getReg .x18 = BitVec.ofNat 64 j)
     (h22 : s.getReg .x22 = BitVec.ofNat 64 index) (hj : j < 128)
     (h25 : s.getReg .x25 = BitVec.ofNat 64 w) (hw : w < 2 ^ 64) (hd : w / 8 ^ i % 8 ≤ 4) :
@@ -1318,7 +1286,7 @@ theorem step_S (hcode : Fetch im) {c i j index w : Nat} (hc : c < 9) (hi : i < 6
       t.getMem (BitVec.ofNat 64 (CHAINW + 16)) = BitVec.ofNat 64 (chainW0 c i j index 0) ∧
       t.getMem (BitVec.ofNat 64 (CHAINW + 24)) = 0 ∧
       RegsExcept s t [.x6, .x7, .x26, .x29] ∧ Frame s t (fun A => A = CHAINW + 24 ∨ A = CHAINW + 16) := by
-  obtain ⟨hst, -⟩ := run_pres (coordLook_ok hcode hc) (runS_eq hc hi) s hpc (no_obl s) (no_br s)
+  obtain ⟨hst, -⟩ := run_pres (coordLook_ok hcode hc) (runS_eq hc hi1 hi) s hpc (no_obl s) (no_br s)
   refine ⟨_, hst, rfl, ?_, ?_, ?_, pres_regsExcept _ _ _ _ _ _ _ s, ?_⟩
   · rw [pres_getReg]; exact eval_dE s i h25 hw (by omega) hd
   · rw [pres_getMem, memEval_mwc_ne _ _ _ (by ao) (by ao) (by ao), memEval_mwc_self _ _ _ _ (by ao),
@@ -1327,6 +1295,18 @@ theorem step_S (hcode : Fetch im) {c i j index w : Nat} (hc : c < 9) (hi : i < 6
   · rw [pres_getMem, memEval_mwc_self _ _ _ _ (by ao)]; rfl
   · refine frame_of_memEval (fun a => rfl) _ (fun q hq => ?_)
     simp only [expSW, pres, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl <;> refine ⟨rfl, ?_⟩ <;> rw [off_mwc _ _ (by ao)] <;> ao
+/-- C52: chain 0's seed step: the Horner result (`a0`, `a1`) goes to the leaf buffer slot 0, then chain 1. -/
+theorem step_S0 (hcode : Fetch im) {c : Nat} (hc : c < 9) (s : MachineState) (hpc : s.pc = pcOf (qI c 0 + 5)) :
+    ∃ t, Steps im s 5 5 t ∧ t.pc = pcOf (qI c 1) ∧ t.getReg .x29 = BitVec.ofNat 64 LEAFW ∧
+      t.getMem (BitVec.ofNat 64 LEAFW) = s.getReg .x10 ∧ t.getMem (BitVec.ofNat 64 (LEAFW + 8)) = s.getReg .x11 ∧
+      RegsExcept s t [.x29] ∧ Frame s t (fun A => A = LEAFW + 8 ∨ A = LEAFW) := by
+  obtain ⟨hst, -⟩ := run_pres (coordLook_ok hcode hc) (runS0_eq hc) s hpc (no_obl s) (no_br s)
+  refine ⟨_, hst, rfl, by rw [pres_getReg]; rfl, ?_, ?_, pres_regsExcept _ _ _ _ _ _ _ s, ?_⟩
+  · rw [pres_getMem, memEval_mwc_ne _ _ _ (by ao) (by ao) (by ao), memEval_mwc_self _ _ _ _ (by ao)]; rfl
+  · rw [pres_getMem, memEval_mwc_self _ _ _ _ (by ao)]; rfl
+  · refine frame_of_memEval (fun a => rfl) _ (fun q hq => ?_)
+    simp only [expS0, pres, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl <;> refine ⟨rfl, ?_⟩ <;> rw [off_mwc _ _ (by ao)] <;> ao
 theorem step_Chk (hcode : Fetch im) {c i st j sel e : Nat} (hc : c < 9) (hi : i < 6) (hst : st < 5)
     (s : MachineState) (hpc : s.pc = pcOf (chkI c i st)) (h18 : s.getReg .x18 = BitVec.ofNat 64 j)
@@ -1722,6 +1702,395 @@ theorem chain_from (hcode : Fetch im) {c i j index sel w d : Nat} (hc : c < 9) (
       rw [f2.get hA (by intro h'; unfold slotV at h1 h2; aoh),
         n1 (fun h' => hjs h'.1) A hA (fun h => h), h.nosel hjs A hA h1 h2]
 end ClaudeWCT.W9.Machine.Sign.SharedReuse
+
+namespace ClaudeWCT.W9.Machine.Sign.SharedLeaf
+open OracleComp SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGolfCandidate.Rv
+open SigGolfCandidate.T3M SigGolfCandidate.T3M.Verify
+open SigGolfCandidate.T3 (M Digest pad64)
+open SphincsSecurity (bytesLE bytesLE_length)
+set_option maxHeartbeats 1000000
+set_option maxRecDepth 100000
+set_option linter.unusedSimpArgs false
+
+/-! ### C52: chain 0 at leaf time (the CZ stubs)
+Chain 0 runs on the leaf buffer (`value | tag_s | 0 | P | E1` at `LEAFW`), output at `LEAFW - 16` (high half kept). -/
+/-- C52: chain 0's steps (`chainC` of chain 0 with pads `pd = (P, E1)`) from the values `L` computed so far. -/
+def chainRest0 (index c j d : Nat) (pd : Digest × Digest) : Nat → List Digest → M (Digest × Digest)
+  | 0, L => pure (L.getD (4 - d) 0, L.getD 4 0)
+  | r + 1, L => SigGolfCandidate.T3.projHash (WCT9.ftsChainHighC 0 (3 - r))
+      (WCT9.ftsChainInputC index c j 0 (3 - r) pd (L.getD (3 - r) 0)) >>= fun v => chainRest0 index c j d pd r (L ++ [v])
+theorem chain0_4_eq (index c j d : Nat) (hd : d ≤ 4) (pd : Digest × Digest) (seed : Digest) :
+    (WCT9.chainC index c j 0 0 (4 - d) pd seed >>= fun value =>
+      WCT9.chainC index c j 0 (4 - d) d pd value >>= fun last => pure (value, last)) =
+      chainRest0 index c j d pd 4 [seed] := by
+  interval_cases d <;>
+    simp only [WCT9.chainC, chainRest0, show List.range' 0 4 = [0, 1, 2, 3] from rfl,
+      show List.range' 0 3 = [0, 1, 2] from rfl,
+      show List.range' 0 2 = [0, 1] from rfl, show List.range' 0 1 = [0] from rfl,
+      show List.range' 0 0 = [] from rfl, show List.range' 4 0 = [] from rfl, show List.range' 3 1 = [3] from rfl,
+      show List.range' 2 2 = [2, 3] from rfl, show List.range' 1 3 = [1, 2, 3] from rfl, List.foldlM_cons,
+      List.foldlM_nil, bind_assoc, pure_bind, Nat.sub_self, Nat.sub_zero] <;> rfl
+/-- C52: the H input of chain 0 (`value | tag_s | P | E1`). -/
+theorem wordsOf_chainH (index c j st : Nat) (pd : Digest × Digest) (v : Digest) (hc : c < 9)
+    (hidx : index < 2 ^ 31) (hst : st < 4) (hj : j < 128) :
+    wordsOf (pad64 (WCT9.ftsChainInputC index c j 0 st pd v)) =
+      [v.extractLsb' 0 64, v.extractLsb' 64 64, BitVec.ofNat 64 (SharedReuse.chainW0 c 0 j index st), 0,
+        pd.1.extractLsb' 0 64, pd.1.extractLsb' 64 64, pd.2.extractLsb' 0 64, pd.2.extractLsb' 64 64] := by
+  rw [pad64_of_aligned _ (by rw [WCT9.ftsChainInputC_length]), WCT9.ftsChainInputC_zero,
+    wordsOf_append _ _ (by simp [bytesLE_length]), wordsOf_append _ _ (by simp [bytesLE_length]),
+    wordsOf_append _ _ (by simp [bytesLE_length]), wordsOf_bytesLE16, wordsOf_bytesLE16, wordsOf_bytesLE16,
+    wordsOf_bytesLE16]
+  unfold WCT9.ftsChainHeader
+  rw [WCT9.ftsChainHeaderP_low, WCT9.ftsChainHeaderP_high,
+    ftsChainLow_eq index c j 0 st hc hidx hst (by norm_num) hj, ofNat_mod64]
+  rfl
+
+section cz
+variable {im : Image} {sk : BitVec 256}
+theorem presK_getReg (regs : List (Reg × E)) (mem : SymMem) (pc : Nat) (ec : Bool) (k : Nat) (brs : List Br)
+    (s : MachineState) (x : Reg) :
+    ((presK regs mem pc ec k brs).toState s).getReg x =
+      ((regs.foldl (fun rf p => rf.set p.1 p.2) (RegFile.withKnown czKnown)).get x).eval s :=
+  SymState.toState_getReg _ _ _ _
+theorem presK_getMem (regs : List (Reg × E)) (mem : SymMem) (pc : Nat) (ec : Bool) (k : Nat) (brs : List Br)
+    (s : MachineState) (a : Word) : ((presK regs mem pc ec k brs).toState s).getMem a = memEval s mem a := rfl
+theorem czKnown_holds {s : MachineState} (h29 : s.getReg .x29 = BitVec.ofNat 64 LEAFW) :
+    ∀ p ∈ czKnown, s.getReg p.1 = p.2 := by
+  intro p hp
+  simp only [czKnown, List.mem_singleton] at hp
+  subst hp
+  exact h29
+theorem presK_regsExcept (regs : List (Reg × E)) (mem : SymMem) (pc : Nat) (ec : Bool) (k : Nat) (brs : List Br)
+    (s : MachineState) (h29 : s.getReg .x29 = BitVec.ofNat 64 LEAFW) :
+    RegsExcept s ((presK regs mem pc ec k brs).toState s) (regs.map Prod.fst) := by
+  intro x hx
+  rw [presK_getReg, foldl_set_get_ne _ _ (fun p hp he => hx (List.mem_map.mpr ⟨p, hp, he⟩)),
+    RegFile.withKnown_eval s czKnown (czKnown_holds h29) x]
+theorem runK_pres {c : Nat} (hl : LookOK im (lookZ c)) {stops : List Nat} {n : Nat} {dirs : List Dir}
+    {regs : List (Reg × E)} {mem : SymMem} {pc : Nat} {ec : Bool} {k : Nat} {brs : List Br}
+    (h : runK c stops n dirs = some (presK regs mem pc ec k brs)) (s : MachineState) (hpc : s.pc = pcOf n)
+    (h29 : s.getReg .x29 = BitVec.ofNat 64 LEAFW) (hbr : ∀ b ∈ brs, b.holds s) :
+    Steps im s k k ((presK regs mem pc ec k brs).toState s) ∧
+      (ec = true → fetch im ((presK regs mem pc ec k brs).toState s) = some (.base .ECALL)) :=
+  pathRun_sound h hl s hpc (czKnown_holds h29) (by intro o ho; cases ho) hbr
+theorem eval_dE0 (s : MachineState) {w : Nat} (h25 : s.getReg .x25 = BitVec.ofNat 64 w) (hw : w < 2 ^ 64)
+    (hd : w % 8 ≤ 4) : dE0.eval s = BitVec.ofNat 64 (4 - w % 8) := by
+  show BinOp.eval .sub (BitVec.ofNat 64 4) (BinOp.eval .and (s.getReg .x25) (BitVec.ofNat 64 7)) = _
+  rw [h25]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BinOp.eval, BitVec.toNat_sub, BitVec.toNat_and, BitVec.toNat_ofNat]
+  rw [Nat.mod_eq_of_lt hw, Nat.mod_eq_of_lt (show 7 < 2 ^ 64 by norm_num)]
+  have e : w &&& 7 = w % 8 := by
+    rw [show (7 : Nat) = 2 ^ 3 - 1 by norm_num, Nat.and_two_pow_sub_one_eq_mod]
+  rw [e]
+  omega
+
+/-- C52: the leaf prologue up to chain 0's first check (pads, step-0 tag word, zero word, `t3 := 4 - d0`). -/
+theorem step_leafA {c j index w : Nat} {pad : Digest}
+    (hlook : LookOK im (lookZ c)) (hc : c < 9) (hj : j < 128)
+    (s : MachineState) (hpc : s.pc = pcOf (entry c))
+    (h18 : s.getReg .x18 = BitVec.ofNat 64 j) (h22 : s.getReg .x22 = BitVec.ofNat 64 index)
+    (h25 : s.getReg .x25 = BitVec.ofNat 64 w) (hw : w < 2 ^ 64) (hd : w % 8 ≤ 4)
+    (hp : PadAt c j pad s) :
+    ∃ t, Steps im s (cyclesA c) (cyclesA c) t ∧ t.pc = pcOf (czChk c 0) ∧
+      t.getReg .x28 = BitVec.ofNat 64 (4 - w % 8) ∧ t.getReg .x29 = BitVec.ofNat 64 LEAFW ∧
+      t.getMem (BitVec.ofNat 64 (LEAFW + 16)) = BitVec.ofNat 64 (SharedReuse.chainW0 c 0 j index 0) ∧
+      t.getMem (BitVec.ofNat 64 (LEAFW + 24)) = 0 ∧ DigAt t (LEAFW + 32) pad ∧
+      RegsExcept s t [.x6, .x7, .x28, .x29] ∧ Frame s t writes := by
+  obtain ⟨hst, -⟩ := run_pres hlook (leafA_run hc) s hpc (leaf_obligations s hc hj h18) (no_br s)
+  have hpl := padLoad_eval s hj h18 hp
+  refine ⟨_, hst, rfl, ?_, by rw [pres_getReg]; rfl, ?_, ?_, ⟨?_, ?_⟩, ?_, ?_⟩
+  · rw [pres_getReg]; exact eval_dE0 s h25 hw hd
+  · rw [pres_getMem, memEval_mwc_ne _ _ _ (by ao) (by ao) (by ao), memEval_mwc_self _ _ _ _ (by ao),
+      eval_qEW s h18 h22 hj]
+    simp only [SharedReuse.chainW0, Nat.add_zero]
+  · rw [pres_getMem, memEval_mwc_self _ _ _ _ (by ao)]; rfl
+  · rw [pres_getMem, memEval_mwc_ne _ _ _ (by ao) (by ao) (by ao), memEval_mwc_ne _ _ _ (by ao) (by ao) (by ao),
+      memEval_mwc_ne _ _ _ (by ao) (by ao) (by ao), memEval_mwc_self _ _ _ _ (by ao)]
+    exact hpl.1
+  · rw [show LEAFW + 32 + 8 = LEAFW + 40 from rfl, pres_getMem, memEval_mwc_ne _ _ _ (by ao) (by ao) (by ao),
+      memEval_mwc_ne _ _ _ (by ao) (by ao) (by ao), memEval_mwc_self _ _ _ _ (by ao)]
+    exact hpl.2
+  · exact (pres_regsExcept _ _ _ _ _ _ _ s).mono (by simp)
+  · refine frame_of_memEval (fun a => rfl) _ (fun p hm => ?_)
+    simp only [expectedA, pres, List.mem_cons, List.not_mem_nil, or_false] at hm
+    rcases hm with rfl|rfl|rfl|rfl <;> refine ⟨rfl, ?_⟩ <;> rw [off_mwc _ _ (by decide)] <;> simp [writes]
+
+/-- C52: a chain-0 capture check (`czChk c st`): copy the current value to `slotV c 0` iff `j = sel` and `t3 = st`. -/
+theorem step_czChk {c st j sel e : Nat} (hl : LookOK im (lookZ c)) (hc : c < 9) (hst : st < 5)
+    (s : MachineState) (hpc : s.pc = pcOf (czChk c st)) (h18 : s.getReg .x18 = BitVec.ofNat 64 j)
+    (h24 : s.getReg .x24 = BitVec.ofNat 64 sel) (h28 : s.getReg .x28 = BitVec.ofNat 64 e)
+    (h29 : s.getReg .x29 = BitVec.ofNat 64 LEAFW) (hj : j < 2 ^ 64) (hsel : sel < 2 ^ 64) (he : e < 2 ^ 64)
+    {v : Digest} (hv : DigAt s LEAFW v) :
+    ∃ t k, Steps im s k k t ∧ k ≤ 9 ∧ t.pc = pcOf (czSkip c st) ∧ RegsExcept s t [.x6, .x7] ∧
+      Frame s t (fun A => A = slotV c 0 + 8 ∨ A = slotV c 0) ∧ (j = sel → e = st → DigAt t (slotV c 0) v) ∧
+      (¬ (j = sel ∧ e = st) → Frame s t (fun _ => False)) := by
+  by_cases hjs : j = sel
+  · subst hjs
+    by_cases hes : e = st
+    · subst hes
+      obtain ⟨hst', -⟩ := runK_pres hl (czChk_run hc hst (by norm_num : 2 < 3)) s hpc h29 (by
+        intro b hb
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+        rcases hb with rfl | rfl
+        · rw [br_ne_holds]; simp only [E.eval, h28, eval_cE]; rw [ofNat_bne he (by omega)]; simp
+        · rw [br_ne_holds]; simp only [E.eval, h18, h24]; rw [ofNat_bne hj hj]; simp)
+      refine ⟨_, 9, hst', le_rfl, rfl, (presK_regsExcept _ _ _ _ _ _ s h29).mono (by simp), ?_,
+        fun _ _ => ⟨?_, ?_⟩, ?_⟩
+      · refine frame_of_memEval (fun a => rfl) _ (fun q hq => ?_)
+        simp only [presK, List.mem_cons, List.not_mem_nil, or_false] at hq
+        rcases hq with rfl | rfl <;> refine ⟨rfl, ?_⟩ <;> rw [off_mwc _ _ (by ao)] <;> ao
+      · rw [presK_getMem, memEval_mwc_ne _ _ _ (by ao) (by ao) (by ao), memEval_mwc_self _ _ _ _ (by ao)]; exact hv.1
+      · rw [presK_getMem, memEval_mwc_self _ _ _ _ (by ao)]; exact hv.2
+      · intro h; exact absurd ⟨rfl, rfl⟩ h
+    · obtain ⟨hst', -⟩ := runK_pres hl (czChk_run hc hst (by norm_num : 1 < 3)) s hpc h29 (by
+        intro b hb
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+        rcases hb with rfl | rfl
+        · rw [br_ne_holds]; simp only [E.eval, h28, eval_cE]; rw [ofNat_bne he (by omega)]; simp [hes]
+        · rw [br_ne_holds]; simp only [E.eval, h18, h24]; rw [ofNat_bne hj hj]; simp)
+      exact ⟨_, 3, hst', by norm_num, rfl, (presK_regsExcept _ _ _ _ _ _ s h29).mono (by simp), fun A _ _ => rfl,
+        fun _ h => absurd h hes, fun _ A _ _ => rfl⟩
+  · obtain ⟨hst', -⟩ := runK_pres hl (czChk_run hc hst (by norm_num : 0 < 3)) s hpc h29 (by
+      intro b hb
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+      subst hb
+      rw [br_ne_holds]; simp only [E.eval, h18, h24]; rw [ofNat_bne hj hsel]; simp [hjs])
+    exact ⟨_, 1, hst', by norm_num, rfl, (presK_regsExcept _ _ _ _ _ _ s h29).mono (by simp), fun A _ _ => rfl,
+      fun h => absurd h hjs, fun _ A _ _ => rfl⟩
+
+/-- C52: a chain-0 step's set-up (`czSkip c st`): step byte `st`, `a0 = LEAFW`, `a1 = 64`, `a2 = LEAFW - 16`. -/
+theorem step_czStp {c st j index : Nat} (hl : LookOK im (lookZ c)) (hc : c < 9) (hst : st < 4)
+    (s : MachineState) (hpc : s.pc = pcOf (czSkip c st)) (h29 : s.getReg .x29 = BitVec.ofNat 64 LEAFW)
+    {pv : Nat} (hpv : pv < 4)
+    (h16 : s.getMem (BitVec.ofNat 64 (LEAFW + 16)) = BitVec.ofNat 64 (SharedReuse.chainW0 c 0 j index pv)) :
+    ∃ t, Steps im s 5 5 t ∧ fetch im t = some (.base .ECALL) ∧ t.pc = pcOf (czSkip c st + 5) ∧
+      t.getReg .x10 = BitVec.ofNat 64 LEAFW ∧ t.getReg .x11 = BitVec.ofNat 64 64 ∧
+      t.getReg .x12 = BitVec.ofNat 64 (LEAFW - 16) ∧
+      t.getMem (BitVec.ofNat 64 (LEAFW + 16)) = BitVec.ofNat 64 (SharedReuse.chainW0 c 0 j index st) ∧
+      RegsExcept s t [.x6, .x10, .x11, .x12] ∧ Frame s t (fun A => A = LEAFW + 16) := by
+  obtain ⟨hst', hec⟩ := runK_pres hl (czStp_run hc hst) s hpc h29 (no_br s)
+  refine ⟨_, hst', hec rfl, rfl, by rw [presK_getReg]; rfl, by rw [presK_getReg]; rfl, by rw [presK_getReg]; rfl,
+    ?_, presK_regsExcept _ _ _ _ _ _ s h29, ?_⟩
+  · rw [presK_getMem, memEval_mwc_self _ _ _ _ (by ao)]
+    show StoreKind.merge .b (s.getMem (BitVec.ofNat 64 (LEAFW + 16))) 0 (BitVec.ofNat 64 st) = _
+    rw [h16, SharedReuse.chainW0_merge c 0 j index pv st hc (by norm_num) hpv hst]
+  · refine frame_of_memEval (fun a => rfl) _ (fun q hq => ?_)
+    simp only [presK, List.mem_cons, List.not_mem_nil, or_false] at hq
+    subst hq; refine ⟨rfl, ?_⟩; rw [off_mwc _ _ (by ao)]
+
+/-- C52: one chain-0 step from its set-up point to the next check (13 cycles): `projHash true` of the H input. -/
+theorem czHashStep {β : Type} {c j index p pv W : Nat} (hl : LookOK im (lookZ c)) (hc : c < 9) (hj : j < 128)
+    (hidx : index < 2 ^ 31) (hp : p < 4) (hpv : pv < 4) {v pad e1 : Digest} {f : Digest → M β}
+    {Q : β → MachineState → Prop} (s : MachineState) (hpc : s.pc = pcOf (czSkip c p))
+    (hx5 : s.getReg .x5 = 0) (h29 : s.getReg .x29 = BitVec.ofNat 64 LEAFW)
+    (h16 : s.getMem (BitVec.ofNat 64 (LEAFW + 16)) = BitVec.ofNat 64 (SharedReuse.chainW0 c 0 j index pv))
+    (h24 : s.getMem (BitVec.ofNat 64 (LEAFW + 24)) = 0) (hv : DigAt s LEAFW v)
+    (hpad : DigAt s (LEAFW + 32) pad) (he1 : DigAt s (LEAFW + 48) e1)
+    (hk : ∀ (a : Digest) (t : MachineState), t.pc = pcOf (czChk c (p + 1)) → DigAt t LEAFW a →
+      t.getMem (BitVec.ofNat 64 (LEAFW + 16)) = BitVec.ofNat 64 (SharedReuse.chainW0 c 0 j index p) →
+      RegsExcept s t [.x6, .x10, .x11, .x12] →
+      Frame s t (fun A => LEAFW - 16 ≤ A ∧ A < LEAFW + 24) → TBSim im sk t W (f a) Q) :
+    TBSim im sk s (13 + W) (SigGolfCandidate.T3.projHash (WCT9.ftsChainHighC 0 p)
+      (WCT9.ftsChainInputC index c j 0 p (pad, e1) v) >>= f) Q := by
+  obtain ⟨t2, s2, e2, p2, x10, x11, x12, m16, r2, f2⟩ :=
+    step_czStp (j := j) (index := index) hl hc hp s hpc h29 hpv h16
+  have hx5' : t2.getReg .x5 = 0 := by rw [r2.get (by simp)]; exact hx5
+  have g2 : ∀ A, A < 2 ^ 64 → A ≠ LEAFW + 16 → t2.getMem (BitVec.ofNat 64 A) = s.getMem (BitVec.ofNat 64 A) :=
+    fun A hA h1 => f2.get hA h1
+  have hq : hashInput t2 = toQ (pad64 (WCT9.ftsChainInputC index c j 0 p (pad, e1) v)) := by
+    refine hashInput_of_words t2 _ 0 LEAFW
+      (by rw [pad64_of_aligned _ (by rw [WCT9.ftsChainInputC_length]), WCT9.ftsChainInputC_length])
+      x10 (by ao) (by ao) x11 ?_
+    rw [wordsOf_chainH index c j p (pad, e1) v hc hidx hp hj]
+    intro k hk
+    interval_cases k
+    · rw [g2 _ (by ao) (by ao)]; exact hv.1
+    · rw [g2 _ (by ao) (by ao)]; exact hv.2
+    · exact m16
+    · rw [g2 _ (by ao) (by ao)]; exact h24
+    · rw [g2 _ (by ao) (by ao)]; exact hpad.1
+    · rw [g2 _ (by ao) (by ao)]; exact hpad.2
+    · rw [g2 _ (by ao) (by ao)]; exact he1.1
+    · rw [g2 _ (by ao) (by ao)]; exact he1.2
+  have hbl := blocks64 _ (WCT9.ftsChainInputC_length index c j 0 p (pad, e1) v)
+  have e : (SigGolfCandidate.T3.projHash true (WCT9.ftsChainInputC index c j 0 p (pad, e1) v) >>= f) =
+      (SigGolfCandidate.T3.publicHash (WCT9.ftsChainInputC index c j 0 p (pad, e1) v) >>= fun a =>
+        f (a.extractLsb' 128 128)) := by
+    simp only [SigGolfCandidate.T3.projHash, bind_assoc, pure_bind]; rfl
+  rw [WCT9.ftsChainHighC_zero, e]
+  have fw := fun a => Frame.writeHash t2 a (LEAFW - 16) x12 (by ao)
+  refine (TBSim.steps s2 (TBSim.publicHash_bind' (W := W) e2 hx5'
+    (hashArgs_const t2 LEAFW 64 (LEAFW - 16) x10 x11 x12 (by ao) (by norm_num) (by ao) (by ao) (by ao)) hq
+    (fun a => hk _ _ ?_ ?_ ?_ ?_ ?_))).mono (by rw [hbl]; omega) (fun _ _ h => h)
+  · rw [pc_writeHash, p2, SigGolfCandidate.T3M.pcOf_add4]
+    first
+    | rfl
+    | (congr 1; unfold czSkip czChk; omega)
+  · have := DigAt.writeHash_hi t2 a (LEAFW - 16) x12 (by ao)
+    rwa [show LEAFW - 16 + 16 = LEAFW from rfl] at this
+  · rw [(fw a).get (by ao) (by ao)]; exact m16
+  · exact (r2.trans (fun x _ => getReg_writeHash t2 a x : RegsExcept t2 (writeHash t2 a) [])).mono (by simp)
+  · exact (f2.trans (fw a)).mono (fun A _ hA => by
+      rcases hA with hA | hA
+      · subst hA; constructor <;> ao
+      · obtain ⟨h3, h4⟩ := hA; constructor <;> aoh)
+
+def czRegs : List Reg := [.x6, .x7, .x10, .x11, .x12]
+/-- C52: what chain 0's leaf-time run writes: the CZ scratch `LEAFW - 16 .. LEAFW + 24` and the opening slot 0. -/
+def czW (c : Nat) (A : Nat) : Prop := (LEAFW - 16 ≤ A ∧ A < LEAFW + 24) ∨ A = slotV c 0 ∨ A = slotV c 0 + 8
+structure CzSt (c j index sel d r : Nat) (pad e1 : Digest) (L : List Digest) (s0 t : MachineState) : Prop where
+  pc : t.pc = pcOf (czChk c (4 - r))
+  x5 : t.getReg .x5 = 0
+  x18 : t.getReg .x18 = BitVec.ofNat 64 j
+  x24 : t.getReg .x24 = BitVec.ofNat 64 sel
+  x28 : t.getReg .x28 = BitVec.ofNat 64 (4 - d)
+  x29 : t.getReg .x29 = BitVec.ofNat 64 LEAFW
+  len : L.length = 5 - r
+  val : DigAt t LEAFW (L.getD (4 - r) 0)
+  h16 : t.getMem (BitVec.ofNat 64 (LEAFW + 16)) = BitVec.ofNat 64 (SharedReuse.chainW0 c 0 j index (4 - r - 1))
+  h24 : t.getMem (BitVec.ofNat 64 (LEAFW + 24)) = 0
+  pad : DigAt t (LEAFW + 32) pad
+  e1 : DigAt t (LEAFW + 48) e1
+  op : j = sel → 4 - d < 4 - r → DigAt t (slotV c 0) (L.getD (4 - d) 0)
+  regs : RegsExcept s0 t czRegs
+  frame : Frame s0 t (czW c)
+  nosel : j ≠ sel → Frame s0 t (fun A => LEAFW - 16 ≤ A ∧ A < LEAFW + 24)
+def CzPost (c j sel : Nat) (pad e1 : Digest) (s0 : MachineState) (r : Digest × Digest) (t : MachineState) : Prop :=
+  t.pc = pcOf (czSkip c 4) ∧ DigAt t LEAFW r.2 ∧ (j = sel → DigAt t (slotV c 0) r.1) ∧
+    DigAt t (LEAFW + 32) pad ∧ DigAt t (LEAFW + 48) e1 ∧ t.getReg .x29 = BitVec.ofNat 64 LEAFW ∧
+    RegsExcept s0 t czRegs ∧ Frame s0 t (czW c) ∧ (j ≠ sel → Frame s0 t (fun A => LEAFW - 16 ≤ A ∧ A < LEAFW + 24))
+theorem slot0_not_cz {c A : Nat} (hc : c < 9) (h : A = slotV c 0 ∨ A = slotV c 0 + 8) :
+    ¬ (LEAFW - 16 ≤ A ∧ A < LEAFW + 64) := by
+  rcases h with rfl | rfl <;> unfold slotV <;> ao
+/-- C52: chain 0's checks and steps from check `4 - r` to the end (`9 + 22 r` cycles). -/
+theorem cz_from {c j index sel d : Nat} (hl : LookOK im (lookZ c)) (hc : c < 9) (hj : j < 128)
+    (hsel : sel < 128) (hidx : index < 2 ^ 31) (hd : d ≤ 4) {pad e1 : Digest} {s0 : MachineState} :
+    ∀ r, r ≤ 4 → ∀ (L : List Digest) (t : MachineState), CzSt c j index sel d r pad e1 L s0 t →
+      TBSim im sk t (9 + 22 * r) (chainRest0 index c j d (pad, e1) r L) (CzPost c j sel pad e1 s0) := by
+  intro r
+  induction r with
+  | zero =>
+    intro _ L t h
+    obtain ⟨t1, k1, s1, hk1, p1, r1, f1, o1, n1⟩ :=
+      step_czChk hl hc (by norm_num : 4 < 5) t h.pc h.x18 h.x24 h.x28 h.x29 (by omega) (by omega) (by omega) h.val
+    have nf : ∀ A, LEAFW - 16 ≤ A → A < LEAFW + 64 → ¬ (A = slotV c 0 + 8 ∨ A = slotV c 0) := fun A h1 h2 hA =>
+      slot0_not_cz hc (hA.elim Or.inr Or.inl) ⟨h1, h2⟩
+    refine (TBSim.pure_steps' s1 ⟨p1, ?_, fun hjs => ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩).mono (by omega)
+      (fun _ _ h => h)
+    · exact h.val.frame f1 (by ao) (nf _ (by ao) (by ao)) (nf _ (by ao) (by ao))
+    · by_cases hd0 : d = 0
+      · subst hd0
+        exact o1 hjs rfl
+      · exact (h.op hjs (by omega)).frame (n1 (fun h' => hd0 (by omega))) (by unfold slotV; ao) (fun h => h)
+          (fun h => h)
+    · exact h.pad.frame f1 (by ao) (nf _ (by ao) (by ao)) (nf _ (by ao) (by ao))
+    · exact h.e1.frame f1 (by ao) (nf _ (by ao) (by ao)) (nf _ (by ao) (by ao))
+    · rw [r1.get (by simp)]; exact h.x29
+    · exact (h.regs.trans r1).mono (by simp [czRegs])
+    · refine (h.frame.trans f1).mono (fun A _ hA => ?_)
+      rcases hA with hA | hA
+      · exact hA
+      · unfold czW; rcases hA with rfl | rfl <;> simp
+    · intro hjs
+      exact ((h.nosel hjs).trans (n1 (fun h' => hjs h'.1))).mono (fun A _ hA => by
+        rcases hA with hA | hA
+        · exact hA
+        · exact hA.elim)
+  | succ r ih =>
+    intro hr L t h
+    obtain ⟨t1, k1, s1, hk1, p1, r1, f1, o1, n1⟩ :=
+      step_czChk hl hc (by omega : 3 - r < 5) t (by rw [h.pc]; congr 2; omega) h.x18 h.x24 h.x28 h.x29
+        (by omega) (by omega) (by omega) h.val
+    have nf : ∀ A, LEAFW - 16 ≤ A → A < LEAFW + 64 → ¬ (A = slotV c 0 + 8 ∨ A = slotV c 0) := fun A h1 h2 hA =>
+      slot0_not_cz hc (hA.elim Or.inr Or.inl) ⟨h1, h2⟩
+    have hlen : L.length = 4 - r := by have := h.len; omega
+    have hm : ∀ A, LEAFW - 16 ≤ A → A < LEAFW + 64 →
+        t1.getMem (BitVec.ofNat 64 A) = t.getMem (BitVec.ofNat 64 A) :=
+      fun A h1 h2 => f1.get (by aoh) (nf A h1 h2)
+    have hv1 : DigAt t1 LEAFW (L.getD (3 - r) 0) := by
+      have hv := h.val
+      rw [show 4 - (r + 1) = 3 - r by omega] at hv
+      exact hv.frame f1 (by ao) (nf _ (by ao) (by ao)) (nf _ (by ao) (by ao))
+    refine (TBSim.steps s1 (czHashStep (W := 9 + 22 * r) hl hc hj hidx (p := 3 - r) (by omega)
+      (pv := 4 - (r + 1) - 1) (by omega) t1 p1 (by rw [r1.get (by simp)]; exact h.x5)
+      (by rw [r1.get (by simp)]; exact h.x29)
+      (by rw [hm _ (by ao) (by ao)]; exact h.h16) (by rw [hm _ (by ao) (by ao)]; exact h.h24) hv1
+      (h.pad.frame f1 (by ao) (nf _ (by ao) (by ao)) (nf _ (by ao) (by ao)))
+      (h.e1.frame f1 (by ao) (nf _ (by ao) (by ao)) (nf _ (by ao) (by ao)))
+      (fun a t2 p2 v2 m2 r2 f2 => ih (by omega) (L ++ [a]) t2 ?_))).mono (by omega) (fun _ _ h => h)
+    have g : ∀ A, A < 2 ^ 64 → ¬ (LEAFW - 16 ≤ A ∧ A < LEAFW + 24) →
+        t2.getMem (BitVec.ofNat 64 A) = t1.getMem (BitVec.ofNat 64 A) := fun A hA h1 => f2.get hA h1
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [p2]; congr 2; omega
+    · rw [r2.get (by simp), r1.get (by simp)]; exact h.x5
+    · rw [r2.get (by simp), r1.get (by simp)]; exact h.x18
+    · rw [r2.get (by simp), r1.get (by simp)]; exact h.x24
+    · rw [r2.get (by simp), r1.get (by simp)]; exact h.x28
+    · rw [r2.get (by simp), r1.get (by simp)]; exact h.x29
+    · simp [hlen]; omega
+    · refine v2.congr ?_
+      rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), show 4 - r - L.length = 0 by omega]
+      rfl
+    · rw [show 4 - r - 1 = 3 - r by omega]; exact m2
+    · rw [g _ (by ao) (by ao), hm _ (by ao) (by ao)]; exact h.h24
+    · exact (h.pad.frame f1 (by ao) (nf _ (by ao) (by ao)) (nf _ (by ao) (by ao))).frame f2 (by ao) (by ao) (by ao)
+    · exact (h.e1.frame f1 (by ao) (nf _ (by ao) (by ao)) (nf _ (by ao) (by ao))).frame f2 (by ao) (by ao) (by ao)
+    · intro hjs hlt
+      have e : (L ++ [a]).getD (4 - d) 0 = L.getD (4 - d) 0 := by
+        rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega)]
+      rw [e]
+      have hslot : DigAt t1 (slotV c 0) (L.getD (4 - d) 0) := by
+        by_cases hlt' : 4 - d < 4 - (r + 1)
+        · exact (h.op hjs hlt').frame (n1 (fun h' => by omega)) (by unfold slotV; ao) (fun h => h) (fun h => h)
+        · have heq : 4 - d = 3 - r := by omega
+          have := o1 hjs heq
+          rw [show 4 - (r + 1) = 3 - r by omega] at this
+          rw [heq]
+          exact this
+      exact hslot.frame f2 (by unfold slotV; ao) (by unfold slotV; ao) (by unfold slotV; ao)
+    · exact ((h.regs.trans r1).trans r2).mono (by simp [czRegs])
+    · refine ((h.frame.trans f1).trans f2).mono (fun A _ hA => ?_)
+      unfold czW
+      rcases hA with (hA | hA) | hA
+      · exact hA
+      · rcases hA with rfl | rfl <;> simp
+      · exact Or.inl hA
+    · intro hjs
+      exact (((h.nosel hjs).trans (n1 (fun h' => hjs h'.1))).trans f2).mono (fun A _ hA => by
+        rcases hA with (hA | hA) | hA
+        · exact hA
+        · exact hA.elim
+        · exact hA)
+
+/-- C52: the leaf epilogue after the last chain-0 check: leaf header word, zero word, `a0/a1/a2` of the leaf hash. -/
+theorem step_leafB {c j index : Nat} (hl : LookOK im (lookZ c)) (hc : c < 9) (hj : j < 128)
+    (s : MachineState) (hpc : s.pc = pcOf (czSkip c 4)) (h18 : s.getReg .x18 = BitVec.ofNat 64 j)
+    (h22 : s.getReg .x22 = BitVec.ofNat 64 index) (h29 : s.getReg .x29 = BitVec.ofNat 64 LEAFW) :
+    ∃ t, Steps im s (cyclesB c) (cyclesB c) t ∧ fetch im t = some (.base .ECALL) ∧ t.pc = pcOf (hashPc c) ∧
+      t.getReg .x10 = BitVec.ofNat 64 LEAFW ∧ t.getReg .x11 = BitVec.ofNat 64 128 ∧
+      t.getReg .x12 = BitVec.ofNat 64 (HEAPW + 16 * (128 + physical c j)) ∧
+      t.getMem (BitVec.ofNat 64 (LEAFW + 16)) = BitVec.ofNat 64 (leafLo7 c index j) ∧
+      t.getMem (BitVec.ofNat 64 (LEAFW + 24)) = 0 ∧
+      RegsExcept s t [.x6, .x7, .x10, .x11, .x12] ∧ Frame s t (fun A => A = LEAFW + 24 ∨ A = LEAFW + 16) := by
+  obtain ⟨hst, hec⟩ := runK_pres hl (leafB_run hc) s hpc h29 (no_br s)
+  refine ⟨_, hst, hec rfl, rfl, by rw [presK_getReg]; rfl, by rw [presK_getReg]; rfl, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [presK_getReg]
+    change BinOp.eval .add ((outOffset c).eval s) (BitVec.ofNat 64 HEAPW) = _
+    rw [outOffset_eval s hj h18]
+    change BitVec.ofNat 64 (16*(128+physical c j))+BitVec.ofNat 64 HEAPW = _
+    rw [ofNat_add_ofNat]
+    congr 1
+    omega
+  · rw [presK_getMem, memEval_mwc_ne _ _ _ (by ao) (by ao) (by ao), memEval_mwc_self _ _ _ _ (by ao),
+      headerE_eval s h18 h22]
+  · rw [presK_getMem, memEval_mwc_self _ _ _ _ (by ao)]; rfl
+  · exact (presK_regsExcept _ _ _ _ _ _ s h29).mono (by simp)
+  · refine frame_of_memEval (fun a => rfl) _ (fun q hq => ?_)
+    simp only [presK, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl <;> refine ⟨rfl, ?_⟩ <;> rw [off_mwc _ _ (by ao)] <;> simp
+end cz
+end ClaudeWCT.W9.Machine.Sign.SharedLeaf
 
 
 namespace ClaudeWCT.W9.Machine.Sign.SharedNode
@@ -2809,7 +3178,7 @@ theorem corr_lbu (m : Bool) (k : Nat) (hk:k < 9) (hl:LookOK im (look m)) (s : Ma
     exact hlook
   apply (fetch_of_look hl hpc' hw s rfl).trans
   cases m <;> simp only[corrLbuWord,correctionOffset,addrReg,Bool.false_eq_true,if_false,if_true]
-  · split <;> rfl
+  · split_ifs <;> rfl
   · rfl
 
 end ClaudeWCT.W9.Machine.Sign.SharedDigest
@@ -2824,7 +3193,7 @@ variable {im : Image}
 
 def gateN (a : BitVec 256) : Nat := a.toNat/2^242%16384
 def rankN (a : BitVec 256) (k : Nat) : Nat := a.toNat/2^(SharedField.rankBit k)%1024
-def costN (a : BitVec 256) (k : Nat) : Nat := a.toNat/2^(costBit k)%32
+def costN (a : BitVec 256) (k : Nat) : Nat := a.toNat/2^(costBit k)%2^(costWidth k)
 
 theorem geu_holds (s : MachineState) (e : E) (v bound : Nat) (hv:v < 2^64) (hb:bound < 2^64)
     (he:e.eval s=BitVec.ofNat 64 v) : (Br.mk .geu e (cE bound) (decide (¬v < bound))).holds s := by
@@ -2873,8 +3242,9 @@ theorem init_spec (m : Bool) (hl:LookOK im (look m)) (s : MachineState) (hpc:s.p
   · cases m <;> exact (pres_regsExcept _ _ _ _ _ _ _ s).mono (by simp [rankReg,addrReg,sumReg])
 
 theorem fields_bounded (k : Nat) (hk:k < 9) :
-    SharedField.rankBit k < 256 ∧ SharedField.rankBit k%64+10 ≤ 64 ∧ costBit k < 256 ∧ costBit k%64+5 ≤ 64 := by
-  have h:∀k,k < 9 → SharedField.rankBit k < 256 ∧ SharedField.rankBit k%64+10 ≤ 64 ∧ costBit k < 256 ∧ costBit k%64+5 ≤ 64:=by decide +kernel
+    SharedField.rankBit k < 256 ∧ SharedField.rankBit k%64+10 ≤ 64 ∧ costBit k < 256 ∧ costBit k%64+costWidth k ≤ 64 := by
+  have h:∀k,k < 9 → SharedField.rankBit k < 256 ∧ SharedField.rankBit k%64+10 ≤ 64 ∧ costBit k < 256 ∧
+    costBit k%64+costWidth k ≤ 64:=by decide +kernel
   exact h k hk
 
 theorem field_valid (s : MachineState) (h17:s.getReg .x17=BitVec.ofNat 64 NBUF)
@@ -2907,13 +3277,13 @@ theorem rank_spec (m : Bool) (k : Nat) (hk:k < 9) (hl:LookOK im (look m)) (s : M
 
 theorem cap_spec (m : Bool) (hl:LookOK im (look m)) (s : MachineState) (hpc:s.pc=pcOf (cap m))
     (total : Nat) (ht:total < 2^64) (hs:s.getReg (sumReg m)=BitVec.ofNat 64 total) :
-    ∃t,Steps im s 2 2 t ∧ t.pc=(if total ≤ 776 then pcOf (accepted m) else pcOf (next m)) ∧
+    ∃t,Steps im s 2 2 t ∧ t.pc=(if total ≤ 767 then pcOf (accepted m) else pcOf (next m)) ∧
       RegsExcept s t [.x6] ∧ Frame s t (fun _=>False) := by
-  have hbr:∀b∈(expectedCap m (decide (¬total < 777))).brs,b.holds s:=by
+  have hbr:∀b∈(expectedCap m (decide (¬total < 768))).brs,b.holds s:=by
     intro b hb
     simp only[expectedCap,pres,pres2,List.mem_singleton]at hb
     subst hb
-    exact geu_holds s (.reg (sumReg m)) total 777 ht (by decide) hs
+    exact geu_holds s (.reg (sumReg m)) total 768 ht (by decide) hs
   obtain ⟨st,hp,-,hr,hm⟩:=SearchM.piece hl (cap_run m _) s hpc rfl hbr rfl
   refine ⟨_,st,?_,(pres_regsExcept _ _ _ _ _ _ _ s).mono (by simp [rankReg,addrReg,sumReg]),fun A _ _=>by rw[hm];rfl⟩
   rw[hp];simp only[expectedCap,pres,pres2,decide_eq_true_eq]
@@ -2926,14 +3296,12 @@ open SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGol
 open SigGolfCandidate.T3M SigGolfCandidate.T3M.Verify
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 100000
-/-- C1 (stage 1): `2 - skips′` per class `p mod 32`, the same table for A and for B/C. -/
-def correctionA : List Nat := [2, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 2, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 2]
-def correctionB : List Nat := [2, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 2, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 2]
 def rankByte (f : Nat) : Nat := WCT9.routineCosts.getD f 0
- def correctionByte (k j : Nat) : Nat := (if SharedLeaf.first k then correctionA else correctionB).getD j 0
+/-- C52: the correction byte of cost class `j` of coordinate `k` (`E64`/`O64` for `k < 8`, the old odd table for `k = 8`). -/
+ def correctionByte (k j : Nat) : Nat := SigGolfCandidate.Research.SharedForest.correction6 k j
  structure TablesAt (m : Bool) (s : MachineState) : Prop where
    ranks : ∀f,f < 563 → s.getByte (BitVec.ofNat 64 (tableBase m+f))=BitVec.ofNat 8 (rankByte f)
-   corrections : ∀k,k < 9 → ∀j,j < 32 →
+   corrections : ∀k,k < 9 → ∀j,j < 2^costWidth k →
      s.getByte (BitVec.ofNat 64 (tableBase m+correctionOffset m k+j))=BitVec.ofNat 8 (correctionByte k j)
  theorem rankByte_lt (f : Nat) (hf:f < 563) : rankByte f < 256 := by
    unfold rankByte
@@ -2941,9 +3309,10 @@ def rankByte (f : Nat) : Nat := WCT9.routineCosts.getD f 0
    rw[List.getD_eq_getElem _ _ hfl]
    have h:=(WCT9.routineCosts_bounds _ (List.getElem_mem hfl)).2
    omega
- theorem correctionByte_lt (k j : Nat) (hk:k < 9) (hj:j < 32) : correctionByte k j < 256 := by
-   have h:∀k,k < 9 → ∀j,j < 32 → correctionByte k j < 256:=by decide +kernel
+ theorem correctionByte_lt (k j : Nat) (hk:k < 9) (hj:j < 64) : correctionByte k j < 256 := by
+   have h:∀k,k < 9 → ∀j,j < 64 → correctionByte k j < 256:=by decide +kernel
    exact h k hk j hj
+ theorem costWidth_le (k : Nat) : 2^costWidth k ≤ 64 := by unfold costWidth;split <;> decide
  def writes (A : Nat) : Prop := A=DIG+16 ∨ A=DIG+24 ∨ (NBUF ≤ A ∧ A < NBUF+32)
  def regs : List Reg := [.x6,.x7,.x10,.x11,.x12,.x17,.x19,.x20,.x21,.x24,.x25,.x28]
  theorem TablesAt.frame {m : Bool} {s t : MachineState} (hs:TablesAt m s) (hf:Frame s t writes) : TablesAt m t := by
@@ -2952,7 +3321,8 @@ def rankByte (f : Nat) : Nat := WCT9.routineCosts.getD f 0
      rw[hf.getByte (by cases m <;> unfold tableBase <;> simp <;> omega) (by cases m <;> simp[tableBase,writes,DIG,NBUF] <;> omega)]
      exact hs.ranks f hff
    · intro k hk j hj
-     have ho:correctionOffset m k ≤ 1568:=by unfold correctionOffset;split <;> split <;> omega
+     have ho:correctionOffset m k ≤ 1568:=by unfold correctionOffset;split_ifs <;> omega
+     have := costWidth_le k
      rw[hf.getByte (by cases m <;> unfold tableBase <;> simp <;> omega) (by cases m <;> simp only[tableBase,writes,DIG,NBUF,Bool.false_eq_true,if_false,if_true] <;> omega)]
      exact hs.corrections k hk j hj
 end ClaudeWCT.W9.Machine.Sign.SharedDigest
@@ -2985,7 +3355,7 @@ theorem corrPrep_spec (m : Bool) (k : Nat) (hk:k < 9) (hl:LookOK im (look m)) (s
       t.getReg (addrReg m)=BitVec.ofNat 64 (tableBase m+costN a k+(if m then correctionOffset m k else 0)) ∧
       RegsExcept s t [sumReg m,.x6,.x24,.x28] ∧ Frame s t (fun _=>False) := by
   obtain ⟨-, -, hb,hfit⟩:=fields_bounded k hk
-  have he:(costE k).eval s=BitVec.ofNat 64 (costN a k):=field_eval s a ha h17 hb (by decide) hfit
+  have he:(costE k).eval s=BitVec.ofNat 64 (costN a k):=field_eval s a ha h17 hb (by unfold costWidth;split <;> omega) hfit
   obtain ⟨st,-⟩:=run_pres hl (corrPrep_run m k hk) s hpc (by
     intro ob ho
     simp only[expectedCorrPrep,pres,pres2,List.mem_singleton]at ho
@@ -3052,19 +3422,20 @@ theorem cost_spec (m : Bool) (k : Nat) (hk:k < 9) (hl:LookOK im (look m)) (s : M
     (by rw[r12.get (by cases m <;> simp [tableReg])];exact ht)
     total (rankByte (rankN a k)) (by rw[r12.get (by cases m <;> simp [sumReg])];exact hs) v2
   have c3:=c2.frameEmpty f3
-  have hlo:costN a k < 32:=Nat.mod_lt _ (by decide)
+  have hlo:costN a k < 2^costWidth k:=Nat.mod_lt _ (by positivity)
+  have hlo64:=costWidth_le k
   have hoff:signExtend12 (BitVec.ofNat 12 (if m then 0 else correctionOffset m k))=
       BitVec.ofNat 64 (if m then 0 else correctionOffset m k) := by
     cases m <;> simp only[correctionOffset,Bool.false_eq_true,if_false,if_true]
-    · split <;> decide +kernel
+    · split_ifs <;> decide +kernel
     · decide +kernel
-  have ho:correctionOffset m k ≤ 1568:=by unfold correctionOffset;split <;> split <;> omega
+  have ho:correctionOffset m k ≤ 1568:=by unfold correctionOffset;split_ifs <;> omega
   obtain ⟨t4,st4,p4,v4,r4,f4⟩:=lbu_spec t3 (addrReg m)
     (BitVec.ofNat 12 (if m then 0 else correctionOffset m k))
     (tableBase m+correctionOffset m k+costN a k) (correctionByte k (costN a k))
     (corr_lbu m k hk hl t3 p3) (by rw[addr3,hoff,ofNat_add_ofNat];congr 1;cases m <;> simp <;> omega)
     (by cases m <;> simp [tableBase,MEMORY_BYTES] <;> omega)
-    (c3.corrections k hk _ hlo) (correctionByte_lt k _ hk hlo)
+    (c3.corrections k hk _ hlo) (correctionByte_lt k _ hk (by omega))
   have p4':t4.pc=pcOf (corrLoad m k+1):=by rw[p4,p3];exact SigGolfCandidate.T3M.pcOf_add4 _
   obtain ⟨t5,st5,p5,sum5,r5,f5⟩:=sum_spec m k hk hl t4 p4' (total+rankByte (rankN a k)) _
     (by rw[r4.get (by cases m <;> simp[sumReg])];exact sum3) v4
@@ -3101,7 +3472,8 @@ theorem psum_le (a : BitVec 256) (n : Nat) (hn:n ≤ 9) : psum a n ≤ 512*n := 
   | succ n ih=>
     rw[psum_succ]
     have h1:=rankByte_lt_all (rankN a n)
-    have h2:=correctionByte_lt n (costN a n) (by omega) (Nat.mod_lt _ (by decide))
+    have h2:=correctionByte_lt n (costN a n) (by omega)
+      (lt_of_lt_of_le (Nat.mod_lt _ (by positivity)) (costWidth_le n))
     have h3:=ih (by omega)
     omega
 
@@ -3169,9 +3541,9 @@ attribute [local instance] Classical.propDecidable
 variable {im : Image}
 
 def acceptedTest (a : BitVec 256) : Bool := decide (gateN a < 929) &&
-  (List.range 9).all (fun k=>decide (rankN a k < 563)) && decide (psum a 9 ≤ 776)
+  (List.range 9).all (fun k=>decide (rankN a k < 563)) && decide (psum a 9 ≤ 767)
 theorem acceptedTest_iff (a : BitVec 256) : acceptedTest a=true ↔
-    gateN a < 929 ∧ (∀k,k < 9 → rankN a k < 563) ∧ psum a 9 ≤ 776 := by
+    gateN a < 929 ∧ (∀k,k < 9 → rankN a k < 563) ∧ psum a 9 ≤ 767 := by
   simp only[acceptedTest,Bool.and_eq_true,decide_eq_true_eq,List.all_eq_true,List.mem_range,and_assoc]
 
 theorem checks_spec (m : Bool) (hl:LookOK im (look m)) (s : MachineState)
@@ -3194,7 +3566,7 @@ theorem checks_spec (m : Bool) (hl:LookOK im (look m)) (s : MachineState)
       · exact (((r1.trans r2).trans r3).trans r4).mono (by cases m <;> simp [sumReg])
       · exact (((f1.trans f2).trans f3).trans f4).mono (fun A _ h=>by simpa using h)
       · rw[p4]
-        have he:(acceptedTest a=true) ↔ psum a 9 ≤ 776:=by
+        have he:(acceptedTest a=true) ↔ psum a 9 ≤ 767:=by
           constructor
           · intro h;exact ((acceptedTest_iff a).mp h).2.2
           · intro h;exact (acceptedTest_iff a).mpr ⟨hg,hf,h⟩
@@ -3227,16 +3599,25 @@ open SigGolfCandidate.Research
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 100000
 
-theorem correctionByte_canonical (k : Fin 9) (j : Fin 32) :
-    correctionByte k.val j.val=(if SharedForest.firstCoord k.val then SharedForest.aCorrection j.val
-      else SharedForest.bCorrection j.val) := by
-  have h:∀k : Fin 9,∀j : Fin 32,correctionByte k.val j.val=(if SharedForest.firstCoord k.val then
-    SharedForest.aCorrection j.val else SharedForest.bCorrection j.val):=by decide +kernel
-  exact h k j
+/-- C52: the machine's cost field is `SharedForest.costField` (coordinate 8: its low 5 bits, `correction6_eight`). -/
+theorem costN_field (a : BitVec 256) (k : Fin 9) :
+    correctionByte k.val (costN a k.val)=SharedForest.correction6 k.val (SharedForest.costField a k).val := by
+  have hb:costBit k.val=SharedForest.costFieldBase k.val := by
+    have h:∀k : Fin 9,costBit k.val=SharedForest.costFieldBase k.val:=by decide +kernel
+    exact h k
+  unfold correctionByte costN
+  change _=SharedForest.correction6 k.val (a.toNat/2^SharedForest.costFieldBase k.val%64)
+  rw[hb]
+  by_cases h8:k.val=8
+  · rw[show costWidth k.val=5 by simp [costWidth,h8],h8,SharedForest.correction6_eight (a.toNat/2^_%64),
+      Nat.mod_mod_of_dvd _ (by decide : 32 ∣ 64)]
+    rfl
+  · rw[show costWidth k.val=6 by simp [costWidth,h8]]
+    rfl
 theorem correctionByte_field (a : BitVec 256) (k : Fin 9) :
     correctionByte k.val (costN a k.val)=SharedForest.accountingCorrection k.val (SharedForest.rawChildFromOutput a k) := by
   rw[SharedForest.accountingCorrection_field]
-  exact correctionByte_canonical k (SharedForest.costField a k)
+  exact costN_field a k
 theorem rankByte_source (a : BitVec 256) (k : Fin 9) (hk:rankN a k.val < 563) :
     rankByte (rankN a k.val)=WCT9.routineCost (SharedForest.forestRank a k.val) := by
   have hr:(SharedForest.forestRank a k.val).val=rankN a k.val := by
@@ -3523,9 +3904,10 @@ open SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGol
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 100000
 
-theorem correction_cost (k j : Nat) (hk:k<9) (hj:j<32) :
+theorem correction_cost (k j : Nat) (hk:k<9) (hj:j<2^costWidth k) :
     SearchM.costByte (correctionOffset false k+j)=correctionByte k j := by
-  have h:∀k,k<9 → ∀j,j<32 → SearchM.costByte (correctionOffset false k+j)=correctionByte k j := by decide +kernel
+  have h:∀k,k<9 → ∀j,j<2^costWidth k → SearchM.costByte (correctionOffset false k+j)=correctionByte k j := by
+    decide +kernel
   exact h k hk j hj
 
 theorem tables_of_costAt {s : MachineState} (hc : CostAt s) : TablesAt false s := by
@@ -3534,7 +3916,8 @@ theorem tables_of_costAt {s : MachineState} (hc : CostAt s) : TablesAt false s :
     rw [show tableBase false=COST by rfl,SearchM.cost_byte hc (by omega)]
     simp only [SearchM.costByte,if_pos hf,rankByte]
   · intro k hk j hj
-    have ho:correctionOffset false k≤1056:=by simp only [correctionOffset,Bool.false_eq_true,if_false];split <;> omega
+    have ho:correctionOffset false k≤1056:=by simp only [correctionOffset,Bool.false_eq_true,if_false];split_ifs <;> omega
+    have := costWidth_le k
     rw [show tableBase false=COST by rfl,Nat.add_assoc,SearchM.cost_byte hc (by omega),correction_cost k j hk hj]
 end ClaudeWCT.W9.Machine.Sign.SharedDigest
 end
@@ -3954,9 +4337,9 @@ theorem ready_of_checks (rank : Fin 666) (r : ChainRoutine) (hrank : r.rank = ra
     simpa only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hb,
       Option.getD_some, ClaudeWCT.WCT9.codeword] using hd
   simp only [terminalChecked, Bool.and_eq_true, beq_iff_eq] at ht
-  obtain ⟨⟨⟨hq, hend⟩, h720⟩, h728⟩ := ht
+  obtain ⟨⟨⟨⟨hq, hend⟩, h664⟩, h720⟩, h728⟩ := ht
   refine ⟨hg, hl, by simpa only [hrank] using he, hq.trans (congrArg expectedQueries hd'),
-    ?_, ⟨h720, h728⟩, (planCycles_eq r).trans_le hcost⟩
+    ?_, ⟨h664, h720, h728⟩, (planCycles_eq r).trans_le hcost⟩
   intro t ht6 word hw2
   have h := List.all_eq_true.mp (List.all_eq_true.mp hend t (List.mem_range.mpr ht6))
     word (List.mem_range.mpr hw2)
@@ -3990,40 +4373,40 @@ section
 namespace W9Machine.N600.Checks
 set_option maxRecDepth 100000
 set_option maxHeartbeats 0
-def routine0 : ChainRoutine := ⟨0, [0, 0, 0, 0, 3, 4], [⟨195584, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨195589, [0xd50823, 0x73], .rung 2 none⟩, ⟨195591, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨195594, [0x23140513, 0x26140613, 0x700f8c93, 0x1953823, 0x73], .head 320 368 5 0⟩, ⟨195599, [0x950823, 0x73], .rung 1 none⟩, ⟨195601, [0xd50823, 0x73], .rung 2 none⟩, ⟨195603, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨195606, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine1 : ChainRoutine := ⟨1, [0, 0, 0, 0, 4, 3], [⟨195648, [0x29940513, 0x2c940613, 0x600f8c93, 0x1953823, 0x73], .head 424 472 4 0⟩, ⟨195653, [0x950823, 0x73], .rung 1 none⟩, ⟨195655, [0xd50823, 0x73], .rung 2 none⟩, ⟨195657, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨195660, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨195665, [0xd50823, 0x73], .rung 2 none⟩, ⟨195667, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨195670, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine2 : ChainRoutine := ⟨2, [0, 0, 0, 1, 2, 4], [⟨195712, [0x28140513, 0x3c140613, 0x503f8c93, 0x1953823, 0x73], .head 400 720 3 3⟩, ⟨195717, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨195722, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨195725, [0x23140513, 0x26140613, 0x700f8c93, 0x1953823, 0x73], .head 320 368 5 0⟩, ⟨195730, [0x950823, 0x73], .rung 1 none⟩, ⟨195732, [0xd50823, 0x73], .rung 2 none⟩, ⟨195734, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨195737, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine3 : ChainRoutine := ⟨3, [0, 0, 0, 1, 3, 3], [⟨195776, [0x28140513, 0x3c140613, 0x503f8c93, 0x1953823, 0x73], .head 400 720 3 3⟩, ⟨195781, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨195786, [0xd50823, 0x73], .rung 2 none⟩, ⟨195788, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨195791, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨195796, [0xd50823, 0x73], .rung 2 none⟩, ⟨195798, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨195801, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine4 : ChainRoutine := ⟨4, [0, 0, 0, 1, 4, 2], [⟨195840, [0x28140513, 0x3c140613, 0x503f8c93, 0x1953823, 0x73], .head 400 720 3 3⟩, ⟨195845, [0x29940513, 0x2c940613, 0x600f8c93, 0x1953823, 0x73], .head 424 472 4 0⟩, ⟨195850, [0x950823, 0x73], .rung 1 none⟩, ⟨195852, [0xd50823, 0x73], .rung 2 none⟩, ⟨195854, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨195857, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨195862, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨195865, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine5 : ChainRoutine := ⟨5, [0, 0, 0, 2, 1, 4], [⟨195904, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨195909, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨195912, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨195917, [0x23140513, 0x26140613, 0x700f8c93, 0x1953823, 0x73], .head 320 368 5 0⟩, ⟨195922, [0x950823, 0x73], .rung 1 none⟩, ⟨195924, [0xd50823, 0x73], .rung 2 none⟩, ⟨195926, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨195929, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine6 : ChainRoutine := ⟨6, [0, 0, 0, 2, 2, 3], [⟨195968, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨195973, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨195976, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨195981, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨195984, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨195989, [0xd50823, 0x73], .rung 2 none⟩, ⟨195991, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨195994, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine7 : ChainRoutine := ⟨7, [0, 0, 0, 2, 3, 2], [⟨196032, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨196037, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196040, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨196045, [0xd50823, 0x73], .rung 2 none⟩, ⟨196047, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨196050, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨196055, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196058, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def batch0 : List (ChainRoutine × Nat) := [(routine0, 76), (routine1, 76), (routine2, 79), (routine3, 79), (routine4, 79), (routine5, 79), (routine6, 80), (routine7, 80)]
+def routine0 : ChainRoutine := ⟨0, [0, 0, 0, 0, 3, 4], [⟨195584, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨195589, [0xd50823, 0x73], .rung 2 none⟩, ⟨195591, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨195594, [0x23140513, 0x26140613, 0x700f8c93, 0x1953823, 0x73], .head 320 368 5 0⟩, ⟨195599, [0x950823, 0x73], .rung 1 none⟩, ⟨195601, [0xd50823, 0x73], .rung 2 none⟩, ⟨195603, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨195606, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine1 : ChainRoutine := ⟨1, [0, 0, 0, 0, 4, 3], [⟨195648, [0x29940513, 0x2c940613, 0x600f8c93, 0x1953823, 0x73], .head 424 472 4 0⟩, ⟨195653, [0x950823, 0x73], .rung 1 none⟩, ⟨195655, [0xd50823, 0x73], .rung 2 none⟩, ⟨195657, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨195660, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨195665, [0xd50823, 0x73], .rung 2 none⟩, ⟨195667, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨195670, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine2 : ChainRoutine := ⟨2, [0, 0, 0, 1, 2, 4], [⟨195712, [0x28140513, 0x3c140613, 0x503f8c93, 0x1953823, 0x73], .head 400 720 3 3⟩, ⟨195717, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨195722, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨195725, [0x23140513, 0x26140613, 0x700f8c93, 0x1953823, 0x73], .head 320 368 5 0⟩, ⟨195730, [0x950823, 0x73], .rung 1 none⟩, ⟨195732, [0xd50823, 0x73], .rung 2 none⟩, ⟨195734, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨195737, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine3 : ChainRoutine := ⟨3, [0, 0, 0, 1, 3, 3], [⟨195776, [0x28140513, 0x3c140613, 0x503f8c93, 0x1953823, 0x73], .head 400 720 3 3⟩, ⟨195781, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨195786, [0xd50823, 0x73], .rung 2 none⟩, ⟨195788, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨195791, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨195796, [0xd50823, 0x73], .rung 2 none⟩, ⟨195798, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨195801, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine4 : ChainRoutine := ⟨4, [0, 0, 0, 1, 4, 2], [⟨195840, [0x28140513, 0x3c140613, 0x503f8c93, 0x1953823, 0x73], .head 400 720 3 3⟩, ⟨195845, [0x29940513, 0x2c940613, 0x600f8c93, 0x1953823, 0x73], .head 424 472 4 0⟩, ⟨195850, [0x950823, 0x73], .rung 1 none⟩, ⟨195852, [0xd50823, 0x73], .rung 2 none⟩, ⟨195854, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨195857, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨195862, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨195865, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine5 : ChainRoutine := ⟨5, [0, 0, 0, 2, 1, 4], [⟨195904, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨195909, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨195912, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨195917, [0x23140513, 0x26140613, 0x700f8c93, 0x1953823, 0x73], .head 320 368 5 0⟩, ⟨195922, [0x950823, 0x73], .rung 1 none⟩, ⟨195924, [0xd50823, 0x73], .rung 2 none⟩, ⟨195926, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨195929, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine6 : ChainRoutine := ⟨6, [0, 0, 0, 2, 2, 3], [⟨195968, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨195973, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨195976, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨195981, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨195984, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨195989, [0xd50823, 0x73], .rung 2 none⟩, ⟨195991, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨195994, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine7 : ChainRoutine := ⟨7, [0, 0, 0, 2, 3, 2], [⟨196032, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨196037, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196040, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨196045, [0xd50823, 0x73], .rung 2 none⟩, ⟨196047, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨196050, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨196055, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196058, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def batch0 : List (ChainRoutine × Nat) := [(routine0, 75), (routine1, 75), (routine2, 78), (routine3, 78), (routine4, 78), (routine5, 78), (routine6, 79), (routine7, 79)]
 theorem batch0_checked : (batch0.all fun rc => exactChecked rc.1 rc.2) = true := by decide +kernel
 theorem ready0 : Chain.RoutineReady (embed ⟨0, by decide⟩) routine0 ∧ planCycles routine0.pieces ≤ rankCost ⟨0, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch0_checked (routine0, 76) (by unfold batch0; exact List.mem_cons_self)
+  exact List.all_eq_true.mp batch0_checked (routine0, 75) (by unfold batch0; exact List.mem_cons_self)
 theorem ready1 : Chain.RoutineReady (embed ⟨1, by decide⟩) routine1 ∧ planCycles routine1.pieces ≤ rankCost ⟨1, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch0_checked (routine1, 76) (by unfold batch0; exact List.mem_cons_of_mem _ (List.mem_cons_self))
+  exact List.all_eq_true.mp batch0_checked (routine1, 75) (by unfold batch0; exact List.mem_cons_of_mem _ (List.mem_cons_self))
 theorem ready2 : Chain.RoutineReady (embed ⟨2, by decide⟩) routine2 ∧ planCycles routine2.pieces ≤ rankCost ⟨2, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch0_checked (routine2, 79) (by unfold batch0; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))
+  exact List.all_eq_true.mp batch0_checked (routine2, 78) (by unfold batch0; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))
 theorem ready3 : Chain.RoutineReady (embed ⟨3, by decide⟩) routine3 ∧ planCycles routine3.pieces ≤ rankCost ⟨3, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch0_checked (routine3, 79) (by unfold batch0; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))
+  exact List.all_eq_true.mp batch0_checked (routine3, 78) (by unfold batch0; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))
 theorem ready4 : Chain.RoutineReady (embed ⟨4, by decide⟩) routine4 ∧ planCycles routine4.pieces ≤ rankCost ⟨4, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch0_checked (routine4, 79) (by unfold batch0; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))
+  exact List.all_eq_true.mp batch0_checked (routine4, 78) (by unfold batch0; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))
 theorem ready5 : Chain.RoutineReady (embed ⟨5, by decide⟩) routine5 ∧ planCycles routine5.pieces ≤ rankCost ⟨5, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch0_checked (routine5, 79) (by unfold batch0; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))
+  exact List.all_eq_true.mp batch0_checked (routine5, 78) (by unfold batch0; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))
 theorem ready6 : Chain.RoutineReady (embed ⟨6, by decide⟩) routine6 ∧ planCycles routine6.pieces ≤ rankCost ⟨6, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch0_checked (routine6, 80) (by unfold batch0; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))))
+  exact List.all_eq_true.mp batch0_checked (routine6, 79) (by unfold batch0; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))))
 theorem ready7 : Chain.RoutineReady (embed ⟨7, by decide⟩) routine7 ∧ planCycles routine7.pieces ≤ rankCost ⟨7, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch0_checked (routine7, 80) (by unfold batch0; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))))
+  exact List.all_eq_true.mp batch0_checked (routine7, 79) (by unfold batch0; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))))
 end W9Machine.N600.Checks
 end
 -- ==== merged from W9Machine_WctN600Check01 ====
@@ -4032,40 +4415,40 @@ section
 namespace W9Machine.N600.Checks
 set_option maxRecDepth 100000
 set_option maxHeartbeats 0
-def routine8 : ChainRoutine := ⟨8, [0, 0, 0, 2, 4, 1], [⟨196096, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨196101, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196104, [0x29940513, 0x2c940613, 0x600f8c93, 0x1953823, 0x73], .head 424 472 4 0⟩, ⟨196109, [0x950823, 0x73], .rung 1 none⟩, ⟨196111, [0xd50823, 0x73], .rung 2 none⟩, ⟨196113, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨196116, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨196121, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine9 : ChainRoutine := ⟨9, [0, 0, 0, 3, 0, 4], [⟨196160, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨196165, [0xd50823, 0x73], .rung 2 none⟩, ⟨196167, [0x1350823, 0x73], .rung 3 none⟩, ⟨196169, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨196173, [0x23140513, 0x26140613, 0x700f8c93, 0x1953823, 0x73], .head 320 368 5 0⟩, ⟨196178, [0x950823, 0x73], .rung 1 none⟩, ⟨196180, [0xd50823, 0x73], .rung 2 none⟩, ⟨196182, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196185, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine10 : ChainRoutine := ⟨10, [0, 0, 0, 3, 1, 3], [⟨196224, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨196229, [0xd50823, 0x73], .rung 2 none⟩, ⟨196231, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196234, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨196239, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨196244, [0xd50823, 0x73], .rung 2 none⟩, ⟨196246, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196249, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine11 : ChainRoutine := ⟨11, [0, 0, 0, 3, 2, 2], [⟨196288, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨196293, [0xd50823, 0x73], .rung 2 none⟩, ⟨196295, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196298, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨196303, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨196306, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨196311, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196314, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine12 : ChainRoutine := ⟨12, [0, 0, 0, 3, 3, 1], [⟨196352, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨196357, [0xd50823, 0x73], .rung 2 none⟩, ⟨196359, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196362, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨196367, [0xd50823, 0x73], .rung 2 none⟩, ⟨196369, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨196372, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨196377, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine13 : ChainRoutine := ⟨13, [0, 0, 0, 3, 4, 0], [⟨196416, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨196421, [0xd50823, 0x73], .rung 2 none⟩, ⟨196423, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196426, [0x29940513, 0x2c940613, 0x600f8c93, 0x1953823, 0x73], .head 424 472 4 0⟩, ⟨196431, [0x950823, 0x73], .rung 1 none⟩, ⟨196433, [0xd50823, 0x73], .rung 2 none⟩, ⟨196435, [0x1350823, 0x73], .rung 3 none⟩, ⟨196437, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨196441, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine14 : ChainRoutine := ⟨14, [0, 0, 0, 4, 0, 3], [⟨196480, [0x28140513, 0x27140613, 0x500f8c93, 0x1953823, 0x73], .head 400 384 3 0⟩, ⟨196485, [0x950823, 0x73], .rung 1 none⟩, ⟨196487, [0xd50823, 0x73], .rung 2 none⟩, ⟨196489, [0x1350823, 0x73], .rung 3 none⟩, ⟨196491, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨196495, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨196500, [0xd50823, 0x73], .rung 2 none⟩, ⟨196502, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196505, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine15 : ChainRoutine := ⟨15, [0, 0, 0, 4, 1, 2], [⟨196544, [0x28140513, 0x27140613, 0x500f8c93, 0x1953823, 0x73], .head 400 384 3 0⟩, ⟨196549, [0x950823, 0x73], .rung 1 none⟩, ⟨196551, [0xd50823, 0x73], .rung 2 none⟩, ⟨196553, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196556, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨196561, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨196566, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196569, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def batch1 : List (ChainRoutine × Nat) := [(routine8, 79), (routine9, 79), (routine10, 79), (routine11, 80), (routine12, 79), (routine13, 79), (routine14, 79), (routine15, 79)]
+def routine8 : ChainRoutine := ⟨8, [0, 0, 0, 2, 4, 1], [⟨196096, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨196101, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196104, [0x29940513, 0x2c940613, 0x600f8c93, 0x1953823, 0x73], .head 424 472 4 0⟩, ⟨196109, [0x950823, 0x73], .rung 1 none⟩, ⟨196111, [0xd50823, 0x73], .rung 2 none⟩, ⟨196113, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨196116, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨196121, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine9 : ChainRoutine := ⟨9, [0, 0, 0, 3, 0, 4], [⟨196160, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨196165, [0xd50823, 0x73], .rung 2 none⟩, ⟨196167, [0x1350823, 0x73], .rung 3 none⟩, ⟨196169, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨196173, [0x23140513, 0x26140613, 0x700f8c93, 0x1953823, 0x73], .head 320 368 5 0⟩, ⟨196178, [0x950823, 0x73], .rung 1 none⟩, ⟨196180, [0xd50823, 0x73], .rung 2 none⟩, ⟨196182, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196185, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine10 : ChainRoutine := ⟨10, [0, 0, 0, 3, 1, 3], [⟨196224, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨196229, [0xd50823, 0x73], .rung 2 none⟩, ⟨196231, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196234, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨196239, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨196244, [0xd50823, 0x73], .rung 2 none⟩, ⟨196246, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196249, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine11 : ChainRoutine := ⟨11, [0, 0, 0, 3, 2, 2], [⟨196288, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨196293, [0xd50823, 0x73], .rung 2 none⟩, ⟨196295, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196298, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨196303, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨196306, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨196311, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196314, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine12 : ChainRoutine := ⟨12, [0, 0, 0, 3, 3, 1], [⟨196352, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨196357, [0xd50823, 0x73], .rung 2 none⟩, ⟨196359, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196362, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨196367, [0xd50823, 0x73], .rung 2 none⟩, ⟨196369, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨196372, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨196377, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine13 : ChainRoutine := ⟨13, [0, 0, 0, 3, 4, 0], [⟨196416, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨196421, [0xd50823, 0x73], .rung 2 none⟩, ⟨196423, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196426, [0x29940513, 0x2c940613, 0x600f8c93, 0x1953823, 0x73], .head 424 472 4 0⟩, ⟨196431, [0x950823, 0x73], .rung 1 none⟩, ⟨196433, [0xd50823, 0x73], .rung 2 none⟩, ⟨196435, [0x1350823, 0x73], .rung 3 none⟩, ⟨196437, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨196441, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine14 : ChainRoutine := ⟨14, [0, 0, 0, 4, 0, 3], [⟨196480, [0x28140513, 0x27140613, 0x500f8c93, 0x1953823, 0x73], .head 400 384 3 0⟩, ⟨196485, [0x950823, 0x73], .rung 1 none⟩, ⟨196487, [0xd50823, 0x73], .rung 2 none⟩, ⟨196489, [0x1350823, 0x73], .rung 3 none⟩, ⟨196491, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨196495, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨196500, [0xd50823, 0x73], .rung 2 none⟩, ⟨196502, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196505, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine15 : ChainRoutine := ⟨15, [0, 0, 0, 4, 1, 2], [⟨196544, [0x28140513, 0x27140613, 0x500f8c93, 0x1953823, 0x73], .head 400 384 3 0⟩, ⟨196549, [0x950823, 0x73], .rung 1 none⟩, ⟨196551, [0xd50823, 0x73], .rung 2 none⟩, ⟨196553, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196556, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨196561, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨196566, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196569, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def batch1 : List (ChainRoutine × Nat) := [(routine8, 78), (routine9, 78), (routine10, 78), (routine11, 79), (routine12, 78), (routine13, 78), (routine14, 78), (routine15, 78)]
 theorem batch1_checked : (batch1.all fun rc => exactChecked rc.1 rc.2) = true := by decide +kernel
 theorem ready8 : Chain.RoutineReady (embed ⟨8, by decide⟩) routine8 ∧ planCycles routine8.pieces ≤ rankCost ⟨8, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch1_checked (routine8, 79) (by unfold batch1; exact List.mem_cons_self)
+  exact List.all_eq_true.mp batch1_checked (routine8, 78) (by unfold batch1; exact List.mem_cons_self)
 theorem ready9 : Chain.RoutineReady (embed ⟨9, by decide⟩) routine9 ∧ planCycles routine9.pieces ≤ rankCost ⟨9, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch1_checked (routine9, 79) (by unfold batch1; exact List.mem_cons_of_mem _ (List.mem_cons_self))
+  exact List.all_eq_true.mp batch1_checked (routine9, 78) (by unfold batch1; exact List.mem_cons_of_mem _ (List.mem_cons_self))
 theorem ready10 : Chain.RoutineReady (embed ⟨10, by decide⟩) routine10 ∧ planCycles routine10.pieces ≤ rankCost ⟨10, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch1_checked (routine10, 79) (by unfold batch1; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))
+  exact List.all_eq_true.mp batch1_checked (routine10, 78) (by unfold batch1; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))
 theorem ready11 : Chain.RoutineReady (embed ⟨11, by decide⟩) routine11 ∧ planCycles routine11.pieces ≤ rankCost ⟨11, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch1_checked (routine11, 80) (by unfold batch1; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))
+  exact List.all_eq_true.mp batch1_checked (routine11, 79) (by unfold batch1; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))
 theorem ready12 : Chain.RoutineReady (embed ⟨12, by decide⟩) routine12 ∧ planCycles routine12.pieces ≤ rankCost ⟨12, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch1_checked (routine12, 79) (by unfold batch1; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))
+  exact List.all_eq_true.mp batch1_checked (routine12, 78) (by unfold batch1; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))
 theorem ready13 : Chain.RoutineReady (embed ⟨13, by decide⟩) routine13 ∧ planCycles routine13.pieces ≤ rankCost ⟨13, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch1_checked (routine13, 79) (by unfold batch1; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))
+  exact List.all_eq_true.mp batch1_checked (routine13, 78) (by unfold batch1; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))
 theorem ready14 : Chain.RoutineReady (embed ⟨14, by decide⟩) routine14 ∧ planCycles routine14.pieces ≤ rankCost ⟨14, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch1_checked (routine14, 79) (by unfold batch1; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))))
+  exact List.all_eq_true.mp batch1_checked (routine14, 78) (by unfold batch1; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))))
 theorem ready15 : Chain.RoutineReady (embed ⟨15, by decide⟩) routine15 ∧ planCycles routine15.pieces ≤ rankCost ⟨15, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch1_checked (routine15, 79) (by unfold batch1; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))))
+  exact List.all_eq_true.mp batch1_checked (routine15, 78) (by unfold batch1; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))))
 end W9Machine.N600.Checks
 end
 -- ==== merged from W9Machine_WctN600Check02 ====
@@ -4074,40 +4457,40 @@ section
 namespace W9Machine.N600.Checks
 set_option maxRecDepth 100000
 set_option maxHeartbeats 0
-def routine16 : ChainRoutine := ⟨16, [0, 0, 0, 4, 2, 1], [⟨196608, [0x28140513, 0x27140613, 0x500f8c93, 0x1953823, 0x73], .head 400 384 3 0⟩, ⟨196613, [0x950823, 0x73], .rung 1 none⟩, ⟨196615, [0xd50823, 0x73], .rung 2 none⟩, ⟨196617, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196620, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨196625, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨196628, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨196633, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine17 : ChainRoutine := ⟨17, [0, 0, 0, 4, 3, 0], [⟨196672, [0x28140513, 0x27140613, 0x500f8c93, 0x1953823, 0x73], .head 400 384 3 0⟩, ⟨196677, [0x950823, 0x73], .rung 1 none⟩, ⟨196679, [0xd50823, 0x73], .rung 2 none⟩, ⟨196681, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196684, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨196689, [0xd50823, 0x73], .rung 2 none⟩, ⟨196691, [0x1350823, 0x73], .rung 3 none⟩, ⟨196693, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨196697, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine18 : ChainRoutine := ⟨18, [0, 0, 1, 0, 2, 4], [⟨196736, [0x30140513, 0x33140613, 0x403f8c93, 0x1953823, 0x73], .head 528 576 2 3⟩, ⟨196741, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨196745, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨196750, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨196753, [0x23140513, 0x26140613, 0x700f8c93, 0x1953823, 0x73], .head 320 368 5 0⟩, ⟨196758, [0x950823, 0x73], .rung 1 none⟩, ⟨196760, [0xd50823, 0x73], .rung 2 none⟩, ⟨196762, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196765, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine19 : ChainRoutine := ⟨19, [0, 0, 1, 0, 3, 3], [⟨196800, [0x30140513, 0x33140613, 0x403f8c93, 0x1953823, 0x73], .head 528 576 2 3⟩, ⟨196805, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨196809, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨196814, [0xd50823, 0x73], .rung 2 none⟩, ⟨196816, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨196819, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨196824, [0xd50823, 0x73], .rung 2 none⟩, ⟨196826, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196829, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine20 : ChainRoutine := ⟨20, [0, 0, 1, 0, 4, 2], [⟨196864, [0x30140513, 0x33140613, 0x403f8c93, 0x1953823, 0x73], .head 528 576 2 3⟩, ⟨196869, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨196873, [0x29940513, 0x2c940613, 0x600f8c93, 0x1953823, 0x73], .head 424 472 4 0⟩, ⟨196878, [0x950823, 0x73], .rung 1 none⟩, ⟨196880, [0xd50823, 0x73], .rung 2 none⟩, ⟨196882, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨196885, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨196890, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196893, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine21 : ChainRoutine := ⟨21, [0, 0, 1, 1, 1, 4], [⟨196928, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨196933, [0x28140513, 0x3c140613, 0x503f8c93, 0x1953823, 0x73], .head 400 720 3 3⟩, ⟨196938, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨196943, [0x23140513, 0x26140613, 0x700f8c93, 0x1953823, 0x73], .head 320 368 5 0⟩, ⟨196948, [0x950823, 0x73], .rung 1 none⟩, ⟨196950, [0xd50823, 0x73], .rung 2 none⟩, ⟨196952, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196955, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine22 : ChainRoutine := ⟨22, [0, 0, 1, 1, 2, 3], [⟨196992, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨196997, [0x28140513, 0x3c140613, 0x503f8c93, 0x1953823, 0x73], .head 400 720 3 3⟩, ⟨197002, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨197007, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨197010, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨197015, [0xd50823, 0x73], .rung 2 none⟩, ⟨197017, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197020, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine23 : ChainRoutine := ⟨23, [0, 0, 1, 1, 3, 2], [⟨197056, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197061, [0x28140513, 0x3c140613, 0x503f8c93, 0x1953823, 0x73], .head 400 720 3 3⟩, ⟨197066, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨197071, [0xd50823, 0x73], .rung 2 none⟩, ⟨197073, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨197076, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨197081, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197084, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def batch2 : List (ChainRoutine × Nat) := [(routine16, 79), (routine17, 79), (routine18, 83), (routine19, 83), (routine20, 83), (routine21, 81), (routine22, 82), (routine23, 82)]
+def routine16 : ChainRoutine := ⟨16, [0, 0, 0, 4, 2, 1], [⟨196608, [0x28140513, 0x27140613, 0x500f8c93, 0x1953823, 0x73], .head 400 384 3 0⟩, ⟨196613, [0x950823, 0x73], .rung 1 none⟩, ⟨196615, [0xd50823, 0x73], .rung 2 none⟩, ⟨196617, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196620, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨196625, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨196628, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨196633, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine17 : ChainRoutine := ⟨17, [0, 0, 0, 4, 3, 0], [⟨196672, [0x28140513, 0x27140613, 0x500f8c93, 0x1953823, 0x73], .head 400 384 3 0⟩, ⟨196677, [0x950823, 0x73], .rung 1 none⟩, ⟨196679, [0xd50823, 0x73], .rung 2 none⟩, ⟨196681, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨196684, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨196689, [0xd50823, 0x73], .rung 2 none⟩, ⟨196691, [0x1350823, 0x73], .rung 3 none⟩, ⟨196693, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨196697, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine18 : ChainRoutine := ⟨18, [0, 0, 1, 0, 2, 4], [⟨196736, [0x30140513, 0x33140613, 0x403f8c93, 0x1953823, 0x73], .head 528 576 2 3⟩, ⟨196741, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨196745, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨196750, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨196753, [0x23140513, 0x26140613, 0x700f8c93, 0x1953823, 0x73], .head 320 368 5 0⟩, ⟨196758, [0x950823, 0x73], .rung 1 none⟩, ⟨196760, [0xd50823, 0x73], .rung 2 none⟩, ⟨196762, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196765, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine19 : ChainRoutine := ⟨19, [0, 0, 1, 0, 3, 3], [⟨196800, [0x30140513, 0x33140613, 0x403f8c93, 0x1953823, 0x73], .head 528 576 2 3⟩, ⟨196805, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨196809, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨196814, [0xd50823, 0x73], .rung 2 none⟩, ⟨196816, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨196819, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨196824, [0xd50823, 0x73], .rung 2 none⟩, ⟨196826, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196829, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine20 : ChainRoutine := ⟨20, [0, 0, 1, 0, 4, 2], [⟨196864, [0x30140513, 0x33140613, 0x403f8c93, 0x1953823, 0x73], .head 528 576 2 3⟩, ⟨196869, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨196873, [0x29940513, 0x2c940613, 0x600f8c93, 0x1953823, 0x73], .head 424 472 4 0⟩, ⟨196878, [0x950823, 0x73], .rung 1 none⟩, ⟨196880, [0xd50823, 0x73], .rung 2 none⟩, ⟨196882, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨196885, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨196890, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196893, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine21 : ChainRoutine := ⟨21, [0, 0, 1, 1, 1, 4], [⟨196928, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨196933, [0x28140513, 0x3c140613, 0x503f8c93, 0x1953823, 0x73], .head 400 720 3 3⟩, ⟨196938, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨196943, [0x23140513, 0x26140613, 0x700f8c93, 0x1953823, 0x73], .head 320 368 5 0⟩, ⟨196948, [0x950823, 0x73], .rung 1 none⟩, ⟨196950, [0xd50823, 0x73], .rung 2 none⟩, ⟨196952, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨196955, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine22 : ChainRoutine := ⟨22, [0, 0, 1, 1, 2, 3], [⟨196992, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨196997, [0x28140513, 0x3c140613, 0x503f8c93, 0x1953823, 0x73], .head 400 720 3 3⟩, ⟨197002, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨197007, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨197010, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨197015, [0xd50823, 0x73], .rung 2 none⟩, ⟨197017, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197020, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine23 : ChainRoutine := ⟨23, [0, 0, 1, 1, 3, 2], [⟨197056, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197061, [0x28140513, 0x3c140613, 0x503f8c93, 0x1953823, 0x73], .head 400 720 3 3⟩, ⟨197066, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨197071, [0xd50823, 0x73], .rung 2 none⟩, ⟨197073, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨197076, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨197081, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197084, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def batch2 : List (ChainRoutine × Nat) := [(routine16, 78), (routine17, 78), (routine18, 82), (routine19, 82), (routine20, 82), (routine21, 80), (routine22, 81), (routine23, 81)]
 theorem batch2_checked : (batch2.all fun rc => exactChecked rc.1 rc.2) = true := by decide +kernel
 theorem ready16 : Chain.RoutineReady (embed ⟨16, by decide⟩) routine16 ∧ planCycles routine16.pieces ≤ rankCost ⟨16, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch2_checked (routine16, 79) (by unfold batch2; exact List.mem_cons_self)
+  exact List.all_eq_true.mp batch2_checked (routine16, 78) (by unfold batch2; exact List.mem_cons_self)
 theorem ready17 : Chain.RoutineReady (embed ⟨17, by decide⟩) routine17 ∧ planCycles routine17.pieces ≤ rankCost ⟨17, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch2_checked (routine17, 79) (by unfold batch2; exact List.mem_cons_of_mem _ (List.mem_cons_self))
+  exact List.all_eq_true.mp batch2_checked (routine17, 78) (by unfold batch2; exact List.mem_cons_of_mem _ (List.mem_cons_self))
 theorem ready18 : Chain.RoutineReady (embed ⟨18, by decide⟩) routine18 ∧ planCycles routine18.pieces ≤ rankCost ⟨18, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch2_checked (routine18, 83) (by unfold batch2; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))
+  exact List.all_eq_true.mp batch2_checked (routine18, 82) (by unfold batch2; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))
 theorem ready19 : Chain.RoutineReady (embed ⟨19, by decide⟩) routine19 ∧ planCycles routine19.pieces ≤ rankCost ⟨19, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch2_checked (routine19, 83) (by unfold batch2; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))
+  exact List.all_eq_true.mp batch2_checked (routine19, 82) (by unfold batch2; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))
 theorem ready20 : Chain.RoutineReady (embed ⟨20, by decide⟩) routine20 ∧ planCycles routine20.pieces ≤ rankCost ⟨20, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch2_checked (routine20, 83) (by unfold batch2; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))
+  exact List.all_eq_true.mp batch2_checked (routine20, 82) (by unfold batch2; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))
 theorem ready21 : Chain.RoutineReady (embed ⟨21, by decide⟩) routine21 ∧ planCycles routine21.pieces ≤ rankCost ⟨21, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch2_checked (routine21, 81) (by unfold batch2; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))
+  exact List.all_eq_true.mp batch2_checked (routine21, 80) (by unfold batch2; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))
 theorem ready22 : Chain.RoutineReady (embed ⟨22, by decide⟩) routine22 ∧ planCycles routine22.pieces ≤ rankCost ⟨22, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch2_checked (routine22, 82) (by unfold batch2; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))))
+  exact List.all_eq_true.mp batch2_checked (routine22, 81) (by unfold batch2; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))))
 theorem ready23 : Chain.RoutineReady (embed ⟨23, by decide⟩) routine23 ∧ planCycles routine23.pieces ≤ rankCost ⟨23, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch2_checked (routine23, 82) (by unfold batch2; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))))
+  exact List.all_eq_true.mp batch2_checked (routine23, 81) (by unfold batch2; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))))
 end W9Machine.N600.Checks
 end
 -- ==== merged from W9Machine_WctN600Check03 ====
@@ -4116,40 +4499,40 @@ section
 namespace W9Machine.N600.Checks
 set_option maxRecDepth 100000
 set_option maxHeartbeats 0
-def routine24 : ChainRoutine := ⟨24, [0, 0, 1, 1, 4, 1], [⟨197120, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197125, [0x28140513, 0x3c140613, 0x503f8c93, 0x1953823, 0x73], .head 400 720 3 3⟩, ⟨197130, [0x29940513, 0x2c940613, 0x600f8c93, 0x1953823, 0x73], .head 424 472 4 0⟩, ⟨197135, [0x950823, 0x73], .rung 1 none⟩, ⟨197137, [0xd50823, 0x73], .rung 2 none⟩, ⟨197139, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨197142, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨197147, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine25 : ChainRoutine := ⟨25, [0, 0, 1, 2, 0, 4], [⟨197184, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197189, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨197194, [0x1350823, 0x73], .rung 3 none⟩, ⟨197196, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨197200, [0x23140513, 0x26140613, 0x700f8c93, 0x1953823, 0x73], .head 320 368 5 0⟩, ⟨197205, [0x950823, 0x73], .rung 1 none⟩, ⟨197207, [0xd50823, 0x73], .rung 2 none⟩, ⟨197209, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197212, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine26 : ChainRoutine := ⟨26, [0, 0, 1, 2, 1, 3], [⟨197248, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197253, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨197258, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197261, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨197266, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨197271, [0xd50823, 0x73], .rung 2 none⟩, ⟨197273, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197276, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine27 : ChainRoutine := ⟨27, [0, 0, 1, 2, 2, 2], [⟨197312, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197317, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨197322, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197325, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨197330, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨197333, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨197338, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197341, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine28 : ChainRoutine := ⟨28, [0, 0, 1, 2, 3, 1], [⟨197376, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197381, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨197386, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197389, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨197394, [0xd50823, 0x73], .rung 2 none⟩, ⟨197396, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨197399, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨197404, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine29 : ChainRoutine := ⟨29, [0, 0, 1, 2, 4, 0], [⟨197440, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197445, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨197450, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197453, [0x29940513, 0x2c940613, 0x600f8c93, 0x1953823, 0x73], .head 424 472 4 0⟩, ⟨197458, [0x950823, 0x73], .rung 1 none⟩, ⟨197460, [0xd50823, 0x73], .rung 2 none⟩, ⟨197462, [0x1350823, 0x73], .rung 3 none⟩, ⟨197464, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨197468, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine30 : ChainRoutine := ⟨30, [0, 0, 1, 3, 0, 3], [⟨197504, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197509, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨197514, [0xd50823, 0x73], .rung 2 none⟩, ⟨197516, [0x1350823, 0x73], .rung 3 none⟩, ⟨197518, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨197522, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨197527, [0xd50823, 0x73], .rung 2 none⟩, ⟨197529, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197532, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine31 : ChainRoutine := ⟨31, [0, 0, 1, 3, 1, 2], [⟨197568, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197573, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨197578, [0xd50823, 0x73], .rung 2 none⟩, ⟨197580, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197583, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨197588, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨197593, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197596, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def batch3 : List (ChainRoutine × Nat) := [(routine24, 81), (routine25, 82), (routine26, 82), (routine27, 83), (routine28, 82), (routine29, 82), (routine30, 82), (routine31, 82)]
+def routine24 : ChainRoutine := ⟨24, [0, 0, 1, 1, 4, 1], [⟨197120, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197125, [0x28140513, 0x3c140613, 0x503f8c93, 0x1953823, 0x73], .head 400 720 3 3⟩, ⟨197130, [0x29940513, 0x2c940613, 0x600f8c93, 0x1953823, 0x73], .head 424 472 4 0⟩, ⟨197135, [0x950823, 0x73], .rung 1 none⟩, ⟨197137, [0xd50823, 0x73], .rung 2 none⟩, ⟨197139, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨197142, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨197147, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine25 : ChainRoutine := ⟨25, [0, 0, 1, 2, 0, 4], [⟨197184, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197189, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨197194, [0x1350823, 0x73], .rung 3 none⟩, ⟨197196, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨197200, [0x23140513, 0x26140613, 0x700f8c93, 0x1953823, 0x73], .head 320 368 5 0⟩, ⟨197205, [0x950823, 0x73], .rung 1 none⟩, ⟨197207, [0xd50823, 0x73], .rung 2 none⟩, ⟨197209, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197212, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine26 : ChainRoutine := ⟨26, [0, 0, 1, 2, 1, 3], [⟨197248, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197253, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨197258, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197261, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨197266, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨197271, [0xd50823, 0x73], .rung 2 none⟩, ⟨197273, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197276, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine27 : ChainRoutine := ⟨27, [0, 0, 1, 2, 2, 2], [⟨197312, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197317, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨197322, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197325, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨197330, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨197333, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨197338, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197341, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine28 : ChainRoutine := ⟨28, [0, 0, 1, 2, 3, 1], [⟨197376, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197381, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨197386, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197389, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨197394, [0xd50823, 0x73], .rung 2 none⟩, ⟨197396, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨197399, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨197404, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine29 : ChainRoutine := ⟨29, [0, 0, 1, 2, 4, 0], [⟨197440, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197445, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨197450, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197453, [0x29940513, 0x2c940613, 0x600f8c93, 0x1953823, 0x73], .head 424 472 4 0⟩, ⟨197458, [0x950823, 0x73], .rung 1 none⟩, ⟨197460, [0xd50823, 0x73], .rung 2 none⟩, ⟨197462, [0x1350823, 0x73], .rung 3 none⟩, ⟨197464, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨197468, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine30 : ChainRoutine := ⟨30, [0, 0, 1, 3, 0, 3], [⟨197504, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197509, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨197514, [0xd50823, 0x73], .rung 2 none⟩, ⟨197516, [0x1350823, 0x73], .rung 3 none⟩, ⟨197518, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨197522, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨197527, [0xd50823, 0x73], .rung 2 none⟩, ⟨197529, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197532, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine31 : ChainRoutine := ⟨31, [0, 0, 1, 3, 1, 2], [⟨197568, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197573, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨197578, [0xd50823, 0x73], .rung 2 none⟩, ⟨197580, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197583, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨197588, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨197593, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197596, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def batch3 : List (ChainRoutine × Nat) := [(routine24, 80), (routine25, 81), (routine26, 81), (routine27, 82), (routine28, 81), (routine29, 81), (routine30, 81), (routine31, 81)]
 theorem batch3_checked : (batch3.all fun rc => exactChecked rc.1 rc.2) = true := by decide +kernel
 theorem ready24 : Chain.RoutineReady (embed ⟨24, by decide⟩) routine24 ∧ planCycles routine24.pieces ≤ rankCost ⟨24, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch3_checked (routine24, 81) (by unfold batch3; exact List.mem_cons_self)
+  exact List.all_eq_true.mp batch3_checked (routine24, 80) (by unfold batch3; exact List.mem_cons_self)
 theorem ready25 : Chain.RoutineReady (embed ⟨25, by decide⟩) routine25 ∧ planCycles routine25.pieces ≤ rankCost ⟨25, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch3_checked (routine25, 82) (by unfold batch3; exact List.mem_cons_of_mem _ (List.mem_cons_self))
+  exact List.all_eq_true.mp batch3_checked (routine25, 81) (by unfold batch3; exact List.mem_cons_of_mem _ (List.mem_cons_self))
 theorem ready26 : Chain.RoutineReady (embed ⟨26, by decide⟩) routine26 ∧ planCycles routine26.pieces ≤ rankCost ⟨26, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch3_checked (routine26, 82) (by unfold batch3; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))
+  exact List.all_eq_true.mp batch3_checked (routine26, 81) (by unfold batch3; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))
 theorem ready27 : Chain.RoutineReady (embed ⟨27, by decide⟩) routine27 ∧ planCycles routine27.pieces ≤ rankCost ⟨27, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch3_checked (routine27, 83) (by unfold batch3; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))
+  exact List.all_eq_true.mp batch3_checked (routine27, 82) (by unfold batch3; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))
 theorem ready28 : Chain.RoutineReady (embed ⟨28, by decide⟩) routine28 ∧ planCycles routine28.pieces ≤ rankCost ⟨28, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch3_checked (routine28, 82) (by unfold batch3; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))
+  exact List.all_eq_true.mp batch3_checked (routine28, 81) (by unfold batch3; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))
 theorem ready29 : Chain.RoutineReady (embed ⟨29, by decide⟩) routine29 ∧ planCycles routine29.pieces ≤ rankCost ⟨29, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch3_checked (routine29, 82) (by unfold batch3; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))
+  exact List.all_eq_true.mp batch3_checked (routine29, 81) (by unfold batch3; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))
 theorem ready30 : Chain.RoutineReady (embed ⟨30, by decide⟩) routine30 ∧ planCycles routine30.pieces ≤ rankCost ⟨30, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch3_checked (routine30, 82) (by unfold batch3; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))))
+  exact List.all_eq_true.mp batch3_checked (routine30, 81) (by unfold batch3; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))))
 theorem ready31 : Chain.RoutineReady (embed ⟨31, by decide⟩) routine31 ∧ planCycles routine31.pieces ≤ rankCost ⟨31, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch3_checked (routine31, 82) (by unfold batch3; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))))
+  exact List.all_eq_true.mp batch3_checked (routine31, 81) (by unfold batch3; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))))
 end W9Machine.N600.Checks
 end
 -- ==== merged from W9Machine_WctN600Check04 ====
@@ -4158,39 +4541,39 @@ section
 namespace W9Machine.N600.Checks
 set_option maxRecDepth 100000
 set_option maxHeartbeats 0
-def routine32 : ChainRoutine := ⟨32, [0, 0, 1, 3, 2, 1], [⟨197632, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197637, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨197642, [0xd50823, 0x73], .rung 2 none⟩, ⟨197644, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197647, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨197652, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨197655, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨197660, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine33 : ChainRoutine := ⟨33, [0, 0, 1, 3, 3, 0], [⟨197696, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197701, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨197706, [0xd50823, 0x73], .rung 2 none⟩, ⟨197708, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197711, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨197716, [0xd50823, 0x73], .rung 2 none⟩, ⟨197718, [0x1350823, 0x73], .rung 3 none⟩, ⟨197720, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨197724, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine34 : ChainRoutine := ⟨34, [0, 0, 1, 4, 0, 2], [⟨197760, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197765, [0x28140513, 0x27140613, 0x500f8c93, 0x1953823, 0x73], .head 400 384 3 0⟩, ⟨197770, [0x950823, 0x73], .rung 1 none⟩, ⟨197772, [0xd50823, 0x73], .rung 2 none⟩, ⟨197774, [0x1350823, 0x73], .rung 3 none⟩, ⟨197776, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨197780, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨197785, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197788, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine35 : ChainRoutine := ⟨35, [0, 0, 1, 4, 1, 1], [⟨197824, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197829, [0x28140513, 0x27140613, 0x500f8c93, 0x1953823, 0x73], .head 400 384 3 0⟩, ⟨197834, [0x950823, 0x73], .rung 1 none⟩, ⟨197836, [0xd50823, 0x73], .rung 2 none⟩, ⟨197838, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197841, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨197846, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨197851, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine36 : ChainRoutine := ⟨36, [0, 0, 1, 4, 2, 0], [⟨197888, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197893, [0x28140513, 0x27140613, 0x500f8c93, 0x1953823, 0x73], .head 400 384 3 0⟩, ⟨197898, [0x950823, 0x73], .rung 1 none⟩, ⟨197900, [0xd50823, 0x73], .rung 2 none⟩, ⟨197902, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197905, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨197910, [0x1350823, 0x73], .rung 3 none⟩, ⟨197912, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨197916, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine37 : ChainRoutine := ⟨37, [0, 0, 2, 0, 1, 4], [⟨197952, [0x30140513, 0x33140613, 0x402f8c93, 0x1953823, 0x73], .head 528 576 2 2⟩, ⟨197957, [0x1350823, 0x73], .rung 3 none⟩, ⟨197959, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨197963, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨197968, [0x23140513, 0x26140613, 0x700f8c93, 0x1953823, 0x73], .head 320 368 5 0⟩, ⟨197973, [0x950823, 0x73], .rung 1 none⟩, ⟨197975, [0xd50823, 0x73], .rung 2 none⟩, ⟨197977, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197980, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine38 : ChainRoutine := ⟨38, [0, 0, 2, 0, 2, 3], [⟨198016, [0x30140513, 0x33140613, 0x402f8c93, 0x1953823, 0x73], .head 528 576 2 2⟩, ⟨198021, [0x1350823, 0x73], .rung 3 none⟩, ⟨198023, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨198027, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨198032, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨198035, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨198040, [0xd50823, 0x73], .rung 2 none⟩, ⟨198042, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨198045, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def routine39 : ChainRoutine := ⟨39, [0, 0, 2, 0, 3, 2], [⟨198080, [0x30140513, 0x33140613, 0x402f8c93, 0x1953823, 0x73], .head 528 576 2 2⟩, ⟨198085, [0x1350823, 0x73], .rung 3 none⟩, ⟨198087, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨198091, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨198096, [0xd50823, 0x73], .rung 2 none⟩, ⟨198098, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨198101, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨198106, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨198109, [0x39f430a3, 0x380434a3, 0x37140513, 0x8000593, 0x702b8067], .leaf⟩]⟩
-def batch4 : List (ChainRoutine × Nat) := [(routine32, 82), (routine33, 82), (routine34, 82), (routine35, 81), (routine36, 82), (routine37, 82), (routine38, 83), (routine39, 83)]
+def routine32 : ChainRoutine := ⟨32, [0, 0, 1, 3, 2, 1], [⟨197632, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197637, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨197642, [0xd50823, 0x73], .rung 2 none⟩, ⟨197644, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197647, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨197652, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨197655, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨197660, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine33 : ChainRoutine := ⟨33, [0, 0, 1, 3, 3, 0], [⟨197696, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197701, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨197706, [0xd50823, 0x73], .rung 2 none⟩, ⟨197708, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197711, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨197716, [0xd50823, 0x73], .rung 2 none⟩, ⟨197718, [0x1350823, 0x73], .rung 3 none⟩, ⟨197720, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨197724, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine34 : ChainRoutine := ⟨34, [0, 0, 1, 4, 0, 2], [⟨197760, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197765, [0x28140513, 0x27140613, 0x500f8c93, 0x1953823, 0x73], .head 400 384 3 0⟩, ⟨197770, [0x950823, 0x73], .rung 1 none⟩, ⟨197772, [0xd50823, 0x73], .rung 2 none⟩, ⟨197774, [0x1350823, 0x73], .rung 3 none⟩, ⟨197776, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨197780, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨197785, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197788, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine35 : ChainRoutine := ⟨35, [0, 0, 1, 4, 1, 1], [⟨197824, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197829, [0x28140513, 0x27140613, 0x500f8c93, 0x1953823, 0x73], .head 400 384 3 0⟩, ⟨197834, [0x950823, 0x73], .rung 1 none⟩, ⟨197836, [0xd50823, 0x73], .rung 2 none⟩, ⟨197838, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197841, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨197846, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨197851, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine36 : ChainRoutine := ⟨36, [0, 0, 1, 4, 2, 0], [⟨197888, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨197893, [0x28140513, 0x27140613, 0x500f8c93, 0x1953823, 0x73], .head 400 384 3 0⟩, ⟨197898, [0x950823, 0x73], .rung 1 none⟩, ⟨197900, [0xd50823, 0x73], .rung 2 none⟩, ⟨197902, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨197905, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨197910, [0x1350823, 0x73], .rung 3 none⟩, ⟨197912, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨197916, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine37 : ChainRoutine := ⟨37, [0, 0, 2, 0, 1, 4], [⟨197952, [0x30140513, 0x33140613, 0x402f8c93, 0x1953823, 0x73], .head 528 576 2 2⟩, ⟨197957, [0x1350823, 0x73], .rung 3 none⟩, ⟨197959, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨197963, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨197968, [0x23140513, 0x26140613, 0x700f8c93, 0x1953823, 0x73], .head 320 368 5 0⟩, ⟨197973, [0x950823, 0x73], .rung 1 none⟩, ⟨197975, [0xd50823, 0x73], .rung 2 none⟩, ⟨197977, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨197980, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine38 : ChainRoutine := ⟨38, [0, 0, 2, 0, 2, 3], [⟨198016, [0x30140513, 0x33140613, 0x402f8c93, 0x1953823, 0x73], .head 528 576 2 2⟩, ⟨198021, [0x1350823, 0x73], .rung 3 none⟩, ⟨198023, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨198027, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨198032, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨198035, [0x23140513, 0x26140613, 0x701f8c93, 0x1953823, 0x73], .head 320 368 5 1⟩, ⟨198040, [0xd50823, 0x73], .rung 2 none⟩, ⟨198042, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨198045, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def routine39 : ChainRoutine := ⟨39, [0, 0, 2, 0, 3, 2], [⟨198080, [0x30140513, 0x33140613, 0x402f8c93, 0x1953823, 0x73], .head 528 576 2 2⟩, ⟨198085, [0x1350823, 0x73], .rung 3 none⟩, ⟨198087, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨198091, [0x29940513, 0x2c940613, 0x601f8c93, 0x1953823, 0x73], .head 424 472 4 1⟩, ⟨198096, [0xd50823, 0x73], .rung 2 none⟩, ⟨198098, [0x1350823, 0x3d140613, 0x73], .rung 3 (some 736)⟩, ⟨198101, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨198106, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨198109, [0x39f430a3, 0x37140513, 0x8000593, 0x702b8067], .leaf true⟩]⟩
+def batch4 : List (ChainRoutine × Nat) := [(routine32, 81), (routine33, 81), (routine34, 81), (routine35, 80), (routine36, 81), (routine37, 81), (routine38, 82), (routine39, 82)]
 theorem batch4_checked : (batch4.all fun rc => exactChecked rc.1 rc.2) = true := by decide +kernel
 theorem ready32 : Chain.RoutineReady (embed ⟨32, by decide⟩) routine32 ∧ planCycles routine32.pieces ≤ rankCost ⟨32, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch4_checked (routine32, 82) (by unfold batch4; exact List.mem_cons_self)
+  exact List.all_eq_true.mp batch4_checked (routine32, 81) (by unfold batch4; exact List.mem_cons_self)
 theorem ready33 : Chain.RoutineReady (embed ⟨33, by decide⟩) routine33 ∧ planCycles routine33.pieces ≤ rankCost ⟨33, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch4_checked (routine33, 82) (by unfold batch4; exact List.mem_cons_of_mem _ (List.mem_cons_self))
+  exact List.all_eq_true.mp batch4_checked (routine33, 81) (by unfold batch4; exact List.mem_cons_of_mem _ (List.mem_cons_self))
 theorem ready34 : Chain.RoutineReady (embed ⟨34, by decide⟩) routine34 ∧ planCycles routine34.pieces ≤ rankCost ⟨34, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch4_checked (routine34, 82) (by unfold batch4; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))
+  exact List.all_eq_true.mp batch4_checked (routine34, 81) (by unfold batch4; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))
 theorem ready35 : Chain.RoutineReady (embed ⟨35, by decide⟩) routine35 ∧ planCycles routine35.pieces ≤ rankCost ⟨35, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch4_checked (routine35, 81) (by unfold batch4; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))
+  exact List.all_eq_true.mp batch4_checked (routine35, 80) (by unfold batch4; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))
 theorem ready36 : Chain.RoutineReady (embed ⟨36, by decide⟩) routine36 ∧ planCycles routine36.pieces ≤ rankCost ⟨36, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch4_checked (routine36, 82) (by unfold batch4; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))
+  exact List.all_eq_true.mp batch4_checked (routine36, 81) (by unfold batch4; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))
 theorem ready37 : Chain.RoutineReady (embed ⟨37, by decide⟩) routine37 ∧ planCycles routine37.pieces ≤ rankCost ⟨37, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch4_checked (routine37, 82) (by unfold batch4; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))
+  exact List.all_eq_true.mp batch4_checked (routine37, 81) (by unfold batch4; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))
 theorem ready38 : Chain.RoutineReady (embed ⟨38, by decide⟩) routine38 ∧ planCycles routine38.pieces ≤ rankCost ⟨38, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch4_checked (routine38, 83) (by unfold batch4; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))))
+  exact List.all_eq_true.mp batch4_checked (routine38, 82) (by unfold batch4; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))))
 theorem ready39 : Chain.RoutineReady (embed ⟨39, by decide⟩) routine39 ∧ planCycles routine39.pieces ≤ rankCost ⟨39, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch4_checked (routine39, 83) (by unfold batch4; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))))
+  exact List.all_eq_true.mp batch4_checked (routine39, 82) (by unfold batch4; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))))
 end W9Machine.N600.Checks
 end

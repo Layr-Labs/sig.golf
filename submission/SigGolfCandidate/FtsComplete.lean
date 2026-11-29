@@ -158,14 +158,17 @@ theorem hoF_ftsHash (heap : Nat) (input : HashInput) : HashOnly (ClaudeWCT.WCT9.
 
 theorem hoF_buildChildH (heap index coord selected : Nat) (word : Rank) (coefs : List Digest) (pad : Digest) :
     HashOnly (ClaudeWCT.WCT9.buildChildH heap index coord selected word coefs pad) := by
-  have hc : ∀ i start count (v : Digest), HashOnly (ClaudeWCT.WCT9.chain index coord selected i start count v) :=
-    fun _ _ _ _ => by
-      unfold ClaudeWCT.WCT9.chain
+  have hc : ∀ i start count (pd : Digest × Digest) (v : Digest),
+      HashOnly (ClaudeWCT.WCT9.chainC index coord selected i start count pd v) :=
+    fun _ _ _ _ _ => by
+      unfold ClaudeWCT.WCT9.chainC
       exact hashOnly_foldlM _ _ (fun _ _ => hashOnly_projHash _ _) _
+  -- C52: chains 1..5, then chain 0 (with its pads), then the leaf.
   unfold ClaudeWCT.WCT9.buildChildH
   refine hashOnly_bind (hashOnly_foldlM _ _ (fun state i => ?_) _) fun state => ?_
-  · exact hashOnly_bind (hc _ _ _ _) fun _ => hashOnly_bind (hc _ _ _ _) fun _ => hashOnly_pure _
-  · exact hashOnly_bind (hoF_ftsHash _ _) fun _ => hashOnly_pure _
+  · exact hashOnly_bind (hc _ _ _ _ _) fun _ => hashOnly_bind (hc _ _ _ _ _) fun _ => hashOnly_pure _
+  · exact hashOnly_bind (hc _ _ _ _ _) fun _ => hashOnly_bind (hc _ _ _ _ _) fun _ =>
+      hashOnly_bind (hoF_ftsHash _ _) fun _ => hashOnly_pure _
 
 theorem hoF_ftsCoefs (index coord : Nat) : HashOnly (ClaudeWCT.WCT9.ftsCoefs index coord) := by
   unfold ClaudeWCT.WCT9.ftsCoefs ClaudeWCT.WCT9.ftsSeedPair
@@ -254,20 +257,29 @@ theorem xF_chain (coord selected k start count : Nat) (value : Digest) (hi : k <
     (ftsChainInputW_header (S := fun _ _ => False) (fun _ _ h => h.elim) coord selected k step v)
     (fun c x _ he => ClaudeWCT.WCT9.wctNodeHeader_ne_ftsChainHeaderP c j x _ _ _ _ _ _ hi he.symm)) _
 
+theorem xF_chainC (coord selected k start count : Nat) (pd : Digest × Digest) (value : Digest) (hi : k < 6) :
+    AllQueriesSatisfy (ClaudeWCT.WCT9.chainC i coord selected k start count pd value) (NotF secret j S) := by
+  unfold ClaudeWCT.WCT9.chainC
+  exact allQ_foldlM _ _ (fun v step => notF_projHash _
+    (ftsChainInputC_header (S := fun _ _ => False) (fun _ _ h => h.elim) coord selected k step pd v)
+    (fun c x _ he => ClaudeWCT.WCT9.wctNodeHeader_ne_ftsChainHeaderP c j x _ _ _ _ _ _ hi he.symm)) _
+
 theorem xF_buildChildH (hS : GroundSet j S) (heap coord selected : Nat) (word : Rank) (coefs : List Digest)
     (pad : Digest) :
     AllQueriesSatisfy (ClaudeWCT.WCT9.buildChildH heap i coord selected word coefs pad) (NotF secret j S) := by
+  -- C52: chains 1..5, then chain 0 (with its pads), then the leaf on `last0 :: ends1..5`.
   unfold ClaudeWCT.WCT9.buildChildH
   refine allQ_bind (allQ_foldlM _ _ (fun st k => ?_) _) fun st => ?_
-  · exact allQ_bind (xF_chain _ _ _ _ _ _ (by omega)) fun _ => allQ_bind (xF_chain _ _ _ _ _ _ (by omega)) fun _ => allQ_pure _
-  · refine allQ_bind ?_ fun _ => allQ_pure _
+  · exact allQ_bind (xF_chainC _ _ _ _ _ _ _ (by omega)) fun _ => allQ_bind (xF_chainC _ _ _ _ _ _ _ (by omega)) fun _ => allQ_pure _
+  · refine allQ_bind (xF_chainC _ _ _ _ _ _ _ (by omega)) fun _ =>
+      allQ_bind (xF_chainC _ _ _ _ _ _ _ (by omega)) fun last0 => allQ_bind ?_ fun _ => allQ_pure _
     unfold ClaudeWCT.WCT9.leafHashH
     refine notF_ftsHash heap (hdr := ClaudeWCT.WCT9.ftsLeafHeader i coord selected) ?_
       (fun c x hs he => ClaudeWCT.WCT9.ftsLeafHeader_ne_wctNodeHeader i coord selected (hS c x hs).1 j x
         (by have := (hS c x hs).heap; omega) (by have := (hS c x hs).heap; omega) he)
     unfold ClaudeWCT.WCT9.leafInputP
     simpa only [List.append_assoc] using
-      queryHeader_padded (bytesLE 16 (st.1.getD 0 0)) (bytesLE 16 pad ++ (st.1.drop 1).flatMap (bytesLE 16))
+      queryHeader_padded (bytesLE 16 ((last0 :: st.1).getD 0 0)) (bytesLE 16 pad ++ ((last0 :: st.1).drop 1).flatMap (bytesLE 16))
         (bytesLE_length ..) (ClaudeWCT.WCT9.ftsLeafHeader i coord selected)
 
 theorem xF_ftsCoefs (hS : GroundSet j S) (coord : Nat) :

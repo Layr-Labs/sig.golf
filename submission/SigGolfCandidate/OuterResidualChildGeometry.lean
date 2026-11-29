@@ -29,6 +29,25 @@ theorem padCoord_used (index : Fin (2^31)) (coord : Fin 9) (branch : Nat) (side 
       simp [SigGolfCandidate.Research.SharedForest.firstCoord];omega
     simp [hf]
 
+/-- C52: the child slots of an FTS chain node: its own chain item, chain 1's end `E1` (chain 0 only) or the leaf pad
+source (chain 0 only). -/
+theorem chain_childSlots_casesO {p : WctPoint} {cs : Coord×Nat} (hc : cs∈childSlots (.wctChain p)) :
+    cs.1 = wctItem p.1 p.2.val ∨
+      (p.1.2.2.2.val = 0 ∧ (cs.1 = wctItem (p.1.1, p.1.2.1, p.1.2.2.1, 1) 4 ∨
+        padCoord p.1.1 p.1.2.1 (p.1.2.2.1.val % 2) 0 = some cs.1)) := by
+  obtain ⟨c, b⟩ := cs
+  simp only [childSlots] at hc
+  split_ifs at hc with h0
+  · simp only [OuterResidualGroundChildren.chainSlots, List.mem_append, List.mem_singleton, Option.mem_toList,
+      Option.map_eq_some_iff, Prod.mk.injEq] at hc
+    rcases hc with (⟨rfl, -⟩ | ⟨x, hx, rfl, -⟩) | ⟨rfl, -⟩
+    · exact Or.inl rfl
+    · exact Or.inr ⟨h0, Or.inr hx⟩
+    · exact Or.inr ⟨h0, Or.inl rfl⟩
+  · change (c, b) ∈ [(wctItem p.1 p.2.val, if WCT9.ftsIsG p.1.2.2.2.val then 0 else 3)] at hc
+    simp only [List.mem_singleton, Prod.mk.injEq] at hc
+    exact Or.inl hc.1
+
 theorem childSlots_used (N : Node) (hu : Paired.Filtered.Used N)
     (cs : Coord×Nat) (hc : cs∈childSlots N) : UsedCoord cs.1 := by
   cases N with
@@ -45,11 +64,10 @@ theorem childSlots_used (N : Node) (hu : Paired.Filtered.Used N)
     obtain ⟨i,hi,rfl⟩:=List.mem_map.mp hc
     trivial
   | wctChain p=>
-    change cs∈[(wctItem p.1 p.2.val,if WCT9.ftsIsG p.1.2.2.2.val then 0 else 3)] at hc
-    simp only [List.mem_singleton] at hc
-    subst cs
-    unfold wctItem
-    split_ifs <;> trivial
+    rcases chain_childSlots_casesO hc with he | ⟨-, he | hpc⟩
+    · rw [he]; unfold wctItem; split_ifs <;> trivial
+    · rw [he]; unfold wctItem; split_ifs <;> trivial
+    · exact padCoord_used _ _ _ _ hpc
   | wctLeaf L=>
     simp only [childSlots,List.mem_append] at hc
     rcases hc with hc|hc
@@ -92,18 +110,32 @@ theorem childSlots_ne (N : Node) (hu : Paired.Filtered.Used N)
       have hp:=p.2.isLt
       omega
   | wctChain p=>
-    change cs∈[(wctItem p.1 p.2.val,if WCT9.ftsIsG p.1.2.2.2.val then 0 else 3)] at hc
-    simp only [List.mem_singleton] at hc
-    subst cs
-    intro he
-    change wctItem p.1 p.2.val=.inl (.wctChain p) at he
-    unfold wctItem at he
-    split_ifs at he with hz
-    · have he' := Node.wctChain.inj (Sum.inl.inj he)
-      have hs:=congrArg (fun q : WctPoint=>q.2.val) he'
-      simp only at hs
-      have hp:=p.2.isLt
+    rcases chain_childSlots_casesO hc with hcs | ⟨h0, hq | hpc⟩
+    · -- the value child: the previous step of the same chain (or its seed)
+      intro he
+      rw [hcs] at he
+      change wctItem p.1 p.2.val=.inl (.wctChain p) at he
+      unfold wctItem at he
+      split_ifs at he with hz
+      · have he' := Node.wctChain.inj (Sum.inl.inj he)
+        have hs:=congrArg (fun q : WctPoint=>q.2.val) he'
+        simp only at hs
+        have hp:=p.2.isLt
+        omega
+    · -- `E1`: chain 1's end, a different chain than chain 0
+      intro he
+      rw [hq] at he
+      unfold wctItem at he
+      rw [if_neg (by decide)] at he
+      have he' := Node.wctChain.inj (Sum.inl.inj he)
+      have := congrArg (fun q : WctPoint => q.1.2.2.2.val) he'
+      simp only at this
       omega
+    · -- `P`: an FTS node of the previous coordinate
+      obtain ⟨n,hn,_⟩:=OuterResidualPadCongruence.padCoord_nonce hpc
+      intro he
+      rw [hn] at he
+      cases he
   | leaf L=>
     change cs∈(List.range (chainCount L.1.lay)).map (fun i=>(.inl (.chain (endPoint L.1 i)),leafBlock L.1.lay i)) at hc
     obtain ⟨i,hi,rfl⟩:=List.mem_map.mp hc

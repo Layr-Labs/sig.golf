@@ -13,6 +13,61 @@ set_option linter.all false
 -- ==== merged from T3_Secc_LargeCouplingKeygen ====
 section
 
+
+namespace ClaudeWCT.W9.T3.Security.WPair.Paired
+/-! C52 (case C): moved from Merge058: the paired honest probe reads the paired chain-0 pads, whose short-query
+congruence (`Wots.PairedReference.pads_short`) lives in Merge105. -/
+open OracleComp OracleSpec OracleComp.EvalDist ENNReal
+open SigGolfCandidate.T3 SigGolfCandidate.T3.Security SourceQueries
+open SigGolfCandidate.T3.Correctness (Answers)
+open ClaudeWCT.W9.T3M ClaudeWCT.W9.T3M.Final.Paired
+set_option maxHeartbeats 1000000
+set_option maxRecDepth 10000
+set_option backward.isDefEq.respectTransparency false
+attribute [local instance] Classical.propDecidable
+theorem guessedIn_short {A T : Answers} (h : Wots.Ref.ShortAgree A T) (log : QueryLog Requests)
+    (entries : List Wots.Entry) (c : Guess.GCoord) (hg : GuessedIn A log entries c) : GuessedIn T log entries c := by
+  obtain ⟨hnd, answer, he⟩ := hg
+  refine ⟨fun hd => hnd (disclosed_short h.symm log _ _ hd), answer, ?_⟩
+  have hpd : WPair.honestPads A = WPair.honestPads T := by
+    funext a
+    unfold WPair.honestPads ClaudeWCT.W9.T3M.Extract.Paired.chainPd
+    rw [Wots.PairedReference.pads_short h a.1.val a.2.1.val _ a.2.1.isLt,
+      ClaudeWCT.W9.T3.Security.Wots.Ref.wctValue_short h a.1.val a.2.1.val a.2.2.1.val 1 4 a.2.1.isLt
+        a.2.2.1.isLt (by decide) le_rfl]
+  unfold Guess.honestProbe at he ⊢
+  rw [← hpd, ← chainValue_short h]
+  exact he
+theorem pair_guess_bound (adversary : AdversaryP) (q : Nat) (hq : q≤2^127) :
+    Pr[fun z => QueryRecorded.CleanWin q z.1 ∧ PairGuess adversary z ∧ NoOverflow adversary z |
+      PairedSeccLaw.completedExperiment adversary q hq] ≤ BPair.pairTerm q := by
+  refine le_trans (SigGolfCandidate.T3.Security.Wots.Ref.pmf_probEvent_mono _
+    (fun z _ (h : QueryRecorded.CleanWin q z.1 ∧ PairGuess adversary z ∧ NoOverflow adversary z) =>
+      ⟨h.1,fun g i c hs => ⟨h.2.1 g i c hs,h.2.2 g i c hs⟩⟩))
+    ((shared_le_pair adversary q hq (fun A log entries => PairGuessIn A log entries ∧ ¬OverflowIn A log)
+      ?_ ?_).trans (pairExperiment_pair adversary q))
+  · rintro A T log entries h ⟨⟨c,c',hne,hc,hc'⟩,hno⟩
+    exact ⟨⟨c,c',hne,guessedIn_short h log entries c hc,guessedIn_short h log entries c' hc'⟩,
+      fun ho => hno (overflowIn_short h.symm log ho)⟩
+  · rintro A log entries entries' hsub ⟨⟨c,c',hne,hc,hc'⟩,hno⟩
+    exact ⟨⟨c,c',hne,guessedIn_mono A log entries entries' hsub c hc,
+      guessedIn_mono A log entries entries' hsub c' hc'⟩,hno⟩
+theorem pair_guess_bound_budget (adversary : AdversaryP) (q : Nat) (hq : q≤2^127) :
+    Pr[fun z => z.1.2.2.base.source.1≤q ∧ PairGuess adversary z ∧ NoOverflow adversary z |
+      PairedSeccLaw.completedExperiment adversary q hq] ≤ BPair.pairTerm q := by
+  refine le_trans (SigGolfCandidate.T3.Security.Wots.Ref.pmf_probEvent_mono _
+    (fun z _ (h : z.1.2.2.base.source.1≤q ∧ PairGuess adversary z ∧ NoOverflow adversary z) =>
+      ⟨h.1,fun g i c hs => ⟨h.2.1 g i c hs,h.2.2 g i c hs⟩⟩))
+    ((shared_budget_le_pair adversary q hq (fun A log entries => PairGuessIn A log entries ∧ ¬OverflowIn A log)
+      ?_ ?_).trans (pairExperiment_pair adversary q))
+  · rintro A T log entries h ⟨⟨c,c',hne,hc,hc'⟩,hno⟩
+    exact ⟨⟨c,c',hne,guessedIn_short h log entries c hc,guessedIn_short h log entries c' hc'⟩,
+      fun ho => hno (overflowIn_short h.symm log ho)⟩
+  · rintro A log entries entries' hsub ⟨⟨c,c',hne,hc,hc'⟩,hno⟩
+    exact ⟨⟨c,c',hne,guessedIn_mono A log entries entries' hsub c hc,
+      guessedIn_mono A log entries entries' hsub c' hc'⟩,hno⟩
+end ClaudeWCT.W9.T3.Security.WPair.Paired
+
 namespace SigGolfCandidate.T3.Security.LargeCoupling
 open OracleComp OracleSpec OracleComp.EvalDist ENNReal
 open SigGolfCandidate.T3 SigGolfCandidate.T3M SigGolfCandidate.T3M.Final SigGolfCandidate.T3M.SecurityInputs
@@ -223,11 +278,21 @@ theorem honestInput_short_all {A T : Answers} (hAT : Wots.Ref.ShortAgree A T)
     (position : Extract.Pos) (hb : position.Bounded) :
     Extract.Paired.honestInput A position = Extract.Paired.honestInput T position := by
   cases position with
-  | chain | leaf | node | wctChain | forest => exact Wots.Ref.honestInput_short hAT _ hb
+  | chain | leaf | node | forest => exact Wots.Ref.honestInput_short hAT _ hb
+  | wctChain index coord child chain step =>
+      -- C52: the paired chain input reads the pads `chainPd` (chain 0) and the paired chain value.
+      obtain ⟨hi,hc,hch,ht,hs⟩ := hb
+      have hpd : Extract.Paired.chainPd A index coord child = Extract.Paired.chainPd T index coord child := by
+        unfold Extract.Paired.chainPd
+        rw [Wots.PairedReference.pads_short hAT index coord _ hc,
+          Wots.Ref.wctValue_short hAT index coord child 1 4 hc hch (by decide) le_rfl]
+      rw [Extract.Paired.honestInput_wctChain, Extract.Paired.honestInput_wctChain, hpd,
+        Wots.PairedReference.wctValueC_short hAT index coord child chain step hc hch ht (by omega)]
   | wctLeaf index coord child =>
       obtain ⟨hi,hc,hch⟩ := hb
       simp only [Extract.Paired.honestInput]
-      rw [Wots.PairedReference.pads_short hAT index coord _ hc,Wots.Ref.wctEnds_short hAT index coord child hc hch]
+      rw [Wots.PairedReference.pads_short hAT index coord _ hc,
+        Wots.PairedReference.wctEndsC_short hAT index coord child hc hch]
   | wctNode index coord level node =>
       have hc := hb.2.1
       simp only [Extract.Paired.honestInput, Extract.Paired.honestFtsNonce]
@@ -5802,7 +5867,7 @@ theorem flexible_event_le (θ rate : ENNReal)
     (hwin : ∀ b∈(bankSpec.bankExperiment payAfterDigest rest budget).support,
       weight (b.1,b.2.2)≠0 → 1≤flexiblePotential θ budget b.2) :
     expectedValue (bankSpec.recordedExperiment payAfterDigest rest) weight ≤
-      (θ+28883/2500000)/2^128*bankSpec.expectedBirths payAfterDigest rest budget+
+      (θ+28994/2500000)/2^128*bankSpec.expectedBirths payAfterDigest rest budget+
       (budget:ENNReal)*rate/2^128 :=
   FlexibleGame.bank_event_le_rate bankSpec θ payAfterDigest payNotDigest payAvoids
     rest budget rate hexc weight hw hwin
@@ -7028,7 +7093,7 @@ theorem bank_cert_le (hUpub : SeccLaw.publicUniverse ⊆ U) (initLaw : PMF AuxDa
     apply ENNReal.div_le_div_right
     apply mul_le_mul' le_rfl
     exact_mod_cast (show q ≤ q - r.2.counters.mass + r.2.counters.mass by omega)
-  have hcoeff_fin : coeffQ θ q ≠ ⊤ := by unfold coeffQ; exact ENNReal.add_ne_top.mpr ⟨htheta,by change (28883/2500000:ENNReal)≠⊤; finiteness⟩
+  have hcoeff_fin : coeffQ θ q ≠ ⊤ := by unfold coeffQ; exact ENNReal.add_ne_top.mpr ⟨htheta,by change (28994/2500000:ENNReal)≠⊤; finiteness⟩
   have hSfin : S ≠ ⊤ := by
     apply ne_top_of_le_ne_top (b := coeffQ θ q * (q : ENNReal) / 2 ^ 128)
     · exact ENNReal.div_ne_top (ENNReal.mul_ne_top hcoeff_fin (ENNReal.natCast_ne_top q)) (by positivity)
@@ -7075,26 +7140,26 @@ theorem budgetRate_ge_one (q : Nat) (hq : q≤2^127) : 1≤Flexible.budgetRate q
   linarith
 
 theorem coeffQ_budgetRate (q : Nat) (hq:q≤2^127) :
-    coeffQ (ENNReal.ofReal (Flexible.budgetRate q-28883/2500000)) q = ENNReal.ofReal (Flexible.budgetRate q) := by
+    coeffQ (ENNReal.ofReal (Flexible.budgetRate q-28994/2500000)) q = ENNReal.ofReal (Flexible.budgetRate q) := by
   have h:=budgetRate_ge_one q hq
   unfold coeffQ
-  change ENNReal.ofReal (Flexible.budgetRate q-28883/2500000)+(28883/2500000:ENNReal)=_
-  rw [show (28883/2500000:ENNReal)=ENNReal.ofReal (28883/2500000:ℝ) by rw [ENNReal.ofReal_div_of_pos (by norm_num)]; norm_num,
-    ←ENNReal.ofReal_add (by linarith : 0≤Flexible.budgetRate q-28883/2500000) (by positivity)]
+  change ENNReal.ofReal (Flexible.budgetRate q-28994/2500000)+(28994/2500000:ENNReal)=_
+  rw [show (28994/2500000:ENNReal)=ENNReal.ofReal (28994/2500000:ℝ) by rw [ENNReal.ofReal_div_of_pos (by norm_num)]; norm_num,
+    ←ENNReal.ofReal_add (by linarith : 0≤Flexible.budgetRate q-28994/2500000) (by positivity)]
   congr 1
   ring
 
 theorem contact_cert_bound_of_excess (adversary : Final.Paired.AdversaryP) (q : Nat) (hq:q≤2^127)
     (rate : ENNReal)
     (hexc : ClaudeWCT.Numerics.Law.lawAvg ClaudeWCT.Bank.Paired.honestLaw (2^32)
-      (fun W=>ClaudeWCT.Bank.Paired.price W-ENNReal.ofReal (Flexible.budgetRate q-28883/2500000))≤rate) :
+      (fun W=>ClaudeWCT.Bank.Paired.price W-ENNReal.ofReal (Flexible.budgetRate q-28994/2500000))≤rate) :
     Pr[ContactNO adversary q | PairedSeccLaw.completedExperiment adversary q hq] +
       Pr[fun z=>CertR adversary q (QueryRecorded.recordedTrace z.1) z.2 ∧
         NoOvR adversary (QueryRecorded.recordedTrace z.1) z.2 |
         PairedSeccLaw.completedExperiment adversary q hq] ≤
       ENNReal.ofReal (2*((q:ℝ)/2^128)-((q:ℝ)/2^128)^2)+(q:ENNReal)*rate/2^128+
         ((2 ^ 142 : ℝ≥0∞)⁻¹+(2 ^ 142 : ℝ≥0∞)⁻¹) := by
-  have hb := bank_cert_le (ENNReal.ofReal (Flexible.budgetRate q-28883/2500000))
+  have hb := bank_cert_le (ENNReal.ofReal (Flexible.budgetRate q-28994/2500000))
     (Wots.PairedReference.Ref.referenceInputs_universe adversary) initLaw adversary q (by finiteness) rate hexc
   rw [coeffQ_budgetRate q hq] at hb
   have hp := Flexible.residual_potential_rate (Flexible.budgetRate q) (auxLaw initLaw) q hq
@@ -7930,14 +7995,6 @@ def NearIn (A : Correctness.Answers) (log : QueryLog Requests) (entries : List W
     log.length ≤ 2 ^ 32 ∧
     c.1 = Guess.chainOf N k t ∧ c.2.val = 4 - Guess.deficit N k t ∧ WPair.GuessedIn A log entries c ∧
     (∀ k' t', (k', t') ≠ (k, t) → SlotDisclosed A log N k' t') ∧ BPB.SignerComplete A
-theorem nearIn_short (A T : Correctness.Answers) (log : QueryLog Requests) (entries : List Wots.Entry)
-    (h : SigGolfCandidate.T3.Security.Wots.Ref.ShortAgree A T) (hn : NearIn A log entries) : NearIn T log entries := by
-  obtain ⟨m, w, N, k, t, c, hx, hN, hS, hgood, hsd, hlen, h1, h2, hguess, hdis, hcomp⟩ := hn
-  refine ⟨m, w, N, k, t, c, hx, ?_, hS, fun lay => goodZ_short h w _ lay (hgood lay), hsd, hlen, h1, h2,
-    WPair.guessedIn_short h log entries c hguess, fun k' t' hne => slotDisclosed_short h log N k' t' (hdis k' t' hne),
-    BPB.signerComplete_short h hcomp⟩
-  rw [← WPair.eval_congr_allowed (WPair.digest_short _ _ _) h]
-  exact hN
 theorem nearIn_mono (A : Correctness.Answers) (log : QueryLog Requests) (entries entries' : List Wots.Entry)
     (hsub : ∀ e ∈ entries, e ∈ entries') (hn : NearIn A log entries) : NearIn A log entries' := by
   obtain ⟨m, w, N, k, t, c, hx, hN, hS, hgood, hsd, hlen, h1, h2, hguess, hdis, hcomp⟩ := hn
@@ -8003,82 +8060,8 @@ attribute [local instance] Classical.propDecidable
 section WorldBoundL
 open SecretGuessObservation (fixedRun withRun)
 variable {U : Finset HashInput} (hU : CanonGraph.canonInputs ⊆ U) (ω : CanonTable.Omega U)
-/-- The eager family world of the near experiment is bounded by the lazy family engine (`Guess.Fam.fam_erasure`). -/
-theorem fts_event_le_worldL (adversary : AdversaryP)
-    (event : CanonTable.HiddenF → (Bool × QueryLog Requests × List Wots.Entry) → Prop)
-    (wevent : (Bool × QueryLog Requests × List Wots.Entry) × WStateL → Prop)
-    (himp : ∀ g result, fixedRun (envE (digestOf ω) (nonceOf ω)) (Guess.Fam.phi g.1 g.2)
-      (worldGameL hU ω adversary) initL result ≠ 0 → event g result.1 → wevent result) :
-    Pr[fun x => event x.1 x.2 | ftsRun hU ω adversary] ≤
-      Pr[wevent | withRun (envE (digestOf ω) (nonceOf ω)) samplerL (worldGameL hU ω adversary) initL] := by
-  rw [← Guess.Fam.fam_erasure (envE (digestOf ω) (nonceOf ω)) (worldGameL hU ω adversary) initL
-    (Guess.Fam.inv_initial LazyMem.empty)]
-  change _ ≤ Pr[wevent | Guess.Fam.hiddenLaw (fun _ => Finset.univ) >>= fun g =>
-    fixedRun (envE (digestOf ω) (nonceOf ω)) g (worldGameL hU ω adversary) initL]
-  rw [hiddenLaw_univ_bind]
-  unfold ftsRun
-  rw [probEvent_bind_eq_tsum, probEvent_bind_eq_tsum]
-  apply ENNReal.tsum_le_tsum
-  intro g
-  apply mul_le_mul' le_rfl
-  rw [probEvent_map, ← fixed_worldGameL hU ω g adversary, probEvent_map]
-  apply probEvent_mono
-  intro result hr he
-  exact himp g result (by simpa only [mem_support_iff, SPMF.probOutput_eq_apply] using hr) he
 end WorldBoundL
 section Chain
-/-- First-guess forcing for the near experiment over FTS seed families; `hno` supplies `¬Guess.Fam.Bad`. -/
-theorem near_chain_slot (adversary : AdversaryP) (q : Nat) (hq : q ≤ 2 ^ 127)
-    (P : Answers → QueryLog Requests → List Wots.Entry → Prop)
-    (hshort : ∀ A T log entries, Wots.Ref.ShortAgree A T → P A log entries → P T log entries)
-    (hmono : ∀ A log entries entries', (∀ e ∈ entries, e ∈ entries') → P A log entries → P A log entries')
-    (hno : ∀ A log entries, P A log entries → ¬OverflowIn A log)
-    (payoff : Nat → (Bool × QueryLog Requests × List Wots.Entry) × WStateL → ENNReal)
-    (hevent : ∀ ω g r, SecretGuessObservation.fixedRun (envE (digestOf ω) (nonceOf ω)) (Guess.Fam.phi g.1 g.2)
-        (worldGameL (canon_subset adversary) ω adversary) initL r ≠ 0 →
-      r.1.2.2.length ≤ q → P (wA (canon_subset adversary) ω g) r.1.2.1 r.1.2.2 →
-      r.2.guesses.Nonempty ∧ ∀ slot < r.2.probes, 1 ≤ payoff slot r) :
-    Pr[fun z => QueryRecorded.CleanWin q z.1 ∧ ∀ generated interaction checked,
-        CaseC.GameSplit adversary (QueryRecorded.recordedTrace z.1) generated interaction checked →
-          P z.2 interaction.value.2 (SigGolfCandidate.T3.Security.BPair.publicEntries checked.events) |
-        SeccLaw.completedExperiment adversary q hq] ≤
-      ((2 ^ 128 - q : Nat) : ENNReal)⁻¹ * ∑ slot ∈ Finset.range q, ∑' ω, Pr[= ω | omegaLaw adversary] *
-        ∑' r, Pr[= r | SecretGuessObservation.forcedWithRun envL samplerL slot
-          (worldGameL (canon_subset adversary) ω adversary) initL] * payoff slot r := by
-  refine (shared_le_pair adversary q hq P hshort hmono).trans ?_
-  rw [pairExperiment_avg]
-  have hω : ∀ ω : CanonTable.Omega (Wots.referenceInputs adversary),
-      Pr[fun x => x.2.2.2.length ≤ q ∧ P (wA (canon_subset adversary) ω x.1) x.2.2.1 x.2.2.2 |
-        ftsRun (canon_subset adversary) ω adversary] ≤
-      ((2 ^ 128 - q : Nat) : ENNReal)⁻¹ * ∑ slot ∈ Finset.range q, ∑' r,
-        Pr[= r | SecretGuessObservation.forcedWithRun (envE (digestOf ω) (nonceOf ω)) samplerL slot
-          (worldGameL (canon_subset adversary) ω adversary) initL] * payoff slot r := by
-    intro ω
-    refine (fts_event_le_worldL (canon_subset adversary) ω adversary
-      (fun g run => run.2.2.length ≤ q ∧ P (wA (canon_subset adversary) ω g) run.2.1 run.2.2)
-      (fun r => r.2.guesses.Nonempty ∧ r.2.probes ≤ q ∧ ¬Guess.Fam.Bad r.2 ∧ ∀ slot < r.2.probes, 1 ≤ payoff slot r)
-      ?_).trans ?_
-    · rintro g r hr ⟨hlen, hP⟩
-      obtain ⟨hg, hp⟩ := hevent ω g r hr hlen hP
-      exact ⟨hg, (worldGameL_tracking (canon_subset adversary) ω g adversary r hr).1.trans hlen,
-        worldGameL_noBad (canon_subset adversary) ω g adversary r hr (hno _ _ _ hP), hp⟩
-    · exact Guess.Fam.fam_event_le_forced_slot (envE (digestOf ω) (nonceOf ω))
-        (worldGameL (canon_subset adversary) ω adversary) LazyMem.empty q _ payoff (fun _ _ h => h)
-  calc (∑' ω, Pr[= ω | omegaLaw adversary] *
-        Pr[fun x => x.2.2.2.length ≤ q ∧ P (wA (canon_subset adversary) ω x.1) x.2.2.1 x.2.2.2 |
-          ftsRun (canon_subset adversary) ω adversary])
-      ≤ ∑' ω, Pr[= ω | omegaLaw adversary] * (((2 ^ 128 - q : Nat) : ENNReal)⁻¹ * ∑ slot ∈ Finset.range q, ∑' r,
-          Pr[= r | SecretGuessObservation.forcedWithRun (envE (digestOf ω) (nonceOf ω)) samplerL slot
-            (worldGameL (canon_subset adversary) ω adversary) initL] * payoff slot r) :=
-        ENNReal.tsum_le_tsum fun ω => mul_le_mul' le_rfl (hω ω)
-    _ = ((2 ^ 128 - q : Nat) : ENNReal)⁻¹ * ∑ slot ∈ Finset.range q, ∑' ω, Pr[= ω | omegaLaw adversary] *
-          ∑' r, Pr[= r | SecretGuessObservation.forcedWithRun (envE (digestOf ω) (nonceOf ω)) samplerL slot
-            (worldGameL (canon_subset adversary) ω adversary) initL] * payoff slot r := by
-        simp only [Finset.mul_sum, mul_left_comm (Pr[= _ | omegaLaw adversary])]
-        rw [Summable.tsum_finsetSum (fun _ _ => ENNReal.summable)]
-        exact Finset.sum_congr rfl fun slot _ => ENNReal.tsum_mul_left
-    _ = _ := congrArg (fun t => ((2 ^ 128 - q : Nat) : ENNReal)⁻¹ * t)
-        (Finset.sum_congr rfl fun slot _ => forced_avg_eq_lazy adversary slot (payoff slot))
 end Chain
 end ClaudeWCT.W9.T3.Security.WPair
 end
@@ -8225,32 +8208,6 @@ theorem omega_avg_le {Ω : Type} (L : ProbComp Ω) (f : Ω → ENNReal) (B : ENN
     _ = (∑' ω, Pr[= ω | L]) * B := ENNReal.tsum_mul_right
     _ ≤ 1 * B := mul_le_mul' tsum_probOutput_le_one le_rfl
     _ = B := one_mul B
-theorem fixed_support_pairRun (adversary : AdversaryP) (ω : CanonTable.Omega (Wots.referenceInputs adversary))
-    (g : CanonTable.HiddenF) (r : (Bool × QueryLog Requests × List Wots.Entry) × WPair.WStateL)
-    (hr : SphincsSecurity.Concrete.SecretGuessObservation.fixedRun (WPair.envE (WPair.digestOf ω) (WPair.nonceOf ω))
-      (Guess.Fam.phi g.1 g.2)
-      (WPair.worldGameL (WPair.canon_subset adversary) ω adversary) WPair.initL r ≠ 0) :
-    r.1 ∈ support (WPair.pairRun (WPair.wA (WPair.canon_subset adversary) ω g) adversary) := by
-  rw [mem_support_iff, probOutput_def, ← WPair.fixed_worldGameL (WPair.canon_subset adversary) ω g adversary,
-    map_eq_bind_pure_comp]
-  rw [SphincsSecurity.Concrete.RetainedObservation.bind_nonzero]
-  refine ⟨r, hr, ?_⟩
-  simp only [Function.comp_apply, ne_eq, SPMF.pure_apply_eq_zero_iff, not_not]
-theorem near_event_slot (adversary : AdversaryP) (q : Nat) (ω : CanonTable.Omega (Wots.referenceInputs adversary))
-    (g : CanonTable.HiddenF) (r : (Bool × QueryLog Requests × List Wots.Entry) × WPair.WStateL)
-    (hr : SphincsSecurity.Concrete.SecretGuessObservation.fixedRun (WPair.envE (WPair.digestOf ω) (WPair.nonceOf ω))
-      (Guess.Fam.phi g.1 g.2)
-      (WPair.worldGameL (WPair.canon_subset adversary) ω adversary) WPair.initL r ≠ 0)
-    (hq : r.1.2.2.length ≤ q) (hP : NearIn (WPair.wA (WPair.canon_subset adversary) ω g) r.1.2.1 r.1.2.2) :
-    r.2.guesses.Nonempty ∧ ∀ slot < r.2.probes, 1 ≤ WPair.nearPayoff (q - (slot + 1)) r := by
-  obtain ⟨hexp, hrows, -, htrack, -, htrials, hexplen⟩ :=
-    WPair.worldGameL_bank (WPair.canon_subset adversary) ω g adversary r hr
-  have hpb := WPair.worldGameL_probes_births (WPair.canon_subset adversary) ω g adversary r hr
-  obtain ⟨hlog, -⟩ := pairRun_honest _ adversary r.1 (fixed_support_pairRun adversary ω g r hr)
-  refine ⟨?_, fun slot hslot => payoff_of_ghosts_birthBudget (q - (slot + 1)) _ _ r hlog hexp
-    (fun x a hx hd => (hrows x a hx hd).2) htrials (by omega) hexplen hP⟩
-  obtain ⟨-, -, -, -, -, c, -, -, -, -, -, -, -, -, hguess, -⟩ := hP
-  exact Guess.nonempty_of_prefixIn (htrack c hguess)
 theorem sum_range_sub_succ_twice_le (q : Nat) :
     (∑ slot ∈ Finset.range q, (q - (slot + 1))) * 2 ≤ q * q := by
   induction q with
@@ -8314,14 +8271,39 @@ theorem queried_length_buildChildF (T : Answers) (index coord selected : Nat) (w
   rw [buildChildF_factor, queried_length_bind, queried_length_childRows,
     queried_length_bind, queried_length_pure]
   rfl
-/-- C1: the paired child of heap `heap` makes the same 25 queries. -/
+theorem queried_length_chainC (T : Answers) (index coord selected i start count : Nat) (pd : Digest × Digest)
+    (v : Digest) :
+    (SourceReplay.queried T (WCT9.chainC index coord selected i start count pd v)).length = count := by
+  unfold WCT9.chainC
+  rw [queried_length_foldlM T _ _ (fun _ => 1) (fun _ _ _ => SigGolfCandidate.T3.Security.Wots.Mask.queried_length_projHash _ _ _),
+    sum_map_one, List.length_range']
+/-- C52: one of chains 1..5 of the current scheme makes four queries. -/
+theorem queried_length_childStepH (T : Answers) (index coord selected : Nat) (word : Rank)
+    (coefs : List Digest) (padL : Digest) (state : List Digest × List Digest) (i : Fin 6) :
+    (SourceReplay.queried T (childStepH index coord selected word coefs padL state i)).length = 4 := by
+  unfold childStepH
+  rw [queried_length_bind, queried_length_chainC, queried_length_bind, queried_length_chainC,
+    queried_length_pure]
+  have h := wordDigit_le_four word i
+  omega
+theorem queried_length_childRowsH (T : Answers) (index coord selected : Nat) (word : Rank)
+    (coefs : List Digest) (padL : Digest) :
+    (SourceReplay.queried T (childRowsH index coord selected word coefs padL)).length = 20 := by
+  unfold childRowsH
+  rw [queried_length_foldlM T _ _ (fun _ => 4)
+    (fun i _ state => queried_length_childStepH T index coord selected word coefs padL state i)]
+  decide
+/-- C1 + C52: the paired child of heap `heap` makes the same 25 queries (chains 1..5, chain 0, the leaf). -/
 theorem queried_length_buildChildH (T : Answers) (heap index coord selected : Nat) (word : Rank)
     (coefs : List Digest) (pad : Digest) :
     (SourceReplay.queried T (buildChildH heap index coord selected word coefs pad)).length = 25 := by
-  rw [buildChildH_factor, queried_length_bind, queried_length_childRows,
-    queried_length_bind, queried_length_pure]
-  unfold leafHashH ftsHash
-  split <;> rfl
+  have hl : ∀ input : HashInput, (SourceReplay.queried T (ftsHash heap input)).length = 1 := by
+    intro input; unfold ftsHash; split <;> rfl
+  have h := wordDigit_le_four word 0
+  rw [buildChildH_factor]
+  simp only [queried_length_bind, queried_length_childRowsH, queried_length_chainC, queried_length_pure,
+    leafHashH, hl]
+  omega
 theorem queried_length_ftsCoefs (T : Answers) (index coord : Nat) :
     (SourceReplay.queried T (ftsCoefs index coord)).length = 21 := by
   unfold ftsCoefs
@@ -8441,13 +8423,6 @@ theorem signCharge_congr_free (answers answers' : Answers)
   · rw [if_neg hc]
     rfl
 
-theorem signCharge_eq (g g' : CanonTable.HiddenF) (published : SigGolfCandidate.T3.Cache)
-    (request : Request) :
-    Wots.signCharge (wA hU ω g) published request = Wots.signCharge (wA hU ω g') published request :=
-  signCharge_congr_free _ _ (fun hp => eval_free hU ω g g' hp)
-    (fun hp => queried_length_free hU ω g g' hp)
-    (honestForest_world hU ω g g') published request
-
 end ClaudeWCT.W9.T3.Security.WPair.Counted
 
 namespace ClaudeWCT.W9.T3.Security.WPair.Counted
@@ -8555,18 +8530,19 @@ open ClaudeWCT.W9.T3M
 attribute [local instance] Classical.propDecidable
 attribute [local instance] chargedDecidable
 
-theorem probeInput_other (T : Answers) (a : Guess.ChainAddr) (step : Fin 4) (value : Digest) :
-    Wots.OtherInput T (Guess.probeInput a step value) := by
+theorem probeInput_other (T : Answers) (pd : Digest × Digest) (a : Guess.ChainAddr) (step : Fin 4)
+    (value : Digest) : Wots.OtherInput T (Guess.probeInputP pd a step value) := by
   let pos : Extract.Pos := .wctChain a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val step.val
   have hb : pos.Bounded := ⟨a.1.isLt, a.2.1.isLt, a.2.2.1.isLt, a.2.2.2.isLt, step.isLt⟩
   -- #866: `posOf_eq` also takes the input length (a chain row is 64 bytes, `Pos.len` of a chain position).
-  refine ⟨pos, Extract.posOf_eq hb (Guess.probeInput_length a step value) ?_, hb, ?_, trivial⟩
-  · exact Guess.hdrBlock_probeInput a step value
+  refine ⟨pos, Extract.posOf_eq hb (Guess.probeInputP_length pd a step value) ?_, hb, ?_, trivial⟩
+  · exact Guess.hdrBlock_probeInputP pd a step value
   · exact ⟨a.1.isLt, a.2.1.isLt, a.2.2.1.isLt, a.2.2.2.isLt, step.isLt⟩
 theorem decodeProbe_other (T : Answers) {x : HashInput} {probe : Guess.GCoord × Digest}
     (h : Guess.decodeProbe x = some probe) : Wots.OtherInput T x := by
-  rw [Guess.eq_of_decodeProbe h]
-  exact probeInput_other T _ _ _
+  obtain ⟨pd, hx⟩ := Guess.eq_of_decodeProbe h
+  rw [hx]
+  exact probeInput_other T _ _ _ _
 end ClaudeWCT.W9.T3.Security.WPair.Counted
 
 namespace ClaudeWCT.W9.T3.Security.WPair.Counted
@@ -8934,21 +8910,6 @@ theorem observed_run_hashC_bind (g : CanonTable.HiddenF) {α : Type} (x : HashIn
       rw [observed_bind, observed_clock, pure_bind, observed_run_liftW_bind, fixed_hashW, pure_bind]
       simp only [Option.toList_some, List.singleton_append, bind_pure_comp]
 
-theorem observed_run_signC_bind (g : CanonTable.HiddenF) {α : Type}
-    (published : SigGolfCandidate.T3.Cache) (request : Request)
-    (next : Option Signature → OracleComp CountSpec α) (budget : Nat) :
-    observed g (SphincsSecurity.QueryCap.run charged (signC hU ω published request >>= next) budget) =
-      if Wots.signCharge (wA hU ω g) published request ≤ budget then
-        observed g (SphincsSecurity.QueryCap.run charged
-          (next (evalWithAnswerFn (wA hU ω g) (FullGame.authenticatedSign published request)))
-          (budget - Wots.signCharge (wA hU ω g) published request))
-      else pure (none, []) := by
-  simp only [signC, bind_assoc, observed_run_clocks_bind]
-  rw [signCharge_eq hU ω 0 g]
-  split_ifs
-  · rw [observed_run_liftW_bind, fixed_signW, pure_bind]
-  · rfl
-
 end ClaudeWCT.W9.T3.Security.WPair.Counted
 
 namespace ClaudeWCT.W9.T3.Security.WPair.Counted
@@ -9031,49 +8992,6 @@ theorem interactionC_request (published : SigGolfCandidate.T3.Cache) {α : Type}
       (signC hU ω published request >>= fun signature => interactionC hU ω published (next signature) >>= fun rest =>
         pure (rest.1, ⟨request, signature⟩ :: rest.2.1, rest.2.2)) := rfl
 
-/-- The count world and the reference experiment have the same capped public
-    transcript, including the prefix retained when the query budget expires. -/
-theorem interactionC_transport (g : CanonTable.HiddenF) (published : SigGolfCandidate.T3.Cache) {α β : Type}
-    (program : OracleComp LazyPrivate.Interaction α)
-    (nextC : (α × QueryLog Requests) → OracleComp CountSpec β)
-    (nextR : (α × QueryLog Requests) → OracleComp RefWorld β)
-    (hn : ∀ value budget,
-      observed g (SphincsSecurity.QueryCap.run charged (nextC value) budget) =
-        refObserved (wA hU ω g) (SphincsSecurity.QueryCap.run RefCharged (nextR value) budget))
-    (budget : Nat) :
-    observed g (SphincsSecurity.QueryCap.run charged
-      (interactionC hU ω published program >>= fun result => nextC (result.1, result.2.1)) budget) =
-    refObserved (wA hU ω g) (SphincsSecurity.QueryCap.run RefCharged
-      (Wots.offlineInteraction (wA hU ω g) published program >>= nextR) budget) := by
-  induction program using OracleComp.inductionOn generalizing nextC nextR budget with
-  | pure value =>
-      rw [interactionC_pure, Wots.Ref.offlineInteraction_pure, pure_bind, pure_bind]
-      exact hn (value, []) budget
-  | query_bind input next ih =>
-      rcases input with (n | x) | request
-      · rw [interactionC_coin, Wots.Ref.offlineInteraction_world, bind_assoc, bind_assoc,
-          observed_run_coin_bind, refObserved_run_coin_bind]
-        apply bind_congr
-        intro coin
-        exact ih coin nextC nextR hn budget
-      · rw [interactionC_public, Wots.Ref.offlineInteraction_world]
-        simp only [bind_assoc, pure_bind]
-        rw [observed_run_hashC_bind, refObserved_run_public_bind]
-        cases budget with
-        | zero => rfl
-        | succ remaining => exact congrArg _ (ih _ nextC nextR hn remaining)
-      · rw [interactionC_request, Wots.Ref.offlineInteraction_request]
-        simp only [bind_assoc, pure_bind, bind_map_left]
-        rw [observed_run_signC_bind, refObserved_run_offlineSign_bind]
-        split_ifs
-        · exact ih _
-            (fun value => nextC (value.1, ⟨request, evalWithAnswerFn (wA hU ω g)
-              (FullGame.authenticatedSign published request)⟩ :: value.2))
-            (fun value => nextR (value.1, ⟨request, evalWithAnswerFn (wA hU ω g)
-              (FullGame.authenticatedSign published request)⟩ :: value.2))
-            (fun value remaining => hn _ remaining) _
-        · rfl
-
 theorem programC_pure {α : Type} (value : α) :
     programC hU ω (pure value : M α) = pure (value, []) := rfl
 theorem programC_coin {α : Type} (n : Nat) (next : Fin (n + 1) → M α) :
@@ -9133,31 +9051,6 @@ theorem programC_transport (g : CanonTable.HiddenF) {α β : Type} (program : M 
         rw [pure_bind]
         exact ih (0 : HashOutput) nextC nextR hn budget
 
-theorem worldC_transport (g : CanonTable.HiddenF) (adversary : ClaudeWCT.W9.T3M.Final.AdversaryP)
-    (budget : Nat) :
-    observed g (SphincsSecurity.QueryCap.run charged
-      (worldC hU ω adversary >>= fun result => pure result.1) budget) =
-      refObserved (wA hU ω g) (Wots.referenceGame (wA hU ω g) adversary budget) := by
-  unfold worldC Wots.referenceGame Wots.offlineGame
-  simp only [bind_assoc, pure_bind]
-  rw [observed_run_clocks_bind, refObserved_run_ticks_bind,
-    keygenCharge_eq hU ω 0 g, keygen_answers hU ω g]
-  split_ifs
-  · refine interactionC_transport hU ω g _ _
-      (fun result => programC hU ω (GameWith.verdict PaddedGame.checker
-        (evalWithAnswerFn (wA hU ω 0) SigGolfCandidate.T3.keygen).1 result) >>= fun checked => pure checked.1)
-      (fun result => simulateQ SigGolfCandidate.T3.Security.Wots.verdictImpl
-        (GameWith.verdict PaddedGame.checker
-          (evalWithAnswerFn (wA hU ω 0) SigGolfCandidate.T3.keygen).1 result)) ?_ _
-    intro result remaining
-    have h := programC_transport hU ω g
-      (GameWith.verdict PaddedGame.checker
-        (evalWithAnswerFn (wA hU ω 0) SigGolfCandidate.T3.keygen).1 result)
-      (fun value => pure value) (fun value => pure value)
-      (fun value remaining => rfl) remaining
-    simpa only [bind_pure] using h
-  · rfl
-
 theorem run_map_result {Index : Type} {spec : OracleSpec Index} (selected : Index → Prop)
     [DecidablePred selected] {α β : Type} (f : α → β) (program : OracleComp spec α) (budget : Nat) :
     SphincsSecurity.QueryCap.run selected (f <$> program) budget =
@@ -9171,15 +9064,6 @@ theorem run_map_result {Index : Type} {spec : OracleSpec Index} (selected : Inde
       · rw [if_pos hc, if_pos hc]
         cases budget <;> simp only [map_pure, map_bind, ih, Option.map_none]
       · simp only [if_neg hc, map_bind, ih]
-
-theorem worldC_public_transport (g : CanonTable.HiddenF) (adversary : ClaudeWCT.W9.T3M.Final.AdversaryP)
-    (budget : Nat) :
-    (fun result => publicInputs result.2) <$> simulateQ (fixedCount g) (cappedWorld hU ω adversary budget) =
-      (fun result => refPublicInputs result.2) <$> Wots.offlineRun (wA hU ω g) adversary budget := by
-  have h := congrArg (Functor.map Prod.snd) (worldC_transport hU ω g adversary budget)
-  rw [bind_pure_comp, run_map_result, observed_map] at h
-  simpa only [observed_recorded, refObserved_recorded, Functor.map_map, cappedWorld, cappedProgram,
-    Wots.offlineRun] using h
 
 end ClaudeWCT.W9.T3.Security.WPair.Counted
 
@@ -9360,7 +9244,10 @@ theorem funded_hashC_bind {α : Type} (x : HashInput) (next : HashOutput → Ora
       liftW_pure, pure_bind] using hn _ credit
   | some probe =>
       simp only [Option.isSome_some, if_true, Nat.sub_zero]
-      exact funded_probe_bind _ _ _ _ _ _ next (credit + 1) (by omega) hn
+      -- C52: an off-pad probe (other chain-0 pads) is answered publicly.
+      split_ifs
+      · exact funded_probe_bind _ _ _ _ _ _ next (credit + 1) (by omega) hn
+      · simpa only [liftW_pure, pure_bind] using hn _ (credit + 1)
 
 theorem funded_signC_bind {α : Type} (published : SigGolfCandidate.T3.Cache) (request : Request)
     (next : Option Signature → OracleComp CountSpec α) (credit : Nat)
@@ -9861,26 +9748,6 @@ theorem cappedWorld_completed_support (g : CanonTable.HiddenF)
   exact Eq.mp (congrArg (fun state => fixedRun env (Guess.Fam.phi g.1 g.2)
     (worldGame hU ω adversary) state (result, final) ≠ 0) hi) hs
 
-theorem cappedWorld_completed_noBad (g : CanonTable.HiddenF)
-    (adversary : ClaudeWCT.W9.T3M.Final.AdversaryP) (budget remaining : Nat)
-    (result : Bool × QueryLog Requests × List Wots.Entry) (queries : List CountSpec.Domain) (final : CountState)
-    (hr : fixedRun countEnvironment (Guess.Fam.phi g.1 g.2)
-      (cappedWorld hU ω adversary budget) countInit ((some (result, remaining), queries), final) ≠ 0)
-    (hno : ¬OverflowIn (wA hU ω g) result.2.1) : ¬Guess.Fam.Bad final :=
-  worldGame_noBad hU ω g adversary (result, final)
-    (cappedWorld_completed_support hU ω g adversary budget remaining result queries final hr) hno
-
-theorem cappedWorld_completed_guessed (g : CanonTable.HiddenF)
-    (adversary : ClaudeWCT.W9.T3M.Final.AdversaryP) (budget remaining : Nat)
-    (result : Bool × QueryLog Requests × List Wots.Entry) (queries : List CountSpec.Domain) (final : CountState)
-    (hr : fixedRun countEnvironment (Guess.Fam.phi g.1 g.2)
-      (cappedWorld hU ω adversary budget) countInit ((some (result, remaining), queries), final) ≠ 0)
-    (coordinate : Guess.GCoord) (hg : GuessedIn (wA hU ω g) result.2.1 result.2.2 coordinate) :
-    final.guesses.Nonempty := by
-  have ht := worldGame_tracking hU ω g adversary (result, final)
-    (cappedWorld_completed_support hU ω g adversary budget remaining result queries final hr)
-  exact Guess.nonempty_of_prefixIn (ht.2 coordinate hg)
-
 end ClaudeWCT.W9.T3.Security.WPair.Counted
 
 namespace ClaudeWCT.W9.T3.Security.WPair.Counted
@@ -10008,32 +9875,6 @@ theorem fixed_probes_le_budget (hidden : CanonTable.HiddenF)
     (fixedSampler (Guess.Fam.phi hidden.1 hidden.2)) adversary budget result
   rwa [withRun_fixedSampler]
 
-/-- All cryptographic hypotheses of the first-hit estimate are checked on
-    completed runs; an incomplete run cannot count as a forgery. -/
-theorem counted_event_le_external (adversary : ClaudeWCT.W9.T3M.Final.AdversaryP)
-    (budget : Nat) (hbudget : budget < 2 ^ 128)
-    (event : CanonTable.HiddenF → (Option ((Bool × QueryLog Requests × List Wots.Entry) × Nat) × List CountSpec.Domain) → Prop)
-    (hevent : ∀ hidden result, event hidden result → ∃ output remaining,
-      result.1 = some (output, remaining) ∧
-      ¬OverflowIn (wA hU ω hidden) output.2.1 ∧
-      ∃ coordinate, GuessedIn (wA hU ω hidden) output.2.1 output.2.2 coordinate) :
-    Pr[fun result => event result.1 result.2 | countedProgramRun (cappedWorld hU ω adversary budget)] ≤
-      (((2 ^ 128 - budget : Nat) : ENNReal))⁻¹ *
-        ∑' result, Pr[= result | withRun (Result := (Option ((Bool × QueryLog Requests × List Wots.Entry) × Nat) × List CountSpec.Domain)) countEnvironment (Guess.Fam.sampler PUnit)
-          (cappedWorld hU ω adversary budget) countInit] *
-            (probeCount (publicInputs result.1.2) : ENNReal) := by
-  apply (counted_event_le_world hU ω adversary budget event
-    (fun result => ¬Guess.Fam.Bad result.2 ∧ result.2.probes ≤ budget ∧ result.2.guesses.Nonempty) ?_).trans
-    (first_probe_le_external hU ω adversary budget hbudget)
-  intro hidden result hr he
-  obtain ⟨output, remaining, hout, hno, coordinate, hg⟩ := hevent hidden result.1 he
-  rcases result with ⟨⟨out, queries⟩, final⟩
-  dsimp only at hout
-  subst out
-  refine ⟨cappedWorld_completed_noBad hU ω hidden adversary budget remaining output queries final hr hno,
-    ?_, cappedWorld_completed_guessed hU ω hidden adversary budget remaining output queries final hr coordinate hg⟩
-  exact fixed_probes_le_budget hU ω hidden adversary budget _ hr
-
 end ClaudeWCT.W9.T3.Security.WPair.Counted
 
 namespace ClaudeWCT.W9.T3.Security.WPair.Counted
@@ -10086,20 +9927,6 @@ theorem public_program_distribution (program : OracleComp CountSpec (Option ((Bo
   rw [hfixed]
   simp only [← evalSPMF_map, probOutput_evalSPMF, bind_pure_comp]
 
-set_option backward.isDefEq.respectTransparency true in
-theorem public_distribution (adversary : ClaudeWCT.W9.T3M.Final.AdversaryP) (budget : Nat) :
-    (fun result => publicInputs result.1.2) <$>
-      withRun (Result := (Option ((Bool × QueryLog Requests × List Wots.Entry) × Nat) × List CountSpec.Domain)) countEnvironment (Guess.Fam.sampler PUnit) (cappedWorld hU ω adversary budget) countInit =
-    𝒮[do
-      let hidden ← ($ᵗ CanonTable.HiddenF : ProbComp _)
-      let result ← Wots.offlineRun (wA hU ω hidden) adversary budget
-      pure (refPublicInputs result.2)] := by
-  rw [public_program_distribution]
-  apply congrArg (fun experiment : ProbComp (List HashInput) => 𝒮[experiment])
-  apply bind_congr
-  intro hidden
-  simpa only [bind_pure_comp] using worldC_public_transport hU ω hidden adversary budget
-
 end ClaudeWCT.W9.T3.Security.WPair.Counted
 
 namespace ClaudeWCT.W9.T3.Security.WPair.Counted
@@ -10115,33 +9942,6 @@ attribute [local irreducible] worldC cappedWorld worldGame Wots.offlineRun
 
 variable {U : Finset HashInput} (hU : CanonGraph.canonInputs ⊆ U) (ω : CanonTable.Omega U)
 
-/-- The first-hit payment is bounded by the actual reference experiment's
-    external `OtherQuery` count, with the same query cap and the same trace. -/
-theorem public_payment_le_reference (adversary : ClaudeWCT.W9.T3M.Final.AdversaryP) (budget : Nat) :
-    (∑' result, Pr[= result | withRun (Result := (Option ((Bool × QueryLog Requests × List Wots.Entry) × Nat) × List CountSpec.Domain)) countEnvironment (Guess.Fam.sampler PUnit)
-      (cappedWorld hU ω adversary budget) countInit] *
-        (probeCount (publicInputs result.1.2) : ENNReal)) ≤
-    ∑' hidden, Pr[= hidden | ($ᵗ CanonTable.HiddenF : ProbComp _)] *
-      ∑' run, Pr[= run | Wots.offlineRun (wA hU ω hidden) adversary budget] *
-        (Wots.otherCount ⟨wA hU ω hidden, (evalWithAnswerFn (wA hU ω hidden) keygen).1,
-          SigGolfCandidate.T3.Security.Wots.traceOf (wA hU ω hidden) run.2⟩ : ENNReal) := by
-  rw [← tsum_probOutput_map_mul _ (fun result : (Option ((Bool × QueryLog Requests × List Wots.Entry) × Nat) × List CountSpec.Domain) × CountState => publicInputs result.1.2)
-    (fun inputs => (probeCount inputs : ENNReal)), public_distribution hU ω adversary budget]
-  simp only [bind_pure_comp, evalSPMF_bind, evalSPMF_map]
-  rw [tsum_probOutput_bind_mul]
-  apply ENNReal.tsum_le_tsum
-  intro hidden
-  simp only [probOutput_evalSPMF]
-  apply mul_le_mul' le_rfl
-  rw [tsum_probOutput_map_mul]
-  simp only [probOutput_evalSPMF]
-  apply ENNReal.tsum_le_tsum
-  intro run
-  apply mul_le_mul' le_rfl
-  rw [refPublicInputs_eq_trace (wA hU ω hidden)]
-  exact_mod_cast probeCount_le_other (wA hU ω hidden) _
-    (SigGolfCandidate.T3.Security.Wots.traceOf (wA hU ω hidden) run.2)
-
 end ClaudeWCT.W9.T3.Security.WPair.Counted
 
 
@@ -10156,22 +9956,6 @@ set_option maxRecDepth 10000
 set_option backward.isDefEq.respectTransparency false
 attribute [local irreducible] worldC cappedWorld worldGame Wots.offlineRun
 variable {U : Finset HashInput} (hU : CanonGraph.canonInputs ⊆ U) (ω : CanonTable.Omega U)
-theorem counted_event_le_other (adversary : ClaudeWCT.W9.T3M.Final.AdversaryP)
-    (budget : Nat) (hbudget : budget < 2 ^ 128)
-    (event : CanonTable.HiddenF → (Option ((Bool × QueryLog Requests × List Wots.Entry) × Nat) × List CountSpec.Domain) → Prop)
-    (hevent : ∀ hidden result, event hidden result → ∃ output remaining,
-      result.1 = some (output, remaining) ∧
-      ¬OverflowIn (wA hU ω hidden) output.2.1 ∧
-      ∃ coordinate, GuessedIn (wA hU ω hidden) output.2.1 output.2.2 coordinate) :
-    Pr[fun result => event result.1 result.2 | countedProgramRun (cappedWorld hU ω adversary budget)] ≤
-      (((2 ^ 128 - budget : Nat) : ENNReal))⁻¹ *
-      (∑' hidden, Pr[= hidden | ($ᵗ CanonTable.HiddenF : ProbComp _)] *
-      ∑' run, Pr[= run | Wots.offlineRun (wA hU ω hidden) adversary budget] *
-        (Wots.otherCount ⟨wA hU ω hidden, (evalWithAnswerFn (wA hU ω hidden) keygen).1,
-          SigGolfCandidate.T3.Security.Wots.traceOf (wA hU ω hidden) run.2⟩ : ENNReal)) := by
-  exact (counted_event_le_external hU ω adversary budget hbudget event hevent).trans
-    (mul_le_mul' le_rfl (public_payment_le_reference hU ω adversary budget))
-
 end ClaudeWCT.W9.T3.Security.WPair.Counted
 
 namespace ClaudeWCT.W9.T3.Security.WPair.Paired
@@ -10206,6 +9990,32 @@ theorem queried_length_foldlM_rel {A B : Answers} {α β : Type} (R : β → β 
       obtain ⟨h3, h4⟩ := queried_length_foldlM_rel R f hf items _ _ h2
       simp only [List.foldlM_cons, queried_length_bind, evalWithAnswerFn_bind]
       exact ⟨by rw [h1, h3], h4⟩
+
+
+/-- A fold with a relation indexed by the remaining items (C52: the pair index is the position in the item list). -/
+theorem queried_length_foldlM_relL {A B : Answers} {α β : Type} (R : List α → β → β → Prop) (f : β → α → M β)
+    (hf : ∀ x items s s', R (x :: items) s s' →
+      (SourceReplay.queried A (f s x)).length = (SourceReplay.queried B (f s' x)).length ∧
+      R items (evalWithAnswerFn A (f s x)) (evalWithAnswerFn B (f s' x))) :
+    ∀ (items : List α) s s', R items s s' →
+      (SourceReplay.queried A (items.foldlM f s)).length = (SourceReplay.queried B (items.foldlM f s')).length ∧
+      R [] (evalWithAnswerFn A (items.foldlM f s)) (evalWithAnswerFn B (items.foldlM f s'))
+  | [], s, s', h => ⟨rfl, h⟩
+  | x :: items, s, s', h => by
+      obtain ⟨h1, h2⟩ := hf x items s s' h
+      obtain ⟨h3, h4⟩ := queried_length_foldlM_relL R f hf items _ _ h2
+      simp only [List.foldlM_cons, queried_length_bind, evalWithAnswerFn_bind]
+      exact ⟨by rw [h1, h3], h4⟩
+
+theorem finRange_four_drop (k : Nat) (hk : k < 4) :
+    (List.finRange 4).drop k = ⟨k, hk⟩ :: (List.finRange 4).drop (k + 1) := by
+  match k, hk with
+  | 0, _ => rfl
+  | 1, _ => rfl
+  | 2, _ => rfl
+  | 3, _ => rfl
+
+theorem finRange_four_drop_four : (List.finRange 4).drop 4 = [] := by decide
 
 theorem buildSharedCoordinate_rows (first : Bool) (index coord : Nat) (selected : Child) (word : Rank)
     (pads : Nat → PairRoot) :
@@ -10242,14 +10052,16 @@ variable {U : Finset HashInput} (hU : CanonGraph.canonInputs ⊆ U) (omega : Can
 
 theorem queried_length_buildSharedCoordinate_world (hidden hidden' : CanonTable.HiddenF) (first : Bool)
     (index : Nat) (hindex : index < 2 ^ 31) (coord : Nat) (hcoord : coord < 9) (selected : Child) (word : Rank)
-    (pads : Nat → PairRoot) :
+    (pads : Nat → PairRoot)
+    (hfirst : first = decide (CanonGraph.Paired.first coord))
+    (hpads : ∀ b, b < 2 → pads b =
+      CanonGraph.Paired.pads (CanonGraph.joinLabels omega.low omega.high) ⟨index, hindex⟩ ⟨coord, hcoord⟩ b) :
     (SourceReplay.queried (wA hU omega hidden) (buildSharedCoordinate first index coord selected word pads)).length =
       (SourceReplay.queried (wA hU omega hidden') (buildSharedCoordinate first index coord selected word pads)).length := by
-  have hl := sharedLeaves_world hU omega hidden hidden' first index hindex ⟨coord, hcoord⟩ pads
+  have hl := sharedLeaves_world hU omega hidden hidden' first index hindex ⟨coord, hcoord⟩ pads hfirst hpads
   simp only at hl
   rw [queried_length_buildSharedCoordinate_eq, queried_length_buildSharedCoordinate_eq, hl,
     queried_length_free hU omega hidden hidden' (sharedHeap_free _ _ _ _ _)]
-
 /-- A bind has world-independent query count when its head does and the continuation does on related results. -/
 theorem queried_length_bind_rel {A B : Answers} {α β : Type} (R : α → α → Prop) (x : M α) (g : α → M β)
     (hx : (SourceReplay.queried A x).length = (SourceReplay.queried B x).length)
@@ -10259,50 +10071,80 @@ theorem queried_length_bind_rel {A B : Answers} {α β : Type} (R : α → α �
   rw [queried_length_bind, queried_length_bind, hx, hg _ _ hr]
 
 theorem queried_length_buildPair_world (hidden hidden' : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31)
-    (pair : Fin 4) (s : SigGolfCandidate.Research.SharedForest.Selection) (aWord bWord : Rank) (prev : PairRoot) :
+    (pair : Fin 4) (s : SigGolfCandidate.Research.SharedForest.Selection) (aWord bWord : Rank) (prev : PairRoot)
+    (hprev : prev = CanonGraph.Paired.pairLabel (CanonGraph.joinLabels omega.low omega.high) ⟨index, hindex⟩
+      ⟨pair.val, by have := pair.isLt; omega⟩) :
     (SourceReplay.queried (wA hU omega hidden) (buildPair index pair.val s aWord bWord prev)).length =
       (SourceReplay.queried (wA hU omega hidden') (buildPair index pair.val s aWord bWord prev)).length := by
   have hp := pair.isLt
+  have hpadsA : ∀ b, b < 2 → (fun _ => prev) b = CanonGraph.Paired.pads (CanonGraph.joinLabels omega.low omega.high)
+      ⟨index, hindex⟩ ⟨2 * pair.val, by omega⟩ b :=
+    fun b _ => hprev.trans (CanonGraph.Paired.pads_even _ _ ⟨pair.val, by omega⟩ b).symm
   unfold buildPair
-  refine queried_length_bind_rel (fun x y => x.1 = y.1) _ _
-    (queried_length_buildSharedCoordinate_world hU omega hidden hidden' true index hindex (2 * pair.val) (by omega) _ _ _)
+  refine queried_length_bind_rel
+    (fun x y => x.1 = y.1 ∧ y.1 = sharedNodes (wA hU omega hidden') true index (2 * pair.val) (fun _ => prev)) _ _
+    (queried_length_buildSharedCoordinate_world hU omega hidden hidden' true index hindex (2 * pair.val) (by omega)
+      _ _ _ (first_even pair).symm hpadsA)
     ?_ (fun a a' ha => ?_)
   · beta_reduce
     rw [buildSharedCoordinate_result, buildSharedCoordinate_result]
     dsimp only
-    exact sharedNodes_world hU omega hidden hidden' true index hindex ⟨2 * pair.val, by omega⟩ (fun _ => prev)
+    exact ⟨sharedNodes_world hU omega hidden hidden' true index hindex ⟨2 * pair.val, by omega⟩ (fun _ => prev)
+      (first_even pair).symm hpadsA, rfl⟩
   · beta_reduce at ha ⊢
-    rw [queried_length_bind, queried_length_bind, queried_length_pure, queried_length_pure, ha]
+    rw [queried_length_bind, queried_length_bind, queried_length_pure, queried_length_pure, ha.1]
     exact congrArg (· + 0) (queried_length_buildSharedCoordinate_world hU omega hidden hidden' false index hindex
-      (2 * pair.val + 1) (by omega) _ _ _)
+      (2 * pair.val + 1) (by omega) _ _ _ (first_odd pair).symm
+      (fun b hb => by rw [ha.2]; exact nodesPair_first_world hU omega hidden' index hindex pair prev hprev b hb))
 
 theorem queried_length_buildForest_world (hidden hidden' : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31)
     (selected : ForestSelection) (words : ForestWords) :
     (SourceReplay.queried (wA hU omega hidden) (buildForest index selected words)).length =
       (SourceReplay.queried (wA hU omega hidden') (buildForest index selected words)).length := by
-  have hfold := queried_length_foldlM_rel (A := wA hU omega hidden) (B := wA hU omega hidden')
-    (fun (x y : List PairOpening × PairRoot) => x.2 = y.2)
+  let R : List (Fin 4) → List PairOpening × PairRoot → List PairOpening × PairRoot → Prop := fun items x y =>
+    x.2 = y.2 ∧ ∃ k, ∃ hk : k ≤ 4, items = (List.finRange 4).drop k ∧
+      x.2 = CanonGraph.Paired.pairLabel (CanonGraph.joinLabels omega.low omega.high) ⟨index, hindex⟩ ⟨k, by omega⟩
+  have hfold := queried_length_foldlM_relL (A := wA hU omega hidden) (B := wA hU omega hidden') R
     (fun (state : List PairOpening × PairRoot) pair => do
       let built ← buildPair index pair.val (selected.pairs pair) (words.first pair) (words.second pair) state.2
       pure (state.1 ++ [built.1], built.2))
-    (fun pair st st' hst => by
-      beta_reduce at hst ⊢
-      rw [queried_length_bind, queried_length_bind, queried_length_pure, queried_length_pure, hst]
-      refine ⟨congrArg (· + 0) (queried_length_buildPair_world hU omega hidden hidden' index hindex pair _ _ _ _), ?_⟩
+    (fun pair items st st' hst => by
+      obtain ⟨hst2, k, hk, hitems, hlab⟩ := hst
+      have hk4 : k < 4 := by
+        by_contra hne
+        have h4 : k = 4 := by omega
+        subst h4
+        rw [finRange_four_drop_four] at hitems
+        cases hitems
+      rw [finRange_four_drop k hk4] at hitems
+      obtain ⟨hx, hrest⟩ := List.cons.inj hitems
+      subst hx
+      beta_reduce
+      rw [queried_length_bind, queried_length_bind, queried_length_pure, queried_length_pure, ← hst2]
+      refine ⟨congrArg (· + 0) (queried_length_buildPair_world hU omega hidden hidden' index hindex ⟨k, hk4⟩
+        _ _ _ _ hlab), ?_⟩
       simp only [evalWithAnswerFn_bind, evalWithAnswerFn_pure, buildPair_result]
-      exact expectedPairRoot_world hU omega hidden hidden' index hindex pair _)
-    (List.finRange 4) ([], ftsStart) ([], ftsStart) rfl
+      refine ⟨?_, k + 1, by omega, hrest, ?_⟩
+      · exact expectedPairRoot_world hU omega hidden hidden' index hindex ⟨k, hk4⟩ _ hlab
+      · rw [hlab]
+        exact expectedPairRoot_label hU omega hidden index hindex k hk4)
+    (List.finRange 4) ([], ftsStart) ([], ftsStart) ⟨rfl, 0, by omega, rfl, rfl⟩
   unfold buildForest
-  refine queried_length_bind_rel (fun x y : List PairOpening × PairRoot => x.2 = y.2) _ _ hfold.1 hfold.2
-    (fun st st' hst => ?_)
-  beta_reduce at hst ⊢
-  rw [queried_length_bind, queried_length_bind, queried_length_pure, queried_length_pure, hst]
+  refine queried_length_bind_rel (R []) _ _ hfold.1 hfold.2 (fun st st' hst => ?_)
+  obtain ⟨hst2, k, hk, hitems, hlab⟩ := hst
+  have hk4 : k = 4 := by
+    by_contra hne
+    rw [finRange_four_drop k (by omega)] at hitems
+    cases hitems
+  subst hk4
+  beta_reduce
+  rw [queried_length_bind, queried_length_bind, queried_length_pure, queried_length_pure, ← hst2]
   refine congrArg (· + 0) ?_
   unfold buildSingleton
   exact queried_length_bind_rel (fun _ _ => True) _ _
-    (queried_length_buildSharedCoordinate_world hU omega hidden hidden' false index hindex 8 (by decide) _ _ _) trivial
+    (queried_length_buildSharedCoordinate_world hU omega hidden hidden' false index hindex 8 (by decide) _ _ _
+      (by decide) (fun b _ => hlab.trans (CanonGraph.Paired.pads_even _ _ 4 b).symm)) trivial
     (fun _ _ _ => by rw [queried_length_pure, queried_length_pure])
-
 attribute [local irreducible] searchPreparedLayers prepareRoots buildForest
   sharedDigestSearch forestCommitment
 
@@ -11107,7 +10949,11 @@ theorem hashL_ΦI (S : FtsBankSpec P) {U : Finset HashInput} (hU : ClaudeWCT.W9.
     (x : HashInput) : SuperProg ((implG S) slot) ((ΦI S) q) (WPair.hashL hU ω x) := by
   unfold WPair.hashL
   cases Guess.decodeProbe x with
-  | some p => exact (probeW_ΦI S) slot q _ _ _ _ _ _
+  | some p =>
+      simp only
+      split_ifs
+      · exact (probeW_ΦI S) slot q _ _ _ _ _ _
+      · exact superProg_pure _ _ _
   | none =>
       simp only
       split_ifs
@@ -11482,7 +11328,7 @@ theorem forced_near_payoff_le {β : Type} (slot q : Nat)
     (hW : CaseC.SuperProg (NearWorld.implG nearLawSpec slot) (NearWorld.ΦI nearLawSpec q) W) :
     expectedValue (SecretGuessObservation.forcedWithRun WPair.envL WPair.samplerL slot W WPair.initL)
       (fun r => NearWorld.nearPayoff nearLawSpec q r.2)≤
-      (q:ENNReal)*((22894/50)+28883/2500000)/2^128 :=
+      (q:ENNReal)*((22894/50)+28994/2500000)/2^128 :=
   NearWorld.forced_payoff_le nearLawSpec nearCovered_mono (22894/50) nearLawSpec_mean slot q W hW
 
 end ClaudeWCT.Bank.Paired
@@ -11761,18 +11607,19 @@ open SigGolfCandidate.T3.Correctness (Answers)
 open ClaudeWCT.W9.T3M
 set_option maxHeartbeats 1000000
 attribute [local instance] Classical.propDecidable
-theorem probeInput_other_new (T : Answers) (a : Guess.ChainAddr) (step : Fin 4) (value : Digest) :
-    Wots.PairedReference.OtherInput T (Guess.probeInput a step value) := by
+theorem probeInput_other_new (T : Answers) (pd : Digest × Digest) (a : Guess.ChainAddr) (step : Fin 4)
+    (value : Digest) : Wots.PairedReference.OtherInput T (Guess.probeInputP pd a step value) := by
   let pos : Extract.Pos := .wctChain a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val step.val
   have hb : pos.Bounded := ⟨a.1.isLt, a.2.1.isLt, a.2.2.1.isLt, a.2.2.2.isLt, step.isLt⟩
   -- #866: `posOf_eq` also takes the input length (a chain row is 64 bytes, `Pos.len` of a chain position).
-  refine ⟨pos, Extract.posOf_eq hb (Guess.probeInput_length a step value) ?_, hb, ?_, trivial⟩
-  · exact Guess.hdrBlock_probeInput a step value
+  refine ⟨pos, Extract.posOf_eq hb (Guess.probeInputP_length pd a step value) ?_, hb, ?_, trivial⟩
+  · exact Guess.hdrBlock_probeInputP pd a step value
   · exact ⟨a.1.isLt, a.2.1.isLt, a.2.2.1.isLt, a.2.2.2.isLt, step.isLt⟩
 theorem decodeProbe_other_new (T : Answers) {x : HashInput} {probe : Guess.GCoord × Digest}
     (h : Guess.decodeProbe x = some probe) : Wots.PairedReference.OtherInput T x := by
-  rw [Guess.eq_of_decodeProbe h]
-  exact probeInput_other_new T _ _ _
+  obtain ⟨pd, hx⟩ := Guess.eq_of_decodeProbe h
+  rw [hx]
+  exact probeInput_other_new T _ _ _ _
 
 theorem probeCount_le_other_new (T : Answers) (pk : Digest) (trace : List Wots.Entry) :
     probeCount (trace.map Prod.fst) ≤ Wots.PairedReference.otherCount ⟨T, pk, trace⟩ := by
@@ -11911,7 +11758,7 @@ theorem worldGameL_tracking (g : CanonTable.HiddenF) (adversary : AdversaryP)
   · have hp:=ht.probes
     simp only [init,SecretGuessObservation.initialState] at hp
     simpa only [forget,Nat.zero_add] using hp
-  · exact ht.guess (by simp [init,SecretGuessObservation.initialState]) c hc.1 hc.2
+  · exact ht.guess (by simp [init,SecretGuessObservation.initialState]) c hc.1 (guessedIn_table hU omega hc)
 
 theorem worldGameL_noBad (g : CanonTable.HiddenF) (adversary : AdversaryP)
     (r : (Bool × QueryLog Requests × List Wots.Entry) × WStateL)

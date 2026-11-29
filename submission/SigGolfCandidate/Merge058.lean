@@ -118,8 +118,8 @@ theorem decodeProbe_of_hdrBlock_tagOutside {x : HashInput} {h : BitVec 128}
     (hx : hdrBlock x = bytesLE 16 h)
     (ht : (h.toNat / 256 % 256 < 130 ∧ ¬ (98 ≤ h.toNat / 256 % 256 ∧ h.toNat / 256 % 256 < 104)) ∨ h.toNat / 256 % 256 % 8 < 2) : decodeProbe x = none := by
   rw [decodeProbe_eq_none]
-  intro a p c he
-  rw [he, hdrBlock_probeInput] at hx
+  intro a p c pd he
+  rw [he, hdrBlock_probeInputP] at hx
   have hh := bytesLE_injective hx
   have hb := ftsChainLow_tag a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val
   rw [Nat.mod_eq_of_lt (by have := a.2.2.2.isLt; omega : a.2.2.2.val < 8)] at hb
@@ -699,15 +699,6 @@ def msgLabel (labels : Labels) (L : EncLeaf) : WCT9.LayerMsg :=
     .pair (treeLabel labels ⟨L.1.lay.val + 1, by omega⟩ (childIndex L) (height ⟨L.1.lay.val + 1, by omega⟩ - 1) 0)
       (treeLabel labels ⟨L.1.lay.val + 1, by omega⟩ (childIndex L) (height ⟨L.1.lay.val + 1, by omega⟩ - 1) 1)
   else .pair (ftsLabel labels (hyperChild L) 8 6 0) (ftsLabel labels (hyperChild L) 8 6 1)
-theorem leafMsg_eq {answers : Answers} {labels : Labels} (h : Agrees answers labels) (L : EncLeaf) :
-    Wots.leafMsg answers L.toWots = msgLabel labels L := by
-  unfold Wots.leafMsg msgLabel EncLeaf.toWots
-  dsimp only
-  split_ifs with hlay
-  · rw [show L.1.tree.val * 2 ^ height L.1.lay + L.1.leaf.val = (childIndex L).val from rfl,
-      honestPair_eq h ⟨L.1.lay.val + 1, by omega⟩ (childIndex L) (childIndex_treeBits L hlay)]
-  · rw [show L.1.tree.val * 2 ^ height L.1.lay + L.1.leaf.val = (childIndex L).val from rfl,
-      show SigGolfCandidate.T3.hyperIndex (childIndex L).val = (hyperChild L).val from rfl, honestTop_eq h (hyperChild L)]
 def encKey (labels : Labels) (x : EncLeaf × Fin (2^22)) : EncKey :=
   ((x.1.1.lay, x.1.1.tree, x.1.1.leaf, msgLabel labels x.1), x.2)
 theorem hdrBlock_encQuery (key : EncKey) :
@@ -892,32 +883,6 @@ theorem select_castLE_bind {Answer Value β : Type} (decode : Answer → Option 
           omega
         rw [hp]
         simp [Option.filter, hlt]
-theorem referenceSearch_eq (U : Finset HashInput) (hU : canonInputs ⊆ U) (hE : encInputs ⊆ U)
-    (answers : Answers) (labels : Labels) (residual : U → HashOutput)
-    (hpub : ∀ x : U, answers (.inl (.inr x.val)) = programmed U hU (secretsOf answers) labels residual x)
-    (L : EncLeaf) :
-    Wots.referenceSearch answers L.toWots =
-      (selectionsOf U hE labels residual L).bind fun r =>
-        (WCT9.producerDecode L.1.lay r.2).map fun digits => (BitVec.ofNat 32 r.1.val, digits) := by
-  have hagrees := agrees_of_programmed U hU answers labels residual hpub
-  unfold Wots.referenceSearch
-  rw [leafMsg_eq hagrees L]
-  change evalWithAnswerFn answers (WCT9.layerCounterSearch L.1.lay L.1.tree.val L.1.leaf.val (msgLabel labels L) 0
-    (WCT9.searchLimit L.1.lay)) = _
-  rw [counterSearch_select answers L.1.lay L.1.tree.val L.1.leaf.val (msgLabel labels L) (decodeAt L)
-    (fun _ => rfl) (WCT9.searchLimit L.1.lay) 0]
-  have hle : WCT9.searchLimit L.1.lay ≤ 2 ^ 22 := WCT9.searchLimit_le L.1.lay
-  have hrows : (fun i : Fin (WCT9.searchLimit L.1.lay) => answers (.inl (.inr (pad64 (WCT9.layerEncodingInput
-      L.1.lay L.1.tree.val L.1.leaf.val (msgLabel labels L) (BitVec.ofNat 32 (0 + i.val))))))) =
-      fun i => residual (encCell U hE labels (L, Fin.castLE hle i)) := by
-    funext c
-    rw [Nat.zero_add]
-    exact answers_encCell U hU hE answers labels residual hpub (L, Fin.castLE hle c)
-  rw [hrows]
-  simp only [Nat.zero_add]
-  unfold selectionsOf rawSelectionsOf capSel
-  exact select_castLE_bind (decodeAt L) hle (fun c => residual (encCell U hE labels (L, c)))
-    (fun k v => (WCT9.producerDecode L.1.lay v).map fun digits => (BitVec.ofNat 32 k, digits))
 end ClaudeWCT.W9.T3.Security.CanonEncoding
 end
 -- ==== merged from ClaudeWCT_W9_T3_Secc_WotsEncodingCongr ====
@@ -4922,8 +4887,8 @@ theorem forest_openings_shape (answers : Answers) (output : HashOutput)
     have hc := ((ho.2 coord).2.1 i).1
     change V3.reveal (T3M.Paired.witEnc output w) coord.val i.val
       (wordDigit (forestRank output coord.val) i) =
-      ClaudeWCT.WCT9.chainValue answers (digestIndex output) coord.val
-        (rawChildFromOutput output coord).val (forestRank output coord.val) i at hc
+      wctValueC answers (digestIndex output) coord.val
+        (rawChildFromOutput output coord).val i.val (4 - wordDigit (forestRank output coord.val) i) at hc
     have hr : V3.reveal (T3M.Paired.witEnc output w) coord.val i.val
         (wordDigit (forestRank output coord.val) i) =
         T3M.Paired.coordinateValues w.signature.forest coord i := by
@@ -6272,9 +6237,12 @@ theorem mem_loggedOutputs {answers : Correctness.Answers} {log : QueryLog Reques
     exact ⟨entry, he, by rw [hs]; exact ho⟩
 def Disclosed (answers : Correctness.Answers) (log : QueryLog Requests) (a : Guess.ChainAddr) (p : Nat) : Prop :=
   Guess.ChainCovered (loggedOutputs answers log) a p
+/-- C52: the honest chain-0 pads of the paired signer: the paired leaf pad and chain 1's end. -/
+noncomputable def honestPads (answers : Correctness.Answers) : Guess.Pads :=
+  fun a => ClaudeWCT.W9.T3M.Extract.Paired.chainPd answers a.1.val a.2.1.val a.2.2.1.val
 def GuessedIn (answers : Correctness.Answers) (log : QueryLog Requests) (entries : List Wots.Entry)
     (c : Guess.GCoord) : Prop :=
-  ¬Disclosed answers log c.1 c.2.val ∧ ∃ answer, (Guess.honestProbe answers c, answer) ∈ entries
+  ¬Disclosed answers log c.1 c.2.val ∧ ∃ answer, (Guess.honestProbe (honestPads answers) answers c, answer) ∈ entries
 def PairGuessIn (answers : Correctness.Answers) (log : QueryLog Requests) (entries : List Wots.Entry) : Prop :=
   ∃ c c' : Guess.GCoord, c.1 ≠ c'.1 ∧ GuessedIn answers log entries c ∧ GuessedIn answers log entries c'
 def PairGuess (adversary : AdversaryP) (z : PaddedGame.TraceResult × Correctness.Answers) : Prop :=
@@ -6366,46 +6334,6 @@ theorem split_events_unique (adversary : AdversaryP) (result : FirstHit.Recorded
   exact (List.append_cancel_left (List.append_cancel_left h2)).symm
 def slotCoord (N : HashOutput) (k : WCT9.Coord) (t : Fin 6) (hu : 1 ≤ Guess.deficit N k t) : Guess.GCoord :=
   (Guess.chainOf N k t, ⟨4 - Guess.deficit N k t, by omega⟩)
-theorem wct_caseC_three_way (adversary : AdversaryP) (q : Nat) (hq : q ≤ 2 ^ 127)
-    (z : PaddedGame.TraceResult × Correctness.Answers) (hz : z ∈ (SeccLaw.completedExperiment adversary q hq).support)
-    (hclean : QueryRecorded.CleanWin q z.1) (hC : CaseCFreshPinned adversary z) :
-    PinnedC caseCExtraction adversary FullQ z ∨ PinnedC caseCExtraction adversary NearQ z ∨
-      WPair.PairGuess adversary z := by
-  obtain ⟨g, i, c, hs, hpk, hlen, f, hf, hfr, m, w, hof, hsd, hCat⟩ := hC
-  have hagree := (SeccLaw.completed_agrees adversary q hq z hz).2
-  have hres := hs.2.2.2
-  have hstate : c.state = z.1.2.2.base.source.2 := (congrArg FirstHit.Recorded.state hres).symm
-  have hvalue : c.value = true := (congrArg FirstHit.Recorded.value hres).symm.trans hclean.1
-  have hCat' := hCat
-  obtain ⟨N, -, hN, -, -, -, hH, -⟩ := hCat
-  have hprobe := verdict_chain_entries g.value.1 i.value i.state c hs.2.2.1 z.2
-    (fun input answer hk => hagree input answer (by rw [← hstate]; exact hk)) hvalue f hf m w hof
-    (by rw [hN]; exact hH)
-  rw [hN] at hprobe
-  have hguess : ∀ (k : WCT9.Coord) (t : Fin 6) (hu : 1 ≤ Guess.deficit N k t),
-      ¬Guess.ChainCovered (WPair.loggedOutputs z.2 i.value.2) (Guess.chainOf N k t) (4 - Guess.deficit N k t) →
-      WPair.GuessedIn z.2 i.value.2 (BPair.publicEntries c.events) (slotCoord N k t hu) :=
-    fun k t hu hnc => ⟨hnc, hprobe k t (slotCoord N k t hu) rfl rfl⟩
-  rcases Guess.caseC_slots (WPair.loggedOutputs z.2 i.value.2) N with
-    hall | ⟨k, t, hu, hnc, hrest⟩ | ⟨k, t, k', t', hne, hu, hnc, hu', hnc'⟩
-  · refine Or.inl ⟨g, i, c, hs, hpk, hlen, f, hf, hfr, m, w, hof, hsd, hCat', fun k t => ?_⟩
-    rw [hN]
-    exact (WPair.slotDisclosed_iff _ _ _ k t).mpr (hall k t)
-  · refine Or.inr (Or.inl ⟨g, i, c, hs, hpk, hlen, f, hf, hfr, m, w, hof, hsd, hCat', ?_⟩)
-    unfold NearQ
-    rw [hN]
-    exact ⟨k, t, slotCoord N k t hu, rfl, rfl, hguess k t hu hnc,
-      fun k' t' hne => (WPair.slotDisclosed_iff _ _ _ k' t').mpr (hrest k' t' hne)⟩
-  · refine Or.inr (Or.inr ?_)
-    intro g' i' c' hs'
-    obtain ⟨rfl, rfl, hce⟩ := split_events_unique adversary _ g i c g' i' c' hs hs'
-    rw [hce]
-    exact ⟨slotCoord N k t hu, slotCoord N k' t' hu', Guess.chainOf_ne hne, hguess k t hu hnc, hguess k' t' hu' hnc'⟩
-noncomputable def caseCSplitInterface : CaseCSplitInterface caseCExtraction where
-  CaseCFreshPinned := CaseCFreshPinned
-  NearQ := NearQ
-  PairGuess := WPair.PairGuess
-  three_way := wct_caseC_three_way
 end ClaudeWCT.W9.T3.Security.CaseC
 end
 -- ==== merged from ClaudeWCT_W9_T3_Secc_WotsTransportSplit ====
@@ -9859,8 +9787,8 @@ theorem shortHash_free (a : Digest) {h : BitVec 128} (rest : HashInput) (ht : ((
 theorem decodeProbe_of_hdrBlock_low {x : HashInput} {h : BitVec 128} (hx : Guess.hdrBlock x = bytesLE 16 h)
     (ht : h.toNat % 2 ^ 64 < 4096) : Guess.decodeProbe x = none := by
   rw [Guess.decodeProbe_eq_none]
-  intro a p c he
-  rw [he, Guess.hdrBlock_probeInput] at hx
+  intro a p c pd he
+  rw [he, Guess.hdrBlock_probeInputP] at hx
   have hh := bytesLE_injective hx
   have hb := WCT9.ftsChainLow_ge (show a.2.1.val < 15 by have := a.2.1.isLt; omega)
     a.1.val a.2.2.1.val a.2.2.2.val p.val a.2.2.2.isLt
@@ -9872,8 +9800,8 @@ translated FTS chain word is at least `2 ^ 19`, `Extract.ftsChainLow_ge20`). -/
 theorem decodeProbe_of_hdrBlock_low20 {x : HashInput} {h : BitVec 128} (hx : Guess.hdrBlock x = bytesLE 16 h)
     (ht : h.toNat % 2 ^ 64 < 2 ^ 19 ∧ (h.toNat % 2 ^ 64 < 483840 ∨ 485888 ≤ h.toNat % 2 ^ 64)) : Guess.decodeProbe x = none := by
   rw [Guess.decodeProbe_eq_none]
-  intro a p c he
-  rw [he, Guess.hdrBlock_probeInput] at hx
+  intro a p c pd he
+  rw [he, Guess.hdrBlock_probeInputP] at hx
   have hh := bytesLE_injective hx
   have hl := WCT9.ftsChainLow_lt a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val
   rw [← hh, WCT9.ftsChainHeader_toNat, Nat.mod_eq_of_lt (by omega)] at ht
@@ -9985,9 +9913,9 @@ theorem chainStep_free (lay : Layer) (tree leaf i step : Nat) (value : Digest) :
   · apply (allQueriesSatisfy_query_iff _ _).mpr
     change Guess.decodeProbe (pad64 (chainInput lay tree leaf i step value)) = none
     rw [Guess.decodeProbe_eq_none, chainInput_padded]
-    intro a p c he
+    intro a p c pd he
     have hx := congrArg Guess.hdrBlock he
-    rw [Guess.hdrBlock_probeInput] at hx
+    rw [Guess.hdrBlock_probeInputP] at hx
     change ((chainInput lay tree leaf i step value).drop 16).take 16 = _ at hx
     rw [chainInput_header] at hx
     exact WCT9.ftsChainHeaderP_ne_chainHeader _ _ _ _ _ _ _ _ _ _ _ (bytesLE_injective hx).symm
@@ -9999,9 +9927,9 @@ theorem chainStepW_free (lay : Layer) (tree leaf i step : Nat) (value : Digest) 
   · apply (allQueriesSatisfy_query_iff _ _).mpr
     change Guess.decodeProbe (pad64 (ClaudeWCT.WCT9.chainInputW lay tree leaf i step value)) = none
     rw [Guess.decodeProbe_eq_none, ClaudeWCT.WCT9.chainInputW_padded]
-    intro a p c he
+    intro a p c pd he
     have hx := congrArg Guess.hdrBlock he
-    rw [Guess.hdrBlock_probeInput] at hx
+    rw [Guess.hdrBlock_probeInputP] at hx
     change ((ClaudeWCT.WCT9.chainInputW lay tree leaf i step value).drop 16).take 16 = _ at hx
     rw [ClaudeWCT.WCT9.chainInputW_header] at hx
     exact WCT9.ftsChainHeaderP_ne_chainHeader _ _ _ _ _ _ _ _ _ _ _ (bytesLE_injective hx).symm
@@ -10461,103 +10389,93 @@ noncomputable local instance instDecidableEqCache_g6Signer : DecidableEq SigGolf
 noncomputable abbrev wA (g : CanonTable.HiddenF) : Answers := CanonTable.worldAnswers hU ω g
 def addrOf (index : Nat) (hindex : index < 2 ^ 31) (k : Fin 9) (j : Fin 128) (t : Fin 6) : Guess.ChainAddr :=
   (⟨index, hindex⟩, k, j, t)
-theorem wctChainValue_eq (A : Answers) (index : Nat) (hindex : index < 2 ^ 31) (k : Fin 9) (j : Fin 128)
-    (word : WCT9.Rank) (t : Fin 6) :
-    WCT9.chainValue A index k.val j.val word t = Guess.chainValue A (addrOf index hindex k j t) (4 - WCT9.wordDigit word t) :=
+/-- C52: chains 1..5 are the legacy chains for any chain-0 pads. -/
+theorem wctChainValue_eq (A : Answers) (pads : Guess.Pads) (index : Nat) (hindex : index < 2 ^ 31) (k : Fin 9)
+    (j : Fin 128) (word : WCT9.Rank) (t : Fin 6) (ht : t ≠ 0) :
+    WCT9.chainValue A index k.val j.val word t =
+      Guess.chainValue pads A (addrOf index hindex k j t) (4 - WCT9.wordDigit word t) := by
+  unfold WCT9.chainValue Guess.chainValue addrOf
+  rw [WCT9.chainC_of_ne (fun e => ht (Fin.ext e))]
   rfl
-theorem chainEnd_eq (A : Answers) (index : Nat) (hindex : index < 2 ^ 31) (k : Fin 9) (j : Fin 128) (t : Fin 6) :
-    WCT9.chainEnd A index k.val j.val t = Guess.chainValue A (addrOf index hindex k j t) 4 :=
+theorem chainEnd_eq (A : Answers) (pads : Guess.Pads) (index : Nat) (hindex : index < 2 ^ 31) (k : Fin 9)
+    (j : Fin 128) (t : Fin 6) (ht : t ≠ 0) :
+    WCT9.chainEnd A index k.val j.val t = Guess.chainValue pads A (addrOf index hindex k j t) 4 := by
+  unfold WCT9.chainEnd Guess.chainValue addrOf
+  rw [WCT9.chainC_of_ne (fun e => ht (Fin.ext e))]
   rfl
 theorem chainValue_world (g : CanonTable.HiddenF) (a : Guess.ChainAddr) (p : Nat) (hp : p ≤ 4) :
-    Guess.chainValue (wA hU ω g) a p = (CanonTable.chainTable hU ω).walkVal g a p :=
+    Guess.chainValue (CanonTable.chainTable hU ω).pads (wA hU ω g) a p = (CanonTable.chainTable hU ω).walkVal g a p :=
   (CanonTable.chainTable hU ω).chainValue_answers g a p hp
 theorem walkVal_three (g g' : CanonTable.HiddenF) (a : Guess.ChainAddr) :
     (CanonTable.chainTable hU ω).walkVal g a 4 = (CanonTable.chainTable hU ω).walkVal g' a 4 := by
   simp [Guess.ChainTable.walkVal]
 theorem chainEnd_world (g g' : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31) (k : Fin 9)
-    (j : Fin 128) (t : Fin 6) :
+    (j : Fin 128) (t : Fin 6) (ht : t ≠ 0) :
     WCT9.chainEnd (wA hU ω g) index k.val j.val t = WCT9.chainEnd (wA hU ω g') index k.val j.val t := by
-  rw [chainEnd_eq _ index hindex, chainEnd_eq _ index hindex, chainValue_world hU ω g _ 4 le_rfl,
+  rw [chainEnd_eq _ (CanonTable.chainTable hU ω).pads index hindex k j t ht,
+    chainEnd_eq _ (CanonTable.chainTable hU ω).pads index hindex k j t ht, chainValue_world hU ω g _ 4 le_rfl,
     chainValue_world hU ω g' _ 4 le_rfl, walkVal_three]
-theorem childRoot_world (g g' : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31) (k : Fin 9)
-    (j : Nat) (hj : j < 128) (pad : Digest) :
-    WCT9.childRoot (wA hU ω g) index k.val j pad = WCT9.childRoot (wA hU ω g') index k.val j pad := by
-  unfold WCT9.childRoot
-  have he : (fun t : Fin 6 => WCT9.chainEnd (wA hU ω g) index k.val j t) =
-      (fun t : Fin 6 => WCT9.chainEnd (wA hU ω g') index k.val j t) := by
-    funext t
-    exact chainEnd_world hU ω g g' index hindex k ⟨j, hj⟩ t
-  rw [he]
-  exact eval_free hU ω g g' (wctLeafHashP_free _ _ _ _ _)
-/-- C1: the paired leaf of heap `heap` does not read the hidden part of the world. -/
+/-- C52: chain 1's end is the label end (the top of the chain is not hidden). -/
+theorem chainEnd_one (g : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31) (k : Fin 9) (j : Fin 128) :
+    WCT9.chainEnd (wA hU ω g) index k.val j.val 1 =
+      CanonGraph.wctEndLabel (CanonGraph.joinLabels ω.low ω.high) (⟨index, hindex⟩, k, j, 1) := by
+  rw [chainEnd_eq _ (CanonTable.chainTable hU ω).pads index hindex k j 1 (by decide),
+    chainValue_world hU ω g _ 4 le_rfl]
+  unfold Guess.ChainTable.walkVal
+  rw [dif_neg (by decide)]
+  rfl
+/-- C52: with the label leaf pad, the signer's chain-0 pads `(pad, E1)` are the world table's pads. -/
+theorem chainPdH_world (g : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31) (k : Fin 9) (j : Fin 128)
+    (pad : Digest)
+    (hpad : pad = (CanonGraph.Paired.pads (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ k (j.val % 2)).1)
+    (t : Fin 6) :
+    WCT9.chainPdH (wA hU ω g) index k.val j.val pad = (CanonTable.chainTable hU ω).pads (addrOf index hindex k j t) := by
+  show (pad, WCT9.chainEnd (wA hU ω g) index k.val j.val 1) =
+    CanonGraph.chainPdL (CanonGraph.joinLabels ω.low ω.high) (⟨index, hindex⟩, k, j, t)
+  rw [chainEnd_one hU ω g index hindex k j, hpad]
+  rfl
+/-- C52: the signer's chain values (chain 0 the H chain) with the label leaf pad are the world table's walk. -/
+theorem chainValueH_eq (g : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31) (k : Fin 9) (j : Fin 128)
+    (pad : Digest)
+    (hpad : pad = (CanonGraph.Paired.pads (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ k (j.val % 2)).1)
+    (word : WCT9.Rank) (t : Fin 6) :
+    WCT9.chainValueH (wA hU ω g) index k.val j.val pad word t =
+      Guess.chainValue (CanonTable.chainTable hU ω).pads (wA hU ω g) (addrOf index hindex k j t)
+        (4 - WCT9.wordDigit word t) := by
+  unfold WCT9.chainValueH Guess.chainValue
+  rw [chainPdH_world hU ω g index hindex k j pad hpad t]
+  rfl
+theorem chainEndH_eq (g : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31) (k : Fin 9) (j : Fin 128)
+    (pad : Digest)
+    (hpad : pad = (CanonGraph.Paired.pads (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ k (j.val % 2)).1)
+    (t : Fin 6) :
+    WCT9.chainEndH (wA hU ω g) index k.val j.val pad t =
+      Guess.chainValue (CanonTable.chainTable hU ω).pads (wA hU ω g) (addrOf index hindex k j t) 4 := by
+  unfold WCT9.chainEndH Guess.chainValue
+  rw [chainPdH_world hU ω g index hindex k j pad hpad t]
+  rfl
+theorem chainEndH_world (g g' : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31) (k : Fin 9)
+    (j : Fin 128) (pad : Digest)
+    (hpad : pad = (CanonGraph.Paired.pads (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ k (j.val % 2)).1)
+    (t : Fin 6) :
+    WCT9.chainEndH (wA hU ω g) index k.val j.val pad t = WCT9.chainEndH (wA hU ω g') index k.val j.val pad t := by
+  rw [chainEndH_eq hU ω g index hindex k j pad hpad t, chainEndH_eq hU ω g' index hindex k j pad hpad t,
+    chainValue_world hU ω g _ 4 le_rfl, chainValue_world hU ω g' _ 4 le_rfl, walkVal_three]
+/-- C1/C52: the paired leaf of heap `heap` with the label leaf pad does not read the hidden part of the world. -/
 theorem childRootH_world (g g' : CanonTable.HiddenF) (heap index : Nat) (hindex : index < 2 ^ 31) (k : Fin 9)
-    (j : Nat) (hj : j < 128) (pad : Digest) :
+    (j : Nat) (hj : j < 128) (pad : Digest)
+    (hpad : pad = (CanonGraph.Paired.pads (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ k (j % 2)).1) :
     WCT9.childRootH (wA hU ω g) heap index k.val j pad = WCT9.childRootH (wA hU ω g') heap index k.val j pad := by
   unfold WCT9.childRootH
-  have he : (fun t : Fin 6 => WCT9.chainEnd (wA hU ω g) index k.val j t) =
-      (fun t : Fin 6 => WCT9.chainEnd (wA hU ω g') index k.val j t) := by
+  have he : (fun t : Fin 6 => WCT9.chainEndH (wA hU ω g) index k.val j pad t) =
+      (fun t : Fin 6 => WCT9.chainEndH (wA hU ω g') index k.val j pad t) := by
     funext t
-    exact chainEnd_world hU ω g g' index hindex k ⟨j, hj⟩ t
+    exact chainEndH_world hU ω g g' index hindex k ⟨j, hj⟩ pad hpad t
   rw [he]
   exact eval_free hU ω g g' (wctLeafHashH_free _ _ _ _ _ _)
-theorem coordLeavesWith_world (g g' : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31) (k : Fin 9)
-    (pad : Digest) :
-    WCT9.coordLeavesWith (wA hU ω g) index k.val pad = WCT9.coordLeavesWith (wA hU ω g') index k.val pad := by
-  unfold WCT9.coordLeavesWith
-  exact congrArg List.ofFn (funext fun j : Fin 128 => childRoot_world hU ω g g' index hindex k j.val j.isLt pad)
-theorem coordNodesWith_world (g g' : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31) (k : Fin 9)
-    (prev : Digest × Digest) :
-    WCT9.coordNodesWith (wA hU ω g) index k.val prev = WCT9.coordNodesWith (wA hU ω g') index k.val prev := by
-  unfold WCT9.coordNodesWith
-  rw [coordLeavesWith_world hU ω g g' index hindex k]
-  exact eval_free hU ω g g' (heapBuild_free _ _ _ _)
-theorem ftsPrev_world (g g' : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31) (c : Nat) (hc : c ≤ 9) :
-    WCT9.ftsPrev (wA hU ω g) index c = WCT9.ftsPrev (wA hU ω g') index c := by
-  induction c with
-  | zero => rfl
-  | succ c ih =>
-    show WCT9.coordPairWith (wA hU ω g) index c (WCT9.ftsPrev (wA hU ω g) index c) =
-      WCT9.coordPairWith (wA hU ω g') index c (WCT9.ftsPrev (wA hU ω g') index c)
-    rw [ih (by omega)]
-    unfold WCT9.coordPairWith
-    rw [coordNodesWith_world hU ω g g' index hindex ⟨c, by omega⟩]
-theorem coordNodes_world (g g' : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31) (k : Fin 9) :
-    WCT9.coordNodes (wA hU ω g) index k = WCT9.coordNodes (wA hU ω g') index k := by
-  unfold WCT9.coordNodes
-  rw [ftsPrev_world hU ω g g' index hindex k.val (by omega)]
-  exact coordNodesWith_world hU ω g g' index hindex k _
-theorem coordinatePair_world (g g' : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31) :
-    WCT9.coordinatePair (wA hU ω g) index = WCT9.coordinatePair (wA hU ω g') index := by
-  funext k
-  unfold WCT9.coordinatePair
-  rw [coordNodes_world hU ω g g' index hindex k]
-theorem honestForest_world (g g' : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31) :
-    WCT9.honestTop (wA hU ω g) index = WCT9.honestTop (wA hU ω g') index := by
-  unfold WCT9.honestTop
-  exact ftsPrev_world hU ω g g' index hindex 9 le_rfl
 theorem outIndex_lt (output : HashOutput) : outIndex output < 2 ^ 31 := Nat.mod_lt _ (by positivity)
 theorem chainOf_eq_addrOf (output : HashOutput) (k : Fin 9) (t : Fin 6) :
     Guess.chainOf output k t = addrOf (outIndex output) (outIndex_lt output) k (WCT9.child output k) t := rfl
-theorem expectedOpening_world (g g' : CanonTable.HiddenF) (output : HashOutput)
-    (h : ∀ c ∈ revealedCoords output, Guess.Fam.phi g.1 g.2 c = Guess.Fam.phi g'.1 g'.2 c) (k : Fin 9) :
-    WCT9.expectedOpening (wA hU ω g) (outIndex output) output k =
-      WCT9.expectedOpening (wA hU ω g') (outIndex output) output k := by
-  unfold WCT9.expectedOpening
-  rw [WCT9.buildCoordinateF_result, WCT9.buildCoordinateF_result,
-    coordNodes_world hU ω g g' (outIndex output) (outIndex_lt output) k]
-  congr 3
-  funext t
-  rw [wctChainValue_eq _ _ (outIndex_lt output), wctChainValue_eq _ _ (outIndex_lt output),
-    chainValue_world hU ω g _ _ (by omega), chainValue_world hU ω g' _ _ (by omega)]
-  unfold Guess.ChainTable.walkVal
-  by_cases hd : 1 ≤ WCT9.wordDigit (WCT9.rank output k) t
-  · have hlt : 4 - WCT9.wordDigit (WCT9.rank output k) t < 4 := by omega
-    rw [dif_pos hlt, dif_pos hlt]
-    apply h
-    rw [mem_revealedCoords]
-    exact ⟨k, t, hd, rfl, rfl⟩
-  · have hlt : ¬4 - WCT9.wordDigit (WCT9.rank output k) t < 4 := by omega
-    rw [dif_neg hlt, dif_neg hlt]
 noncomputable def signerCore (published : SigGolfCandidate.T3.Cache) (request : Request) :
     Option (Digest × HashOutput × List Pieces) :=
   if request.cache = published then
@@ -10575,32 +10493,6 @@ def assembleWith (A : Answers) (core : Digest × HashOutput × List Pieces) : Si
 theorem eval_privateMac_bind (A : Answers) (region : Region) {β : Type} (next : M β) :
     evalWithAnswerFn A (privateMac region >>= fun _ => next) = evalWithAnswerFn A next := by
   rw [evalWithAnswerFn_bind]
-theorem sign_answers (g : CanonTable.HiddenF) (published : SigGolfCandidate.T3.Cache) (request : Request) :
-    evalWithAnswerFn (wA hU ω g) (FullGame.authenticatedSign published request) =
-      (signerCore hU ω published request).map (assembleWith (wA hU ω g)) := by
-  unfold FullGame.authenticatedSign signerCore
-  rw [eval_privateMac_bind]
-  by_cases hc : request.cache = published
-  · rw [if_pos hc, if_pos hc]
-    change evalWithAnswerFn (wA hU ω g) (WCT9.Rev3.signPayload request.cache request.message) = _
-    rw [WCT9.Rev3.signPayload_eq, evalWithAnswerFn_bind, eval_free hU ω g 0 (privateNonce_free _),
-      evalWithAnswerFn_bind, eval_free hU ω g 0 (wctDigestSearch_free _ _ _ _)]
-    generalize evalWithAnswerFn (wA hU ω 0) (privateNonce request.message) = rho
-    cases evalWithAnswerFn (wA hU ω 0) (WCT9.digestSearch rho request.message 0 WCT9.digestAttemptLimit) with
-    | none => rfl
-    | some found =>
-        obtain ⟨ctr, output⟩ := found
-        simp only
-        rw [evalWithAnswerFn_bind, WCT9.eval_signForest, evalWithAnswerFn_bind]
-        simp only
-        rw [honestForest_world hU ω g 0 (WCT9.digestIndex output) (outIndex_lt output),
-          eval_free hU ω g 0 (signLayersBC_free _ _ _ _)]
-        cases evalWithAnswerFn (wA hU ω 0) (WCT9.signLayersBC request.cache (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex output)) 4
-          (.pair (WCT9.honestTop (wA hU ω 0) (WCT9.digestIndex output)).1 (WCT9.honestTop (wA hU ω 0) (WCT9.digestIndex output)).2)) with
-        | none => rfl
-        | some pieces => rfl
-  · rw [if_neg hc, if_neg hc]
-    rfl
 noncomputable def openedFor (published : SigGolfCandidate.T3.Cache) (request : Request) : List Guess.GCoord :=
   match signerCore hU ω published request with
   | none => []
@@ -10611,17 +10503,6 @@ theorem map_assemble_congr {A A' : Answers} (o : Option (Digest × HashOutput ×
   cases o with
   | none => exact (Option.map_none _).trans (Option.map_none _).symm
   | some core => exact (Option.map_some _ _).trans ((congrArg some (h core rfl)).trans (Option.map_some _ _).symm)
-theorem sign_local (g g' : CanonTable.HiddenF) (published : SigGolfCandidate.T3.Cache) (request : Request)
-    (h : ∀ c ∈ openedFor hU ω published request, Guess.Fam.phi g.1 g.2 c = Guess.Fam.phi g'.1 g'.2 c) :
-    evalWithAnswerFn (wA hU ω g) (FullGame.authenticatedSign published request) =
-      evalWithAnswerFn (wA hU ω g') (FullGame.authenticatedSign published request) := by
-  rw [sign_answers, sign_answers]
-  apply map_assemble_congr
-  intro core hcore
-  unfold openedFor at h
-  rw [hcore] at h
-  exact congrArg (fun l => WCT9.assembledSignature core.1 l core.2.2)
-    (congrArg List.ofFn (funext fun k => expectedOpening_world hU ω g g' core.2.1 h k))
 theorem signerCore_search {published : SigGolfCandidate.T3.Cache} {request : Request}
     {core : Digest × HashOutput × List Pieces} (h : signerCore hU ω published request = some core) :
     ∃ ctr, evalWithAnswerFn (wA hU ω 0) (WCT9.digestSearch core.1 request.message 0 WCT9.digestAttemptLimit) =
@@ -10642,18 +10523,6 @@ theorem signedOutput_world (g : CanonTable.HiddenF) {published : SigGolfCandidat
   unfold CaseC.signedOutput assembleWith
   rw [WCT9.assembledSignature_rho, eval_free hU ω g 0 (wctDigestSearch_free _ _ _ _), hs]
   rfl
-theorem sign_opened (g : CanonTable.HiddenF) (published : SigGolfCandidate.T3.Cache) (request : Request)
-    (c : Guess.GCoord) (hc : c ∈ openedFor hU ω published request) :
-    ∃ signature output, evalWithAnswerFn (wA hU ω g) (FullGame.authenticatedSign published request) = some signature ∧
-      CaseC.signedOutput (wA hU ω g) request.message signature = some output ∧ c ∈ revealedCoords output := by
-  unfold openedFor at hc
-  cases hcore : signerCore hU ω published request with
-  | none => rw [hcore] at hc; cases hc
-  | some core =>
-      rw [hcore] at hc
-      refine ⟨assembleWith (wA hU ω g) core, core.2.1, ?_, signedOutput_world hU ω g hcore, hc⟩
-      rw [sign_answers, hcore]
-      rfl
 theorem ftsPoint_child_injective (j : Fin 128) : Function.Injective fun t : Fin 6 => WCT9.ftsPoint j.val t.val :=
   fun t t' h => (Guess.Fam.ftsPoint_inj (j := j) (j' := j) h).2
 /-- Coefficients whose seeds at the 6 chains of child `j` are `v` (the name is kept from the 7-chain code). -/
@@ -10716,7 +10585,7 @@ structure WTracks {H : Type} (T : ChainTable H) (g : H) (Cov : List E → ChainA
     (before after : State GCoord Digest Memory) (log : List E) (entries : List (HashInput × HashOutput)) : Prop where
   probes : after.probes ≤ before.probes + entries.length
   prefixTracks : PrefixTracks (Cov log) before after
-  queried : ∀ c ans, (honestProbe (T.answers g) c, ans) ∈ entries → c ∈ after.retired
+  queried : ∀ c ans, (honestProbe T.pads (T.answers g) c, ans) ∈ entries → c ∈ after.retired
 namespace WTracks
 variable {H : Type} {T : ChainTable H} {g : H} {Cov : List E → ChainAddr → ℕ → Prop}
 theorem refl (state : State GCoord Digest Memory) : WTracks T g Cov state state [] [] :=
@@ -10748,7 +10617,7 @@ theorem coin {before after : State GCoord Digest Memory} (hg : before.guesses = 
 theorem of_prefix_false {before after : State GCoord Digest Memory} {log : List E}
     {entries : List (HashInput × HashOutput)} (hp : after.probes ≤ before.probes + entries.length)
     (ht : PrefixTracks (fun _ _ => False) before after)
-    (hq : ∀ c ans, (honestProbe (T.answers g) c, ans) ∈ entries → c ∈ after.retired) :
+    (hq : ∀ c ans, (honestProbe T.pads (T.answers g) c, ans) ∈ entries → c ∈ after.retired) :
     WTracks T g Cov before after log entries :=
   ⟨hp, ht.mono fun _ _ h => h.elim, hq⟩
 theorem hashW {AuxIndex : Type} {auxSpec : OracleSpec AuxIndex}
@@ -10773,19 +10642,19 @@ theorem disclose {AuxIndex : Type} {auxSpec : OracleSpec AuxIndex}
   exact hpos _ _ _ _ hle (hcs c hc)
 theorem guess {init final : State GCoord Digest Memory} {log : List E} {entries : List (HashInput × HashOutput)}
     (h : WTracks T g Cov init final log entries) (hinit : init.retired = ∅) (c : GCoord)
-    (hcov : ¬Cov log c.1 c.2.val) (hentry : ∃ ans, (honestProbe (T.answers g) c, ans) ∈ entries) :
+    (hcov : ¬Cov log c.1 c.2.val) (hentry : ∃ ans, (honestProbe T.pads (T.answers g) c, ans) ∈ entries) :
     PrefixIn final.guesses c.1 c.2.val := by
   obtain ⟨ans, he⟩ := hentry
   exact prefixIn_guesses_of_tracks h.prefixTracks hinit (prefixIn_of_mem (h.queried c ans he)) hcov
 theorem pair {init final : State GCoord Digest Memory} {log : List E} {entries : List (HashInput × HashOutput)}
     (h : WTracks T g Cov init final log entries) (hinit : init.retired = ∅) (c c' : GCoord) (hne : c.1 ≠ c'.1)
-    (hc : ¬Cov log c.1 c.2.val ∧ ∃ ans, (honestProbe (T.answers g) c, ans) ∈ entries)
-    (hc' : ¬Cov log c'.1 c'.2.val ∧ ∃ ans, (honestProbe (T.answers g) c', ans) ∈ entries) :
+    (hc : ¬Cov log c.1 c.2.val ∧ ∃ ans, (honestProbe T.pads (T.answers g) c, ans) ∈ entries)
+    (hc' : ¬Cov log c'.1 c'.2.val ∧ ∃ ans, (honestProbe T.pads (T.answers g) c', ans) ∈ entries) :
     2 ≤ final.guesses.card :=
   two_le_card_of_prefixIn hne (h.guess hinit c hc.1 hc.2) (h.guess hinit c' hc'.1 hc'.2)
 theorem one {init final : State GCoord Digest Memory} {log : List E} {entries : List (HashInput × HashOutput)}
     (h : WTracks T g Cov init final log entries) (hinit : init.retired = ∅) (c : GCoord)
-    (hc : ¬Cov log c.1 c.2.val ∧ ∃ ans, (honestProbe (T.answers g) c, ans) ∈ entries) :
+    (hc : ¬Cov log c.1 c.2.val ∧ ∃ ans, (honestProbe T.pads (T.answers g) c, ans) ∈ entries) :
     final.guesses.Nonempty :=
   nonempty_of_prefixIn (h.guess hinit c hc.1 hc.2)
 end WTracks
@@ -10900,16 +10769,6 @@ theorem keygen_answers (g : CanonTable.HiddenF) :
 theorem fixed_hashW (g : CanonTable.HiddenF) (x : HashInput) :
     simulateQ (fixedW g) (hashW hU ω x) = pure (wA hU ω g (.inl (.inr x))) :=
   (CanonTable.chainTable hU ω).fixed_hashW coinImpl g x
-theorem fixed_signW (g : CanonTable.HiddenF) (published : SigGolfCandidate.T3.Cache) (request : Request) :
-    simulateQ (fixedW g) (signW hU ω published request) =
-      pure (evalWithAnswerFn (wA hU ω g) (FullGame.authenticatedSign published request)) := by
-  unfold signW
-  rw [simulateQ_bind, Guess.fixed_discloseAll, pure_bind, simulateQ_pure]
-  congr 1
-  apply sign_local
-  intro c hc
-  rw [phi_liftFor hU ω published request _ c hc]
-  exact overwrite_map (Guess.Fam.phi g.1 g.2) _ c hc
 theorem interactionW_pure (published : SigGolfCandidate.T3.Cache) {α : Type} (value : α) :
     interactionW hU ω published (pure value : OracleComp LazyPrivate.Interaction α) = pure (value, [], []) := rfl
 theorem interactionW_coin (published : SigGolfCandidate.T3.Cache) {α : Type} (n : Nat)
@@ -10950,19 +10809,6 @@ theorem interactionT_request (T : Answers) (published : SigGolfCandidate.T3.Cach
       (interactionT T published (next (evalWithAnswerFn T (FullGame.authenticatedSign published request))) >>=
         fun rest => pure (rest.1, ⟨request, evalWithAnswerFn T (FullGame.authenticatedSign published request)⟩ ::
           rest.2.1, rest.2.2)) := rfl
-theorem fixed_interactionW (g : CanonTable.HiddenF) (published : SigGolfCandidate.T3.Cache) {α : Type}
-    (program : OracleComp LazyPrivate.Interaction α) :
-    simulateQ (fixedW g) (interactionW hU ω published program) = interactionT (wA hU ω g) published program := by
-  induction program using OracleComp.inductionOn with
-  | pure value => rw [interactionW_pure, interactionT_pure, simulateQ_pure]
-  | query_bind input next ih =>
-      rcases input with (n | x) | request
-      · rw [interactionW_coin, interactionT_coin, simulateQ_bind, simulateQ_spec_query]
-        exact bind_congr fun coin => ih coin
-      · rw [interactionW_public, interactionT_public, simulateQ_bind, fixed_hashW, pure_bind, simulateQ_bind, ih]
-        exact bind_congr fun rest => by rw [simulateQ_pure]
-      · rw [interactionW_request, interactionT_request, simulateQ_bind, fixed_signW, pure_bind, simulateQ_bind, ih]
-        exact bind_congr fun rest => by rw [simulateQ_pure]
 theorem fixed_programW (g : CanonTable.HiddenF) {β : Type} (program : M β) (hp : PublicVerdict.Only program) :
     simulateQ (fixedW g) (programW hU ω program) =
       pure (evalWithAnswerFn (wA hU ω g) program,
@@ -10977,18 +10823,6 @@ theorem fixed_programW (g : CanonTable.HiddenF) {β : Type} (program : M β) (hp
           simulateQ_pure, SourceReplay.queried_query_bind, evalWithAnswerFn_bind, eval_query']
         rfl
       · exact hi.elim
-theorem simulate_worldGame (g : CanonTable.HiddenF) (adversary : AdversaryP) :
-    simulateQ (fixedW g) (worldGame hU ω adversary) = pairRun (wA hU ω g) adversary := by
-  unfold worldGame pairRun
-  rw [← keygen_answers hU ω g]
-  rw [simulateQ_bind, fixed_interactionW]
-  apply bind_congr
-  intro interaction
-  rw [simulateQ_bind, fixed_programW _ _ _ _ (PaddedGame.verdict_public _ _), pure_bind, simulateQ_pure]
-theorem fixed_worldGame (g : CanonTable.HiddenF) (adversary : AdversaryP) :
-    Prod.fst <$> SecretGuessObservation.fixedRun env (Guess.Fam.phi g.1 g.2) (worldGame hU ω adversary) init =
-      𝒮[pairRun (wA hU ω g) adversary] := by
-  rw [env, SecretGuessObservation.fixedRun_projection, simulate_worldGame]
 end Couple
 section Tracking
 open SecretGuessObservation (runWith fixedRun fixedImpl afterTrial afterDisclosure)
@@ -11024,72 +10858,6 @@ theorem fixed_hashW_tracks (g : CanonTable.HiddenF) (x : HashInput) (state : WSt
     (hr : fixedRun env (Guess.Fam.phi g.1 g.2) (hashW hU ω x) state result ≠ 0) :
     result.1 = wA hU ω g (.inl (.inr x)) ∧ Tracks hU ω g state result.2 [] [(x, result.1)] :=
   Guess.WTracks.hashW (T := CanonTable.chainTable hU ω) (g := g) env x state result hr
-theorem fixed_signW_tracks (g : CanonTable.HiddenF) (published : SigGolfCandidate.T3.Cache) (request : Request)
-    (state : WState) (result : Option Signature × WState)
-    (hr : fixedRun env (Guess.Fam.phi g.1 g.2) (signW hU ω published request) state result ≠ 0) :
-    result.1 = evalWithAnswerFn (wA hU ω g) (FullGame.authenticatedSign published request) ∧
-      Tracks hU ω g state result.2 [⟨request, result.1⟩] [] := by
-  unfold signW at hr
-  obtain ⟨middle, hm, hr⟩ := fixedRun_bind_nonzero g _ _ state result hr
-  have h := fixedRun_pure_nonzero g _ _ result hr
-  subst h
-  have hsig : evalWithAnswerFn (wA hU ω (liftFor hU ω published request
-        (overwrite (openedFor hU ω published request) middle.1)))
-      (FullGame.authenticatedSign published request) =
-      evalWithAnswerFn (wA hU ω g) (FullGame.authenticatedSign published request) := by
-    have h1 := (Guess.fixedRun_discloseAll env (Guess.Fam.phi g.1 g.2) (openedFor hU ω published request) state
-      middle hm).1
-    rw [h1]
-    exact sign_local hU ω _ _ published request fun c hc => by
-      rw [phi_liftFor hU ω published request _ c hc]
-      exact overwrite_map (Guess.Fam.phi g.1 g.2) _ c hc
-  refine ⟨hsig, ?_⟩
-  have hcov : ∀ c ∈ openedFor hU ω published request,
-      Cov (wA hU ω g) [⟨request, evalWithAnswerFn (wA hU ω (liftFor hU ω published request
-        (overwrite (openedFor hU ω published request) middle.1)))
-        (FullGame.authenticatedSign published request)⟩] c.1 c.2.val := by
-    intro c hc
-    rw [hsig]
-    obtain ⟨signature, output, hs, ho, hrev⟩ := sign_opened hU ω g published request c hc
-    obtain ⟨k, t, hu, h1, h2⟩ := mem_revealedCoords.mp hrev
-    refine ⟨output, mem_loggedOutputs.mpr ⟨_, List.mem_singleton_self _, signature, hs, ho⟩, ?_, ?_, ?_⟩
-    · rw [h1]; rfl
-    · rw [h1]; rfl
-    · rw [h1, h2]; exact le_rfl
-  exact (Guess.WTracks.disclose env (openedFor hU ω published request) _ hcov
-    (fun l a p p' hpp' hc => Disclosed.mono_pos hpp' hc) state middle hm).2
-theorem interactionW_tracks (g : CanonTable.HiddenF) (published : SigGolfCandidate.T3.Cache) {α : Type}
-    (program : OracleComp LazyPrivate.Interaction α) (state : WState)
-    (result : (α × QueryLog Requests × List Wots.Entry) × WState)
-    (hr : fixedRun env (Guess.Fam.phi g.1 g.2) (interactionW hU ω published program) state result ≠ 0) :
-    Tracks hU ω g state result.2 result.1.2.1 result.1.2.2 := by
-  induction program using OracleComp.inductionOn generalizing state result with
-  | pure value =>
-      rw [interactionW_pure] at hr
-      have h := fixedRun_pure_nonzero g _ state result hr
-      subst h
-      exact Guess.WTracks.refl state
-  | query_bind input next ih =>
-      rcases input with (n | x) | request
-      · rw [interactionW_coin] at hr
-        obtain ⟨middle, hm, hr⟩ := fixedRun_bind_nonzero g _ _ state result hr
-        have h := Tracks.trans' hU ω (fixed_coin_tracks hU ω g n state middle hm) (ih middle.1 middle.2 result hr)
-        simpa only [List.nil_append] using h
-      · rw [interactionW_public] at hr
-        obtain ⟨middle, hm, hr⟩ := fixedRun_bind_nonzero g _ _ state result hr
-        obtain ⟨tail, ht, hr⟩ := fixedRun_bind_nonzero g _ _ _ result hr
-        have h := fixedRun_pure_nonzero g _ _ result hr
-        subst h
-        have h := Tracks.trans' hU ω (fixed_hashW_tracks hU ω g x state middle hm).2 (ih middle.1 middle.2 tail ht)
-        simpa only [List.nil_append, List.singleton_append] using h
-      · rw [interactionW_request] at hr
-        obtain ⟨middle, hm, hr⟩ := fixedRun_bind_nonzero g _ _ state result hr
-        obtain ⟨tail, ht, hr⟩ := fixedRun_bind_nonzero g _ _ _ result hr
-        have h := fixedRun_pure_nonzero g _ _ result hr
-        subst h
-        have h := Tracks.trans' hU ω (fixed_signW_tracks hU ω g published request state middle hm).2
-          (ih middle.1 middle.2 tail ht)
-        simpa only [List.nil_append, List.singleton_append] using h
 theorem programW_tracks (g : CanonTable.HiddenF) {β : Type} (program : M β) (hp : PublicVerdict.Only program)
     (state : WState) (result : (β × List Wots.Entry) × WState)
     (hr : fixedRun env (Guess.Fam.phi g.1 g.2) (programW hU ω program) state result ≠ 0) :
@@ -11113,80 +10881,12 @@ theorem programW_tracks (g : CanonTable.HiddenF) {β : Type} (program : M β) (h
           (ih middle.1 (hn _) middle.2 tail ht)
         simpa only [List.nil_append, List.singleton_append] using h
       · exact hi.elim
-theorem worldGame_tracking (g : CanonTable.HiddenF) (adversary : AdversaryP)
-    (result : (Bool × QueryLog Requests × List Wots.Entry) × WState)
-    (hr : fixedRun env (Guess.Fam.phi g.1 g.2) (worldGame hU ω adversary) init result ≠ 0) :
-    result.2.probes ≤ result.1.2.2.length ∧
-      ∀ c, GuessedIn (wA hU ω g) result.1.2.1 result.1.2.2 c → Guess.PrefixIn result.2.guesses c.1 c.2.val := by
-  unfold worldGame at hr
-  obtain ⟨interaction, hi, hr⟩ := fixedRun_bind_nonzero g _ _ init result hr
-  obtain ⟨verdict, hv, hr⟩ := fixedRun_bind_nonzero g _ _ _ result hr
-  have h := fixedRun_pure_nonzero g _ _ result hr
-  subst h
-  have t := Tracks.trans' hU ω (interactionW_tracks hU ω g _ _ init interaction hi)
-    (programW_tracks hU ω g _ (PaddedGame.verdict_public _ _) _ verdict hv)
-  rw [List.append_nil] at t
-  refine ⟨by simpa [init, SecretGuessObservation.initialState] using t.probes, ?_⟩
-  intro c hc
-  exact t.guess (by simp [init, SecretGuessObservation.initialState]) c hc.1 hc.2
 /-- FTS overflow in a signing log: more than 50 distinct signed outputs share an index (campaign X1). -/
 def OverflowIn (A : Answers) (log : QueryLog Requests) : Prop :=
   ∃ i : Nat, 39 < ((loggedOutputs A log).toFinset.filter fun out => WCT9.digestIndex out = i).card
 theorem rank_three_card_le (w : WCT9.Rank) :
     ((Finset.univ : Finset (Fin 6)).filter fun t => WCT9.wordDigit w t = 4).card ≤ 1 :=
   WCT9.f8_seedDisclosures_card_le _
-/-- Without overflow in the log, the engine never flags `Bad`: retired-but-unguessed seeds were disclosed by at most
-39 signatures per index, at most two seeds per signature and family (campaign T8: at most one, the digit-4 chain). -/
-theorem worldGame_noBad (g : CanonTable.HiddenF) (adversary : AdversaryP)
-    (result : (Bool × QueryLog Requests × List Wots.Entry) × WState)
-    (hr : fixedRun env (Guess.Fam.phi g.1 g.2) (worldGame hU ω adversary) init result ≠ 0)
-    (hno : ¬OverflowIn (wA hU ω g) result.1.2.1) : ¬Guess.Fam.Bad result.2 := by
-  unfold worldGame at hr
-  obtain ⟨interaction, hi, hr⟩ := fixedRun_bind_nonzero g _ _ init result hr
-  obtain ⟨verdict, hv, hr⟩ := fixedRun_bind_nonzero g _ _ _ result hr
-  have h := fixedRun_pure_nonzero g _ _ result hr
-  subst h
-  have t := Tracks.trans' hU ω (interactionW_tracks hU ω g _ _ init interaction hi)
-    (programW_tracks hU ω g _ (PaddedGame.verdict_public _ _) _ verdict hv)
-  rw [List.append_nil] at t
-  rintro ⟨f, hf⟩
-  have hf' : 39 < (Guess.Fam.freeRetired verdict.2 f).card := hf
-  have hno' : ¬OverflowIn (wA hU ω g) interaction.1.2.1 := hno
-  set X := loggedOutputs (wA hU ω g) interaction.1.2.1
-  have hcount : ((X.toFinset.filter fun out => WCT9.digestIndex out = f.1.val)).card ≤ 39 := by
-    by_contra hc
-    exact hno' ⟨f.1.val, Nat.lt_of_not_le hc⟩
-  let S : Finset (Fin 128 × Fin 6) := (X.toFinset.filter fun out => WCT9.digestIndex out = f.1.val).biUnion
-    fun out => ((Finset.univ : Finset (Fin 6)).filter fun t => WCT9.wordDigit (WCT9.rank out f.2) t = 4).image
-      fun t => (WCT9.child out f.2, t)
-  have hsub : Guess.Fam.freeRetired verdict.2 f ⊆ S := by
-    intro p hp
-    rw [Guess.Fam.mem_freeRetired] at hp
-    obtain ⟨hret, hng⟩ := hp
-    rcases t.prefixTracks.origin (Guess.Fam.member f p.1 p.2) 0 (Guess.prefixIn_of_mem hret) with h0 | h0 | h0
-    · simp [init, SecretGuessObservation.initialState, Guess.not_prefixIn_empty] at h0
-    · obtain ⟨q, hq, hm⟩ := h0
-      have : q = 0 := Fin.ext (by omega)
-      subst this
-      exact absurd hm hng
-    · obtain ⟨out, hout, h1, h2, h3⟩ := h0
-      have hd := WCT9.wordDigit_le_four (WCT9.rank out f.2) p.2
-      simp only [S, Finset.mem_biUnion, Finset.mem_filter, List.mem_toFinset, Finset.mem_image, Finset.mem_univ,
-        true_and]
-      refine ⟨out, ⟨hout, h1⟩, p.2, ?_, ?_⟩
-      · change 4 - WCT9.wordDigit (WCT9.rank out f.2) p.2 ≤ 0 at h3
-        omega
-      · exact Prod.ext h2 rfl
-  have hS : S.card ≤ 39 := by
-    refine Finset.card_biUnion_le.trans ?_
-    calc (∑ out ∈ X.toFinset.filter (fun out => WCT9.digestIndex out = f.1.val),
-          (((Finset.univ : Finset (Fin 6)).filter fun t => WCT9.wordDigit (WCT9.rank out f.2) t = 4).image
-            fun t => (WCT9.child out f.2, t)).card)
-        ≤ ∑ out ∈ X.toFinset.filter (fun out => WCT9.digestIndex out = f.1.val), 1 :=
-          Finset.sum_le_sum fun out _ => Finset.card_image_le.trans (rank_three_card_le _)
-      _ ≤ 39 := by rw [Finset.sum_const, smul_eq_mul]; omega
-  have := Finset.card_le_card hsub
-  omega
 end Tracking
 end ClaudeWCT.W9.T3.Security.WPair
 end
@@ -11251,44 +10951,144 @@ theorem rawChild_lt (first : Bool) (physical : Nat) (hphysical : physical < 128)
 
 variable {U : Finset HashInput} (hU : CanonGraph.canonInputs ⊆ U) (ω : CanonTable.Omega U)
 
+attribute [local irreducible] sharedNodes firstNodes secondNodes
+
+/-- C52: `rawLeaf` inverts the physical placement. -/
+theorem rawLeaf_physical (coord raw : Nat) (hr : raw < 128) :
+    CanonGraph.Paired.rawLeaf coord (ClaudeWCT.W9.T3M.Extract.Paired.physical coord raw) = raw := by
+  have key : ∀ r : Fin 128,
+      2 * ((r.val / 2 + 64 * (r.val % 2)) % 64) + (r.val / 2 + 64 * (r.val % 2)) / 64 = r.val := by
+    decide
+  unfold CanonGraph.Paired.rawLeaf ClaudeWCT.W9.T3M.Extract.Paired.physical physicalChild
+    ClaudeWCT.W9.T3M.Extract.Paired.first
+  by_cases hf : CanonGraph.Paired.first coord
+  · have hd : decide (coord < 8 ∧ coord % 2 = 0) = true := decide_eq_true hf
+    rw [if_pos hf, hd, if_pos rfl]
+  · have hd : decide (coord < 8 ∧ coord % 2 = 0) = false := decide_eq_false hf
+    rw [if_neg hf, hd]
+    simp only [Bool.false_eq_true, if_false]
+    exact key ⟨raw, hr⟩
+
+/-- C52 (case C): in a world the signer's honest chain-0 pads are the table's pads. -/
+theorem honestPads_world (hidden : CanonTable.HiddenF) :
+    honestPads (wA hU ω hidden) = (CanonTable.chainTable hU ω).pads := by
+  funext a
+  have hA := CanonTable.worldAnswers_pairedAgrees hU ω hidden
+  have hj := a.2.2.1.isLt
+  have hph : ClaudeWCT.W9.T3M.Extract.Paired.physical a.2.1.val a.2.2.1.val < 128 := by
+    unfold ClaudeWCT.W9.T3M.Extract.Paired.physical
+    exact physicalChild_lt _ _ hj
+  show ClaudeWCT.W9.T3M.Extract.Paired.chainPd (wA hU ω hidden) a.1.val a.2.1.val a.2.2.1.val =
+    CanonGraph.chainPdL (CanonGraph.joinLabels ω.low ω.high) a
+  rw [← CanonTable.chainPdL_world ω hidden.2]
+  refine CanonGraph.Paired.chainPd_eq hA a ?_
+  rw [CanonGraph.Paired.source_pads_label _ _ hA a.1 a.2.1 _ (by omega),
+    CanonGraph.Paired.pads_raw_branch _ _ _ _ hph, rawLeaf_physical _ _ hj]
+
+theorem first_even (pair : Fin 4) : decide (CanonGraph.Paired.first (2 * pair.val)) = true := by
+  have := pair.isLt
+  exact decide_eq_true (by unfold CanonGraph.Paired.first; omega)
+
+theorem first_odd (pair : Fin 4) : decide (CanonGraph.Paired.first (2 * pair.val + 1)) = false := by
+  have := pair.isLt
+  exact decide_eq_false (by unfold CanonGraph.Paired.first; omega)
+
+/-- C52 (case C): the paired leaves with the label pads do not read the hidden part of the world. -/
 theorem sharedLeaves_world (hidden hidden' : CanonTable.HiddenF) (first : Bool)
-    (index : Nat) (hindex : index < 2 ^ 31) (coord : Fin 9) (pads : Nat → PairRoot) :
+    (index : Nat) (hindex : index < 2 ^ 31) (coord : Fin 9) (pads : Nat → PairRoot)
+    (hfirst : first = decide (CanonGraph.Paired.first coord.val))
+    (hpads : ∀ b, b < 2 → pads b = CanonGraph.Paired.pads (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ coord b) :
     sharedLeaves (wA hU ω hidden) first index coord.val pads =
       sharedLeaves (wA hU ω hidden') first index coord.val pads := by
   unfold sharedLeaves
   apply congrArg List.ofFn
   funext physical
-  exact childRootH_world hU ω hidden hidden' (128 + physical.val) index hindex coord (rawChild first physical.val)
-    (rawChild_lt first physical.val physical.isLt) _
+  have hp := physical.isLt
+  have hr : rawChild first physical.val = CanonGraph.Paired.rawLeaf coord.val physical.val := by
+    rw [hfirst]
+    exact CanonGraph.Paired.rawChild_eq coord.val physical.val
+  refine childRootH_world hU ω hidden hidden' (128 + physical.val) index hindex coord (rawChild first physical.val)
+    (rawChild_lt first physical.val physical.isLt) _ ?_
+  rw [hpads _ (by omega), CanonGraph.Paired.pads_raw_branch _ _ coord physical.val physical.isLt, hr]
 
 theorem sharedNodes_world (hidden hidden' : CanonTable.HiddenF) (first : Bool)
-    (index : Nat) (hindex : index < 2 ^ 31) (coord : Fin 9) (pads : Nat → PairRoot) :
+    (index : Nat) (hindex : index < 2 ^ 31) (coord : Fin 9) (pads : Nat → PairRoot)
+    (hfirst : first = decide (CanonGraph.Paired.first coord.val))
+    (hpads : ∀ b, b < 2 → pads b = CanonGraph.Paired.pads (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ coord b) :
     sharedNodes (wA hU ω hidden) first index coord.val pads =
       sharedNodes (wA hU ω hidden') first index coord.val pads := by
   unfold sharedNodes
-  rw [sharedLeaves_world hU ω hidden hidden' first index hindex coord]
+  rw [sharedLeaves_world hU ω hidden hidden' first index hindex coord pads hfirst hpads]
   exact eval_free hU ω hidden hidden' (sharedHeap_free _ _ _ _ _)
 
 theorem firstNodes_world (hidden hidden' : CanonTable.HiddenF) (index : Nat)
-    (hindex : index < 2 ^ 31) (pair : Fin 4) (prev : PairRoot) :
+    (hindex : index < 2 ^ 31) (pair : Fin 4) (prev : PairRoot)
+    (hprev : prev = CanonGraph.Paired.pairLabel (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩
+      ⟨pair.val, by have := pair.isLt; omega⟩) :
     firstNodes (wA hU ω hidden) index pair.val prev = firstNodes (wA hU ω hidden') index pair.val prev := by
+  unfold firstNodes
   exact sharedNodes_world hU ω hidden hidden' true index hindex
-    ⟨2 * pair.val, by have := pair.isLt; omega⟩ (fun _ => prev)
+    ⟨2 * pair.val, by have := pair.isLt; omega⟩ (fun _ => prev) (first_even pair).symm
+    (fun b _ => hprev.trans (CanonGraph.Paired.pads_even _ _ ⟨pair.val, by have := pair.isLt; omega⟩ b).symm)
+
+/-- C52 (case C): the B pads of a pair (the A coordinate's level-5 nodes) are the label pads. -/
+theorem nodesPair_first_world (hidden : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31)
+    (pair : Fin 4) (prev : PairRoot)
+    (hprev : prev = CanonGraph.Paired.pairLabel (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩
+      ⟨pair.val, by have := pair.isLt; omega⟩) (b : Nat) (hb : b < 2) :
+    nodesPair (firstNodes (wA hU ω hidden) index pair.val prev) b =
+      CanonGraph.Paired.pads (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩
+        ⟨2 * pair.val + 1, by have := pair.isLt; omega⟩ b := by
+  have hA := CanonTable.worldAnswers_pairedAgrees hU ω hidden
+  have hp : prev = CanonGraph.Paired.pairLabel (CanonTable.worldLabels ω hidden.2) ⟨index, hindex⟩
+      ⟨pair.val, by have := pair.isLt; omega⟩ := by
+    rw [hprev, CanonTable.pairLabel_world]
+  rw [← CanonTable.pads_world ω hidden.2, CanonGraph.Paired.pads_odd]
+  unfold nodesPair
+  apply Prod.ext
+  · exact CanonGraph.Paired.firstNodes_label _ _ hA ⟨index, hindex⟩ pair prev hp 5 (2*b) (by decide)
+      (by norm_num; omega)
+  · simpa only [show 2^(7-5)+(2*b+1)=5+2*b by norm_num; omega] using
+      CanonGraph.Paired.firstNodes_label _ _ hA ⟨index, hindex⟩ pair prev hp 5 (2*b+1) (by decide)
+        (by norm_num; omega)
 
 theorem secondNodes_world (hidden hidden' : CanonTable.HiddenF) (index : Nat)
-    (hindex : index < 2 ^ 31) (pair : Fin 4) (prev : PairRoot) :
+    (hindex : index < 2 ^ 31) (pair : Fin 4) (prev : PairRoot)
+    (hprev : prev = CanonGraph.Paired.pairLabel (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩
+      ⟨pair.val, by have := pair.isLt; omega⟩) :
     secondNodes (wA hU ω hidden) index pair.val prev = secondNodes (wA hU ω hidden') index pair.val prev := by
   unfold secondNodes
-  rw [firstNodes_world hU ω hidden hidden' index hindex pair]
+  rw [firstNodes_world hU ω hidden hidden' index hindex pair prev hprev]
   exact sharedNodes_world hU ω hidden hidden' false index hindex
-    ⟨2 * pair.val + 1, by have := pair.isLt; omega⟩ _
+    ⟨2 * pair.val + 1, by have := pair.isLt; omega⟩ _ (first_odd pair).symm
+    (nodesPair_first_world hU ω hidden' index hindex pair prev hprev)
 
 theorem expectedPairRoot_world (hidden hidden' : CanonTable.HiddenF) (index : Nat)
-    (hindex : index < 2 ^ 31) (pair : Fin 4) (prev : PairRoot) :
+    (hindex : index < 2 ^ 31) (pair : Fin 4) (prev : PairRoot)
+    (hprev : prev = CanonGraph.Paired.pairLabel (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩
+      ⟨pair.val, by have := pair.isLt; omega⟩) :
     expectedPairRoot (wA hU ω hidden) index pair.val prev =
       expectedPairRoot (wA hU ω hidden') index pair.val prev := by
   unfold expectedPairRoot
-  rw [secondNodes_world hU ω hidden hidden' index hindex pair]
+  rw [secondNodes_world hU ω hidden hidden' index hindex pair prev hprev]
+
+/-- C52 (case C): from the label pair root of pair `pair`, the honest pair root is the next label pair root. -/
+theorem expectedPairRoot_label (hidden : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31)
+    (pair : Nat) (hpair : pair < 4) :
+    expectedPairRoot (wA hU ω hidden) index pair
+        (CanonGraph.Paired.pairLabel (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ ⟨pair, by omega⟩) =
+      CanonGraph.Paired.pairLabel (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ ⟨pair + 1, by omega⟩ := by
+  have hA := CanonTable.worldAnswers_pairedAgrees hU ω hidden
+  have hp : CanonGraph.Paired.pairLabel (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ ⟨pair, by omega⟩ =
+      CanonGraph.Paired.pairLabel (CanonTable.worldLabels ω hidden.2) ⟨index, hindex⟩
+        ⟨(⟨pair, hpair⟩ : Fin 4).val, by omega⟩ := (CanonTable.pairLabel_world ω hidden.2 _ _).symm
+  have e := CanonGraph.Paired.pairLabel_succ (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ ⟨pair, hpair⟩
+  rw [← CanonTable.ftsLabel_world ω hidden.2, ← CanonTable.ftsLabel_world ω hidden.2] at e
+  rw [e]
+  unfold expectedPairRoot
+  exact Prod.ext
+    (CanonGraph.Paired.secondNodes_label _ _ hA ⟨index, hindex⟩ ⟨pair, hpair⟩ _ hp 6 0 (by decide) (by decide))
+    (CanonGraph.Paired.secondNodes_label _ _ hA ⟨index, hindex⟩ ⟨pair, hpair⟩ _ hp 6 1 (by decide) (by decide))
 
 end ClaudeWCT.W9.T3.Security.WPair.Paired
 
@@ -11296,14 +11096,37 @@ end ClaudeWCT.W9.T3.Security.WPair.Paired
 namespace ClaudeWCT.W9.T3.Security.WPair.Paired
 open SigGolfCandidate.T3 SigGolfCandidate.Research.SharedForest
 variable {U : Finset HashInput} (hU : CanonGraph.canonInputs ⊆ U) (ω : CanonTable.Omega U)
+/-- C52 (case C): the forest commitment is the coordinate-8 heap over the fourth label pair root. -/
+theorem forestCommitment_label (hidden : CanonTable.HiddenF) (index : Nat) (hindex : index < 2 ^ 31) :
+    forestCommitment (wA hU ω hidden) index =
+      ((sharedNodes (wA hU ω hidden) false index 8
+          (fun _ => CanonGraph.Paired.pairLabel (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ 4)).getD 2 0,
+        (sharedNodes (wA hU ω hidden) false index 8
+          (fun _ => CanonGraph.Paired.pairLabel (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ 4)).getD 3 0) := by
+  have e0 : expectedPairRoot (wA hU ω hidden) index 0 WCT9.ftsStart =
+      CanonGraph.Paired.pairLabel (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ 1 :=
+    expectedPairRoot_label hU ω hidden index hindex 0 (by decide)
+  have e1 : expectedPairRoot (wA hU ω hidden) index 1
+        (CanonGraph.Paired.pairLabel (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ 1) =
+      CanonGraph.Paired.pairLabel (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ 2 :=
+    expectedPairRoot_label hU ω hidden index hindex 1 (by decide)
+  have e2 : expectedPairRoot (wA hU ω hidden) index 2
+        (CanonGraph.Paired.pairLabel (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ 2) =
+      CanonGraph.Paired.pairLabel (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ 3 :=
+    expectedPairRoot_label hU ω hidden index hindex 2 (by decide)
+  have e3 : expectedPairRoot (wA hU ω hidden) index 3
+        (CanonGraph.Paired.pairLabel (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ 3) =
+      CanonGraph.Paired.pairLabel (CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ 4 :=
+    expectedPairRoot_label hU ω hidden index hindex 3 (by decide)
+  dsimp only [forestCommitment]
+  rw [e0, e1, e2, e3]
+
 theorem forestCommitment_world (hidden hidden' : CanonTable.HiddenF) (index : Nat)
     (hindex : index < 2 ^ 31) :
     forestCommitment (wA hU ω hidden) index = forestCommitment (wA hU ω hidden') index := by
-  have hpair (pair : Nat) (hp : pair < 4) (prev : PairRoot) :=
-    expectedPairRoot_world hU ω hidden hidden' index hindex ⟨pair, hp⟩ prev
-  dsimp only [forestCommitment]
-  rw [hpair 0 (by decide), hpair 1 (by decide), hpair 2 (by decide), hpair 3 (by decide),
-    sharedNodes_world hU ω hidden hidden' false index hindex ⟨8, by decide⟩]
+  rw [forestCommitment_label hU ω hidden index hindex, forestCommitment_label hU ω hidden' index hindex,
+    sharedNodes_world hU ω hidden hidden' false index hindex ⟨8, by decide⟩ _ (by decide)
+      (fun b _ => (CanonGraph.Paired.pads_even _ _ 4 b).symm)]
 end ClaudeWCT.W9.T3.Security.WPair.Paired
 
 namespace ClaudeWCT.W9.T3.Security.WPair.Paired
@@ -11376,14 +11199,20 @@ theorem phi_liftH (values : Guess.GCoord → Digest) (output : HashOutput) (cell
 
 variable {U : Finset HashInput} (hU : CanonGraph.canonInputs ⊆ U) (omega : CanonTable.Omega U)
 
+attribute [local irreducible] sharedNodes firstNodes secondNodes ClaudeWCT.WCT9.chainValueH
+
 theorem selectedChain_world (hidden hidden' : CanonTable.HiddenF) (output : HashOutput)
     (h : ∀ cell ∈ revealedCoords output, Guess.Fam.phi hidden.1 hidden.2 cell = Guess.Fam.phi hidden'.1 hidden'.2 cell)
-    (coord : Fin 9) (chain : Fin 6) :
-    WCT9.chainValue (wA hU omega hidden) (digestIndex output) coord.val
-        (rawChildFromOutput output coord).val (forestRank output coord.val) chain =
-      WCT9.chainValue (wA hU omega hidden') (digestIndex output) coord.val
-        (rawChildFromOutput output coord).val (forestRank output coord.val) chain := by
-  rw [wctChainValue_eq _ _ (digestIndex_lt output), wctChainValue_eq _ _ (digestIndex_lt output),
+    (coord : Fin 9) (pad : Digest)
+    (hpad : pad = (CanonGraph.Paired.pads (CanonGraph.joinLabels omega.low omega.high)
+      ⟨digestIndex output, digestIndex_lt output⟩ coord ((rawChildFromOutput output coord).val % 2)).1)
+    (chain : Fin 6) :
+    WCT9.chainValueH (wA hU omega hidden) (digestIndex output) coord.val
+        (rawChildFromOutput output coord).val pad (forestRank output coord.val) chain =
+      WCT9.chainValueH (wA hU omega hidden') (digestIndex output) coord.val
+        (rawChildFromOutput output coord).val pad (forestRank output coord.val) chain := by
+  rw [chainValueH_eq hU omega hidden _ (digestIndex_lt output) _ _ pad hpad,
+    chainValueH_eq hU omega hidden' _ (digestIndex_lt output) _ _ pad hpad,
     chainValue_world hU omega hidden _ _ (by omega), chainValue_world hU omega hidden' _ _ (by omega)]
   unfold Guess.ChainTable.walkVal
   by_cases hd : 1 ≤ deficit output coord chain
@@ -11427,64 +11256,98 @@ theorem rawSingleton_output (output : HashOutput) :
 
 variable {U : Finset HashInput} (hU : CanonGraph.canonInputs ⊆ U) (omega : CanonTable.Omega U)
 
+attribute [local irreducible] sharedNodes firstNodes secondNodes ClaudeWCT.WCT9.chainValueH
+
+/-- C52 (case C): a pair opening is determined by the two coordinates' nodes and their revealed values (stated on
+abstract answers so that no step evaluates a hash). -/
+theorem opening_congr {A B : SigGolfCandidate.T3.Correctness.Answers} {index pair : Nat}
+    {s : SigGolfCandidate.Research.SharedForest.Selection} {aWord bWord : Rank} {prev : PairRoot}
+    (hf : firstNodes A index pair prev = firstNodes B index pair prev)
+    (hs : secondNodes A index pair prev = secondNodes B index pair prev)
+    (ha : ∀ j : Fin 6, chainValueH A index (2 * pair) (rawChild true (firstChild s).val) prev.1 aWord j =
+      chainValueH B index (2 * pair) (rawChild true (firstChild s).val) prev.1 aWord j)
+    (hb : ∀ j : Fin 6, chainValueH A index (2 * pair + 1) (rawChild false (secondChild s).val)
+        (nodesPair (firstNodes B index pair prev) ((secondChild s).val / 64)).1 bWord j =
+      chainValueH B index (2 * pair + 1) (rawChild false (secondChild s).val)
+        (nodesPair (firstNodes B index pair prev) ((secondChild s).val / 64)).1 bWord j) :
+    expectedPairOpening A index pair s aWord bWord prev = expectedPairOpening B index pair s aWord bWord prev := by
+  unfold expectedPairOpening
+  rw [hf, hs]
+  simp only [ha, hb]
+
 theorem expectedPairOpening_world (hidden hidden' : CanonTable.HiddenF) (output : HashOutput)
     (h : ∀ cell ∈ revealedCoords output, Guess.Fam.phi hidden.1 hidden.2 cell = Guess.Fam.phi hidden'.1 hidden'.2 cell)
-    (pair : Fin 4) (prev : PairRoot) :
+    (pair : Fin 4) (prev : PairRoot)
+    (hprev : prev = CanonGraph.Paired.pairLabel (CanonGraph.joinLabels omega.low omega.high)
+      ⟨digestIndex output, digestIndex_lt output⟩ ⟨pair.val, by have := pair.isLt; omega⟩) :
     expectedPairOpening (wA hU omega hidden) (digestIndex output) pair.val
         ((forestSelectionFromOutput output).pairs pair)
         ((forestWordsFromOutput output).first pair) ((forestWordsFromOutput output).second pair) prev =
       expectedPairOpening (wA hU omega hidden') (digestIndex output) pair.val
         ((forestSelectionFromOutput output).pairs pair)
         ((forestWordsFromOutput output).first pair) ((forestWordsFromOutput output).second pair) prev := by
-  have ha := selectedChain_world hU omega hidden hidden' output h
-    ⟨2 * pair.val, by have := pair.isLt; omega⟩
-  have hb := selectedChain_world hU omega hidden hidden' output h
-    ⟨2 * pair.val + 1, by have := pair.isLt; omega⟩
-  unfold expectedPairOpening
-  rw [rawFirst_output, rawSecond_output,
-    firstNodes_world hU omega hidden hidden' (digestIndex output) (digestIndex_lt output) pair,
-    secondNodes_world hU omega hidden hidden' (digestIndex output) (digestIndex_lt output) pair]
-  congr 2 <;> funext i
-  · exact congrArg (fun values => (List.ofFn values).getD i.val 0) (funext ha)
-  · exact congrArg (fun values => (List.ofFn values).getD i.val 0) (funext hb)
+  have hp4 := pair.isLt
+  have hpadA : prev.1 = (CanonGraph.Paired.pads (CanonGraph.joinLabels omega.low omega.high)
+      ⟨digestIndex output, digestIndex_lt output⟩ ⟨2 * pair.val, by omega⟩
+      ((rawChildFromOutput output ⟨2 * pair.val, by omega⟩).val % 2)).1 := by
+    rw [CanonGraph.Paired.pads_even _ _ ⟨pair.val, by omega⟩, ← hprev]
+  have ha := selectedChain_world hU omega hidden hidden' output h ⟨2 * pair.val, by omega⟩ prev.1 hpadA
+  have hsc := (secondChild ((forestSelectionFromOutput output).pairs pair)).isLt
+  have hpadB : (nodesPair (firstNodes (wA hU omega hidden') (digestIndex output) pair.val prev)
+        ((secondChild ((forestSelectionFromOutput output).pairs pair)).val / 64)).1 =
+      (CanonGraph.Paired.pads (CanonGraph.joinLabels omega.low omega.high)
+        ⟨digestIndex output, digestIndex_lt output⟩ ⟨2 * pair.val + 1, by omega⟩
+        ((rawChildFromOutput output ⟨2 * pair.val + 1, by omega⟩).val % 2)).1 := by
+    rw [nodesPair_first_world hU omega hidden' _ (digestIndex_lt output) pair prev hprev _ (by omega),
+      CanonGraph.Paired.pads_raw_branch _ _ _ _ hsc, ← rawSecond_output, ← CanonGraph.Paired.rawChild_eq,
+      first_odd pair]
+  have hb := selectedChain_world hU omega hidden hidden' output h ⟨2 * pair.val + 1, by omega⟩ _ hpadB
+  refine opening_congr
+    (firstNodes_world hU omega hidden hidden' (digestIndex output) (digestIndex_lt output) pair prev hprev)
+    (secondNodes_world hU omega hidden hidden' (digestIndex output) (digestIndex_lt output) pair prev hprev)
+    (fun j => ?_) (fun j => ?_)
+  · rw [rawFirst_output]
+    exact ha j
+  · rw [rawSecond_output]
+    exact hb j
 
 theorem buildPair_world (hidden hidden' : CanonTable.HiddenF) (output : HashOutput)
     (h : ∀ cell ∈ revealedCoords output, Guess.Fam.phi hidden.1 hidden.2 cell = Guess.Fam.phi hidden'.1 hidden'.2 cell)
-    (pair : Fin 4) (prev : PairRoot) :
+    (pair : Fin 4) (prev : PairRoot)
+    (hprev : prev = CanonGraph.Paired.pairLabel (CanonGraph.joinLabels omega.low omega.high)
+      ⟨digestIndex output, digestIndex_lt output⟩ ⟨pair.val, by have := pair.isLt; omega⟩) :
     evalWithAnswerFn (wA hU omega hidden) (buildPair (digestIndex output) pair.val
         ((forestSelectionFromOutput output).pairs pair)
         ((forestWordsFromOutput output).first pair) ((forestWordsFromOutput output).second pair) prev) =
       evalWithAnswerFn (wA hU omega hidden') (buildPair (digestIndex output) pair.val
         ((forestSelectionFromOutput output).pairs pair)
         ((forestWordsFromOutput output).first pair) ((forestWordsFromOutput output).second pair) prev) := by
-  rw [buildPair_result, buildPair_result, expectedPairOpening_world hU omega hidden hidden' output h,
-    expectedPairRoot_world hU omega hidden hidden' (digestIndex output) (digestIndex_lt output) pair]
+  rw [buildPair_result, buildPair_result, expectedPairOpening_world hU omega hidden hidden' output h pair prev hprev,
+    expectedPairRoot_world hU omega hidden hidden' (digestIndex output) (digestIndex_lt output) pair prev hprev]
 
-theorem buildSingleton_world (hidden hidden' : CanonTable.HiddenF) (output : HashOutput)
-    (h : ∀ cell ∈ revealedCoords output, Guess.Fam.phi hidden.1 hidden.2 cell = Guess.Fam.phi hidden'.1 hidden'.2 cell)
-    (prev : PairRoot) :
-    evalWithAnswerFn (wA hU omega hidden) (buildSingleton (digestIndex output)
-        (forestSelectionFromOutput output).singleton (forestWordsFromOutput output).singleton prev) =
-      evalWithAnswerFn (wA hU omega hidden') (buildSingleton (digestIndex output)
-        (forestSelectionFromOutput output).singleton (forestWordsFromOutput output).singleton prev) := by
-  simp only [buildSingleton, evalWithAnswerFn_bind, buildSharedCoordinate_result, evalWithAnswerFn_pure]
-  rw [rawSingleton_output,
-    sharedNodes_world hU omega hidden hidden' false (digestIndex output) (digestIndex_lt output) ⟨8, by decide⟩]
-  have hv := funext (selectedChain_world hU omega hidden hidden' output h 8)
-  have hv' : (fun i : Fin 6 => (List.ofFn (fun chain : Fin 6 =>
-      WCT9.chainValue (wA hU omega hidden) (digestIndex output) 8
-        (rawChildFromOutput output 8).val (forestRank output 8) chain)).getD i.val 0) =
-      (fun i : Fin 6 => (List.ofFn (fun chain : Fin 6 =>
-      WCT9.chainValue (wA hU omega hidden') (digestIndex output) 8
-        (rawChildFromOutput output 8).val (forestRank output 8) chain)).getD i.val 0) := by
-    funext i
-    exact congrArg (fun values => (List.ofFn values).getD i.val 0) hv
-  exact congrArg (fun values =>
-    ((⟨values,
-      fun i => authAt (sharedNodes (wA hU omega hidden') false (digestIndex output) 8 (fun _ => prev))
-        (forestSelectionFromOutput output).singleton.val i.val⟩ : SingletonOpening),
-      ((sharedNodes (wA hU omega hidden') false (digestIndex output) 8 (fun _ => prev)).getD 2 0,
-       (sharedNodes (wA hU omega hidden') false (digestIndex output) 8 (fun _ => prev)).getD 3 0))) hv'
+/-- C52 (case C): the honest forest in closed form, given its chained pair roots. -/
+theorem buildForest_eval (A : SigGolfCandidate.T3.Correctness.Answers) (index : Nat) (selected : ForestSelection) (words : ForestWords)
+    (p1 p2 p3 p4 : PairRoot)
+    (h1 : expectedPairRoot A index (0 : Fin 4).val WCT9.ftsStart = p1)
+    (h2 : expectedPairRoot A index (1 : Fin 4).val p1 = p2)
+    (h3 : expectedPairRoot A index (2 : Fin 4).val p2 = p3)
+    (h4 : expectedPairRoot A index (3 : Fin 4).val p3 = p4) :
+    evalWithAnswerFn A (buildForest index selected words) =
+      (⟨fun pair => [expectedPairOpening A index (0 : Fin 4).val (selected.pairs 0) (words.first 0) (words.second 0)
+            WCT9.ftsStart,
+          expectedPairOpening A index (1 : Fin 4).val (selected.pairs 1) (words.first 1) (words.second 1) p1,
+          expectedPairOpening A index (2 : Fin 4).val (selected.pairs 2) (words.first 2) (words.second 2) p2,
+          expectedPairOpening A index (3 : Fin 4).val (selected.pairs 3) (words.first 3) (words.second 3) p3].getD
+            pair.val emptyPairOpening,
+        ⟨fun i => (List.ofFn fun c : Fin 6 => WCT9.chainValueH A index 8 (rawChild false selected.singleton.val) p4.1
+            words.singleton c).getD i.val 0,
+          fun i => authAt (sharedNodes A false index 8 (fun _ => p4)) selected.singleton.val i.val⟩⟩,
+        ((sharedNodes A false index 8 (fun _ => p4)).getD 2 0, (sharedNodes A false index 8 (fun _ => p4)).getD 3 0)) := by
+  subst h1 h2 h3 h4
+  have hfour : List.finRange 4 = [0, 1, 2, 3] := by decide
+  simp only [buildForest, hfour, List.foldlM_cons, List.foldlM_nil, evalWithAnswerFn_bind, evalWithAnswerFn_pure,
+    buildPair_result, buildSingleton, buildSharedCoordinate_result]
+  rfl
 
 theorem buildForest_world (hidden hidden' : CanonTable.HiddenF) (output : HashOutput)
     (h : ∀ cell ∈ revealedCoords output, Guess.Fam.phi hidden.1 hidden.2 cell = Guess.Fam.phi hidden'.1 hidden'.2 cell) :
@@ -11492,11 +11355,56 @@ theorem buildForest_world (hidden hidden' : CanonTable.HiddenF) (output : HashOu
         (forestSelectionFromOutput output) (forestWordsFromOutput output)) =
       evalWithAnswerFn (wA hU omega hidden') (buildForest (digestIndex output)
         (forestSelectionFromOutput output) (forestWordsFromOutput output)) := by
-  have hfour : List.finRange 4 = [0,1,2,3] := by decide
-  simp only [buildForest, hfour, List.foldlM_cons, List.foldlM_nil,
-    evalWithAnswerFn_bind, evalWithAnswerFn_pure]
-  simp only [buildPair_world hU omega hidden hidden' output h,
-    buildSingleton_world hU omega hidden hidden' output h]
+  have hidx := digestIndex_lt output
+  have er : ∀ (hd : CanonTable.HiddenF) (pair : Fin 4),
+      expectedPairRoot (wA hU omega hd) (digestIndex output) pair.val
+          (CanonGraph.Paired.pairLabel (CanonGraph.joinLabels omega.low omega.high) ⟨digestIndex output, hidx⟩
+            ⟨pair.val, by have := pair.isLt; omega⟩) =
+        CanonGraph.Paired.pairLabel (CanonGraph.joinLabels omega.low omega.high) ⟨digestIndex output, hidx⟩
+          ⟨pair.val + 1, by have := pair.isLt; omega⟩ :=
+    fun hd pair => expectedPairRoot_label hU omega hd (digestIndex output) hidx pair.val pair.isLt
+  rw [buildForest_eval (wA hU omega hidden) (digestIndex output) _ _
+      (CanonGraph.Paired.pairLabel (CanonGraph.joinLabels omega.low omega.high) ⟨digestIndex output, hidx⟩
+        ⟨(1 : Fin 4).val, by decide⟩)
+      (CanonGraph.Paired.pairLabel (CanonGraph.joinLabels omega.low omega.high) ⟨digestIndex output, hidx⟩
+        ⟨(2 : Fin 4).val, by decide⟩)
+      (CanonGraph.Paired.pairLabel (CanonGraph.joinLabels omega.low omega.high) ⟨digestIndex output, hidx⟩
+        ⟨(3 : Fin 4).val, by decide⟩)
+      (CanonGraph.Paired.pairLabel (CanonGraph.joinLabels omega.low omega.high) ⟨digestIndex output, hidx⟩ 4)
+      (er hidden 0) (er hidden 1) (er hidden 2) (er hidden 3),
+    buildForest_eval (wA hU omega hidden') (digestIndex output) _ _
+      (CanonGraph.Paired.pairLabel (CanonGraph.joinLabels omega.low omega.high) ⟨digestIndex output, hidx⟩
+        ⟨(1 : Fin 4).val, by decide⟩)
+      (CanonGraph.Paired.pairLabel (CanonGraph.joinLabels omega.low omega.high) ⟨digestIndex output, hidx⟩
+        ⟨(2 : Fin 4).val, by decide⟩)
+      (CanonGraph.Paired.pairLabel (CanonGraph.joinLabels omega.low omega.high) ⟨digestIndex output, hidx⟩
+        ⟨(3 : Fin 4).val, by decide⟩)
+      (CanonGraph.Paired.pairLabel (CanonGraph.joinLabels omega.low omega.high) ⟨digestIndex output, hidx⟩ 4)
+      (er hidden' 0) (er hidden' 1) (er hidden' 2) (er hidden' 3),
+    expectedPairOpening_world hU omega hidden hidden' output h 0 WCT9.ftsStart rfl,
+    expectedPairOpening_world hU omega hidden hidden' output h 1 _ rfl,
+    expectedPairOpening_world hU omega hidden hidden' output h 2 _ rfl,
+    expectedPairOpening_world hU omega hidden hidden' output h 3 _ rfl,
+    sharedNodes_world hU omega hidden hidden' false (digestIndex output) hidx ⟨8, by decide⟩ _ (by decide)
+      (fun b _ => (CanonGraph.Paired.pads_even _ _ 4 b).symm)]
+  have hpad : (CanonGraph.Paired.pairLabel (CanonGraph.joinLabels omega.low omega.high)
+      ⟨digestIndex output, hidx⟩ 4).1 = (CanonGraph.Paired.pads (CanonGraph.joinLabels omega.low omega.high)
+      ⟨digestIndex output, digestIndex_lt output⟩ 8 ((rawChildFromOutput output 8).val % 2)).1 :=
+    congrArg Prod.fst (CanonGraph.Paired.pads_even _ _ 4 _).symm
+  have hv : (fun i : Fin 6 => (List.ofFn fun c : Fin 6 => WCT9.chainValueH (wA hU omega hidden) (digestIndex output) 8
+        (rawChild false (forestSelectionFromOutput output).singleton.val)
+        (CanonGraph.Paired.pairLabel (CanonGraph.joinLabels omega.low omega.high) ⟨digestIndex output, hidx⟩ 4).1
+        (forestWordsFromOutput output).singleton c).getD i.val 0) =
+      (fun i : Fin 6 => (List.ofFn fun c : Fin 6 => WCT9.chainValueH (wA hU omega hidden') (digestIndex output) 8
+        (rawChild false (forestSelectionFromOutput output).singleton.val)
+        (CanonGraph.Paired.pairLabel (CanonGraph.joinLabels omega.low omega.high) ⟨digestIndex output, hidx⟩ 4).1
+        (forestWordsFromOutput output).singleton c).getD i.val 0) := by
+    funext i
+    apply congrArg (fun values => (List.ofFn values).getD i.val 0)
+    funext c
+    rw [rawSingleton_output]
+    exact selectedChain_world hU omega hidden hidden' output h 8 _ hpad c
+  rw [hv]
 end ClaudeWCT.W9.T3.Security.WPair.Paired
 
 namespace ClaudeWCT.W9.T3.Security.WPair.Paired
@@ -12116,7 +12024,15 @@ def Disclosed (answers : Correctness.Answers) (log : QueryLog Paired.Requests) (
   Paired.ChainCovered (loggedOutputs answers log) a p
 def GuessedIn (answers : Correctness.Answers) (log : QueryLog Paired.Requests) (entries : List Wots.Entry)
     (c : Guess.GCoord) : Prop :=
-  ¬Disclosed answers log c.1 c.2.val ∧ ∃ answer, (Guess.honestProbe answers c, answer) ∈ entries
+  ¬Disclosed answers log c.1 c.2.val ∧
+    ∃ answer, (Guess.honestProbe (WPair.honestPads answers) answers c, answer) ∈ entries
+/-- C52 (case C): in a world, a guessed coordinate's honest probe uses the table's chain-0 pads. -/
+theorem guessedIn_table {U : Finset HashInput} (hU : CanonGraph.canonInputs ⊆ U) (ω : CanonTable.Omega U)
+    {g : CanonTable.HiddenF} {log : QueryLog Paired.Requests} {entries : List Wots.Entry} {c : Guess.GCoord}
+    (hc : GuessedIn (wA hU ω g) log entries c) :
+    ∃ ans, (Guess.honestProbe (CanonTable.chainTable hU ω).pads (wA hU ω g) c, ans) ∈ entries := by
+  obtain ⟨_, ans, h⟩ := hc
+  exact ⟨ans, by rwa [honestPads_world hU ω g] at h⟩
 theorem Disclosed.mono_pos {answers : Correctness.Answers} {log : QueryLog Paired.Requests} {a : Guess.ChainAddr}
     {p p' : Nat} (h : p ≤ p') (hd : Disclosed answers log a p) : Disclosed answers log a p' :=
   Paired.ChainCovered.mono_pos h hd
@@ -12285,7 +12201,7 @@ theorem tracked_guessed (g : CanonTable.HiddenF) (state : WState)
     (ht : Tracks hU ω g init state log entries) (cell : Guess.GCoord)
     (hg : GuessedIn (wA hU ω g) log entries cell) : state.guesses.Nonempty := by
   apply Guess.nonempty_of_prefixIn
-  exact ht.guess (by simp [init, SecretGuessObservation.initialState]) cell hg.1 hg.2
+  exact ht.guess (by simp [init, SecretGuessObservation.initialState]) cell hg.1 (guessedIn_table hU ω hg)
 
 noncomputable def experimentW {α β : Type} (published : SigGolfCandidate.T3.Cache)
     (program : OracleComp Paired.Interaction α) (finish : (α × QueryLog Paired.Requests) → M β) :
@@ -12321,10 +12237,10 @@ set_option maxHeartbeats 1000000
 set_option backward.isDefEq.respectTransparency false
 
 theorem honestProbe_slot (answers : Answers) (output : HashOutput) (k : Fin 9) (t : Fin 6) (p : Fin 4) :
-    Guess.honestProbe answers (chainOf output k t,p) =
+    Guess.honestProbe (WPair.honestPads answers) answers (chainOf output k t,p) =
       Extract.Paired.honestInput answers (.wctChain (digestIndex output) k.val
         (rawChildFromOutput output k).val t.val p.val) := by
-  rw [Extract.Paired.honestInput_wctChain]
+  rw [Extract.Paired.honestInput_wctChain, Guess.ftsChainInputC_padded]
   rfl
 
 /-- The actual padded forest trace contains every nonempty canonical chain start
@@ -12336,7 +12252,7 @@ theorem forest_active_probe (answers : Answers) (w : SharedV3.WBytes) (output : 
     Extract.Paired.HitIn answers (queried answers (SharedV3.forest w (digestIndex output)
       (rawChildFromOutput output) (fun k => embed (forestRank output k.val)))) ∨
     ∀ (k : Fin 9) (t : Fin 6) (p : Fin 4), p.val=4-deficit output k t →
-      (.inl (.inr (Guess.honestProbe answers (chainOf output k t,p))) : Spec.Domain) ∈
+      (.inl (.inr (Guess.honestProbe (WPair.honestPads answers) answers (chainOf output k t,p))) : Spec.Domain) ∈
         queried answers (SharedV3.forest w (digestIndex output) (rawChildFromOutput output)
           (fun k => embed (forestRank output k.val))) := by
   rcases Extract.Paired.forest_extract_active answers w (digestIndex output)
@@ -12369,14 +12285,14 @@ theorem forest_uncovered_probe (answers : Answers) (w : SharedV3.WBytes) (output
       (rawChildFromOutput output) (fun k => embed (forestRank output k.val)))) ∨
     (∀ k t, SlotCovered X output k t) ∨
     ∃ c : Guess.GCoord, ¬ChainCovered X c.1 c.2.val ∧
-      ∃ answer, (Guess.honestProbe answers c,answer)∈entries := by
+      ∃ answer, (Guess.honestProbe (WPair.honestPads answers) answers c,answer)∈entries := by
   rcases forest_active_probe answers w output reaches with hh|hp
   · exact Or.inl hh
   right
   have make (k : Fin 9) (t : Fin 6) (ha : 1≤deficit output k t)
       (hu : ¬ChainCovered X (chainOf output k t) (4-deficit output k t)) :
       ∃ c : Guess.GCoord, ¬ChainCovered X c.1 c.2.val ∧
-        ∃ answer, (Guess.honestProbe answers c,answer)∈entries := by
+        ∃ answer, (Guess.honestProbe (WPair.honestPads answers) answers c,answer)∈entries := by
     let p : Fin 4 := ⟨4-deficit output k t,by omega⟩
     exact ⟨(chainOf output k t,p),hu,hentries _ (hp k t p rfl)⟩
   rcases caseC_slots X output with covered|⟨k,t,ha,hu,_⟩|⟨k,t,_,_,_,ha,hu,_⟩
@@ -12839,38 +12755,6 @@ theorem hiddenLaw_univ_bind {Result : Type} (F : (Guess.GCoord → Digest) → S
   unfold Guess.Fam.hiddenLaw
   rw [hF, hL, complete_univ, complete_univ, ← hprod]
   simp only [evalSPMF_bind, evalSPMF_pure, bind_assoc, pure_bind]
-theorem fts_event_le_world (adversary : AdversaryP)
-    (event : CanonTable.HiddenF → (Bool × QueryLog Requests × List Wots.Entry) → Prop)
-    (wevent : (Bool × QueryLog Requests × List Wots.Entry) × WState → Prop)
-    (himp : ∀ g result, fixedRun env (Guess.Fam.phi g.1 g.2) (worldGame hU ω adversary) init result ≠ 0 →
-      event g result.1 → wevent result) :
-    Pr[fun x => event x.1 x.2 | ftsRun hU ω adversary] ≤
-      Pr[wevent | withRun env (Guess.Fam.sampler PUnit) (worldGame hU ω adversary) init] := by
-  rw [← Guess.Fam.fam_erasure env (worldGame hU ω adversary) init (Guess.Fam.inv_initial PUnit.unit)]
-  change _ ≤ Pr[wevent | Guess.Fam.hiddenLaw (fun _ => Finset.univ) >>= fun g =>
-    fixedRun env g (worldGame hU ω adversary) init]
-  rw [hiddenLaw_univ_bind]
-  unfold ftsRun
-  rw [probEvent_bind_eq_tsum, probEvent_bind_eq_tsum]
-  apply ENNReal.tsum_le_tsum
-  intro g
-  apply mul_le_mul' le_rfl
-  rw [probEvent_map, ← fixed_worldGame hU ω g adversary, probEvent_map]
-  apply probEvent_mono
-  intro result hr he
-  exact himp g result (by simpa only [mem_support_iff, SPMF.probOutput_eq_apply] using hr) he
-theorem fts_pair_le (adversary : AdversaryP) (q : Nat) :
-    Pr[fun x => x.2.2.2.length ≤ q ∧ PairGuessIn (wA hU ω x.1) x.2.2.1 x.2.2.2 ∧
-        ¬OverflowIn (wA hU ω x.1) x.2.2.1 | ftsRun hU ω adversary] ≤ pairTerm q := by
-  refine (fts_event_le_world hU ω adversary
-    (fun g run => run.2.2.length ≤ q ∧ PairGuessIn (wA hU ω g) run.2.1 run.2.2 ∧ ¬OverflowIn (wA hU ω g) run.2.1)
-    (fun result => 2 ≤ result.2.guesses.card ∧ result.2.probes ≤ q ∧ ¬Guess.Fam.Bad result.2)
-    ?_).trans ?_
-  · rintro g result hr ⟨hlen, ⟨c, c', hcc, hc, hc'⟩, hno⟩
-    obtain ⟨hp, hgs⟩ := worldGame_tracking hU ω g adversary result hr
-    exact ⟨Guess.two_le_card_of_prefixIn hcc (hgs c hc) (hgs c' hc'), hp.trans hlen,
-      worldGame_noBad hU ω g adversary result hr hno⟩
-  · exact Guess.Fam.fam_pair_le env (worldGame hU ω adversary) PUnit.unit q
 end WorldBound
 end ClaudeWCT.W9.T3.Security.WPair
 end
@@ -13179,10 +13063,6 @@ theorem pairExperiment_event_le (adversary : AdversaryP) (E : Answers × QueryLo
   intro residual _
   rw [inner_fts_eq]
   exact h ⟨secrets, other, low, high, residual⟩
-theorem pairExperiment_pair (adversary : AdversaryP) (q : Nat) :
-    Pr[fun s => s.2.2.length ≤ q ∧ PairGuessIn s.1 s.2.1 s.2.2 ∧ ¬OverflowIn s.1 s.2.1 | pairExperiment adversary] ≤
-      pairTerm q :=
-  pairExperiment_event_le adversary _ _ fun ω => fts_pair_le (canon_subset adversary) ω adversary q
 end Chain
 section Short
 open SourceQueries
@@ -13228,8 +13108,16 @@ theorem chainStep_short (index coord selected i step : Nat) (high : Bool) (value
   refine bind_allowed _ ((allQueriesSatisfy_query_iff _ _).mpr ?_) fun _ => pure_allowed _ _
   apply Wots.Ref.short_of_le
   simp [WCT9.ftsChainInputW_padded, WCT9.ftsChainInputW_length]
-theorem chainValue_short {A T : Answers} (h : Wots.Ref.ShortAgree A T) (a : Guess.ChainAddr) (p : Nat) :
-    Guess.chainValue A a p = Guess.chainValue T a p := by
+/-- C52: a step of the current scheme's chain (chain 0 with any pads) makes one short query. -/
+theorem chainStepC_short (index coord selected i step : Nat) (pd : Digest × Digest) (high : Bool) (value : Digest) :
+    AllQueriesSatisfy (projHash high (WCT9.ftsChainInputC index coord selected i step pd value))
+      Wots.Ref.ShortQuery := by
+  unfold projHash publicHash
+  refine bind_allowed _ ((allQueriesSatisfy_query_iff _ _).mpr ?_) fun _ => pure_allowed _ _
+  apply Wots.Ref.short_of_le
+  simp [Guess.ftsChainInputC_padded, WCT9.ftsChainInputC_length]
+theorem chainValue_short {A T : Answers} (h : Wots.Ref.ShortAgree A T) (pads : Guess.Pads) (a : Guess.ChainAddr)
+    (p : Nat) : Guess.chainValue pads A a p = Guess.chainValue pads T a p := by
   have hseed : Guess.seedOf A a = Guess.seedOf T a := by
     unfold Guess.seedOf
     have hp : WCT9.ftsCoef A a.1.val a.2.1.val = WCT9.ftsCoef T a.1.val a.2.1.val := by
@@ -13242,15 +13130,8 @@ theorem chainValue_short {A T : Answers} (h : Wots.Ref.ShortAgree A T) (a : Gues
   unfold Guess.chainValue
   rw [hseed]
   apply eval_congr_allowed _ h
-  unfold WCT9.chain
-  exact foldlM_allowed _ _ _ (fun v step => chainStep_short _ _ _ _ _ _ v) _
-theorem guessedIn_short {A T : Answers} (h : Wots.Ref.ShortAgree A T) (log : QueryLog Requests)
-    (entries : List Wots.Entry) (c : Guess.GCoord) (hg : GuessedIn A log entries c) : GuessedIn T log entries c := by
-  obtain ⟨hnd, answer, he⟩ := hg
-  refine ⟨fun hd => hnd (disclosed_short h.symm log _ _ hd), answer, ?_⟩
-  unfold Guess.honestProbe at he ⊢
-  rw [← chainValue_short h]
-  exact he
+  unfold WCT9.chainC
+  exact foldlM_allowed _ _ _ (fun v step => chainStepC_short _ _ _ _ _ _ _ v) _
 theorem guessedIn_mono (A : Answers) (log : QueryLog Requests) (entries entries' : List Wots.Entry)
     (hsub : ∀ e ∈ entries, e ∈ entries') (c : Guess.GCoord) (hg : GuessedIn A log entries c) :
     GuessedIn A log entries' c :=
@@ -13300,18 +13181,6 @@ def PairGuessBoundNO (pairTerm : Nat → ENNReal) : Prop :=
   ∀ (adversary : AdversaryP) (q : Nat) (hq : q ≤ 2 ^ 127),
     Pr[fun z => QueryRecorded.CleanWin q z.1 ∧ PairGuess adversary z ∧ NoOverflow adversary z |
       SeccLaw.completedExperiment adversary q hq] ≤ pairTerm q
-/-- The pair bound of case C for FTS seed families: unchanged right-hand side, given no FTS overflow. -/
-theorem pair_guess_bound : PairGuessBoundNO pairTerm := by
-  intro adversary q hq
-  refine le_trans (CaseC.pmf_probEvent_mono _ fun z h => ⟨h.1, fun g i c hs => ⟨h.2.1 g i c hs, h.2.2 g i c hs⟩⟩)
-    ((shared_le_pair adversary q hq (fun A log entries => PairGuessIn A log entries ∧ ¬OverflowIn A log) ?_ ?_).trans
-      (pairExperiment_pair adversary q))
-  · rintro A T log entries h ⟨⟨c, c', hcc, hc, hc'⟩, hno⟩
-    exact ⟨⟨c, c', hcc, guessedIn_short h log entries c hc, guessedIn_short h log entries c' hc'⟩,
-      fun ho => hno (overflowIn_short h.symm log ho)⟩
-  · rintro A log entries entries' hsub ⟨⟨c, c', hcc, hc, hc'⟩, hno⟩
-    exact ⟨⟨c, c', hcc, guessedIn_mono A log entries entries' hsub c hc,
-      guessedIn_mono A log entries entries' hsub c' hc'⟩, hno⟩
 end ClaudeWCT.W9.T3.Security.WPair
 end
 
@@ -13590,13 +13459,6 @@ theorem disclosed_short {A T : Answers} (h : Wots.Ref.ShortAgree A T) (log : Que
   unfold Disclosed at hd ⊢
   rw [← loggedOutputs_short h]
   exact hd
-theorem guessedIn_short {A T : Answers} (h : Wots.Ref.ShortAgree A T) (log : QueryLog Requests)
-    (entries : List Wots.Entry) (c : Guess.GCoord) (hg : GuessedIn A log entries c) : GuessedIn T log entries c := by
-  obtain ⟨hnd, answer, he⟩ := hg
-  refine ⟨fun hd => hnd (disclosed_short h.symm log _ _ hd), answer, ?_⟩
-  unfold Guess.honestProbe at he ⊢
-  rw [← chainValue_short h]
-  exact he
 theorem guessedIn_mono (A : Answers) (log : QueryLog Requests) (entries entries' : List Wots.Entry)
     (hsub : ∀ e ∈ entries, e ∈ entries') (c : Guess.GCoord) (hg : GuessedIn A log entries c) :
     GuessedIn A log entries' c :=
@@ -13696,7 +13558,8 @@ theorem table_pair_bound (q : Nat) :
   · rintro g result hr ⟨hlen,⟨c,c',hne,hc,hc'⟩,hno⟩
     have ht := experimentW_tracks hU omega g published program finish hfinish init result hr
     have hgs := ht.guess (by simp [init,SecretGuessObservation.initialState])
-    refine ⟨Guess.two_le_card_of_prefixIn hne (hgs c hc.1 hc.2) (hgs c' hc'.1 hc'.2),?_,
+    refine ⟨Guess.two_le_card_of_prefixIn hne (hgs c hc.1 (guessedIn_table hU omega hc))
+      (hgs c' hc'.1 (guessedIn_table hU omega hc')),?_,
       tracked_noBad hU omega g result.2 _ _ ht hno⟩
     have hp := ht.probes
     simp only [init,SecretGuessObservation.initialState] at hp
@@ -13898,34 +13761,6 @@ def PairGuess (adversary : AdversaryP) (z : PairedOuter.PaddedGame.TraceResult �
     Wots.PairedReference.GameSplit adversary (QueryRecorded.recordedTrace z.1) generated interaction checked →
       PairGuessIn z.2 interaction.value.2 (BPair.publicEntries checked.events)
 
-theorem pair_guess_bound (adversary : AdversaryP) (q : Nat) (hq : q≤2^127) :
-    Pr[fun z => QueryRecorded.CleanWin q z.1 ∧ PairGuess adversary z ∧ NoOverflow adversary z |
-      PairedSeccLaw.completedExperiment adversary q hq] ≤ BPair.pairTerm q := by
-  refine le_trans (SigGolfCandidate.T3.Security.Wots.Ref.pmf_probEvent_mono _
-    (fun z _ (h : QueryRecorded.CleanWin q z.1 ∧ PairGuess adversary z ∧ NoOverflow adversary z) =>
-      ⟨h.1,fun g i c hs => ⟨h.2.1 g i c hs,h.2.2 g i c hs⟩⟩))
-    ((shared_le_pair adversary q hq (fun A log entries => PairGuessIn A log entries ∧ ¬OverflowIn A log)
-      ?_ ?_).trans (pairExperiment_pair adversary q))
-  · rintro A T log entries h ⟨⟨c,c',hne,hc,hc'⟩,hno⟩
-    exact ⟨⟨c,c',hne,guessedIn_short h log entries c hc,guessedIn_short h log entries c' hc'⟩,
-      fun ho => hno (overflowIn_short h.symm log ho)⟩
-  · rintro A log entries entries' hsub ⟨⟨c,c',hne,hc,hc'⟩,hno⟩
-    exact ⟨⟨c,c',hne,guessedIn_mono A log entries entries' hsub c hc,
-      guessedIn_mono A log entries entries' hsub c' hc'⟩,hno⟩
-theorem pair_guess_bound_budget (adversary : AdversaryP) (q : Nat) (hq : q≤2^127) :
-    Pr[fun z => z.1.2.2.base.source.1≤q ∧ PairGuess adversary z ∧ NoOverflow adversary z |
-      PairedSeccLaw.completedExperiment adversary q hq] ≤ BPair.pairTerm q := by
-  refine le_trans (SigGolfCandidate.T3.Security.Wots.Ref.pmf_probEvent_mono _
-    (fun z _ (h : z.1.2.2.base.source.1≤q ∧ PairGuess adversary z ∧ NoOverflow adversary z) =>
-      ⟨h.1,fun g i c hs => ⟨h.2.1 g i c hs,h.2.2 g i c hs⟩⟩))
-    ((shared_budget_le_pair adversary q hq (fun A log entries => PairGuessIn A log entries ∧ ¬OverflowIn A log)
-      ?_ ?_).trans (pairExperiment_pair adversary q))
-  · rintro A T log entries h ⟨⟨c,c',hne,hc,hc'⟩,hno⟩
-    exact ⟨⟨c,c',hne,guessedIn_short h log entries c hc,guessedIn_short h log entries c' hc'⟩,
-      fun ho => hno (overflowIn_short h.symm log ho)⟩
-  · rintro A log entries entries' hsub ⟨⟨c,c',hne,hc,hc'⟩,hno⟩
-    exact ⟨⟨c,c',hne,guessedIn_mono A log entries entries' hsub c hc,
-      guessedIn_mono A log entries entries' hsub c' hc'⟩,hno⟩
 end ClaudeWCT.W9.T3.Security.WPair.Paired
 
 namespace ClaudeWCT.W9.T3.Security.FtsOverflow.Paired
@@ -14201,8 +14036,13 @@ noncomputable local instance instDecidableEqCache_g6LazyDefs : DecidableEq SigGo
   Classical.decEq _
 noncomputable def hashL (ω : CanonTable.Omega U) (x : HashInput) : OracleComp WSpecL HashOutput :=
   match Guess.decodeProbe x with
-  | some q => Guess.probeW (auxSpec := AuxSpecL) (CanonTable.chainTable hU ω).step (CanonTable.chainTable hU ω).top
-      ((CanonTable.chainTable hU ω).miss x) q.1.1 q.1.2 q.2
+  | some q =>
+      -- C52: as `Guess.ChainTable.hashW`, a probe with other chain-0 pads is answered publicly.
+      haveI := Classical.propDecidable (x = Guess.probeInput (CanonTable.chainTable hU ω).pads q.1.1 q.1.2 q.2)
+      if x = Guess.probeInput (CanonTable.chainTable hU ω).pads q.1.1 q.1.2 q.2 then
+        Guess.probeW (auxSpec := AuxSpecL) (CanonTable.chainTable hU ω).step (CanonTable.chainTable hU ω).top
+          ((CanonTable.chainTable hU ω).miss x) q.1.1 q.1.2 q.2
+      else pure (wA hU ω 0 (.inl (.inr x)))
   | none => if x ∈ digestInputs then birthReq x else pure (wA hU ω 0 (.inl (.inr x)))
 noncomputable def signerLayersW (ω : CanonTable.Omega U) (request : Request) (output : HashOutput) :
     Option (List Pieces) :=
@@ -14742,9 +14582,9 @@ theorem residual_sameRest {ω₁ ω₂ : CanonTable.Omega U} (h : SameRest ω₁
     exact h.2.2.2.1 ⟨x, hxU⟩ hx
   · simp only [finiteHashAnswer, dif_neg hxU]
 set_option debug.skipKernelTC true in
-theorem probeInput_not_digest (a : Guess.ChainAddr) (p : Fin 4) (c : Digest) :
-    Guess.probeInput a p c ∉ digestInputs := by
-  have hx := CanonTable.probeInput_hdr a p c
+theorem probeInput_not_digest (pd : Digest × Digest) (a : Guess.ChainAddr) (p : Fin 4) (c : Digest) :
+    Guess.probeInputP pd a p c ∉ digestInputs := by
+  have hx := CanonTable.probeInput_hdr pd a p c
   simp only [CanonGraph.Node.toPos, ClaudeWCT.W9.T3M.Extract.Pos.hdr] at hx
   exact not_digest_of_marker hx (by unfold WCT9.ftsChainHeader; rw [WCT9.ftsChainHeaderP_firstByte]; omega)
 theorem hashL_sameRest {ω₁ ω₂ : CanonTable.Omega U} (h : SameRest ω₁ ω₂) : hashL hU ω₁ = hashL hU ω₂ := by
@@ -14752,8 +14592,8 @@ theorem hashL_sameRest {ω₁ ω₂ : CanonTable.Omega U} (h : SameRest ω₁ ω
   unfold hashL
   cases hd : Guess.decodeProbe x with
   | some q =>
-      have hx := Guess.eq_of_decodeProbe hd
-      have hnd : x ∉ digestInputs := by rw [hx]; exact probeInput_not_digest _ _ _
+      obtain ⟨pd, hx⟩ := Guess.eq_of_decodeProbe hd
+      have hnd : x ∉ digestInputs := by rw [hx]; exact probeInput_not_digest _ _ _ _
       have hstep : (CanonTable.chainTable hU ω₁).step = (CanonTable.chainTable hU ω₂).step := by
         funext a p v
         change CanonGraph.presentEquiv (.wctChain (a, p)) (ChainGraph.joinOutput v (ω₁.high (.wctChain (a, p)))) =
@@ -14765,7 +14605,15 @@ theorem hashL_sameRest {ω₁ ω₂ : CanonTable.Omega U} (h : SameRest ω₁ ω
         rw [h.2.1, h.2.2.1]
       have hmiss : (CanonTable.chainTable hU ω₁).miss x = (CanonTable.chainTable hU ω₂).miss x :=
         residual_sameRest h x hnd
-      simp only [hstep, htop, hmiss]
+      have hpads : (CanonTable.chainTable hU ω₁).pads = (CanonTable.chainTable hU ω₂).pads := by
+        change CanonGraph.chainPdL (CanonGraph.joinLabels ω₁.low ω₁.high) =
+          CanonGraph.chainPdL (CanonGraph.joinLabels ω₂.low ω₂.high)
+        rw [h.2.1, h.2.2.1]
+      simp only
+      rw [hstep, htop, hmiss, hpads]
+      split_ifs
+      · rfl
+      · exact congrArg _ (answers_sameRest hU h 0 (.inl (.inr x)) hnd)
   | none =>
       by_cases hx : x ∈ digestInputs
       · simp only [if_pos hx]
@@ -15343,7 +15191,12 @@ theorem inline_hashL (ω : CanonTable.Omega U) (x : HashInput) :
     simulateQ (inlineAux ω) (hashL hU ω x) = hashW hU ω x := by
   unfold hashL hashW Guess.ChainTable.hashW
   cases hd : Guess.decodeProbe x with
-  | some q => exact inline_probeW _ _ _ _ _ _ _ _
+  | some q =>
+      simp only
+      split_ifs
+      · exact inline_probeW _ _ _ _ _ _ _ _
+      · rw [simulateQ_pure]
+        rfl
   | none =>
       simp only
       by_cases hx : x ∈ digestInputs
@@ -15382,36 +15235,6 @@ theorem signerCore_neg (ω : CanonTable.Omega U) {published : SigGolfCandidate.T
     (hc : ¬request.cache = published) : signerCore hU ω published request = none := by
   unfold signerCore
   rw [if_neg hc]
-theorem inline_signL (ω : CanonTable.Omega U) (published : SigGolfCandidate.T3.Cache) (request : Request) :
-    simulateQ (inlineAux ω) (signL hU ω published request) = signW hU ω published request := by
-  unfold signW openedFor liftFor
-  simp only [sign_answers]
-  unfold signL
-  by_cases hc : request.cache = published
-  · rw [if_pos hc]
-    simp only [nonceReq, exposeReq, simulateQ_bind, simulateQ_spec_query, inline_searchL hU ω]
-    simp only [inlineAux, inlineWith, pure_bind]
-    rw [← eval_nonce hU ω 0 request.message]
-    unfold signerCore
-    rw [if_pos hc]
-    generalize evalWithAnswerFn (wA hU ω 0) (privateNonce request.message) = rho
-    generalize evalWithAnswerFn (wA hU ω 0) (WCT9.digestSearch rho request.message 0 WCT9.digestAttemptLimit) = found
-    rcases found with _ | ⟨c, output⟩
-    · simp only [finishL, simulateQ_pure, Guess.discloseAll, List.mapM_nil, pure_bind, Option.map_none]
-    · simp only [finishL]
-      unfold signerLayersW
-      generalize evalWithAnswerFn (wA hU ω 0) (WCT9.signLayersBC request.cache (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex output)) 4
-        (.pair (WCT9.honestTop (wA hU ω 0) (WCT9.digestIndex output)).1 (WCT9.honestTop (wA hU ω 0) (WCT9.digestIndex output)).2)) = L
-      rcases L with _ | pieces
-      · simp only [simulateQ_pure, Guess.discloseAll, List.mapM_nil, pure_bind, Option.map_none]
-      · simp only [simulateQ_bind, simulateQ_pure]
-        rw [show simulateQ (inlineWith (digestOf ω) (nonceOf ω))
-            (Guess.discloseAll (auxSpec := AuxSpecL) (V := Digest) (revealedCoords output)) =
-          Guess.discloseAll (auxSpec := unifSpec) (V := Digest) (revealedCoords output) from
-          inline_discloseAll _ _ _]
-        exact bind_congr fun values => by rw [Option.map_some]
-  · rw [if_neg hc, signerCore_neg hU ω hc]
-    simp only [simulateQ_pure, Guess.discloseAll, List.mapM_nil, pure_bind, Option.map_none]
 theorem interactionL_pure (ω : CanonTable.Omega U) (published : SigGolfCandidate.T3.Cache) {α : Type} (value : α) :
     interactionL hU ω published (pure value : OracleComp LazyPrivate.Interaction α) = pure (value, [], []) := rfl
 theorem interactionL_coin (ω : CanonTable.Omega U) (published : SigGolfCandidate.T3.Cache) {α : Type} (n : Nat)
@@ -15439,23 +15262,6 @@ theorem programL_public (ω : CanonTable.Omega U) {β : Type} (x : HashInput) (n
         pure (rest.1, (x, answer) :: rest.2)) := rfl
 theorem programL_private (ω : CanonTable.Omega U) {β : Type} (c : Coordinate) (next : HashOutput → M β) :
     programL hU ω (liftM (SigGolfCandidate.T3.Spec.query (.inr c)) >>= next) = programL hU ω (next 0) := rfl
-theorem inline_interactionL (ω : CanonTable.Omega U) (published : SigGolfCandidate.T3.Cache) {α : Type}
-    (program : OracleComp LazyPrivate.Interaction α) :
-    simulateQ (inlineAux ω) (interactionL hU ω published program) = interactionW hU ω published program := by
-  induction program using OracleComp.inductionOn with
-  | pure value => rw [interactionL_pure, interactionW_pure, simulateQ_pure]
-  | query_bind input next ih =>
-      rcases input with (n | x) | request
-      · rw [interactionL_coin, interactionW_coin, simulateQ_bind, coinReqL, simulateQ_spec_query]
-        exact bind_congr fun coin => ih coin
-      · rw [interactionL_public, interactionW_public, simulateQ_bind, inline_hashL]
-        refine bind_congr fun answer => ?_
-        rw [simulateQ_bind, ih]
-        exact bind_congr fun rest => by rw [simulateQ_pure]
-      · rw [interactionL_request, interactionW_request, simulateQ_bind, inline_signL]
-        refine bind_congr fun signature => ?_
-        rw [simulateQ_bind, ih]
-        exact bind_congr fun rest => by rw [simulateQ_pure]
 theorem inline_programL (ω : CanonTable.Omega U) {β : Type} (program : M β) :
     simulateQ (inlineAux ω) (programL hU ω program) = programW hU ω program := by
   induction program using OracleComp.inductionOn with
@@ -15470,13 +15276,6 @@ theorem inline_programL (ω : CanonTable.Omega U) {β : Type} (program : M β) :
         exact bind_congr fun rest => by rw [simulateQ_pure]
       · rw [programL_private]
         exact ih (0 : HashOutput)
-theorem worldGame_inline (ω : CanonTable.Omega U) (adversary : AdversaryP) :
-    worldGame hU ω adversary = simulateQ (inlineAux ω) (worldGameL hU ω adversary) := by
-  unfold worldGameL worldGameCore worldGame
-  rw [simulateQ_bind, inline_interactionL]
-  refine bind_congr fun interaction => ?_
-  rw [simulateQ_bind, inline_programL]
-  exact bind_congr fun verdict => by rw [simulateQ_pure]
 end Inline
 section Run
 open SecretGuessObservation (fixedRun fixedImpl runWith)
@@ -15580,43 +15379,6 @@ section LazyCouple
 variable {U : Finset HashInput} (hU : CanonGraph.canonInputs ⊆ U) (ω : CanonTable.Omega U)
 open SecretGuessObservation (fixedRun)
 theorem forget_initL : forget initL = init := rfl
-theorem fixed_worldGameL (g : CanonTable.HiddenF) (adversary : AdversaryP) :
-    Prod.fst <$> fixedRun (envE (digestOf ω) (nonceOf ω)) (Guess.Fam.phi g.1 g.2) (worldGameL hU ω adversary) initL =
-      𝒮[pairRun (wA hU ω g) adversary] := by
-  have h := congrArg (Functor.map Prod.fst)
-    (fixed_inline (digestOf ω) (nonceOf ω) (Guess.Fam.phi g.1 g.2) (worldGameL hU ω adversary) initL
-      (SigGolfCandidate.T3.Security.BPair.consistent_empty _ _))
-  rw [Functor.map_map] at h
-  rw [show (Prod.fst <$> fixedRun (envE (digestOf ω) (nonceOf ω)) (Guess.Fam.phi g.1 g.2) (worldGameL hU ω adversary)
-      initL) = (fun r => (r.1, forget r.2).1) <$> fixedRun (envE (digestOf ω) (nonceOf ω)) (Guess.Fam.phi g.1 g.2)
-      (worldGameL hU ω adversary) initL from rfl, h, forget_initL, ← fixed_worldGame hU ω g adversary]
-  change _ = Prod.fst <$> fixedRun env (Guess.Fam.phi g.1 g.2) (worldGame hU ω adversary) init
-  rw [worldGame_inline]
-  rfl
-theorem worldGameL_tracking (g : CanonTable.HiddenF) (adversary : AdversaryP)
-    (r : (Bool × QueryLog Requests × List Wots.Entry) × WStateL)
-    (hr : fixedRun (envE (digestOf ω) (nonceOf ω)) (Guess.Fam.phi g.1 g.2) (worldGameL hU ω adversary) initL r ≠ 0) :
-    r.2.probes ≤ r.1.2.2.length ∧
-      ∀ c, GuessedIn (wA hU ω g) r.1.2.1 r.1.2.2 c → Guess.PrefixIn r.2.guesses c.1 c.2.val := by
-  have h := fixed_inline_nonzero (digestOf ω) (nonceOf ω) (Guess.Fam.phi g.1 g.2) _ initL
-    (SigGolfCandidate.T3.Security.BPair.consistent_empty _ _) r hr
-  rw [forget_initL] at h
-  change fixedRun env (Guess.Fam.phi g.1 g.2) (simulateQ (inlineAux ω) (worldGameL hU ω adversary)) init
-    (r.1, forget r.2) ≠ 0 at h
-  rw [← worldGame_inline] at h
-  exact worldGame_tracking hU ω g adversary (r.1, forget r.2) h
-/-- `worldGame_noBad` for the lazy-digest world. -/
-theorem worldGameL_noBad (g : CanonTable.HiddenF) (adversary : AdversaryP)
-    (r : (Bool × QueryLog Requests × List Wots.Entry) × WStateL)
-    (hr : fixedRun (envE (digestOf ω) (nonceOf ω)) (Guess.Fam.phi g.1 g.2) (worldGameL hU ω adversary) initL r ≠ 0)
-    (hno : ¬OverflowIn (wA hU ω g) r.1.2.1) : ¬Guess.Fam.Bad r.2 := by
-  have h := fixed_inline_nonzero (digestOf ω) (nonceOf ω) (Guess.Fam.phi g.1 g.2) _ initL
-    (SigGolfCandidate.T3.Security.BPair.consistent_empty _ _) r hr
-  rw [forget_initL] at h
-  change fixedRun env (Guess.Fam.phi g.1 g.2) (simulateQ (inlineAux ω) (worldGameL hU ω adversary)) init
-    (r.1, forget r.2) ≠ 0 at h
-  rw [← worldGame_inline] at h
-  exact worldGame_noBad hU ω g adversary (r.1, forget r.2) h hno
 end LazyCouple
 end ClaudeWCT.W9.T3.Security.WPair
 end
@@ -15946,9 +15708,9 @@ theorem decodeProbe_digest {x : HashInput} (hx : x ∈ digestInputs) : Guess.dec
   cases hd : Guess.decodeProbe x with
   | none => rfl
   | some q =>
-      have hqx := Guess.eq_of_decodeProbe hd
+      obtain ⟨pd, hqx⟩ := Guess.eq_of_decodeProbe hd
       rw [hqx] at hx
-      exact absurd hx (probeInput_not_digest _ _ _)
+      exact absurd hx (probeInput_not_digest _ _ _ _)
 theorem hashL_ghost (g : CanonTable.HiddenF) (x : HashInput) (s : WStateL)
     (hs : Good (digestOf ω) (nonceOf ω) s.memory) (r : HashOutput × WStateL)
     (hr : fixedRun (envE (digestOf ω) (nonceOf ω)) (Guess.Fam.phi g.1 g.2) (hashL hU ω x) s r ≠ 0) (hx : x ∈ digestInputs) :
@@ -16409,8 +16171,11 @@ theorem hashL_counts (g : Guess.GCoord → Digest) (x : HashInput) (s : WStateL)
   | some q =>
       rw [hd] at hr
       dsimp only at hr
-      rw [fixed_probeW_state _ _ g _ _ _ _ _ _ s r hr]
-      exact ⟨Nat.le_succ _, rfl, rfl⟩
+      split_ifs at hr
+      · rw [fixed_probeW_state _ _ g _ _ _ _ _ _ s r hr]
+        exact ⟨Nat.le_succ _, rfl, rfl⟩
+      · rw [runL_pure_nonzero _ g _ s r hr]
+        exact ⟨Nat.le_succ _, rfl, rfl⟩
   | none =>
       rw [hd] at hr
       dsimp only at hr
@@ -16537,24 +16302,6 @@ theorem worldGameL_counts (g : CanonTable.HiddenF) (adversary : AdversaryP)
     rw [p2]
     change m1.2.memory.exposures.length ≤ 0 + m1.1.2.1.length at i2
     omega
-theorem worldGameL_bank (g : CanonTable.HiddenF) (adversary : AdversaryP)
-    (r : (Bool × QueryLog Requests × List Wots.Entry) × WStateL)
-    (hr : fixedRun (envE (digestOf ω) (nonceOf ω)) (Guess.Fam.phi g.1 g.2) (worldGameL hU ω adversary) initL r ≠ 0) :
-    (∀ entry ∈ r.1.2.1, ∀ σ output, entry.2 = some σ →
-        CaseC.signedOutput (wA hU ω g) entry.1.message σ = some output → output ∈ r.2.memory.exposures) ∧
-    (∀ x a, (x, a) ∈ r.1.2.2 → x ∈ digestInputs →
-        r.2.memory.rows x = some a ∧ (a ∈ r.2.memory.births ∨ x ∈ r.2.memory.trials)) ∧
-    r.2.probes ≤ r.1.2.2.length ∧
-    (∀ c, GuessedIn (wA hU ω g) r.1.2.1 r.1.2.2 c → Guess.PrefixIn r.2.guesses c.1 c.2.val) ∧
-    r.2.memory.births.length ≤ r.1.2.2.length ∧
-    (∀ x ∈ r.2.memory.trials, ∃ entry ∈ r.1.2.1, (.inl (.inr x) : SigGolfCandidate.T3.Spec.Domain) ∈
-      SigGolfCandidate.T3M.SecurityExtraction.queried (wA hU ω g)
-        (FullGame.authenticatedSign (evalWithAnswerFn (wA hU ω g) SigGolfCandidate.T3.keygen).2 entry.1)) ∧
-    r.2.memory.exposures.length ≤ r.1.2.1.length := by
-  obtain ⟨g1, g2⟩ := worldGameL_ghosts hU ω g adversary r hr
-  obtain ⟨t1, t2⟩ := worldGameL_tracking hU ω g adversary r hr
-  obtain ⟨c1, c2, c3⟩ := worldGameL_counts hU ω g adversary r hr
-  exact ⟨g1, g2, t1, t2, c1, c2, c3⟩
 theorem fixed_aux_probes (E : SecretGuessObservation.Environment AuxSpecL Guess.GCoord Digest LazyMem)
     (g : Guess.GCoord → Digest) (i : AuxL) (s : WStateL) (r : AuxSpecL.Range i × WStateL)
     (hr : fixedRun E g (liftM (WSpecL.query (.inl i))) s r ≠ 0) : r.2.probes = s.probes := by
@@ -16679,10 +16426,13 @@ theorem hashL_probes_births (g : Guess.GCoord → Digest) (x : HashInput) (s : W
   | some q =>
       rw [hd] at hr
       dsimp only at hr
-      have hm := fixed_probeW_state _ _ g _ _ _ _ _ _ s r hr
-      have hp := fixed_probeW_probes _ _ g _ _ _ _ _ _ s r hr
-      rw [hm, hp]
-      omega
+      split_ifs at hr
+      · have hm := fixed_probeW_state _ _ g _ _ _ _ _ _ s r hr
+        have hp := fixed_probeW_probes _ _ g _ _ _ _ _ _ s r hr
+        rw [hm, hp]
+        omega
+      · rw [runL_pure_nonzero _ g _ s r hr]
+        exact Nat.le_succ _
   | none =>
       rw [hd] at hr
       dsimp only at hr

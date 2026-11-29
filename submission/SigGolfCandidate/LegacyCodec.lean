@@ -1897,7 +1897,7 @@ theorem env_long : poissonCheckQ fieldSize 13167581 100000000 2027792 1000000
 
 theorem rc_c0 : (rcPar.c0 : ℝ) = (11 / 25 : ℝ) := by norm_num [rcPar]
 theorem rc_a : (rcPar.a : ℝ) = (19 / 2 : ℝ) := by norm_num [rcPar]
-theorem rc_θ : (rcPar.θ : ℝ) = 397071 / 200000 - 28883 / 2500000 := by norm_num [rcPar]
+theorem rc_θ : (rcPar.θ : ℝ) = 9926997 / 5000000 - 28994 / 2500000 := by norm_num [rcPar]
 theorem rc_m : (rcPar.m : ℝ) = (meanN : ℝ) / meanD := by norm_num [rcPar, meanN, meanD]
 theorem rc_vv : (rcPar.vv : ℝ) = (secN : ℝ) / secD := by norm_num [rcPar, secN, secD]
 
@@ -1923,11 +1923,11 @@ theorem rc_total_mid :
     rw [rc_a]; norm_num [scarfN, scarfD, overN, overD, countN, countD, longN, longD]
   linarith
 
-/-- Low threshold: `3/(8a) exp (B - a (1 - 28883/2500000)) + O ≤ 49/100`. -/
+/-- Low threshold: `3/(8a) exp (B - a (1 - 28994/2500000)) + O ≤ 49/100`. -/
 theorem rc_total_low :
-    3 / (8 * (rcPar.a : ℝ)) * Real.exp ((mgfN : ℝ) / mgfD - rcPar.a * (1 - 28883 / 2500000)) + (overN : ℝ) / overD ≤
+    3 / (8 * (rcPar.a : ℝ)) * Real.exp ((mgfN : ℝ) / mgfD - rcPar.a * (1 - 28994 / 2500000)) + (overN : ℝ) / overD ≤
       49 / 100 := by
-  have hy : (mgfN : ℝ) / mgfD - rcPar.a * (1 - 28883 / 2500000) ≤ 2 + 43 / 100 := by norm_num [rcPar, mgfN, mgfD]
+  have hy : (mgfN : ℝ) / mgfD - rcPar.a * (1 - 28994 / 2500000) ≤ 2 + 43 / 100 := by norm_num [rcPar, mgfN, mgfD]
   have hx : Real.exp ((43 / 100 : ℝ) / 2) ≤ 1 / (1 - (43 / 100 : ℝ) / 2) := by
     have h := Real.add_one_le_exp (-((43 / 100 : ℝ) / 2))
     rw [Real.exp_neg] at h
@@ -1937,7 +1937,7 @@ theorem rc_total_low :
       have := mul_le_mul_of_nonneg_right h hpos.le
       rwa [inv_mul_cancel₀ hpos.ne', show -((43 / 100 : ℝ) / 2) + 1 = 1 - (43 / 100 : ℝ) / 2 by ring] at this
     linarith
-  have he : Real.exp ((mgfN : ℝ) / mgfD - rcPar.a * (1 - 28883 / 2500000)) ≤
+  have he : Real.exp ((mgfN : ℝ) / mgfD - rcPar.a * (1 - 28994 / 2500000)) ≤
       (2.7182818286 : ℝ) ^ 2 * (1 / (1 - (43 / 100 : ℝ) / 2)) ^ 2 := by
     refine (Real.exp_le_exp.mpr hy).trans ?_
     have hp : Real.exp (2 + 43 / 100 : ℝ) = Real.exp 1 ^ 2 * Real.exp ((43 / 100 : ℝ) / 2) ^ 2 := by
@@ -2994,22 +2994,44 @@ theorem uniformCoordLaw_density (a : Alphabet) :
     uniformCoordLaw a ≤ 1 * (Fintype.card Alphabet : ENNReal)⁻¹ := by
   simp [uniformCoordLaw]
 
-theorem kappa_mul_rate_le_one : kappa * (2^31 : ENNReal)⁻¹ ≤ 1 := by
-  rw [kappa_exact]
-  have hc : (ClaudeWCT.Numerics.SharedFtsCount.count : ENNReal) ≠ 0 := by
-    norm_num [ClaudeWCT.Numerics.SharedFtsCount.count]
+/-- C52+Z (cap 767): `kappa = total/count` shrank with the larger count, but the thinned-window certificates
+(`thin_window`, `rc_u_uncond`, `rc_u_cond`) need the thinning rate large. Thin at `kappaBar = total/countOld ≥ kappa`
+(`countOld` = the cap-776 count): `honestCoordLaw ≤ kappaBar/|A|` still holds, so every row certificate is unchanged. -/
+def countOld : Nat := 51697785130018558464839655637843407521710080
+
+noncomputable def kappaBar : ENNReal := (ClaudeWCT.Numerics.SharedFtsCount.total : ENNReal)/countOld
+
+theorem kappaBar_exact : kappaBar = (ClaudeWCT.Numerics.SharedFtsCount.total : ENNReal)/countOld := rfl
+
+theorem countOld_le_count : countOld ≤ ClaudeWCT.Numerics.SharedFtsCount.count := by
+  norm_num [countOld, ClaudeWCT.Numerics.SharedFtsCount.count]
+
+theorem kappa_le_kappaBar : kappa ≤ kappaBar := by
+  rw [kappa_exact, kappaBar_exact]
+  exact ENNReal.div_le_div_left (by exact_mod_cast countOld_le_count) _
+
+theorem kappaBar_one_le : 1 ≤ kappaBar := kappa_one_le.trans kappa_le_kappaBar
+
+theorem honestCoordLaw_densityBar (a : Alphabet) :
+    honestCoordLaw a ≤ kappaBar*(Fintype.card Alphabet : ENNReal)⁻¹ :=
+  (honestCoordLaw_density a).trans (mul_le_mul' kappa_le_kappaBar le_rfl)
+
+theorem kappa_mul_rate_le_one : kappaBar * (2^31 : ENNReal)⁻¹ ≤ 1 := by
+  rw [kappaBar_exact]
+  have hc : (countOld : ENNReal) ≠ 0 := by
+    norm_num [countOld]
   apply (ENNReal.toReal_le_toReal (ENNReal.mul_ne_top (ENNReal.div_ne_top (ENNReal.natCast_ne_top _) hc)
     (by simp)) (by finiteness)).mp
-  norm_num [ClaudeWCT.Numerics.SharedFtsCount.total, ClaudeWCT.Numerics.SharedFtsCount.count,
+  norm_num [ClaudeWCT.Numerics.SharedFtsCount.total, countOld,
     ENNReal.toReal_div, ENNReal.toReal_mul, ENNReal.toReal_inv]
 
-/-- The honest per-instance law is the thinning of the uniform law at rate `kappa * 2^-31`. -/
+/-- The honest per-instance law is the thinning of the uniform law at rate `kappaBar * 2^-31`. -/
 theorem coordAverage_honest_thin (T : ℕ) (f : List Alphabet → ENNReal)
     (hf : ∀ L b R, f (L ++ R) ≤ f (L ++ b :: R)) :
     Law.coordAverage (2^31 : ENNReal)⁻¹ honestCoordLaw T f ≤
-      Law.coordAverage (kappa * (2^31 : ENNReal)⁻¹) uniformCoordLaw T f :=
+      Law.coordAverage (kappaBar * (2^31 : ENNReal)⁻¹) uniformCoordLaw T f :=
   Law.coordAverage_thin _ _ _ _ honestCoordLaw_sum uniformCoordLaw_sum
-    honestCoordLaw_density kappa_one_le kappa_mul_rate_le_one T f hf
+    honestCoordLaw_densityBar kappaBar_one_le kappa_mul_rate_le_one T f hf
 
 theorem uniform_priceBucket_payoff_le (r : Nat) (f : ENNReal → ENNReal) :
     Law.lawAvg uniformCoordLaw r (fun W => f (priceBucket W)) ≤
@@ -3160,8 +3182,8 @@ set_option maxRecDepth 100000
         ((M*SharedMoments.alphabetSize*SharedMoments.fieldSize^(9*r):Nat):ENNReal)) →
       (∀ r,80 < r → g r ≤ 1) →
       ((M*SharedMoments.priceScaleTotal:Nat):ENNReal)/S *
-        binomialAverage (kappa*(2^31:ENNReal)⁻¹) T g ≤ bound) :
-    (2^31:ENNReal)*Law.coordAverage (kappa*(2^31:ENNReal)⁻¹) uniformCoordLaw T
+        binomialAverage (kappaBar*(2^31:ENNReal)⁻¹) T g ≤ bound) :
+    (2^31:ENNReal)*Law.coordAverage (kappaBar*(2^31:ENNReal)⁻¹) uniformCoordLaw T
       (fun W => f (priceBucket W)) ≤ bound := by
   let C : ENNReal := (M:ENNReal)*feeCoefficient*SharedMoments.alphabetSize/S
   have hC0 : C≠0 := by
@@ -3174,11 +3196,11 @@ set_option maxRecDepth 100000
   have hg := hcheck g (fun r hr => uniform_normalized_fee_row_fields r M S (fees r) hM hS f (hfees r hr))
     (fun r _ => uniform_normalized_le_one r (fun W => f (priceBucket W)) C hC0 hCt hpoint)
   calc
-    _ = ((2^31:ENNReal)*C)*Law.coordAverage (kappa*(2^31:ENNReal)⁻¹) uniformCoordLaw T
+    _ = ((2^31:ENNReal)*C)*Law.coordAverage (kappaBar*(2^31:ENNReal)⁻¹) uniformCoordLaw T
       (fun W => f (priceBucket W)/C) :=
       (coordAverage_scaled uniformCoordLaw T (fun W => f (priceBucket W)) C (2^31) _ hC0 hCt).symm
     _ = ((M*SharedMoments.priceScaleTotal:Nat):ENNReal)/S *
-        binomialAverage (kappa*(2^31:ENNReal)⁻¹) T g := by
+        binomialAverage (kappaBar*(2^31:ENNReal)⁻¹) T g := by
       rw [show (2^31:ENNReal)*C=((M*SharedMoments.priceScaleTotal:Nat):ENNReal)/S from normalizer_scale M S]
       rfl
     _ ≤ bound := hg
@@ -3198,7 +3220,7 @@ bounded through `coordAverage_honest_thin` and the uniform rows (no `kappa^r` ti
         ((M*SharedMoments.alphabetSize*SharedMoments.fieldSize^(9*r):Nat):ENNReal)) →
       (∀ r,80 < r → g r ≤ 1) →
       ((M*SharedMoments.priceScaleTotal:Nat):ENNReal)/S *
-        binomialAverage (kappa*(2^31:ENNReal)⁻¹) T g ≤ bound) :
+        binomialAverage (kappaBar*(2^31:ENNReal)⁻¹) T g ≤ bound) :
     (2^31:ENNReal)*Law.coordAverage (2^31:ENNReal)⁻¹ honestCoordLaw T
       (fun W => f (priceBucket W)) ≤ bound :=
   (mul_le_mul' le_rfl (coordAverage_honest_thin T (fun W => f (priceBucket W))
@@ -3281,25 +3303,25 @@ def FiniteFeeBound : Prop := ∀ r≤80,
  theorem cappedResidual_mono {x y : ENNReal} (h : x ≤ y) : cappedResidual x ≤ cappedResidual y :=
   tsub_le_tsub_right h _
 
- theorem kappa_toReal : kappa.toReal =
-    (ClaudeWCT.Numerics.SharedFtsCount.total : ℝ) / ClaudeWCT.Numerics.SharedFtsCount.count := by
-  rw [kappa_exact, ENNReal.toReal_div, ENNReal.toReal_natCast, ENNReal.toReal_natCast]
+ theorem kappaBar_toReal : kappaBar.toReal =
+    (ClaudeWCT.Numerics.SharedFtsCount.total : ℝ) / countOld := by
+  rw [kappaBar_exact, ENNReal.toReal_div, ENNReal.toReal_natCast, ENNReal.toReal_natCast]
 
-/-- Window for the thinned rate `kappa * 2^-31` (rejection_ennreal style, tangent line of exp at 2):
-`(1 - kappa 2^-31)^(T-80) ≤ 13167581e-8` for the cap-777 `kappa`. -/
+/-- Window for the thinned rate `kappaBar * 2^-31` (rejection_ennreal style, tangent line of exp at 2):
+`(1 - kappaBar 2^-31)^(T-80) ≤ 13167581e-8` for `kappaBar` (the cap-776 count; `kappa ≤ kappaBar`). -/
  theorem thin_window (T : ℕ) (hT : 2 ^ 32 ≤ T) :
-    (1 - kappa * (2^31 : ENNReal)⁻¹) ^ (T - 80) ≤
+    (1 - kappaBar * (2^31 : ENNReal)⁻¹) ^ (T - 80) ≤
       ((13167581 : ℕ) : ENNReal) / ((100000000 : ℕ) : ENNReal) := by
   have hq1 := kappa_mul_rate_le_one
-  have hfin : (1 - kappa * (2^31 : ENNReal)⁻¹) ^ (T - 80) ≠ ⊤ :=
+  have hfin : (1 - kappaBar * (2^31 : ENNReal)⁻¹) ^ (T - 80) ≠ ⊤ :=
     ENNReal.pow_ne_top (ne_top_of_le_ne_top ENNReal.one_ne_top tsub_le_self)
   apply (ENNReal.toReal_le_toReal hfin (by finiteness)).mp
   rw [ENNReal.toReal_pow, ENNReal.toReal_sub_of_le hq1 ENNReal.one_ne_top, ENNReal.toReal_mul,
-    kappa_toReal, ENNReal.toReal_div, ENNReal.toReal_natCast, ENNReal.toReal_natCast]
+    kappaBar_toReal, ENNReal.toReal_div, ENNReal.toReal_natCast, ENNReal.toReal_natCast]
   simp only [ENNReal.toReal_one, ENNReal.toReal_inv, ENNReal.toReal_pow, ENNReal.toReal_ofNat]
-  set k : ℝ := (ClaudeWCT.Numerics.SharedFtsCount.total : ℝ) / ClaudeWCT.Numerics.SharedFtsCount.count with hk
+  set k : ℝ := (ClaudeWCT.Numerics.SharedFtsCount.total : ℝ) / countOld with hk
   have hkv : k = 52416169542617085727767971710947931910569984 / 51697785130018558464839655637843407521710080 := by
-    rw [hk]; norm_num [ClaudeWCT.Numerics.SharedFtsCount.total, ClaudeWCT.Numerics.SharedFtsCount.count]
+    rw [hk]; norm_num [ClaudeWCT.Numerics.SharedFtsCount.total, countOld]
   set n := T - 80 with hn
   have hn0 : (2:ℝ)^32 - 80 ≤ n := by
     have : 2^32 - 80 ≤ n := by omega
@@ -3324,16 +3346,16 @@ def FiniteFeeBound : Prop := ∀ r≤80,
         inv_anti₀ hpos hexp
     _ = ((13167581 : ℕ) : ℝ) / ((100000000 : ℕ) : ℝ) := by norm_num
 
-/-- Thinned Poisson parameter: `2^32 · kappa · 2^-31 = 2 kappa ≤ 2.018833` (cap 777). -/
+/-- Thinned Poisson parameter: `2^32 · kappaBar · 2^-31 = 2 kappaBar ≤ 2.027792` (cap-776 count). -/
  theorem thin_lambda :
-    ((2^32 : ℕ) : ENNReal) * (kappa * (2^31 : ENNReal)⁻¹) * 1 ≤
+    ((2^32 : ℕ) : ENNReal) * (kappaBar * (2^31 : ENNReal)⁻¹) * 1 ≤
       ((2027792 : ℕ) : ENNReal) / ((1000000 : ℕ) : ENNReal) := by
-  rw [mul_one, kappa_exact]
-  have hc : (ClaudeWCT.Numerics.SharedFtsCount.count : ENNReal) ≠ 0 := by
-    norm_num [ClaudeWCT.Numerics.SharedFtsCount.count]
+  rw [mul_one, kappaBar_exact]
+  have hc : (countOld : ENNReal) ≠ 0 := by
+    norm_num [countOld]
   apply (ENNReal.toReal_le_toReal (ENNReal.mul_ne_top (ENNReal.natCast_ne_top _)
     (ENNReal.mul_ne_top (ENNReal.div_ne_top (ENNReal.natCast_ne_top _) hc) (by simp))) (by finiteness)).mp
-  norm_num [ClaudeWCT.Numerics.SharedFtsCount.total, ClaudeWCT.Numerics.SharedFtsCount.count,
+  norm_num [ClaudeWCT.Numerics.SharedFtsCount.total, countOld,
     ENNReal.toReal_div, ENNReal.toReal_mul, ENNReal.toReal_inv]
 
 end ClaudeWCT.Bank.Paired
@@ -3497,7 +3519,7 @@ set_option maxRecDepth 100000
         ((M*SharedMoments.alphabetSize*SharedMoments.fieldSize^(9*r):Nat):ENNReal)) →
       (∀ r,80 < r → v r≤1) →
       ((M*SharedMoments.priceScaleTotal:Nat):ENNReal)/S *
-        SphincsSecurity.Concrete.binomialAverage (kappa*(2^31:ENNReal)⁻¹) T v ≤ bound) :
+        SphincsSecurity.Concrete.binomialAverage (kappaBar*(2^31:ENNReal)⁻¹) T v ≤ bound) :
     (2^31:ENNReal)*Law.coordAverage (2^31:ENNReal)⁻¹ honestCoordLaw T f ≤ bound := by
   refine (mul_le_mul' le_rfl (coordAverage_honest_thin T f hins)).trans ?_
   let C : ENNReal := (M:ENNReal)*feeCoefficient*SharedMoments.alphabetSize/S
@@ -3512,10 +3534,10 @@ set_option maxRecDepth 100000
     (fun r hr => uniform_normalized_history_row r M S (fees r) hM hS f (g r) (hfg r hr) (hfees r hr))
     (fun r _ => uniform_normalized_le_one r f C hC0 hCt hpoint)
   calc
-    _ = ((2^31:ENNReal)*C)*Law.coordAverage (kappa*(2^31:ENNReal)⁻¹) uniformCoordLaw T (fun W => f W/C) :=
-      (coordAverage_scaled uniformCoordLaw T f C (2^31) (kappa*(2^31:ENNReal)⁻¹) hC0 hCt).symm
+    _ = ((2^31:ENNReal)*C)*Law.coordAverage (kappaBar*(2^31:ENNReal)⁻¹) uniformCoordLaw T (fun W => f W/C) :=
+      (coordAverage_scaled uniformCoordLaw T f C (2^31) (kappaBar*(2^31:ENNReal)⁻¹) hC0 hCt).symm
     _ = ((M*SharedMoments.priceScaleTotal:Nat):ENNReal)/S *
-        SphincsSecurity.Concrete.binomialAverage (kappa*(2^31:ENNReal)⁻¹) T v := by
+        SphincsSecurity.Concrete.binomialAverage (kappaBar*(2^31:ENNReal)⁻¹) T v := by
       rw [show (2^31:ENNReal)*C=((M*SharedMoments.priceScaleTotal:Nat):ENNReal)/S from normalizer_scale M S]
       rfl
     _ ≤ bound := hv
@@ -4205,7 +4227,7 @@ section
 /-! Route C for the FTS bank on #938's cap-777 law (RC938; R6 campaign stream RC, sec-rc/RC_SPEC.txt): binned
 row bounds, thinned envelope moments, and the route-C excess theorems that replace the winsorized-Chernoff
 certificate (removed). Every route-C moment is an insertion-monotone payoff, so #938's binomial thinning
-(`Law.coordAverage_thin`: honest at rate `p` ≤ uniform at rate `kappa * p`) applies to all of them; the Scarf
+(`Law.coordAverage_thin`: honest at rate `p` ≤ uniform at rate `kappaBar * p`) applies to all of them; the Scarf
 payment of the one-large-bucket term is bounded by its monotone majorant `costOf 5`. The route-C split is
 at rows `≤ 80`, so the long-row term is the `poissonCheckQ` tail only. The theorems
 `excess_{middle,high,low,large,tiny}_certified` keep their installed names; their fee premise is gone. -/
@@ -4375,11 +4397,11 @@ theorem rc_pst : priceScaleTotal = pst := rfl
 
 /-- Thinned envelope bound for a coordinate average at a general rate and horizon (the conditional law
 uses rate `(2^31-1)⁻¹` and horizon `2^32 - r`): the honest law at rate `p` is bounded by the uniform law at
-rate `kappa * p` (cap-777 thinning), whose rows are checked by `poissonCheckQ` with `u = 13167581e-8` and
+rate `kappaBar * p` (thinning at the cap-776 count), whose rows are checked by `poissonCheckQ` with `u = 13167581e-8` and
 `λ = 2027792e-6`. -/
-theorem rc_envelope_thin (rate : ENNReal) (hrate : kappa * rate ≤ 1) (T : ℕ)
-    (hlam : (T : ENNReal) * (kappa * rate) * 1 ≤ ((2027792 : ℕ) : ENNReal) / ((1000000 : ℕ) : ENNReal))
-    (hu : (1 - kappa * rate) ^ (T - 80) ≤ ((13167581 : ℕ) : ENNReal) / ((100000000 : ℕ) : ENNReal))
+theorem rc_envelope_thin (rate : ENNReal) (hrate : kappaBar * rate ≤ 1) (T : ℕ)
+    (hlam : (T : ENNReal) * (kappaBar * rate) * 1 ≤ ((2027792 : ℕ) : ENNReal) / ((1000000 : ℕ) : ENNReal))
+    (hu : (1 - kappaBar * rate) ^ (T - 80) ≤ ((13167581 : ℕ) : ENNReal) / ((100000000 : ℕ) : ENNReal))
     (G : ℕ) (hG0 : 0 < G) (row : ℕ → ℕ) (f : List Alphabet → ENNReal)
     (hmono : ∀ L b R, f (L ++ R) ≤ f (L ++ b :: R))
     (g : (r : ℕ) → ForestHistory (Fin 563) r → ENNReal)
@@ -4391,8 +4413,8 @@ theorem rc_envelope_thin (rate : ENNReal) (hrate : kappa * rate ≤ 1) (T : ℕ)
       (G * alphabetSize) (G * priceScaleTotal) feeScale Mn Md 80 = true) :
     (2 ^ 31 : ENNReal) * Law.coordAverage rate honestCoordLaw T f ≤ (Mn : ENNReal) / Md := by
   have hS : 0 < feeScale := by norm_num [feeScale]
-  refine (mul_le_mul' le_rfl (Law.coordAverage_thin rate kappa honestCoordLaw uniformCoordLaw
-    honestCoordLaw_sum uniformCoordLaw_sum honestCoordLaw_density kappa_one_le hrate T f hmono)).trans ?_
+  refine (mul_le_mul' le_rfl (Law.coordAverage_thin rate kappaBar honestCoordLaw uniformCoordLaw
+    honestCoordLaw_sum uniformCoordLaw_sum honestCoordLaw_densityBar kappaBar_one_le hrate T f hmono)).trans ?_
   let C : ENNReal := (G : ENNReal) * feeCoefficient * alphabetSize / (feeScale : ENNReal)
   have hC0 : C ≠ 0 := by
     have hMc : (G : ENNReal) ≠ 0 := by exact_mod_cast hG0.ne'
@@ -4410,11 +4432,11 @@ theorem rc_envelope_thin (rate : ENNReal) (hrate : kappa * rate ≤ 1) (T : ℕ)
   have hkey := N600.poissonCheckQ_sound_tilt hcheck (by norm_num [fieldSize]) (by norm_num) (by norm_num)
     (Nat.mul_pos hG0 (by norm_num [alphabetSize])) (by norm_num [feeScale]) hMd hrate 1 le_rfl hlam hu v
     hv1 hv2
-  calc (2 ^ 31 : ENNReal) * Law.coordAverage (kappa * rate) uniformCoordLaw T f =
-      ((2 ^ 31 : ENNReal) * C) * Law.coordAverage (kappa * rate) uniformCoordLaw T (fun W => f W / C) :=
-        (coordAverage_scaled uniformCoordLaw T f C (2 ^ 31) (kappa * rate) hC0 hCt).symm
+  calc (2 ^ 31 : ENNReal) * Law.coordAverage (kappaBar * rate) uniformCoordLaw T f =
+      ((2 ^ 31 : ENNReal) * C) * Law.coordAverage (kappaBar * rate) uniformCoordLaw T (fun W => f W / C) :=
+        (coordAverage_scaled uniformCoordLaw T f C (2 ^ 31) (kappaBar * rate) hC0 hCt).symm
     _ = ((G * priceScaleTotal : ℕ) : ENNReal) / (feeScale : ENNReal) *
-        SphincsSecurity.Concrete.binomialAverage (kappa * rate) T v := by
+        SphincsSecurity.Concrete.binomialAverage (kappaBar * rate) T v := by
       rw [show (2 ^ 31 : ENNReal) * C = ((G * priceScaleTotal : ℕ) : ENNReal) / (feeScale : ENNReal) from
         normalizer_scale G feeScale]
       rfl
@@ -4479,9 +4501,9 @@ theorem rc_cost_insert (k : ℕ) (hP : ParFacts rcPar) (L R : List Alphabet) (b 
 theorem rc_kind_all (k : ℕ) (runs : List (ℕ × ℕ × ℕ)) (G pack : ℕ) (hpack : packRuns runs = pack)
     (hP : ParFacts rcPar) (hidx : (runEntries runs).map Prod.fst = List.range 7210)
     (hruns : runsOk k runs G = true) (hglob : globOk k rcPar G = true) (hG : G ≤ 2 ^ 900) (hG0 : 0 < G)
-    (rate : ENNReal) (hrate : kappa * rate ≤ 1) (T : ℕ)
-    (hlam : (T : ENNReal) * (kappa * rate) * 1 ≤ ((2027792 : ℕ) : ENNReal) / ((1000000 : ℕ) : ENNReal))
-    (hu : (1 - kappa * rate) ^ (T - 80) ≤ ((13167581 : ℕ) : ENNReal) / ((100000000 : ℕ) : ENNReal))
+    (rate : ENNReal) (hrate : kappaBar * rate ≤ 1) (T : ℕ)
+    (hlam : (T : ENNReal) * (kappaBar * rate) * 1 ≤ ((2027792 : ℕ) : ENNReal) / ((1000000 : ℕ) : ENNReal))
+    (hu : (1 - kappaBar * rate) ^ (T - 80) ≤ ((13167581 : ℕ) : ENNReal) / ((100000000 : ℕ) : ENNReal))
     (Mn Md : ℕ) (hMd : 0 < Md)
     (hcheck : N600.poissonCheckQ fieldSize 13167581 100000000 2027792 1000000 (fun r => 16 ^ r * rowAll pack G r)
       (G * alphabetSize) (G * pst) feeScale Mn Md 80 = true) :
@@ -4505,9 +4527,9 @@ theorem rc_kind_all (k : ℕ) (runs : List (ℕ × ℕ × ℕ)) (G pack : ℕ) (
       rwa [if_neg hrow]
 
 /-- The long-row first moment (bucket price on rows above 80: the `poissonCheckQ` tail term). -/
-theorem rc_long (rate : ENNReal) (hrate : kappa * rate ≤ 1) (T : ℕ)
-    (hlam : (T : ENNReal) * (kappa * rate) * 1 ≤ ((2027792 : ℕ) : ENNReal) / ((1000000 : ℕ) : ENNReal))
-    (hu : (1 - kappa * rate) ^ (T - 80) ≤ ((13167581 : ℕ) : ENNReal) / ((100000000 : ℕ) : ENNReal))
+theorem rc_long (rate : ENNReal) (hrate : kappaBar * rate ≤ 1) (T : ℕ)
+    (hlam : (T : ENNReal) * (kappaBar * rate) * 1 ≤ ((2027792 : ℕ) : ENNReal) / ((1000000 : ℕ) : ENNReal))
+    (hu : (1 - kappaBar * rate) ^ (T - 80) ≤ ((13167581 : ℕ) : ENNReal) / ((100000000 : ℕ) : ENNReal))
     (Mn Md : ℕ) (hMd : 0 < Md)
     (hcheck : N600.poissonCheckQ fieldSize 13167581 100000000 2027792 1000000 (fun r => 16 ^ r * rowLong r)
       (feeScale * alphabetSize) (feeScale * pst) feeScale Mn Md 80 = true) :
@@ -4548,57 +4570,57 @@ set_option maxHeartbeats 4000000
 
 /-! ### Thinned envelope rates (RC_SPEC E3 / L4): unconditional and one-index conditional laws -/
 
-theorem rc_rate_uncond : kappa * (2 ^ 31 : ENNReal)⁻¹ ≤ 1 := kappa_mul_rate_le_one
+theorem rc_rate_uncond : kappaBar * (2 ^ 31 : ENNReal)⁻¹ ≤ 1 := kappa_mul_rate_le_one
 
-theorem rc_lam_uncond : ((2 ^ 32 : ℕ) : ENNReal) * (kappa * (2 ^ 31 : ENNReal)⁻¹) * 1 ≤
+theorem rc_lam_uncond : ((2 ^ 32 : ℕ) : ENNReal) * (kappaBar * (2 ^ 31 : ENNReal)⁻¹) * 1 ≤
     ((2027792 : ℕ) : ENNReal) / ((1000000 : ℕ) : ENNReal) := thin_lambda
 
-theorem rc_u_uncond : (1 - kappa * (2 ^ 31 : ENNReal)⁻¹) ^ (2 ^ 32 - 80) ≤
+theorem rc_u_uncond : (1 - kappaBar * (2 ^ 31 : ENNReal)⁻¹) ^ (2 ^ 32 - 80) ≤
     ((13167581 : ℕ) : ENNReal) / ((100000000 : ℕ) : ENNReal) := thin_window (2 ^ 32) le_rfl
 
-theorem rc_rate_cond : kappa * ((2 ^ 31 - 1 : ℕ) : ENNReal)⁻¹ ≤ 1 := by
-  rw [kappa_exact]
-  have hc : (ClaudeWCT.Numerics.SharedFtsCount.count : ENNReal) ≠ 0 := by
-    norm_num [ClaudeWCT.Numerics.SharedFtsCount.count]
+theorem rc_rate_cond : kappaBar * ((2 ^ 31 - 1 : ℕ) : ENNReal)⁻¹ ≤ 1 := by
+  rw [kappaBar_exact]
+  have hc : (countOld : ENNReal) ≠ 0 := by
+    norm_num [countOld]
   apply (ENNReal.toReal_le_toReal (ENNReal.mul_ne_top (ENNReal.div_ne_top (ENNReal.natCast_ne_top _) hc)
     (by simp)) (by finiteness)).mp
-  norm_num [ClaudeWCT.Numerics.SharedFtsCount.total, ClaudeWCT.Numerics.SharedFtsCount.count,
+  norm_num [ClaudeWCT.Numerics.SharedFtsCount.total, countOld,
     ENNReal.toReal_div, ENNReal.toReal_mul, ENNReal.toReal_inv]
 
 theorem rc_lam_cond (r : ℕ) (hr : 1 ≤ r) :
-    ((2 ^ 32 - r : ℕ) : ENNReal) * (kappa * ((2 ^ 31 - 1 : ℕ) : ENNReal)⁻¹) * 1 ≤
+    ((2 ^ 32 - r : ℕ) : ENNReal) * (kappaBar * ((2 ^ 31 - 1 : ℕ) : ENNReal)⁻¹) * 1 ≤
       ((2027792 : ℕ) : ENNReal) / ((1000000 : ℕ) : ENNReal) := by
   have hle : ((2 ^ 32 - r : ℕ) : ENNReal) ≤ ((2 ^ 32 - 1 : ℕ) : ENNReal) := by
     exact_mod_cast Nat.sub_le_sub_left hr _
   refine le_trans (mul_le_mul' (mul_le_mul' hle le_rfl) le_rfl) ?_
-  rw [mul_one, kappa_exact]
-  have hc : (ClaudeWCT.Numerics.SharedFtsCount.count : ENNReal) ≠ 0 := by
-    norm_num [ClaudeWCT.Numerics.SharedFtsCount.count]
+  rw [mul_one, kappaBar_exact]
+  have hc : (countOld : ENNReal) ≠ 0 := by
+    norm_num [countOld]
   apply (ENNReal.toReal_le_toReal (ENNReal.mul_ne_top (ENNReal.natCast_ne_top _)
     (ENNReal.mul_ne_top (ENNReal.div_ne_top (ENNReal.natCast_ne_top _) hc) (by simp))) (by finiteness)).mp
-  norm_num [ClaudeWCT.Numerics.SharedFtsCount.total, ClaudeWCT.Numerics.SharedFtsCount.count,
+  norm_num [ClaudeWCT.Numerics.SharedFtsCount.total, countOld,
     ENNReal.toReal_div, ENNReal.toReal_mul, ENNReal.toReal_inv]
 
-/-- Conditional thinned window: `(1 - kappa/(2^31-1))^(2^32 - r - 80) ≤ 13167581e-8` for `r ≤ 80`
+/-- Conditional thinned window: `(1 - kappaBar/(2^31-1))^(2^32 - r - 80) ≤ 13167581e-8` for `r ≤ 80`
 (tangent line of `exp` at 2, as `thin_window`). -/
 theorem rc_u_cond (r : ℕ) (hr : r ≤ 80) :
-    (1 - kappa * ((2 ^ 31 - 1 : ℕ) : ENNReal)⁻¹) ^ (2 ^ 32 - r - 80) ≤
+    (1 - kappaBar * ((2 ^ 31 - 1 : ℕ) : ENNReal)⁻¹) ^ (2 ^ 32 - r - 80) ≤
       ((13167581 : ℕ) : ENNReal) / ((100000000 : ℕ) : ENNReal) := by
   have hq1 := rc_rate_cond
-  have hmono : (1 - kappa * ((2 ^ 31 - 1 : ℕ) : ENNReal)⁻¹) ^ (2 ^ 32 - r - 80) ≤
-      (1 - kappa * ((2 ^ 31 - 1 : ℕ) : ENNReal)⁻¹) ^ (2 ^ 32 - 160) :=
+  have hmono : (1 - kappaBar * ((2 ^ 31 - 1 : ℕ) : ENNReal)⁻¹) ^ (2 ^ 32 - r - 80) ≤
+      (1 - kappaBar * ((2 ^ 31 - 1 : ℕ) : ENNReal)⁻¹) ^ (2 ^ 32 - 160) :=
     pow_le_pow_right_of_le_one' tsub_le_self (by omega)
   refine hmono.trans ?_
-  have hfin : (1 - kappa * ((2 ^ 31 - 1 : ℕ) : ENNReal)⁻¹) ^ (2 ^ 32 - 160) ≠ ⊤ :=
+  have hfin : (1 - kappaBar * ((2 ^ 31 - 1 : ℕ) : ENNReal)⁻¹) ^ (2 ^ 32 - 160) ≠ ⊤ :=
     ENNReal.pow_ne_top (ne_top_of_le_ne_top ENNReal.one_ne_top tsub_le_self)
   apply (ENNReal.toReal_le_toReal hfin (by finiteness)).mp
   rw [ENNReal.toReal_pow, ENNReal.toReal_sub_of_le hq1 ENNReal.one_ne_top, ENNReal.toReal_mul,
-    kappa_toReal, ENNReal.toReal_inv, ENNReal.toReal_div, ENNReal.toReal_natCast, ENNReal.toReal_natCast,
+    kappaBar_toReal, ENNReal.toReal_inv, ENNReal.toReal_div, ENNReal.toReal_natCast, ENNReal.toReal_natCast,
     ENNReal.toReal_natCast]
   simp only [ENNReal.toReal_one]
-  set k : ℝ := (ClaudeWCT.Numerics.SharedFtsCount.total : ℝ) / ClaudeWCT.Numerics.SharedFtsCount.count with hk
+  set k : ℝ := (ClaudeWCT.Numerics.SharedFtsCount.total : ℝ) / countOld with hk
   have hkv : k = 52416169542617085727767971710947931910569984 / 51697785130018558464839655637843407521710080 := by
-    rw [hk]; norm_num [ClaudeWCT.Numerics.SharedFtsCount.total, ClaudeWCT.Numerics.SharedFtsCount.count]
+    rw [hk]; norm_num [ClaudeWCT.Numerics.SharedFtsCount.total, countOld]
   set n := 2 ^ 32 - 160 with hn
   have hn0 : ((2 ^ 32 - 160 : ℕ) : ℝ) = (2 : ℝ) ^ 32 - 160 := by norm_num
   have hq : (((2 ^ 31 - 1 : ℕ) : ℝ))⁻¹ = ((2 : ℝ) ^ 31 - 1)⁻¹ := by norm_num
@@ -4731,10 +4753,10 @@ theorem rc_prefactor (X : ENNReal) :
 
 /-- Route C bank excess at the middle threshold (thinned cap-777 envelope, `rcPar`). -/
 theorem rc_excess_middle :
-    Law.lawAvg honestLaw (2 ^ 32) (fun W => price W - ENNReal.ofReal ((397071 : ℝ) / 200000 - 28883 / 2500000)) ≤
+    Law.lawAvg honestLaw (2 ^ 32) (fun W => price W - ENNReal.ofReal ((9926997 : ℝ) / 5000000 - 28994 / 2500000)) ≤
       ENNReal.ofReal ((2143 : ℝ) / 1000000) := by
   have hP := parFacts_of_ok rcPar par_ok
-  have he : (fun W : List Proposal => price W - ENNReal.ofReal ((397071 : ℝ) / 200000 - 28883 / 2500000)) =
+  have he : (fun W : List Proposal => price W - ENNReal.ofReal ((9926997 : ℝ) / 5000000 - 28994 / 2500000)) =
       fun W => (∑ i : Fin (2 ^ 31), priceBucket (atIndex i W)) - ENNReal.ofReal (rcPar.θ : ℝ) := by
     funext W; rw [price_eq_sum, rc_θ]
   rw [he]
@@ -4828,11 +4850,11 @@ set_option maxRecDepth 100000
 
 /-- The low threshold through the clipped Chernoff bound plus the excess over the clip. -/
 theorem rc_excess_low :
-    Law.lawAvg honestLaw (2 ^ 32) (fun W => price W - ENNReal.ofReal ((1 : ℝ) - 28883 / 2500000)) ≤
+    Law.lawAvg honestLaw (2 ^ 32) (fun W => price W - ENNReal.ofReal ((1 : ℝ) - 28994 / 2500000)) ≤
       ENNReal.ofReal ((49 : ℝ) / 100) := by
   have hP := parFacts_of_ok rcPar par_ok
   apply price_excess_of_bucket_bounds (2 ^ 32) (ENNReal.ofReal rcPar.c0) ENNReal.ofReal_ne_top
-    (1 - 28883 / 2500000) (rcPar.a : ℝ) ((mgfN : ℝ) / mgfD) ((overN : ℝ) / overD) (49 / 100)
+    (1 - 28994 / 2500000) (rcPar.a : ℝ) ((mgfN : ℝ) / mgfD) ((overN : ℝ) / overD) (49 / 100)
     (by norm_num) (by rw [rc_a]; norm_num) (by positivity) (by positivity)
   · simp_rw [rc_conv_mgf]
     rw [rc_frac _ _ (by norm_num [mgfD])]
@@ -4850,35 +4872,35 @@ theorem rc_excess_low :
 
 theorem excess_middle_certified :
     Law.lawAvg honestLaw (2^32)
-      (fun W => price W-ENNReal.ofReal ((397071:ℝ)/200000-28883/2500000)) ≤
+      (fun W => price W-ENNReal.ofReal ((9926997:ℝ)/5000000-28994/2500000)) ≤
         ENNReal.ofReal ((2143 : ℝ) / 1000000) := rc_excess_middle
 
 theorem excess_high_certified :
     Law.lawAvg honestLaw (2^32)
-      (fun W => price W-ENNReal.ofReal ((2:ℝ)-4326/1000000-28883/2500000)) ≤
+      (fun W => price W-ENNReal.ofReal ((2:ℝ)-4326/1000000-28994/2500000)) ≤
         ENNReal.ofReal ((53575347:ℝ)/25000000000) :=
   (Law.lawAvg_mono _ _ (fun W => tsub_le_tsub_left
-    (ENNReal.ofReal_le_ofReal (by norm_num : (397071 : ℝ) / 200000 - 28883 / 2500000 ≤ 2 - 4326 / 1000000 - 28883 / 2500000)) _)).trans
+    (ENNReal.ofReal_le_ofReal (by norm_num : (9926997 : ℝ) / 5000000 - 28994 / 2500000 ≤ 2 - 4326 / 1000000 - 28994 / 2500000)) _)).trans
     (rc_excess_middle.trans (ENNReal.ofReal_le_ofReal (by norm_num)))
 
 theorem excess_low_certified :
     Law.lawAvg honestLaw (2^32)
-      (fun W => price W-ENNReal.ofReal ((1:ℝ)-28883/2500000)) ≤
+      (fun W => price W-ENNReal.ofReal ((1:ℝ)-28994/2500000)) ≤
         ENNReal.ofReal ((49:ℝ)/100) := rc_excess_low
 
 /-- Large queries: the cap-777 envelope `(99076/100000) y` from the high and low endpoints (as in #938). -/
 theorem excess_large_certified (y : ℝ)
     (hy0 : 2163/1000000 ≤ y) (hy1 : y ≤ 1/2) :
     Law.lawAvg honestLaw (2^32)
-      (fun W => price W-ENNReal.ofReal (2-2*y-28883/2500000)) ≤
+      (fun W => price W-ENNReal.ofReal (2-2*y-28994/2500000)) ≤
         ENNReal.ofReal ((99076/100000)*y) := by
   let t : ℝ := (y-2163/1000000)/(1/2-2163/1000000)
   have ht0 : 0≤t := div_nonneg (sub_nonneg.mpr hy0) (by norm_num)
   have ht1 : t≤1 := (div_le_one (by norm_num : (0:ℝ)<1/2-2163/1000000)).2 (by linarith)
-  have h := price_excess_affine (2^32) (2-4326/1000000-28883/2500000) (1-28883/2500000)
+  have h := price_excess_affine (2^32) (2-4326/1000000-28994/2500000) (1-28994/2500000)
     (53575347/25000000000) (49/100) t (by norm_num) (by norm_num) (by norm_num) (by norm_num)
     ht0 ht1 excess_high_certified excess_low_certified
-  have harg : (1-t)*(2-4326/1000000-28883/2500000)+t*(1-28883/2500000) = 2-2*y-28883/2500000 := by
+  have harg : (1-t)*(2-4326/1000000-28994/2500000)+t*(1-28994/2500000) = 2-2*y-28994/2500000 := by
     dsimp [t]; ring
   rw [harg] at h
   have hgap : (99076/100000)*y-((1-t)*(53575347/25000000000)+t*(49/100)) = t*(269/50000) := by
@@ -4889,10 +4911,10 @@ theorem excess_large_certified (y : ℝ)
 /-- Tiny queries: affine interpolation between the middle and low endpoints. -/
 theorem excess_tiny_certified :
     Law.lawAvg honestLaw (2^32)
-      (fun W=>price W-ENNReal.ofReal ((249:ℝ)/125-28883/2500000)) ≤
+      (fun W=>price W-ENNReal.ofReal ((249:ℝ)/125-28994/2500000)) ≤
         ENNReal.ofReal ((18:ℝ)/5000) :=
   (Law.lawAvg_mono _ _ (fun W => tsub_le_tsub_left
-    (ENNReal.ofReal_le_ofReal (by norm_num : (397071 : ℝ) / 200000 - 28883 / 2500000 ≤ 249 / 125 - 28883 / 2500000)) _)).trans
+    (ENNReal.ofReal_le_ofReal (by norm_num : (9926997 : ℝ) / 5000000 - 28994 / 2500000 ≤ 249 / 125 - 28994 / 2500000)) _)).trans
     (excess_middle_certified.trans (ENNReal.ofReal_le_ofReal (by norm_num)))
 end ClaudeWCT.Bank.Paired
 

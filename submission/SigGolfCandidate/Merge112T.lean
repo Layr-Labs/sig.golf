@@ -32,7 +32,7 @@ theorem toReal_one_sub (q : Nat) (hq : q < 2 ^ 128) :
   rw [ENNReal.toReal_sub_of_le hle ENNReal.one_ne_top]
   simp [ENNReal.toReal_div]
 
-/-- **The split primitive bound, middle window** (θ = 397071/200000, error quadratic 37/20). No `set` on the
+/-- **The split primitive bound, middle window** (θ = 9926997/5000000, error quadratic 37/20). No `set` on the
 reference law: abbreviating it made the kernel check of `masses_finite` recurse without bound. -/
 theorem primitive_middle_split (S : FamScheme) {Cmax : Nat} (H : FamTot.FamHyps S Cmax) (hC : ClaudeWCT.W9.T3.Security.Wots.CanonicalRef.Normalized.FamTot.SplitSeedBound S)
     (adversary : ClaudeWCT.W9.T3M.Final.Paired.AdversaryP) (q : Nat) (hq : q ≤ 2 ^ 127)
@@ -66,7 +66,7 @@ theorem primitive_middle_split (S : FamScheme) {Cmax : Nat} (H : FamTot.FamHyps 
       88 * ((q : ENNReal) / 2 ^ 128) *
         ∑' s, PairedReference.referenceExperiment adversary q s * (preContactCount s : ENNReal)) :
     (Pr[Combined | PairedReference.referenceExperiment adversary q]).toReal ≤
-      (397071 / 200000) * ((PairedSmallT.prefixMass adversary q).toReal / 2 ^ 128 +
+      (9926997 / 5000000) * ((PairedSmallT.prefixMass adversary q).toReal / 2 ^ 128 +
         (PairedSmallT.encodingMass adversary q).toReal / 2 ^ 128) +
       (PairedSmallT.otherMass adversary q).toReal / 2 ^ 128 + (37 / 20) * ((q : ℝ) / 2 ^ 128) ^ 2 +
         (1 / 2 ^ 139 + 1 / 2 ^ 142) := by
@@ -269,7 +269,7 @@ theorem primitive_middle_splitFam (S : FamScheme) {Cmax : Nat} (H : FamTot.FamHy
     (adversary : ClaudeWCT.W9.T3M.Final.Paired.AdversaryP) (q : Nat) (hq : q ≤ 2 ^ 127)
     (hy : (q : ℝ) / 2 ^ 128 ≤ 2163 / 1000000) :
     (Pr[Combined | PairedReference.referenceExperiment adversary q]).toReal ≤
-      (397071 / 200000) * ((PairedSmallT.prefixMass adversary q).toReal / 2 ^ 128 +
+      (9926997 / 5000000) * ((PairedSmallT.prefixMass adversary q).toReal / 2 ^ 128 +
         (PairedSmallT.encodingMass adversary q).toReal / 2 ^ 128) +
       (PairedSmallT.otherMass adversary q).toReal / 2 ^ 128 + (37 / 20) * ((q : ℝ) / 2 ^ 128) ^ 2 +
         (1 / 2 ^ 139 + 1 / 2 ^ 142) := by
@@ -298,9 +298,9 @@ attribute [local instance] Classical.propDecidable
 theorem clean_probability_real_ofGq (adversary : Final.Paired.AdversaryP) (q : Nat) (hq:q≤2^127)
     (hsplit : ∀ z,z∈(PairedSeccLaw.completedExperiment adversary q hq).support →
       QueryRecorded.CleanWin q z.1 → CaseABEv combinedEvent adversary z ∨ FreshForestCase adversary z)
-    (theta rate : ENNReal) (htheta:theta≠⊤) (hratefin:rate≠⊤) (hmin:28883/2500000≤theta)
+    (theta rate : ENNReal) (htheta:theta≠⊤) (hratefin:rate≠⊤) (hmin:28994/2500000≤theta)
     (hrate : ClaudeWCT.Numerics.Law.lawAvg ClaudeWCT.Bank.Paired.honestLaw (2^32)
-      (fun W=>ClaudeWCT.Bank.Paired.price W-(theta-28883/2500000))≤rate)
+      (fun W=>ClaudeWCT.Bank.Paired.price W-(theta-28994/2500000))≤rate)
     (errq : ℝ)
     (hprimitive : (Pr[fun s=>combinedEvent.holds s.answers s.trace |
       PairedReference.referenceExperiment adversary q]).toReal ≤
@@ -331,7 +331,7 @@ theorem clean_probability_real_ofGq (adversary : Final.Paired.AdversaryP) (q : N
   have habs : (1:ℝ)/2^139+1/2^142+1/2^138+1/2^137≤1/2^136 := by norm_num
   nlinarith
 
-/-- **The middle window through the split** (`2^-28 ≤ y ≤ 2163/10^6`, θ = 397071/200000, excess ≤ 2143/10^6). -/
+/-- **The middle window through the split** (`2^-28 ≤ y ≤ 2163/10^6`, θ = 9926997/5000000, excess ≤ 2143/10^6). -/
 theorem middle_boundSplit (S : FamScheme) {Cmax : Nat} (H : CanonicalRef.Normalized.FamTot.FamHyps S Cmax)
     (hC : ClaudeWCT.W9.T3.Security.Wots.CanonicalRef.Normalized.FamTot.SplitSeedBound S) (adversary : Final.Paired.AdversaryP) (q : Nat) (hq:q≤2^127)
     (hlow:1/(2:ℝ)^28≤(q:ℝ)/2^128) (hhigh:(q:ℝ)/2^128≤2163/1000000) :
@@ -343,9 +343,9 @@ theorem middle_boundSplit (S : FamScheme) {Cmax : Nat} (H : CanonicalRef.Normali
     (completed_partial_certifiedG adversary q hq)
   have hp:=Z5.primitive_middle_splitFam S H hC adversary q hq hhigh
   have h:=clean_probability_real_overflow adversary q hq (completed_split_canonical adversary q hq)
-    (397071/200000) (2143/1000000) (by finiteness) (by finiteness) (by
+    (9926997/5000000) (2143/1000000) (by finiteness) (by finiteness) (by
       simpa (disch:=positivity) only [ENNReal.ofReal_div_of_pos,ENNReal.ofReal_ofNat,ENNReal.ofReal_one] using
-        ENNReal.ofReal_le_ofReal (by norm_num : (28883:ℝ)/2500000≤397071/200000))
+        ENNReal.ofReal_le_ofReal (by norm_num : (28994:ℝ)/2500000≤9926997/5000000))
     excess_middle_actualG (1850/1000)
     (by
       simp only [ENNReal.toReal_div,ENNReal.toReal_ofNat]

@@ -65,6 +65,23 @@ theorem notF_chain (coord selected i start count : Nat) (value : Digest) (hi : i
   exact allQ_foldlM _ _ (fun v step => notF_projHash _ (ftsChainInputW_header hS coord selected i step v)
     (fun c x _ he => ClaudeWCT.WCT9.wctNodeHeader_ne_ftsChainHeaderP c index x _ _ _ _ _ _ hi he.symm)) _
 
+/-- C52: the current scheme's step input (chain 0 value-first with its pads) has the chain header in bytes 16..32. -/
+theorem ftsChainInputC_header (coord selected i step : Nat) (pd : Digest × Digest) (value : Digest) :
+    queryHeader (pad64 (ClaudeWCT.WCT9.ftsChainInputC index coord selected i step pd value)) =
+      bytesLE 16 (ClaudeWCT.WCT9.ftsChainHeader index coord selected i step) := by
+  unfold ClaudeWCT.WCT9.ftsChainInputC
+  split
+  · simpa only [List.append_assoc] using
+      queryHeader_padded (bytesLE 16 value) (bytesLE 16 pd.1 ++ bytesLE 16 pd.2) (bytesLE_length ..)
+        (ClaudeWCT.WCT9.ftsChainHeader index coord selected i step)
+  · exact ftsChainInputW_header hS coord selected i step value
+
+theorem notF_chainC (coord selected i start count : Nat) (pd : Digest × Digest) (value : Digest) (hi : i < 6) :
+    AllQueriesSatisfy (ClaudeWCT.WCT9.chainC index coord selected i start count pd value) (NotF secret index S) := by
+  unfold ClaudeWCT.WCT9.chainC
+  exact allQ_foldlM _ _ (fun v step => notF_projHash _ (ftsChainInputC_header hS coord selected i step pd v)
+    (fun c x _ he => ClaudeWCT.WCT9.wctNodeHeader_ne_ftsChainHeaderP c index x _ _ _ _ _ _ hi he.symm)) _
+
 /-- C47 (C): with at least three ends (the outer set may contain coordinate 8's heap 2, whose header equals coordinate
 6's child-0 leaf header; the leaf query is longer). -/
 theorem notF_leafHashH (heap coord selected : Nat) (pad : Digest) (ends : List Digest) (hlen : 3 ≤ ends.length) :
@@ -74,10 +91,11 @@ theorem notF_leafHashH (heap coord selected : Nat) (pad : Digest) (ends : List D
 theorem notF_buildChildH (heap coord selected : Nat) (word : Rank) (coefs : List Digest) (pad : Digest) :
     AllQueriesSatisfy (ClaudeWCT.WCT9.buildChildH heap index coord selected word coefs pad) (NotF secret index S) := by
   -- C47 (C): unfold the six chain steps so that the leaf sees its six ends (`notF_leafHash_long`).
+  -- C52: chains 1..5, then chain 0 (with its pads), then the leaf on `last0 :: ends1..5`.
   unfold ClaudeWCT.WCT9.buildChildH
-  rw [show List.finRange 6 = [0, 1, 2, 3, 4, 5] from rfl]
+  rw [show (List.finRange 6).tail = [1, 2, 3, 4, 5] from rfl]
   simp only [List.foldlM_cons, List.foldlM_nil, bind_assoc, pure_bind]
-  repeat (refine allQ_bind (notF_chain hS _ _ _ _ _ _ (Fin.isLt _)) fun _ => ?_)
+  repeat (refine allQ_bind (notF_chainC hS _ _ _ _ _ _ _ (by first | exact Fin.isLt _ | decide)) fun _ => ?_)
   exact allQ_bind (notF_leafHash_long _ _ _ _ _ _ (by simp)) fun _ => allQ_pure _
 
 theorem notF_ftsCoefs (coord : Nat) :

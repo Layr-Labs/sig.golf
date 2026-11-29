@@ -4404,12 +4404,12 @@ open Finset ClaudeWCT.WCT9 SharedPathPacking
 open ClaudeWCT.Numerics.SharedFtsCount
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 100000
-abbrev Coordinate := Fin 32 × Fin 563
-abbrev «Word» := (Fin 4 → Coordinate) × (Fin 5 → Coordinate)
-def coordWeight (isA : Bool) (w : Coordinate) : Nat :=
-  routineCost w.2 - 75 + (if isA then SharedForest.aCorrection w.1.val else SharedForest.bCorrection w.1.val)
-def weight (w : «Word») : Nat :=
-  (∑ i, coordWeight true (w.1 i)) + ∑ i, coordWeight false (w.2 i)
+/-- C52+Z: a coordinate's 6-bit cost field and its rank. -/
+abbrev Coordinate := Fin 64 × Fin 563
+abbrev «Word» := Fin 9 → Coordinate
+def coordWeight (k : Nat) (w : Coordinate) : Nat :=
+  routineCost w.2 - 73 + SharedForest.correction6 k w.1.val
+def weight (w : «Word») : Nat := ∑ k : Fin 9, coordWeight k.val (w k)
 
 theorem rank_list : List.ofFn routineCost = routineCosts := by
   apply List.ext_getElem
@@ -4435,22 +4435,50 @@ theorem weighted_ofFn_fold {n : Nat} (v : Fin n → Nat) (bits base : Nat) :
   rw [hf, Nat.zero_add, List.map_ofFn, List.sum_ofFn]
   rfl
 
-theorem rank_weight : (∑ r : Fin 563, radix ^ (routineCost r - 75)) = rankPacked := by
-  have h := weighted_ofFn_fold routineCost 256 75
+theorem rank_weight : (∑ r : Fin 563, radix ^ (routineCost r - 73)) = rankPacked := by
+  have h := weighted_ofFn_fold routineCost 256 73
   rw [rank_list] at h
   exact h
-theorem a_weight_poly (R : Nat) : (∑ c : Fin 32, R ^ SharedForest.aCorrection c.val) =
-      13 + 16*R + 3*R^2 := by
-  simp only [SharedForest.aCorrection_table]
-  norm_num [Fin.sum_univ_succ, Fin.succ, SharedForest.correctionTable]
-  ring
-theorem b_weight_poly (R : Nat) : (∑ c : Fin 32, R ^ SharedForest.bCorrection c.val) =
-      13 + 16*R + 3*R^2 := by
-  simp only [SharedForest.bCorrection_table]
-  norm_num [Fin.sum_univ_succ, Fin.succ, SharedForest.correctionTable]
-  ring
-theorem a_weight : (∑ c : Fin 32, radix ^ SharedForest.aCorrection c.val) = fieldA := a_weight_poly radix
-theorem b_weight : (∑ c : Fin 32, radix ^ SharedForest.bCorrection c.val) = fieldBC := b_weight_poly radix
+
+/-- `correction6` with `saves` read from its 32-entry table. -/
+def corrT (k c : Nat) : Nat :=
+  if k < 8 then
+    (if k % 2 = 0 then 2 - savesTable.getD (c % 32) 0 + (if c / 32 % 2 = 0 then 1 else 0)
+     else 2 - savesTable.getD (c / 2 % 32) 0 + (if c % 2 = 0 then 1 else 0))
+  else 2 - savesTable.getD (c % 32) 0
+
+theorem correction6_corrT (k c : Nat) : SharedForest.correction6 k c = corrT k c := by
+  have h1 : saves (c % 32) = savesTable.getD (c % 32) 0 := by
+    have h := saves_table ⟨c % 32, by omega⟩
+    simpa only [Nat.mod_mod] using h
+  have h2 : saves (c / 2 % 32) = savesTable.getD (c / 2 % 32) 0 := by
+    have h := saves_table ⟨c / 2 % 32, by omega⟩
+    simpa only [Nat.mod_mod] using h
+  unfold SharedForest.correction6 corrT
+  rw [h1, h2]
+
+/-- C52+Z: the 64 cost-field classes of coordinates `0..7` (dir-0 children `+1`) give `fieldA`; coordinate 8
+ignores field bit 5, so its 64 values give two copies of the 32-class table `fieldBC`. -/
+theorem corr_sums_first : ∀ k : Fin 8,
+    ((List.finRange 64).map (fun c : Fin 64 => radix ^ corrT k.val c.val)).sum = fieldA := by
+  decide +kernel
+
+theorem corr_sum_last :
+    ((List.finRange 64).map (fun c : Fin 64 => radix ^ corrT 8 c.val)).sum = 2 * fieldBC := by
+  decide +kernel
+
+theorem corr_weight (k : Fin 9) :
+    (∑ c : Fin 64, radix ^ SharedForest.correction6 k.val c.val) =
+      (if k.val < 8 then fieldA else 2 * fieldBC) := by
+  simp only [correction6_corrT]
+  rw [Fin.sum_univ_def]
+  split
+  · rename_i h
+    exact corr_sums_first ⟨k.val, h⟩
+  · rename_i h
+    have hk : k.val = 8 := by omega
+    rw [hk]
+    exact corr_sum_last
 
 theorem sum_prod_pow {α β : Type} [Fintype α] [Fintype β]
     (R : Nat) (u : α → Nat) (v : β → Nat) :
@@ -4459,48 +4487,43 @@ theorem sum_prod_pow {α β : Type} [Fintype α] [Fintype β]
   simp only [pow_add, ← Finset.sum_mul]
   rw [← Finset.mul_sum]
 
-theorem coord_weight (isA : Bool) :
-    (∑ w : Coordinate, radix ^ coordWeight isA w) = rankPacked * (if isA then fieldA else fieldBC) := by
-  have hc : (∑ c : Fin 32, radix ^ (if isA then SharedForest.aCorrection c.val else SharedForest.bCorrection c.val)) =
-      (if isA then fieldA else fieldBC) := by
-    cases isA
-    · exact b_weight
-    · exact a_weight
+theorem coord_weight (k : Fin 9) :
+    (∑ w : Coordinate, radix ^ coordWeight k.val w) =
+      rankPacked * (if k.val < 8 then fieldA else 2 * fieldBC) :=
   calc
-    _ = (∑ r : Fin 563, radix ^ (routineCost r - 75)) *
-        ∑ c : Fin 32, radix ^ (if isA then SharedForest.aCorrection c.val else SharedForest.bCorrection c.val) :=
+    _ = (∑ r : Fin 563, radix ^ (routineCost r - 73)) *
+        ∑ c : Fin 64, radix ^ SharedForest.correction6 k.val c.val :=
       sum_prod_pow radix _ _
-    _ = _ := congrArg₂ Nat.mul rank_weight hc
+    _ = _ := congrArg₂ Nat.mul rank_weight (corr_weight k)
 
-theorem weighted_pair {α : Type} [Fintype α]
-    (R n m : Nat) (f g : α → Nat) :
-    (∑ w : (Fin n → α) × (Fin m → α), R ^ ((∑ i, f (w.1 i)) + ∑ i, g (w.2 i))) =
-      (∑ a, R ^ f a)^n * (∑ a, R ^ g a)^m := by
-  rw [Fintype.sum_prod_type]
-  simp only [pow_add]
-  rw [← Finset.sum_mul_sum,
-    SigGolfResearch.NonbinaryTop.Counting.weighted_tuples,
-    SigGolfResearch.NonbinaryTop.Counting.weighted_tuples]
-
-theorem weighted_words : (∑ w : «Word», radix ^ weight w) = fieldForestPacked := by
-  calc
-    _ = (∑ c : Coordinate, radix ^ coordWeight true c)^4 *
-        (∑ c : Coordinate, radix ^ coordWeight false c)^5 :=
-      weighted_pair radix 4 5 _ _
-    _ = (rankPacked * fieldA)^4 * (rankPacked * fieldBC)^5 :=
-      congrArg₂ (fun x y : Nat => x^4*y^5) (coord_weight true) (coord_weight false)
-    _ = fieldForestPacked := rfl
+theorem weighted_words :
+    (∑ w : «Word», radix ^ weight w) = (rankPacked * fieldA) ^ 8 * (rankPacked * (2 * fieldBC)) := by
+  have h : (∑ w : «Word», radix ^ weight w) = ∏ k : Fin 9, ∑ c : Coordinate, radix ^ coordWeight k.val c := by
+    rw [Fintype.prod_sum]
+    exact Finset.sum_congr rfl fun w _ => (Finset.prod_pow_eq_pow_sum _ _ _).symm
+  rw [h]
+  simp only [coord_weight]
+  rw [Fin.prod_univ_castSucc]
+  simp only [Fin.coe_castSucc, Fin.is_lt, ↓reduceIte, Fin.val_last, lt_irrefl, Finset.prod_const,
+    Finset.card_univ, Fintype.card_fin]
 
 theorem word_card_small : Fintype.card «Word» < radix - 1 := by
   norm_num [«Word», Coordinate, Fintype.card_prod, Fintype.card_fun, radix]
 
-theorem accepted_card : (Finset.univ.filter fun w : «Word» => weight w ≤ 101).card = fieldRetained := by
-  rw [SigGolfResearch.Gate6.generic_capped_card weight radix 101
+/-- C52+Z: the 6-bit forest's retained mass is twice the 5-bit field count (coordinate 8's ignored bit). -/
+theorem field6_retained :
+    ((rankPacked * fieldA) ^ 8 * (rankPacked * (2 * fieldBC))) % radix ^ 111 % (radix - 1) =
+      2 * fieldRetained := by
+  decide +kernel
+
+theorem accepted_card : (Finset.univ.filter fun w : «Word» => weight w ≤ 110).card = 2 * fieldRetained := by
+  rw [SigGolfResearch.Gate6.generic_capped_card weight radix 110
     (by norm_num [radix]) word_card_small, weighted_words]
-  rfl
+  exact field6_retained
 theorem accepted_card_exact :
-    (Finset.univ.filter fun w : «Word» => weight w ≤ 101).card * 4^9 = count := by
-  rw [accepted_card, field_retained_eq]
+    (Finset.univ.filter fun w : «Word» => weight w ≤ 110).card * 2^9 = count := by
+  rw [accepted_card, ← field_retained_eq]
+  ring
 
 end SigGolfCandidate.Research.SharedFtsModel
 
@@ -4509,77 +4532,48 @@ namespace SigGolfCandidate.Research.SharedFtsModel
 open scoped BigOperators
 open SigGolfCandidate.T3 ClaudeWCT.WCT9 SharedDigestFields
 
-def group (f : Fin 9 → Coordinate) : «Word» :=
-  (fun i => f ⟨2*i.val, by omega⟩,
-   fun i => f ⟨min (2*i.val+1) 8, by omega⟩)
-def ungroup (w : «Word») (k : Fin 9) : Coordinate :=
-  if h : k.val < 8 ∧ k.val % 2 = 0 then w.1 ⟨k.val/2, by omega⟩
-  else w.2 ⟨k.val/2, by omega⟩
-
-def groupEquiv : (Fin 9 → Coordinate) ≃ «Word» where
-  toFun := group
-  invFun := ungroup
-  left_inv f := by funext k; fin_cases k <;> rfl
-  right_inv w := by
-    apply Prod.ext
-    · funext i; fin_cases i <;> rfl
-    · funext i; fin_cases i <;> rfl
-
-theorem grouped_weight (f : Fin 9 → Coordinate) :
-    (∑ k : Fin 9, coordWeight (SharedForest.firstCoord k.val) (f k)) = weight (group f) := by
-  simp only [weight, group, Fin.sum_univ_succ]
-  simp only [SharedForest.firstCoord, Fin.val_zero, Fin.val_succ]
-  norm_num [Fin.succ]
-  omega
-
 def encodeFields (w : «Word») (index : BitVec 31) (gate : Fin 929) : Fields :=
-  (fun k => BitVec.ofNat 5 (ungroup w k).1.val,
-   fun k => BitVec.ofNat 10 (ungroup w k).2.val,
+  (fun k => BitVec.ofNat 6 (w k).1.val,
+   fun k => BitVec.ofNat 10 (w k).2.val,
    index, BitVec.ofNat 14 gate.val)
 def decodeFields (f : Fields) : «Word» :=
-  group (fun k => (⟨(f.1 k).toNat, (f.1 k).isLt⟩, decodedRank f k))
+  fun k => (⟨(f.1 k).toNat, (f.1 k).isLt⟩, decodedRank f k)
 
 theorem cost_encode_nat (w : «Word») (index : BitVec 31) (gate : Fin 929) (k : Fin 9) :
-    ((encodeFields w index gate).1 k).toNat = (ungroup w k).1.val := by
+    ((encodeFields w index gate).1 k).toNat = (w k).1.val := by
   simp only [encodeFields, BitVec.toNat_ofNat]
-  exact Nat.mod_eq_of_lt (ungroup w k).1.isLt
+  exact Nat.mod_eq_of_lt (w k).1.isLt
 
 theorem rank_encode_nat (w : «Word») (index : BitVec 31) (gate : Fin 929) (k : Fin 9) :
-    ((encodeFields w index gate).2.1 k).toNat = (ungroup w k).2.val := by
+    ((encodeFields w index gate).2.1 k).toNat = (w k).2.val := by
   simp only [encodeFields, BitVec.toNat_ofNat]
   apply Nat.mod_eq_of_lt
-  have h := (ungroup w k).2.isLt
+  have h := (w k).2.isLt
   omega
 
 theorem decodedRank_encode (w : «Word») (index : BitVec 31) (gate : Fin 929) (k : Fin 9) :
-    decodedRank (encodeFields w index gate) k = (ungroup w k).2 := by
+    decodedRank (encodeFields w index gate) k = (w k).2 := by
   apply Fin.ext
-  simp only [decodedRank, rank_encode_nat, Nat.mod_eq_of_lt (ungroup w k).2.isLt]
+  simp only [decodedRank, rank_encode_nat, Nat.mod_eq_of_lt (w k).2.isLt]
 
 theorem decode_encode (w : «Word») (index : BitVec 31) (gate : Fin 929) :
     decodeFields (encodeFields w index gate) = w := by
-  have h : (fun k => (⟨((encodeFields w index gate).1 k).toNat,
-      ((encodeFields w index gate).1 k).isLt⟩, decodedRank (encodeFields w index gate) k)) = ungroup w := by
-    funext k
-    apply Prod.ext
-    · apply Fin.ext; exact cost_encode_nat w index gate k
-    · exact decodedRank_encode w index gate k
-  change group _ = w
-  rw [h]
-  exact groupEquiv.apply_symm_apply w
+  funext k
+  apply Prod.ext
+  · apply Fin.ext; exact cost_encode_nat w index gate k
+  · exact decodedRank_encode w index gate k
 
 theorem cost_encode (w : «Word») (index : BitVec 31) (gate : Fin 929) :
-    cost (encodeFields w index gate) = 675 + weight w := by
-  have hc : coordinateCost (encodeFields w index gate) = fun k =>
-      75 + coordWeight (SharedForest.firstCoord k.val) (ungroup w k) := by
+    cost (encodeFields w index gate) = 657 + weight w := by
+  have hc : coordinateCost (encodeFields w index gate) = fun k => 73 + coordWeight k.val (w k) := by
     funext k
     simp only [coordinateCost, decodedRank_encode, cost_encode_nat, coordWeight]
-    have h := (routineCost_bounds (ungroup w k).2).1
+    have h := (routineCost_bounds (w k).2).1
     omega
   unfold cost
   rw [hc, ← List.ofFn_eq_map, List.sum_ofFn]
-  rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin,
-    smul_eq_mul, grouped_weight, show group (ungroup w) = w from groupEquiv.apply_symm_apply w]
+  rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul]
+  rfl
 end SigGolfCandidate.Research.SharedFtsModel
 
 
@@ -4590,14 +4584,10 @@ set_option maxHeartbeats 2000000
 attribute [local irreducible] SharedDigestFields.cost SharedDigestFields.coordinateCost ClaudeWCT.WCT9.routineCost
 
 theorem accepted_iff (f : Fields) : accepted f = true ↔
-    f.2.2.2.toNat < 929 ∧ (∀ k, (f.2.1 k).toNat < 563) ∧ cost f ≤ 776 := by
+    f.2.2.2.toNat < 929 ∧ (∀ k, (f.2.1 k).toNat < 563) ∧ cost f ≤ 767 := by
   simp only [accepted, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
   simp only [List.mem_finRange, forall_const]
   tauto
-
-theorem ungroup_decode (f : Fields) : ungroup (decodeFields f) =
-    fun k => (⟨(f.1 k).toNat, (f.1 k).isLt⟩, decodedRank f k) :=
-  groupEquiv.symm_apply_apply (fun k => (⟨(f.1 k).toNat, (f.1 k).isLt⟩, decodedRank f k))
 
 theorem encode_decode (f : Fields) (hg : f.2.2.2.toNat < 929)
     (hr : ∀ k, (f.2.1 k).toNat < 563) :
@@ -4606,13 +4596,12 @@ theorem encode_decode (f : Fields) (hg : f.2.2.2.toNat < 929)
   · funext k
     apply BitVec.eq_of_toNat_eq
     rw [cost_encode_nat]
-    exact congrArg (fun g => (g k).1.val) (ungroup_decode f)
+    rfl
   · apply Prod.ext
     · funext k
       apply BitVec.eq_of_toNat_eq
       rw [rank_encode_nat]
-      change (ungroup (decodeFields f) k).2.val = _
-      rw [ungroup_decode]
+      change (decodedRank f k).val = _
       exact Nat.mod_eq_of_lt (hr k)
     · apply Prod.ext
       · rfl
@@ -4620,7 +4609,7 @@ theorem encode_decode (f : Fields) (hg : f.2.2.2.toNat < 929)
         change f.2.2.2.toNat % 2^14 = f.2.2.2.toNat
         exact Nat.mod_eq_of_lt f.2.2.2.isLt
 
-theorem accepted_encode (w : «Word») (hw : weight w ≤ 101) (index : BitVec 31) (gate : Fin 929) :
+theorem accepted_encode (w : «Word») (hw : weight w ≤ 110) (index : BitVec 31) (gate : Fin 929) :
     accepted (encodeFields w index gate) = true := by
   apply (accepted_iff _).mpr
   refine ⟨?_, ?_, ?_⟩
@@ -4629,11 +4618,11 @@ theorem accepted_encode (w : «Word») (hw : weight w ≤ 101) (index : BitVec 3
     exact gate.isLt
   · intro k
     rw [rank_encode_nat]
-    exact (ungroup w k).2.isLt
+    exact (w k).2.isLt
   · rw [cost_encode]
     omega
 
-theorem weight_decode (f : Fields) (hf : accepted f = true) : weight (decodeFields f) ≤ 101 := by
+theorem weight_decode (f : Fields) (hf : accepted f = true) : weight (decodeFields f) ≤ 110 := by
   obtain ⟨hg,hr,hc⟩ := (accepted_iff f).mp hf
   have he := encode_decode f hg hr
   have hw := cost_encode (decodeFields f) f.2.2.1 ⟨f.2.2.2.toNat,hg⟩
@@ -4641,7 +4630,7 @@ theorem weight_decode (f : Fields) (hf : accepted f = true) : weight (decodeFiel
   omega
 
 def acceptedEquiv : {f : Fields // accepted f = true} ≃
-    {w : «Word» // weight w ≤ 101} × BitVec 31 × Fin 929 where
+    {w : «Word» // weight w ≤ 110} × BitVec 31 × Fin 929 where
   toFun f := (⟨decodeFields f.val, weight_decode f.val f.property⟩,
     f.val.2.2.1, ⟨f.val.2.2.2.toNat, ((accepted_iff _).mp f.property).1⟩)
   invFun v := ⟨encodeFields v.1.val v.2.1 v.2.2, accepted_encode _ v.1.property _ _⟩
@@ -4659,10 +4648,10 @@ def acceptedEquiv : {f : Fields // accepted f = true} ≃
         exact Nat.mod_eq_of_lt (by have h := v.2.2.isLt; omega)
 
 theorem accepted_fields_card : Fintype.card {f : Fields // accepted f = true} =
-    (Finset.univ.filter fun w : «Word» => weight w ≤ 101).card * 2^31 * 929 := by
+    (Finset.univ.filter fun w : «Word» => weight w ≤ 110).card * 2^31 * 929 := by
   rw [Fintype.card_congr acceptedEquiv]
   simp only [Fintype.card_prod, Fintype.card_bitVec, Fintype.card_fin,
-    Fintype.card_subtype (fun w : «Word» => weight w ≤ 101)]
+    Fintype.card_subtype (fun w : «Word» => weight w ≤ 110)]
   omega
 end SigGolfCandidate.Research.SharedFtsModel
 

@@ -37,7 +37,7 @@ theorem coordinate_eq (first : Bool) (index coord : Nat) (selected : Child) (wor
 theorem coordinate_result (answers : Answers) (first : Bool) (index coord : Nat) (selected : Child)
     (word : Rank) (pads : Nat→PairRoot) :
     evalWithAnswerFn answers (coordinate first index coord selected word pads)=
-      (nodes answers first index coord pads,List.ofFn (fun i : Fin 6=>chainValue answers index coord (rawChild first selected.val) word i)) := by
+      (nodes answers first index coord pads,List.ofFn (fun i : Fin 6=>chainValueH answers index coord (rawChild first selected.val) (pads (selected.val / 64)).1 word i)) := by
   cases first with
   | false=>
     rw [coordinate_eq]
@@ -52,9 +52,10 @@ def secondNodes (answers : Answers) (index pair : Nat) (prev : PairRoot) : Array
 
 def opening (answers : Answers) (index pair : Nat) (s : SigGolfCandidate.Research.SharedForest.Selection)
     (aw bw : Rank) (prev : PairRoot) : PairOpening where
-  firstValues:=fun i=>(List.ofFn (fun j : Fin 6=>chainValue answers index (2*pair) (rawChild true (firstChild s).val) aw j)).getD i.val 0
+  firstValues:=fun i=>(List.ofFn (fun j : Fin 6=>chainValueH answers index (2*pair) (rawChild true (firstChild s).val) prev.1 aw j)).getD i.val 0
   firstPath:=fun i=>authAt (firstNodes answers index pair prev) (firstChild s).val i.val
-  secondValues:=fun i=>(List.ofFn (fun j : Fin 6=>chainValue answers index (2*pair+1) (rawChild false (secondChild s).val) bw j)).getD i.val 0
+  secondValues:=fun i=>(List.ofFn (fun j : Fin 6=>chainValueH answers index (2*pair+1) (rawChild false (secondChild s).val)
+    (nodesPair (firstNodes answers index pair prev) ((secondChild s).val / 64)).1 bw j)).getD i.val 0
   secondPath:=fun i=>authAt (secondNodes answers index pair prev) (secondChild s).val i.val
 
 def root (answers : Answers) (index pair : Nat) (prev : PairRoot) : PairRoot:=

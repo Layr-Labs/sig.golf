@@ -9972,16 +9972,16 @@ theorem jointCost_eq_sum (output : HashOutput) :
   congr 1
 theorem childExtra_le (c : Child) : childExtra c ≤ 5 := by
   unfold childExtra maxChildSave; omega
-theorem jointCost_bounds (output : HashOutput) : 675 ≤ jointCost output ∧ jointCost output ≤ 846 := by
+theorem jointCost_bounds (output : HashOutput) : 657 ≤ jointCost output ∧ jointCost output ≤ 828 := by
   rw [jointCost_eq_sum]
   have hb := fun coord => routineCost_bounds (rank output coord)
   have he := fun coord => childExtra_le (child output coord)
   constructor
-  · calc 675 = ∑ _coord : Coord, 75 := by simp
+  · calc 657 = ∑ _coord : Coord, 73 := by simp
       _ ≤ _ := Finset.sum_le_sum fun coord _ => le_trans (hb coord).1 (Nat.le_add_right _ _)
-  · calc _ ≤ ∑ _coord : Coord, 94 := Finset.sum_le_sum fun coord _ => by
+  · calc _ ≤ ∑ _coord : Coord, 92 := Finset.sum_le_sum fun coord _ => by
           have := (hb coord).2; have := he coord; omega
-      _ = 846 := by simp
+      _ = 828 := by simp
 theorem capOk_iff (output : HashOutput) : capOk output = true ↔ jointCost output ≤ jointCap := by
   simp [capOk]
 theorem producerAdmissible_iff (output : HashOutput) :

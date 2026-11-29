@@ -173,9 +173,14 @@ open SigGolfCandidate.T3 (Digest HashOutput)
 open SphincsSecurity (bytesLE bytesLE_length)
 set_option maxRecDepth 10000
 set_option linter.unusedSimpArgs false
+/-- C52: the sign cost table (`COST`): routine costs (`costs52`), the 64-entry correction tables `E64` (`576..639`,
+`correction6` of an even coordinate) and `O64` (`640..703`, odd), the legacy 32-entry tables at `1024` (coordinate 8 uses the
+odd one), the child saves. -/
 def costByte (f : Nat) : Nat :=
   if f < 563 then WCT9.routineCosts.getD f 0
   else if 16256 ≤ f then WCT9.maxChildSave - WCT9.childSave (f - 16256)
+  else if 576 ≤ f ∧ f < 640 then SigGolfCandidate.Research.SharedForest.correction6 0 (f - 576)
+  else if 640 ≤ f ∧ f < 704 then SigGolfCandidate.Research.SharedForest.correction6 1 (f - 640)
   else if 1024 ≤ f ∧ f < 1280 then
     (SigGolfCandidate.T3M.Images.signPrefix_4.getD (f - 1024) 0).toNat else 255
 def costChk : Nat → List (BitVec 8) → Bool
@@ -199,12 +204,16 @@ theorem costBytes_getD (f : Nat) (hf : f < 16384) : (costBytes.getD f 0).toNat =
   rwa [Nat.zero_add] at this
 theorem costByte_lt (f : Nat) : costByte f < 256 := by
   unfold costByte
-  split_ifs with h h2 h3
+  split_ifs with h h2 h3 h4 h5
   · have hm : f < WCT9.routineCosts.length := by rw [WCT9.routineCosts_length]; exact h
     rw [List.getD_eq_getElem _ _ hm]
     have := (WCT9.routineCosts_bounds _ (List.getElem_mem hm)).2
     omega
   · unfold WCT9.maxChildSave; omega
+  · have h' : ∀ j, j < 64 → SigGolfCandidate.Research.SharedForest.correction6 0 j < 256 := by decide +kernel
+    exact h' _ (by omega)
+  · have h' : ∀ j, j < 64 → SigGolfCandidate.Research.SharedForest.correction6 1 j < 256 := by decide +kernel
+    exact h' _ (by omega)
   · exact BitVec.isLt _
   · decide
 def childN (a : BitVec 256) (c : Nat) : Nat := a.toNat / 2 ^ WCT9.childBase c % 128

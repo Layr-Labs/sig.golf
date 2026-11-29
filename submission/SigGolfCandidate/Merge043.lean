@@ -64,7 +64,7 @@ theorem sum_producer (g : WProposal → ENNReal) :
   cases WCT9.admissible x <;> cases capOkC (proposal x).2 <;> rfl
 theorem capSet_mem (c : Coords) : c ∈ capSet ↔ capOkC c = true := by
   simp [capSet]
-theorem routineCost_zero : WCT9.routineCost 0 = 76 := rfl
+theorem routineCost_zero : WCT9.routineCost 0 = 75 := rfl
 theorem childExtra_zero : WCT9.childExtra 0 = 5 := rfl
 theorem capOkC_zero : capOkC (fun _ => ((0 : Child), (0 : Rank))) = true := by
   unfold capOkC
@@ -518,15 +518,17 @@ theorem producer_fields_eq : producer = (fun a => SharedDigestFields.accepted (S
 
 theorem predicate_card_nat (p : SharedDigestFields.Fields → Prop) [DecidablePred p] :
     Nat.card {a : HashOutput // p (SharedDigestFields.fields a)} =
-      Nat.card {f : SharedDigestFields.Fields // p f} * 2^76 := by
+      Nat.card {f : SharedDigestFields.Fields // p f} * 2^67 := by
   simpa only [Nat.card_eq_fintype_card] using SharedDigestFields.predicate_card p
 
+/-- C52+Z: the accepted 6-bit field words are `2 · fieldRetained` (N's `SharedFtsModel.accepted_card`). -/
 theorem producer_card_fields : Nat.card {a : HashOutput // producer a = true} =
-    fieldRetained*2^31*929*2^76 := by
+    fieldRetained*2^31*929*2^68 := by
   have he := congrArg (fun p : HashOutput → Bool => Nat.card {a : HashOutput // p a = true}) producer_fields_eq
   calc _ = Nat.card {a : HashOutput // SharedDigestFields.accepted (SharedDigestFields.fields a) = true} := he
-       _ = Nat.card {f : SharedDigestFields.Fields // SharedDigestFields.accepted f = true} * 2^76 := predicate_card_nat (fun f => SharedDigestFields.accepted f = true)
-       _ = _ := by rw [Nat.card_eq_fintype_card, SharedFtsModel.accepted_fields_card, SharedFtsModel.accepted_card]
+       _ = Nat.card {f : SharedDigestFields.Fields // SharedDigestFields.accepted f = true} * 2^67 := predicate_card_nat (fun f => SharedDigestFields.accepted f = true)
+       _ = _ := by
+        rw [Nat.card_eq_fintype_card, SharedFtsModel.accepted_fields_card, SharedFtsModel.accepted_card]; ring
 theorem uniform_card_bool {α : Type} [Fintype α] [SampleableType α] (p : α → Bool) :
     Pr[fun x => p x = true | ($ᵗ α : ProbComp α)] =
       (Nat.card {x : α // p x = true} : ENNReal)/Fintype.card α := by
@@ -544,19 +546,21 @@ theorem producer_card : Nat.card {a : HashOutput // producer a = true} =
   exact_mod_cast hc
 
 
-theorem capSet_card_fields : capSet.card = fieldRetained*2^14 := by
+/-- C52+Z: `capSet.card = 2 · fieldRetained · 2^5` (the five spare selector bits: the top bit of each pair's second
+selector and bit 0 of the singleton's). -/
+theorem capSet_card_fields : capSet.card = fieldRetained*2^6 := by
   have h := producer_card_fields
   rw [producer_card] at h
-  have he : (929*2^93)*capSet.card = (929*2^93)*(fieldRetained*2^14) := by
+  have he : (929*2^93)*capSet.card = (929*2^93)*(fieldRetained*2^6) := by
     calc
       _ = 929*2^62*(2^31*capSet.card) := by ring
-      _ = fieldRetained*2^31*929*2^76 := h
+      _ = fieldRetained*2^31*929*2^68 := h
       _ = _ := by ring
   exact Nat.eq_of_mul_eq_mul_left (by norm_num : 0<929*2^93) he
 
 theorem capSet_card_scaled : capSet.card*16 = count := by
   rw [capSet_card_fields]
-  calc fieldRetained*2^14*16 = fieldRetained*4^9 := by ring
+  calc fieldRetained*2^6*16 = fieldRetained*(2^8*4) := by ring
        _ = count := field_retained_eq
 
 theorem alphabet_card_scaled : Fintype.card Alphabet*16 = total := by
@@ -575,7 +579,7 @@ theorem kappa_exact : kappa = (total : ENNReal)/count := by
        _ = ((Fintype.card Alphabet*16 : Nat) : ENNReal)*capSet.card := by push_cast; ring
        _ = (total : ENNReal)*capSet.card := by rw [ha]
 
-/-- Cap 777: `2 kappa = 2.0188326… ≤ 2.018833` (the thinned Poisson parameter). -/
+/-- Cap 767 (C52+Z): `2 kappa = 2.0199819… ≤ 2.027792` (the thinned Poisson parameter). -/
 theorem kappa_rate : (2:ENNReal)*kappa ≤ (2027792:ENNReal)/1000000 := by
   rw [kappa_exact]
   unfold total count
@@ -591,7 +595,7 @@ open SigGolfCandidate.T3 ClaudeWCT.Numerics.SharedFtsCount ClaudeWCT.Numerics.Ca
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 100000
 
-theorem capSet_card_value : capSet.card = 3231111570626159904052478477365212970106880 := by
+theorem capSet_card_value : capSet.card = 3243603930112366544611334033323790986754880 := by
   have h := capSet_card_scaled
   norm_num [count] at h
   omega
@@ -634,11 +638,11 @@ set_option backward.isDefEq.respectTransparency false
 attribute [local instance] Classical.propDecidable
 attribute [local irreducible] Finset.univ
 
-/-- R6 (F3): `κ · Pr[producer] ≤ 28883/2500000` (Route C admBound), from the exact acceptance
+/-- R6 (F3): `κ · Pr[producer] ≤ 28994/2500000` (Route C admBound), from the exact acceptance
 `ftsNum/ftsDen` and `κ = 15312706511442230855851857334429569516916/2^128` (relative slack: Z5R referee). -/
 theorem producerAcceptanceBound :
     SigGolfCandidate.T3.Security.LazyPrivate.rhoKappa *
-      Pr[fun a : HashOutput => producer a = true | ($ᵗ HashOutput : ProbComp HashOutput)] ≤ 28883/2500000 := by
+      Pr[fun a : HashOutput => producer a = true | ($ᵗ HashOutput : ProbComp HashOutput)] ≤ 28994/2500000 := by
   rw [producer_acceptance_exact, SigGolfCandidate.T3.Security.LazyPrivate.rhoKappa_eq]
   apply (ENNReal.toReal_le_toReal (by unfold ftsDen; finiteness) (by finiteness)).mp
   norm_num [ftsNum, ftsDen, ENNReal.toReal_div, ENNReal.toReal_mul]
@@ -647,8 +651,8 @@ theorem producerAcceptanceBound :
 Its infinite excess bound is never a security certificate: it is used only
 for generic accepted-output and cached-search expectation identities. -/
 noncomputable def lawSpec : FtsBankSpec Proposal where
-  specTheta := 2471117/2500000
-  admBound := 28883/2500000
+  specTheta := 2471006/2500000
+  admBound := 28994/2500000
   theta_add_admBound := by
     apply (ENNReal.toReal_eq_toReal_iff' (by finiteness)
       (by unfold SigGolfCandidate.T3.Security.CaseC.theta; finiteness)).mp
@@ -3010,6 +3014,12 @@ theorem chain_allowed (index coord selected i start count : Nat) (value : Digest
   unfold WCT9.chain
   exact SourceQueries.foldlM_allowed P _ _ (fun _ _ => projHash_allowed P hpublic _ _) _
 include hpublic in
+/-- C52: the current scheme's chain (`chainC`) makes only public queries. -/
+theorem chainC_allowed (index coord selected i start count : Nat) (pd : Digest × Digest) (value : Digest) :
+    AllQueriesSatisfy (WCT9.chainC index coord selected i start count pd value) P := by
+  unfold WCT9.chainC
+  exact SourceQueries.foldlM_allowed P _ _ (fun _ _ => projHash_allowed P hpublic _ _) _
+include hpublic in
 theorem leafHash_allowed (index coord selected : Nat) (ends : List Digest) :
     AllQueriesSatisfy (WCT9.leafHash index coord selected ends) P := by
   unfold WCT9.leafHash
@@ -3061,12 +3071,17 @@ theorem buildChildH_allowed (heap index coord selected : Nat) (word : Rank) (coe
   apply SourceQueries.bind_allowed P
   · apply SourceQueries.foldlM_allowed P
     intro state i
-    apply SourceQueries.bind_allowed P (chain_allowed P hpublic _ _ _ _ _ _ _)
+    apply SourceQueries.bind_allowed P (chainC_allowed P hpublic _ _ _ _ _ _ _ _)
     intro value
-    apply SourceQueries.bind_allowed P (chain_allowed P hpublic _ _ _ _ _ _ _)
+    apply SourceQueries.bind_allowed P (chainC_allowed P hpublic _ _ _ _ _ _ _ _)
     intro _
     exact SourceQueries.pure_allowed P _
   · intro state
+    dsimp only
+    apply SourceQueries.bind_allowed P (chainC_allowed P hpublic _ _ _ _ _ _ _ _)
+    intro value0
+    apply SourceQueries.bind_allowed P (chainC_allowed P hpublic _ _ _ _ _ _ _ _)
+    intro last0
     exact SourceQueries.bind_allowed P (by unfold WCT9.leafHashH; exact ftsHash_allowed P hpublic _ _)
       fun _ => SourceQueries.pure_allowed P _
 include hpublic in
@@ -3717,6 +3732,10 @@ theorem avoids_chain (index coord selected i start count : Nat) (value : Digest)
     NonceFreshness.Avoids m (WCT9.chain index coord selected i start count value) := by
   unfold WCT9.chain
   exact NonceFreshness.avoids_foldlM m _ _ (fun _ _ => NonceFreshness.avoids_projHash m _ _) _
+theorem avoids_chainC (index coord selected i start count : Nat) (pd : Digest × Digest) (value : Digest) :
+    NonceFreshness.Avoids m (WCT9.chainC index coord selected i start count pd value) := by
+  unfold WCT9.chainC
+  exact NonceFreshness.avoids_foldlM m _ _ (fun _ _ => NonceFreshness.avoids_projHash m _ _) _
 theorem avoids_leafHash (index coord selected : Nat) (ends : List Digest) :
     NonceFreshness.Avoids m (WCT9.leafHash index coord selected ends) := by
   unfold WCT9.leafHash
@@ -3838,6 +3857,30 @@ theorem chain_ok (index coord selected i start count : Nat) (value : Digest) :
     AllQueriesSatisfy (WCT9.chain index coord selected i start count value) BPB.NotDigestQ := by
   unfold WCT9.chain
   exact SourceQueries.foldlM_allowed BPB.NotDigestQ _ _ (fun v step => chainInput_ok _ _ _ _ _ _ _) _
+/-- C52: a step of the current scheme's chain (chain 0 H: `value | header | P | E1`) is not a digest query. -/
+theorem chainInputC_ok (index coord selected i step : Nat) (pd : Digest × Digest) (high : Bool) (value : Digest) :
+    AllQueriesSatisfy (projHash high (WCT9.ftsChainInputC index coord selected i step pd value)) BPB.NotDigestQ := by
+  by_cases h0 : i = 0
+  · subst h0
+    unfold projHash publicHash
+    apply SourceQueries.bind_allowed
+    · apply (allQueriesSatisfy_query_iff _ _).mpr
+      show BPB.hdrMarker (pad64 (WCT9.ftsChainInputC index coord selected 0 step pd value)) ≠ 25984
+      have hx : T3M.Extract.hdrBlock (pad64 (WCT9.ftsChainInputC index coord selected 0 step pd value)) =
+          bytesLE 16 (WCT9.ftsChainHeader index coord selected 0 step) := by
+        rw [WCT9.ftsChainInputC_zero, List.append_assoc (bytesLE 16 value ++ _),
+          hdrBlock_pad64_prefix _ _ _ (bytesLE_length _ _) (bytesLE_length _ _)]
+      apply BPB.hdrMarker_ne_digest hx
+      unfold tweakMarker WCT9.ftsChainHeader
+      rw [WCT9.ftsChainHeaderP_firstByte]
+      omega
+    · intro _; exact SourceQueries.pure_allowed _ _
+  · rw [WCT9.ftsChainInputC_of_ne h0]
+    exact chainInput_ok _ _ _ _ _ _ _
+theorem chainC_ok (index coord selected i start count : Nat) (pd : Digest × Digest) (value : Digest) :
+    AllQueriesSatisfy (WCT9.chainC index coord selected i start count pd value) BPB.NotDigestQ := by
+  unfold WCT9.chainC
+  exact SourceQueries.foldlM_allowed BPB.NotDigestQ _ _ (fun v step => chainInputC_ok _ _ _ _ _ _ _ _) _
 theorem leafHash_ok (index coord selected : Nat) (ends : List Digest) :
     AllQueriesSatisfy (WCT9.leafHash index coord selected ends) BPB.NotDigestQ := by
   unfold WCT9.leafHash shortHash publicHash
@@ -3924,12 +3967,17 @@ theorem buildChildH_ok (heap index coord selected : Nat) (word : Rank) (coefs : 
   apply SourceQueries.bind_allowed
   · apply SourceQueries.foldlM_allowed
     intro state i
-    apply SourceQueries.bind_allowed _ (chain_ok _ _ _ _ _ _ _)
+    apply SourceQueries.bind_allowed _ (chainC_ok _ _ _ _ _ _ _ _)
     intro value
-    apply SourceQueries.bind_allowed _ (chain_ok _ _ _ _ _ _ _)
+    apply SourceQueries.bind_allowed _ (chainC_ok _ _ _ _ _ _ _ _)
     intro _
     exact SourceQueries.pure_allowed _ _
   · intro state
+    dsimp only
+    apply SourceQueries.bind_allowed _ (chainC_ok _ _ _ _ _ _ _ _)
+    intro value0
+    apply SourceQueries.bind_allowed _ (chainC_ok _ _ _ _ _ _ _ _)
+    intro last0
     exact SourceQueries.bind_allowed _ (leafHashH_ok _ _ _ _ _ _) fun _ => SourceQueries.pure_allowed _ _
 theorem ftsCoefs_ok (index coord : Nat) : AllQueriesSatisfy (WCT9.ftsCoefs index coord) BPB.NotDigestQ := by
   unfold WCT9.ftsCoefs
@@ -5612,16 +5660,32 @@ theorem chainOf_injective (N : HashOutput) {k k' : Fin 9} {t t' : Fin 6}
 def deficit (N : HashOutput) (k : Fin 9) (t : Fin 6) : Nat := wordDigit (rank N k) t
 theorem deficit_le (N : HashOutput) (k : Fin 9) (t : Fin 6) : deficit N k t ≤ 4 := wordDigit_le_four _ _
 theorem deficit_sum (N : HashOutput) (k : Fin 9) : ∑ t, deficit N k t = 7 := wordStep_count _
-/-- Witness stack: the probe is the FTS step input in either format (G chains 1, 3: `value | header | 0 | 0`). -/
-def probeInput (a : ChainAddr) (p : Fin 4) (c : Digest) : HashInput :=
-  WCT9.ftsChainInputW a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val c
-theorem probeInput_length (a : ChainAddr) (p : Fin 4) (c : Digest) : (probeInput a p c).length = 64 :=
-  WCT9.ftsChainInputW_length _ _ _ _ _ _
+/-- C52: a probe is the current scheme's FTS step input with chain-0 pads `pd` (`ftsChainInputC`: chain 0 H
+`value | header | P | E1`, G chains 1, 3 `value | header | 0 | 0`, F chains; `pd` is read by chain 0 only). -/
+def probeInputP (pd : Digest × Digest) (a : ChainAddr) (p : Fin 4) (c : Digest) : HashInput :=
+  WCT9.ftsChainInputC a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val pd c
+/-- C52: the chain-0 pads `(P, E1)` of every chain address (not read off chain 0). -/
+abbrev Pads := ChainAddr → Digest × Digest
+def probeInput (pads : Pads) (a : ChainAddr) (p : Fin 4) (c : Digest) : HashInput := probeInputP (pads a) a p c
+theorem probeInputP_length (pd : Digest × Digest) (a : ChainAddr) (p : Fin 4) (c : Digest) :
+    (probeInputP pd a p c).length = 64 :=
+  WCT9.ftsChainInputC_length _ _ _ _ _ _ _
+theorem probeInput_length (pads : Pads) (a : ChainAddr) (p : Fin 4) (c : Digest) :
+    (probeInput pads a p c).length = 64 :=
+  probeInputP_length _ _ _ _
+theorem ftsChainInputC_padded (index coord selected i step : Nat) (pd : Digest × Digest) (value : Digest) :
+    pad64 (WCT9.ftsChainInputC index coord selected i step pd value) =
+      WCT9.ftsChainInputC index coord selected i step pd value := by
+  simp only [pad64, WCT9.ftsChainInputC_length]; simp
 theorem pad64_wctChainInput (index coord selected i step : Nat) (value : Digest) :
     pad64 (WCT9.chainInput index coord selected i step value) = WCT9.chainInput index coord selected i step value := by
   simp [pad64, WCT9.chainInput, zero16, bytesLE_length]
-theorem pad64_probeInput (a : ChainAddr) (p : Fin 4) (c : Digest) : pad64 (probeInput a p c) = probeInput a p c :=
-  WCT9.ftsChainInputW_padded _ _ _ _ _ _
+theorem pad64_probeInputP (pd : Digest × Digest) (a : ChainAddr) (p : Fin 4) (c : Digest) :
+    pad64 (probeInputP pd a p c) = probeInputP pd a p c :=
+  ftsChainInputC_padded _ _ _ _ _ _ _
+theorem pad64_probeInput (pads : Pads) (a : ChainAddr) (p : Fin 4) (c : Digest) :
+    pad64 (probeInput pads a p c) = probeInput pads a p c :=
+  pad64_probeInputP _ _ _ _
 def hdrBlock (input : HashInput) : HashInput := (input.drop 16).take 16
 theorem chainInput_split (index coord selected i step : Nat) (value : Digest) :
     WCT9.chainInput index coord selected i step value =
@@ -5641,9 +5705,22 @@ theorem hdrBlock_ftsChainInputW (index coord selected i step : Nat) (value : Dig
   · rw [WCT9.ftsChainInputW_G hG, hdrBlock, List.append_assoc, List.append_assoc,
       List.drop_left' (bytesLE_length _ _)]
     exact List.take_left' (bytesLE_length _ _)
-theorem hdrBlock_probeInput (a : ChainAddr) (p : Fin 4) (c : Digest) :
-    hdrBlock (probeInput a p c) = bytesLE 16 (ftsChainHeader a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val) :=
-  hdrBlock_ftsChainInputW _ _ _ _ _ _
+theorem hdrBlock_ftsChainInputC (index coord selected i step : Nat) (pd : Digest × Digest) (value : Digest) :
+    hdrBlock (WCT9.ftsChainInputC index coord selected i step pd value) =
+      bytesLE 16 (ftsChainHeader index coord selected i step) := by
+  unfold WCT9.ftsChainInputC
+  split
+  · rw [hdrBlock, List.append_assoc, List.append_assoc, List.drop_left' (bytesLE_length _ _)]
+    exact List.take_left' (bytesLE_length _ _)
+  · exact hdrBlock_ftsChainInputW _ _ _ _ _ _
+theorem hdrBlock_probeInputP (pd : Digest × Digest) (a : ChainAddr) (p : Fin 4) (c : Digest) :
+    hdrBlock (probeInputP pd a p c) =
+      bytesLE 16 (ftsChainHeader a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val) :=
+  hdrBlock_ftsChainInputC _ _ _ _ _ _ _
+theorem hdrBlock_probeInput (pads : Pads) (a : ChainAddr) (p : Fin 4) (c : Digest) :
+    hdrBlock (probeInput pads a p c) =
+      bytesLE 16 (ftsChainHeader a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val) :=
+  hdrBlock_probeInputP _ _ _ _
 theorem wctHeader_toNat' (tag lay tree position index : Nat) :
     (wctHeader tag lay tree position index).toNat =
       1 + tag % 256 * 2 ^ 8 + lay % 256 * 2 ^ 16 + (tree / 2 ^ 32 % 256) * 2 ^ 24 +
@@ -5699,13 +5776,23 @@ theorem chainHeader_inj' {a a' : ChainAddr} {p p' : Fin 4}
   obtain ⟨rfl, rfl, rfl, rfl, rfl, -⟩ := ftsChainHeaderP_injective hi (by omega) hj (by omega) (by omega)
     hi' (by omega) hj' (by omega) (by omega) h
   exact ⟨rfl, rfl⟩
-theorem probeInput_injective {a a' : ChainAddr} {p p' : Fin 4} {c c' : Digest}
-    (h : probeInput a p c = probeInput a' p' c') : a = a' ∧ p = p' ∧ c = c' := by
+/-- C52: a probe determines its chain, step and value, and (on chain 0) its pads. -/
+theorem probeInputP_injective {pd pd' : Digest × Digest} {a a' : ChainAddr} {p p' : Fin 4} {c c' : Digest}
+    (h : probeInputP pd a p c = probeInputP pd' a' p' c') :
+    a = a' ∧ p = p' ∧ c = c' ∧ (a.2.2.2.val = 0 → pd = pd') := by
   have hh := congrArg hdrBlock h
-  rw [hdrBlock_probeInput, hdrBlock_probeInput] at hh
+  rw [hdrBlock_probeInputP, hdrBlock_probeInputP] at hh
   obtain ⟨rfl, rfl⟩ := chainHeader_inj' (bytesLE_injective hh)
-  refine ⟨rfl, rfl, ?_⟩
-  unfold probeInput at h
+  unfold probeInputP at h
+  by_cases h0 : a.2.2.2.val = 0
+  · rw [h0, WCT9.ftsChainInputC_zero, WCT9.ftsChainInputC_zero] at h
+    simp only [List.append_assoc] at h
+    obtain ⟨hv, h2⟩ := List.append_inj h (by simp only [bytesLE_length])
+    have h3 := List.append_cancel_left h2
+    obtain ⟨hp1, hp2⟩ := List.append_inj h3 (by simp only [bytesLE_length])
+    exact ⟨rfl, rfl, bytesLE_injective hv, fun _ => Prod.ext (bytesLE_injective hp1) (bytesLE_injective hp2)⟩
+  refine ⟨rfl, rfl, ?_, fun h' => absurd h' h0⟩
+  rw [WCT9.ftsChainInputC_of_ne h0, WCT9.ftsChainInputC_of_ne h0] at h
   cases hG : ftsIsG a.2.2.2.val
   · rw [WCT9.ftsChainInputW_F hG, WCT9.ftsChainInputW_F hG, chainInput_split, chainInput_split] at h
     have h1 := List.append_cancel_left h
@@ -5714,17 +5801,24 @@ theorem probeInput_injective {a a' : ChainAddr} {p p' : Fin 4} {c c' : Digest}
   · rw [WCT9.ftsChainInputW_G hG, WCT9.ftsChainInputW_G hG] at h
     simp only [List.append_assoc] at h
     exact bytesLE_injective (List.append_inj h (by simp only [bytesLE_length])).1
+/-- C52: decoding is pad-agnostic: any chain-0 pads decode to the same probe coordinate and value. -/
 noncomputable def decodeProbe (x : HashInput) : Option (GCoord × Digest) :=
-  haveI := Classical.propDecidable (∃ q : GCoord × Digest, x = probeInput q.1.1 q.1.2 q.2)
-  if h : ∃ q : GCoord × Digest, x = probeInput q.1.1 q.1.2 q.2 then some (Classical.choose h) else none
-theorem decodeProbe_probeInput (a : ChainAddr) (p : Fin 4) (c : Digest) :
-    decodeProbe (probeInput a p c) = some ((a, p), c) := by
-  have h : ∃ q : GCoord × Digest, probeInput a p c = probeInput q.1.1 q.1.2 q.2 := ⟨((a, p), c), rfl⟩
+  haveI := Classical.propDecidable (∃ q : GCoord × Digest, ∃ pd : Digest × Digest, x = probeInputP pd q.1.1 q.1.2 q.2)
+  if h : ∃ q : GCoord × Digest, ∃ pd : Digest × Digest, x = probeInputP pd q.1.1 q.1.2 q.2 then
+    some (Classical.choose h) else none
+theorem decodeProbe_probeInputP (pd : Digest × Digest) (a : ChainAddr) (p : Fin 4) (c : Digest) :
+    decodeProbe (probeInputP pd a p c) = some ((a, p), c) := by
+  have h : ∃ q : GCoord × Digest, ∃ pd' : Digest × Digest, probeInputP pd a p c = probeInputP pd' q.1.1 q.1.2 q.2 :=
+    ⟨((a, p), c), pd, rfl⟩
   rw [decodeProbe, dif_pos h]
-  obtain ⟨h1, h2, h3⟩ := probeInput_injective (Classical.choose_spec h).symm
+  obtain ⟨pd', hpd⟩ := Classical.choose_spec h
+  obtain ⟨h1, h2, h3, -⟩ := probeInputP_injective hpd.symm
   exact congrArg some (Prod.ext (Prod.ext h1 h2) h3)
+theorem decodeProbe_probeInput (pads : Pads) (a : ChainAddr) (p : Fin 4) (c : Digest) :
+    decodeProbe (probeInput pads a p c) = some ((a, p), c) :=
+  decodeProbe_probeInputP _ _ _ _
 theorem eq_of_decodeProbe {x : HashInput} {q : GCoord × Digest} (h : decodeProbe x = some q) :
-    x = probeInput q.1.1 q.1.2 q.2 := by
+    ∃ pd : Digest × Digest, x = probeInputP pd q.1.1 q.1.2 q.2 := by
   unfold decodeProbe at h
   split at h
   · rename_i hx
@@ -5732,15 +5826,15 @@ theorem eq_of_decodeProbe {x : HashInput} {q : GCoord × Digest} (h : decodeProb
     exact Classical.choose_spec hx
   · cases h
 theorem decodeProbe_eq_none {x : HashInput} :
-    decodeProbe x = none ↔ ∀ a p c, x ≠ probeInput a p c := by
+    decodeProbe x = none ↔ ∀ a p c pd, x ≠ probeInputP pd a p c := by
   constructor
-  · intro h a p c hx
-    rw [hx, decodeProbe_probeInput] at h
+  · intro h a p c pd hx
+    rw [hx, decodeProbe_probeInputP] at h
     cases h
   · intro h
     rw [decodeProbe, dif_neg]
-    rintro ⟨q, hq⟩
-    exact h q.1.1 q.1.2 q.2 hq
+    rintro ⟨q, pd, hq⟩
+    exact h q.1.1 q.1.2 q.2 pd hq
 theorem ftsChainHeader_byte0 (index coord selected i step : Nat) :
     (ftsChainHeader index coord selected i step).toNat % 256 < 4 := by
   rw [ftsChainHeader_toNat, ftsChainLow_byte0]
@@ -5748,8 +5842,8 @@ theorem ftsChainHeader_byte0 (index coord selected i step : Nat) :
 theorem decodeProbe_of_hdrBlock {x : HashInput} {h : BitVec 128} (hx : hdrBlock x = bytesLE 16 h)
     (ht : 4 ≤ h.toNat % 256) : decodeProbe x = none := by
   rw [decodeProbe_eq_none]
-  intro a p c he
-  rw [he, hdrBlock_probeInput] at hx
+  intro a p c pd he
+  rw [he, hdrBlock_probeInputP] at hx
   have := bytesLE_injective hx
   have hb := ftsChainHeader_byte0 a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val
   rw [this] at hb
@@ -5767,8 +5861,8 @@ reflected coordinate-8 tags are `98..103`). -/
 theorem decodeProbe_of_hdrBlock_tag {x : HashInput} {h : BitVec 128} (hx : hdrBlock x = bytesLE 16 h)
     (ht : h.toNat / 256 % 256 < 66) : decodeProbe x = none := by
   rw [decodeProbe_eq_none]
-  intro a p c he
-  rw [he, hdrBlock_probeInput] at hx
+  intro a p c pd he
+  rw [he, hdrBlock_probeInputP] at hx
   have := bytesLE_injective hx
   have hb := ftsChainHeader_byte1 a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val (by omega)
   rw [this] at hb
@@ -5778,9 +5872,11 @@ theorem decodeProbe_of_hdrBlock_tag {x : HashInput} {h : BitVec 128} (hx : hdrBl
 /-- FTS seed of chain `a` (stage-A family seed; agrees with `WCT9.seed` by `rfl`). -/
 def seedOf (A : Correctness.Answers) (a : ChainAddr) : Digest :=
   ClaudeWCT.Arith.familyEval (List.ofFn (WCT9.ftsCoef A a.1.val a.2.1.val)) (WCT9.ftsPoint a.2.2.1.val a.2.2.2.val)
-def chainValue (A : Correctness.Answers) (a : ChainAddr) (p : Nat) : Digest :=
-  evalWithAnswerFn A (WCT9.chain a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val 0 p (seedOf A a))
-def honestProbe (A : Correctness.Answers) (c : GCoord) : HashInput := probeInput c.1 c.2 (chainValue A c.1 c.2.val)
+/-- C52: the honest value of chain `a` after `p` steps (the current scheme's chain, chain-0 pads `pads a`). -/
+def chainValue (pads : Pads) (A : Correctness.Answers) (a : ChainAddr) (p : Nat) : Digest :=
+  evalWithAnswerFn A (WCT9.chainC a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val 0 p (pads a) (seedOf A a))
+def honestProbe (pads : Pads) (A : Correctness.Answers) (c : GCoord) : HashInput :=
+  probeInput pads c.1 c.2 (chainValue pads A c.1 c.2.val)
 def ChainCovered (X : List HashOutput) (a : ChainAddr) (p : Nat) : Prop :=
   ∃ out ∈ X, WCT9.digestIndex out = a.1.val ∧ child out a.2.1 = a.2.2.1 ∧ 4 - wordDigit (rank out a.2.1) a.2.2.2 ≤ p
 def SlotCovered (X : List HashOutput) (N : HashOutput) (k : Fin 9) (t : Fin 6) : Prop :=
@@ -7438,23 +7534,64 @@ theorem queried_chain_walk (A : Correctness.Answers) (index coord selected i : N
         have := ih (s + 1) (fun p h1 h2 => hstep p (by omega) (by omega)) (by omega) (by omega)
         unfold WCT9.chain at this
         exact this
-theorem chainValue_walk (A : Correctness.Answers) (a : ChainAddr) (s n : Nat) :
-    evalWithAnswerFn A (WCT9.chain a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val s n (chainValue A a s)) =
-      chainValue A a (s + n) := by
-  unfold chainValue WCT9.chain
+/-- C52: the current scheme's chain (`chainC`, chain-0 pads `pd`) as a walk of projected answers. -/
+theorem eval_chainC_walk (A : Correctness.Answers) (index coord selected i : Nat) (pd : Digest × Digest)
+    (val : Nat → Digest) (s n : Nat)
+    (hstep : ∀ p, s ≤ p → p < s + n →
+      projHalf (ftsChainHighC i p) (A (.inl (.inr (WCT9.ftsChainInputC index coord selected i p pd (val p))))) =
+        val (p + 1)) :
+    evalWithAnswerFn A (WCT9.chainC index coord selected i s n pd (val s)) = val (s + n) := by
+  induction n generalizing s with
+  | zero => simp [WCT9.chainC, evalWithAnswerFn_pure]
+  | succ n ih =>
+      unfold WCT9.chainC
+      rw [List.range'_succ, List.foldlM_cons, evalWithAnswerFn_bind, eval_projHash, ftsChainInputC_padded,
+        hstep s le_rfl (by omega)]
+      have := ih (s + 1) (fun p h1 h2 => hstep p (by omega) (by omega))
+      unfold WCT9.chainC at this
+      rw [this]
+      congr 1
+      omega
+theorem queried_chainC_walk (A : Correctness.Answers) (index coord selected i : Nat) (pd : Digest × Digest)
+    (val : Nat → Digest) (s n : Nat)
+    (hstep : ∀ p, s ≤ p → p < s + n →
+      projHalf (ftsChainHighC i p) (A (.inl (.inr (WCT9.ftsChainInputC index coord selected i p pd (val p))))) =
+        val (p + 1))
+    (p : Nat) (h1 : s ≤ p) (h2 : p < s + n) :
+    (.inl (.inr (WCT9.ftsChainInputC index coord selected i p pd (val p))) : Spec.Domain) ∈
+      Security.SourceReplay.queried A (WCT9.chainC index coord selected i s n pd (val s)) := by
+  induction n generalizing s with
+  | zero => omega
+  | succ n ih =>
+      unfold WCT9.chainC
+      rw [List.range'_succ, List.foldlM_cons, Security.SourceReplay.queried_bind, queried_projHash,
+        ftsChainInputC_padded]
+      by_cases hp : p = s
+      · subst hp
+        exact List.mem_append_left _ (List.mem_singleton_self _)
+      · apply List.mem_append_right
+        rw [eval_projHash, ftsChainInputC_padded, hstep s le_rfl (by omega)]
+        have := ih (s + 1) (fun p h1 h2 => hstep p (by omega) (by omega)) (by omega) (by omega)
+        unfold WCT9.chainC at this
+        exact this
+theorem chainValue_walk (pads : Pads) (A : Correctness.Answers) (a : ChainAddr) (s n : Nat) :
+    evalWithAnswerFn A (WCT9.chainC a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val s n (pads a) (chainValue pads A a s)) =
+      chainValue pads A a (s + n) := by
+  unfold chainValue WCT9.chainC
   have hr : List.range' 0 (s + n) = List.range' 0 s ++ List.range' s n := by
     have := List.range'_append (s := 0) (m := s) (n := n) (step := 1)
     simpa [Nat.add_comm] using this.symm
   rw [hr, List.foldlM_append, evalWithAnswerFn_bind]
-theorem chainValue_succ (A : Correctness.Answers) (a : ChainAddr) (p : Nat) :
-    projHalf (ftsChainHigh a.2.2.2.val p)
-      (A (.inl (.inr (WCT9.ftsChainInputW a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p (chainValue A a p))))) =
-      chainValue A a (p + 1) := by
-  have h := chainValue_walk A a p 1
-  unfold WCT9.chain at h
+theorem chainValue_succ (pads : Pads) (A : Correctness.Answers) (a : ChainAddr) (p : Nat) :
+    projHalf (ftsChainHighC a.2.2.2.val p)
+      (A (.inl (.inr (WCT9.ftsChainInputC a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p (pads a)
+        (chainValue pads A a p))))) =
+      chainValue pads A a (p + 1) := by
+  have h := chainValue_walk pads A a p 1
+  unfold WCT9.chainC at h
   simp only [List.range'_one, List.foldlM_cons, List.foldlM_nil, evalWithAnswerFn_bind, eval_projHash,
     evalWithAnswerFn_pure] at h
-  rw [WCT9.ftsChainInputW_padded] at h
+  rw [ftsChainInputC_padded] at h
   exact h
 end ClaudeWCT.Guess
 end
@@ -7467,28 +7604,34 @@ open SphincsSecurity.Concrete.SecretGuessObservation
 set_option maxHeartbeats 1000000
 set_option backward.isDefEq.respectTransparency false
 /-- A chain-probe world with hidden parameter `h : H`: answers, the table `view h` it exposes on chain probes, and
-the public step/top/miss answers (campaign X1: `H` carries the FTS seed-family coefficients and the step labels). -/
+the public step/top/miss answers (campaign X1: `H` carries the FTS seed-family coefficients and the step labels).
+C52: the chain-0 pads `pads` (`(P, E1)`: public labels) fix chain 0's probes; a chain-0 query with other pads is
+answered publicly (`answers_offpad`). -/
 structure ChainTable (H : Type) where
   answers : H → Correctness.Answers
   view : H → GCoord → Digest
   base : H
+  pads : Pads
   step : ChainAddr → Fin 4 → Digest → HashOutput
   top : ChainAddr → HashOutput
   miss : HashInput → HashOutput
-  answers_probe : ∀ h a p c, answers h (.inl (.inr (probeInput a p c))) =
-    probeAnswer step top (miss (probeInput a p c)) (view h) a p c
+  answers_probe : ∀ h a p c, answers h (.inl (.inr (probeInput pads a p c))) =
+    probeAnswer step top (miss (probeInput pads a p c)) (view h) a p c
   answers_public : ∀ h h' x, decodeProbe x = none → answers h (.inl (.inr x)) = answers h' (.inl (.inr x))
-  step_low : ∀ a p v, projHalf (ftsChainHigh a.2.2.2.val p.val) (step a p v) = v
+  answers_offpad : ∀ h h' a p c pd, probeInputP pd a p c ≠ probeInput pads a p c →
+    answers h (.inl (.inr (probeInputP pd a p c))) = answers h' (.inl (.inr (probeInputP pd a p c)))
+  step_low : ∀ a p v, projHalf (ftsChainHighC a.2.2.2.val p.val) (step a p v) = v
   seed : ∀ h a, seedOf (answers h) a = view h (a, 0)
 namespace ChainTable
 variable {H : Type} (T : ChainTable H)
+/-- C52: the value after the last step is the half of the top output the chain keeps (chain 0: high). -/
 noncomputable def walkVal (h : H) (a : ChainAddr) (p : Nat) : Digest :=
-  if hp : p < 4 then T.view h (a, ⟨p, hp⟩) else (T.top a).extractLsb' 0 128
+  if hp : p < 4 then T.view h (a, ⟨p, hp⟩) else projHalf (ftsChainHighC a.2.2.2.val 3) (T.top a)
 theorem walk_step (h : H) (a : ChainAddr) (p : Nat) (hp : p < 4) :
-    projHalf (ftsChainHigh a.2.2.2.val p) (T.answers h (.inl (.inr (WCT9.ftsChainInputW a.1.val a.2.1.val
-      a.2.2.1.val a.2.2.2.val p (T.walkVal h a p))))) = T.walkVal h a (p + 1) := by
+    projHalf (ftsChainHighC a.2.2.2.val p) (T.answers h (.inl (.inr (WCT9.ftsChainInputC a.1.val a.2.1.val
+      a.2.2.1.val a.2.2.2.val p (T.pads a) (T.walkVal h a p))))) = T.walkVal h a (p + 1) := by
   have hq := T.answers_probe h a ⟨p, hp⟩ (T.walkVal h a p)
-  unfold probeInput at hq
+  unfold probeInput probeInputP at hq
   simp only at hq
   rw [hq]
   have hv : T.view h (a, ⟨p, hp⟩) = T.walkVal h a p := by simp [walkVal, hp]
@@ -7506,29 +7649,33 @@ theorem walk_step (h : H) (a : ChainAddr) (p : Nat) (hp : p < 4) :
     simp only
     have hp3 : p = 3 := by omega
     subst hp3
-    rw [WCT9.ftsChainHigh_three, projHalf_false]
     simp [walkVal, h1]
 theorem chainValue_answers (h : H) (a : ChainAddr) (p : Nat) (hp : p ≤ 4) :
-    chainValue (T.answers h) a p = T.walkVal h a p := by
+    chainValue T.pads (T.answers h) a p = T.walkVal h a p := by
   have h0 : seedOf (T.answers h) a = T.walkVal h a 0 := by rw [T.seed]; simp [walkVal]
   unfold chainValue
   rw [h0]
-  have := eval_chain_walk (T.answers h) a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val (T.walkVal h a) 0 p
+  have := eval_chainC_walk (T.answers h) a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val (T.pads a) (T.walkVal h a) 0 p
     (fun q _ hq => T.walk_step h a q (by omega))
   simpa using this
 theorem chainValue_answers_fin (h : H) (c : GCoord) :
-    chainValue (T.answers h) c.1 c.2.val = T.view h c := by
+    chainValue T.pads (T.answers h) c.1 c.2.val = T.view h c := by
   rw [T.chainValue_answers h c.1 c.2.val (by omega)]
   simp [walkVal, c.2.isLt]
 theorem honestProbe_answers (h : H) (c : GCoord) :
-    honestProbe (T.answers h) c = probeInput c.1 c.2 (T.view h c) := by
+    honestProbe T.pads (T.answers h) c = probeInput T.pads c.1 c.2 (T.view h c) := by
   unfold honestProbe
   rw [T.chainValue_answers_fin]
 variable {AuxIndex : Type} {auxSpec : OracleSpec AuxIndex}
+/-- C52: a decoded probe with the table's chain-0 pads goes to the hidden world; any other input (including a chain-0
+probe with other pads) is answered publicly. -/
 noncomputable def hashW (x : HashInput) : OracleComp (World auxSpec GCoord Digest) HashOutput :=
   match decodeProbe x with
   | none => pure (T.answers T.base (.inl (.inr x)))
-  | some q => probeW (auxSpec := auxSpec) T.step T.top (T.miss x) q.1.1 q.1.2 q.2
+  | some q =>
+      haveI := Classical.propDecidable (x = probeInput T.pads q.1.1 q.1.2 q.2)
+      if x = probeInput T.pads q.1.1 q.1.2 q.2 then probeW (auxSpec := auxSpec) T.step T.top (T.miss x) q.1.1 q.1.2 q.2
+      else pure (T.answers T.base (.inl (.inr x)))
 theorem fixed_hashW (auxiliary : QueryImpl auxSpec ProbComp) (h : H) (x : HashInput) :
     simulateQ (fixedAnswers auxiliary (T.view h)) (T.hashW (auxSpec := auxSpec) x) =
       pure (T.answers h (.inl (.inr x))) := by
@@ -7539,7 +7686,12 @@ theorem fixed_hashW (auxiliary : QueryImpl auxSpec ProbComp) (h : H) (x : HashIn
       rw [T.answers_public h T.base x hd]
   | some q =>
       simp only
-      rw [fixed_probeW, eq_of_decodeProbe hd, T.answers_probe]
+      split_ifs with hx
+      · rw [fixed_probeW, hx, T.answers_probe]
+      · simp only [simulateQ_pure]
+        obtain ⟨pd, hpd⟩ := eq_of_decodeProbe hd
+        rw [hpd] at hx ⊢
+        rw [T.answers_offpad h T.base q.1.1 q.1.2 q.2 pd hx]
 theorem fixedRun_hashW {Memory : Type} (environment : Environment auxSpec GCoord Digest Memory)
     (h : H) (x : HashInput) (state : State GCoord Digest Memory)
     (result : HashOutput × State GCoord Digest Memory)
@@ -7547,7 +7699,7 @@ theorem fixedRun_hashW {Memory : Type} (environment : Environment auxSpec GCoord
     result.1 = T.answers h (.inl (.inr x)) ∧
       PrefixTracks (fun _ _ => False) state result.2 ∧
       result.2.probes ≤ state.probes + 1 ∧
-      (∀ c : GCoord, x = honestProbe (T.answers h) c → c ∈ result.2.retired) := by
+      (∀ c : GCoord, x = honestProbe T.pads (T.answers h) c → c ∈ result.2.retired) := by
   unfold hashW at hr
   cases hd : decodeProbe x with
   | none =>
@@ -7560,17 +7712,29 @@ theorem fixedRun_hashW {Memory : Type} (environment : Environment auxSpec GCoord
       cases hd
   | some q =>
       rw [hd] at hr
-      obtain ⟨h1, h2, h3, -, h5⟩ := fixedRun_probeW environment (T.view h) T.step T.top (T.miss x) q.1.1 q.1.2 q.2
-        state result hr
-      have hx := eq_of_decodeProbe hd
-      refine ⟨?_, h2, h3.le, ?_⟩
-      · rw [h1, hx, T.answers_probe]
-      · intro c hc
-        rw [T.honestProbe_answers, hx] at hc
-        obtain ⟨ha, hp, hv⟩ := probeInput_injective hc
-        have hcq : c = q.1 := Prod.ext ha.symm hp.symm
-        subst hcq
-        exact h5 hv.symm
+      simp only at hr
+      split_ifs at hr with hx
+      · obtain ⟨h1, h2, h3, -, h5⟩ := fixedRun_probeW environment (T.view h) T.step T.top (T.miss x) q.1.1 q.1.2 q.2
+          state result hr
+        refine ⟨?_, h2, h3.le, ?_⟩
+        · rw [h1, hx, T.answers_probe]
+        · intro c hc
+          rw [T.honestProbe_answers, hx] at hc
+          obtain ⟨ha, hp, hv, -⟩ := probeInputP_injective hc
+          have hcq : c = q.1 := Prod.ext ha.symm hp.symm
+          subst hcq
+          exact h5 hv.symm
+      · have hh := fixedRun_pure_nonzero' environment (T.view h) _ state result hr
+        subst hh
+        obtain ⟨pd, hpd⟩ := eq_of_decodeProbe hd
+        refine ⟨?_, PrefixTracks.refl _ _, Nat.le_succ _, ?_⟩
+        · rw [hpd] at hx ⊢
+          exact T.answers_offpad _ h q.1.1 q.1.2 q.2 pd hx
+        · intro c hc
+          rw [T.honestProbe_answers] at hc
+          rw [hc, decodeProbe_probeInput] at hd
+          cases hd
+          exact absurd hc hx
 end ChainTable
 end ClaudeWCT.Guess
 end

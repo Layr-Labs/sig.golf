@@ -29,7 +29,7 @@ theorem tiny_above256 (y rate overflow : ℝ)
 
 theorem middle_absolute88 (y excess : ℝ) (hlow : 1 / 2 ^ 28 ≤ y)
     (hhigh : y ≤ 2163 / 1000000) (hexcess : excess ≤ 2143 / 1000000) :
-    (397071 / 200000) * y + y * excess + (57079 / 10000) * y ^ 2 + 1 / 2 ^ 87 +
+    (9926997 / 5000000) * y + y * excess + (57079 / 10000) * y ^ 2 + 1 / 2 ^ 87 +
       (y / 2 ^ 18 + 1 / 2 ^ 700 + 1 / 2 ^ 152 + y / 2 ^ 128) ≤ 2 * y := by
   have hn : 0 ≤ y := le_trans (by positivity) hlow
   have he := mul_le_mul_of_nonneg_left hexcess hn

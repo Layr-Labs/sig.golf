@@ -5972,8 +5972,8 @@ theorem forest_openings_shape_N (answers : Answers) (output : HashOutput)
     have hc := ((ho.2 coord).2.1 i).1
     change V3.reveal (T3M.Paired.witEncF16 output w) coord.val i.val
       (wordDigit (forestRank output coord.val) i) =
-      ClaudeWCT.WCT9.chainValue answers (digestIndex output) coord.val
-        (rawChildFromOutput output coord).val (forestRank output coord.val) i at hc
+      wctValueC answers (digestIndex output) coord.val
+        (rawChildFromOutput output coord).val i.val (4 - wordDigit (forestRank output coord.val) i) at hc
     have hr : V3.reveal (T3M.Paired.witEncF16 output w) coord.val i.val
         (wordDigit (forestRank output coord.val) i) =
         T3M.Paired.coordinateValues w.signature.forest coord i := by
@@ -6623,7 +6623,7 @@ theorem checker_slot_queries (answers : Answers) (pk : Digest)
     (ho : Extract.Paired.ForestOpenings answers w (WCT9.digestIndex output)
       (rawChildFromOutput output) (fun k => WCT9.embed (forestRank output k.val)))
     (k : Fin 9) (t : Fin 6) (p : Fin 4) (hp : p.val = 4-WPair.Paired.deficit output k t) :
-    (.inl (.inr (Guess.honestProbe answers (WPair.Paired.chainOf output k t,p))) : Spec.Domain) ∈
+    (.inl (.inr (Guess.honestProbe (WPair.honestPads answers) answers (WPair.Paired.chainOf output k t,p))) : Spec.Domain) ∈
       queried answers (Final.Paired.checkForgeryP pk log forgery) := by
   apply checker_forest_queries answers pk log forgery message w output hw hd hcheck
   rw [WPair.Paired.honestProbe_slot]
@@ -6684,7 +6684,7 @@ theorem checker_coverage_cases (answers : Answers) (pk : Digest)
       (hu : ¬WPair.Paired.ChainCovered (WPair.Paired.loggedOutputs answers log)
         (WPair.Paired.chainOf output k t) (4-WPair.Paired.deficit output k t)) :
       WPair.Paired.GuessedIn answers log trace (slot k t ha) := by
-    refine ⟨hu,answers (.inl (.inr (Guess.honestProbe answers (slot k t ha)))),?_⟩
+    refine ⟨hu,answers (.inl (.inr (Guess.honestProbe (WPair.honestPads answers) answers (slot k t ha)))),?_⟩
     exact WotsExtract.mem_entriesOf (checker_slot_queries answers pk log forgery message w output
       hw hd hcheck ho k t (slot k t ha).2 rfl)
   rcases WPair.Paired.caseC_slots (WPair.Paired.loggedOutputs answers log) output with
@@ -6848,7 +6848,7 @@ theorem completed_flexible_full_bound (theta rate : ENNReal)
       (fun W => ClaudeWCT.Bank.Paired.price W-theta)≤rate) :
     Pr[fun z => FullForestEvent adversary q (z.1.1,z.1.2.2) z.2 |
       PairedSeccLaw.completedExperiment adversary q hq] ≤
-      (theta+28883/2500000)/2^128 * PairedSeccLaw.expectedCharge adversary q hq
+      (theta+28994/2500000)/2^128 * PairedSeccLaw.expectedCharge adversary q hq
         (fun _ => SigGolfCandidate.T3.Security.CreationGame.publicClass CaseC.IsDigestInput) +
       (q : ENNReal)*rate/2^128 := by
   rw [PairedBankLink.completed_event_eq]
@@ -7978,13 +7978,13 @@ theorem masses_normalized (adversary : Final.Paired.AdversaryP) (q : Nat) (hq:q�
   simpa only [add_div] using div_le_div_of_nonneg_right h (show (0:ℝ)≤2^128 by positivity)
 
 theorem full_probability_real (theta rate : ENNReal) (htheta:theta≠⊤) (hratefin:rate≠⊤)
-    (hmin:28883/2500000≤theta) (adversary : Final.Paired.AdversaryP) (q : Nat) (hq:q≤2^127)
+    (hmin:28994/2500000≤theta) (adversary : Final.Paired.AdversaryP) (q : Nat) (hq:q≤2^127)
     (hrate : ClaudeWCT.Numerics.Law.lawAvg ClaudeWCT.Bank.Paired.honestLaw (2^32)
-      (fun W=>ClaudeWCT.Bank.Paired.price W-(theta-28883/2500000))≤rate) :
+      (fun W=>ClaudeWCT.Bank.Paired.price W-(theta-28994/2500000))≤rate) :
     (Pr[fun z=>FullForestEvent adversary q (z.1.1,z.1.2.2) z.2 |
       PairedSeccLaw.completedExperiment adversary q hq]).toReal ≤
         theta.toReal*((digestMass adversary q hq).toReal/2^128)+(q:ℝ)/2^128*rate.toReal := by
-  have h := completed_flexible_full_bound (theta-28883/2500000) rate adversary q hq hrate
+  have h := completed_flexible_full_bound (theta-28994/2500000) rate adversary q hq hrate
   rw [tsub_add_cancel_of_le hmin] at h
   have hcls : (fun (_ : PairedOuter.PaddedGame.TraceResult × SigGolfCandidate.T3.Correctness.Answers) =>
       CreationGame.publicClass CaseC.IsDigestInput)=PairedReference.Classes.digestClass := by
@@ -8006,9 +8006,9 @@ theorem full_probability_real (theta rate : ENNReal) (htheta:theta≠⊤) (hrate
 
 theorem partial_probability_real (adversary : Final.Paired.AdversaryP) (q : Nat) (hq:q≤2^127)
     (h : Pr[PartialForestNoOverflow adversary q | PairedSeccLaw.completedExperiment adversary q hq] ≤
-      ((2^128-q:Nat):ENNReal)⁻¹*((q*(q-1):Nat):ENNReal)*((22894/50)+28883/2500000)/(2*2^128)+BPair.pairTerm q) :
+      ((2^128-q:Nat):ENNReal)⁻¹*((q*(q-1):Nat):ENNReal)*((22894/50)+28994/2500000)/(2*2^128)+BPair.pairTerm q) :
     (Pr[PartialForestNoOverflow adversary q | PairedSeccLaw.completedExperiment adversary q hq]).toReal ≤
-      (((22894/50)+28883/2500000)/(2*(1-(q:ℝ)/2^128))+1/(2*(1-(q:ℝ)/2^128)^2))*((q:ℝ)/2^128)^2 := by
+      (((22894/50)+28994/2500000)/(2*(1-(q:ℝ)/2^128))+1/(2*(1-(q:ℝ)/2^128)^2))*((q:ℝ)/2^128)^2 := by
   have hqN : q<2^128 := by omega
   have hN : (0:ℝ)<2^128 := by positivity
   have hqr : (q:ℝ)<2^128 := by exact_mod_cast hqN
@@ -8031,7 +8031,7 @@ theorem partial_probability_real (adversary : Final.Paired.AdversaryP) (q : Nat)
   rw [hsub] at hr
   refine hr.trans ?_
   calc
-    _ ≤ ((2:ℝ)^128-q)⁻¹*(q:ℝ)^2*((22894/50)+28883/2500000)/(2*2^128)+
+    _ ≤ ((2:ℝ)^128-q)⁻¹*(q:ℝ)^2*((22894/50)+28994/2500000)/(2*2^128)+
       ((q:ℝ)^2/2)*(((2:ℝ)^128-q)⁻¹)^2 := by
       apply add_le_add
       · apply div_le_div_of_nonneg_right _ (by positivity)
@@ -8058,9 +8058,9 @@ attribute [local instance] Classical.propDecidable
 theorem clean_probability_real_of (adversary : Final.Paired.AdversaryP) (q : Nat) (hq:q≤2^127)
     (hsplit : ∀ z,z∈(PairedSeccLaw.completedExperiment adversary q hq).support →
       QueryRecorded.CleanWin q z.1 → CaseABEv combinedEvent adversary z ∨ FreshForestCase adversary z)
-    (theta rate : ENNReal) (htheta:theta≠⊤) (hratefin:rate≠⊤) (hmin:28883/2500000≤theta)
+    (theta rate : ENNReal) (htheta:theta≠⊤) (hratefin:rate≠⊤) (hmin:28994/2500000≤theta)
     (hrate : ClaudeWCT.Numerics.Law.lawAvg ClaudeWCT.Bank.Paired.honestLaw (2^32)
-      (fun W=>ClaudeWCT.Bank.Paired.price W-(theta-28883/2500000))≤rate)
+      (fun W=>ClaudeWCT.Bank.Paired.price W-(theta-28994/2500000))≤rate)
     (hprimitive : (Pr[fun s=>combinedEvent.holds s.answers s.trace |
       PairedReference.referenceExperiment adversary q]).toReal ≤
         theta.toReal*((prefixMass adversary q).toReal/2^128+(encodingMass adversary q).toReal/2^128)+
@@ -8415,7 +8415,7 @@ theorem large_bound (adversary : Final.Paired.AdversaryP) (q : Nat) (hq:q≤2^12
       _ = (1/2:ℝ)*2^128 := by norm_num
   have hexc := ClaudeWCT.Bank.Paired.excess_large_certified ((q:ℝ)/2^128) hlow hhalf
   have hexc' : ClaudeWCT.Numerics.Law.lawAvg ClaudeWCT.Bank.Paired.honestLaw (2^32)
-      (fun W=>ClaudeWCT.Bank.Paired.price W-ENNReal.ofReal (Flexible.budgetRate q-28883/2500000))≤
+      (fun W=>ClaudeWCT.Bank.Paired.price W-ENNReal.ofReal (Flexible.budgetRate q-28994/2500000))≤
       ENNReal.ofReal ((99076/100000)*((q:ℝ)/2^128)) := by
     simpa only [Flexible.budgetRate,mul_div_assoc] using hexc
   apply large_clean_closing adversary q hq hlow
@@ -8486,9 +8486,9 @@ attribute [local instance] Classical.propDecidable
 theorem clean_probability_real_ofG (adversary : Final.Paired.AdversaryP) (q : Nat) (hq:q≤2^127)
     (hsplit : ∀ z,z∈(PairedSeccLaw.completedExperiment adversary q hq).support →
       QueryRecorded.CleanWin q z.1 → CaseABEv combinedEvent adversary z ∨ FreshForestCase adversary z)
-    (theta rate : ENNReal) (htheta:theta≠⊤) (hratefin:rate≠⊤) (hmin:28883/2500000≤theta)
+    (theta rate : ENNReal) (htheta:theta≠⊤) (hratefin:rate≠⊤) (hmin:28994/2500000≤theta)
     (hrate : ClaudeWCT.Numerics.Law.lawAvg ClaudeWCT.Bank.Paired.honestLaw (2^32)
-      (fun W=>ClaudeWCT.Bank.Paired.price W-(theta-28883/2500000))≤rate)
+      (fun W=>ClaudeWCT.Bank.Paired.price W-(theta-28994/2500000))≤rate)
     (hprimitive : (Pr[fun s=>combinedEvent.holds s.answers s.trace |
       PairedReference.referenceExperiment adversary q]).toReal ≤
         theta.toReal*((prefixMass adversary q).toReal/2^128+(encodingMass adversary q).toReal/2^128)+
@@ -8537,12 +8537,12 @@ theorem middle_clean_closingG (adversary : Final.Paired.AdversaryP) (q : Nat) (h
     (hlow : 1/(2:ℝ)^28≤(q:ℝ)/2^128) (hhigh : (q:ℝ)/2^128≤2163/1000000)
     (rate : ℝ) (hrate : rate≤2143/1000000)
     (hclean : (Pr[QueryRecorded.CleanWin q | PairedOuter.PaddedGame.tracedExperiment adversary q hq]).toReal ≤
-      (397071/200000)*((prefixMass adversary q).toReal/2^128+(encodingMass adversary q).toReal/2^128+
+      (9926997/5000000)*((prefixMass adversary q).toReal/2^128+(encodingMass adversary q).toReal/2^128+
         (digestMass adversary q hq).toReal/2^128)+(otherMass adversary q).toReal/2^128+
       (Pr[PartialForestNoOverflow adversary q | PairedSeccLaw.completedExperiment adversary q hq]).toReal+
       (q:ℝ)/2^128*rate+(1850/1000)*((q:ℝ)/2^128)^2+1/2^136)
     (hpartial : Pr[PartialForestNoOverflow adversary q | PairedSeccLaw.completedExperiment adversary q hq] ≤
-      ((2^128-q:Nat):ENNReal)⁻¹*((q*(q-1):Nat):ENNReal)*((22894/50)+28883/2500000)/(2*2^128)+BPair.pairTerm q) :
+      ((2^128-q:Nat):ENNReal)⁻¹*((q*(q-1):Nat):ENNReal)*((22894/50)+28994/2500000)/(2*2^128)+BPair.pairTerm q) :
     (Pr[QueryRecorded.CleanWin q | PairedOuter.PaddedGame.tracedExperiment adversary q hq]).toReal+
       ((q:ℝ)/2^128/2^18+1/2^700+1/2^152+((q:ℝ)/2^128)/2^128)≤2*((q:ℝ)/2^128) := by
   have hquad := paired_partial_denominatorRC _ _ hhigh (partial_probability_real adversary q hq hpartial)
@@ -8563,7 +8563,7 @@ theorem tiny_clean_closingG (adversary : Final.Paired.AdversaryP) (q : Nat) (hq:
       (Pr[PartialForestNoOverflow adversary q | PairedSeccLaw.completedExperiment adversary q hq]).toReal+
       (q:ℝ)/2^128*rate+(802/1000)*((q:ℝ)/2^128)^2+1/2^136)
     (hpartial : Pr[PartialForestNoOverflow adversary q | PairedSeccLaw.completedExperiment adversary q hq] ≤
-      ((2^128-q:Nat):ENNReal)⁻¹*((q*(q-1):Nat):ENNReal)*((22894/50)+28883/2500000)/(2*2^128)+BPair.pairTerm q) :
+      ((2^128-q:Nat):ENNReal)⁻¹*((q*(q-1):Nat):ENNReal)*((22894/50)+28994/2500000)/(2*2^128)+BPair.pairTerm q) :
     (Pr[QueryRecorded.CleanWin q | PairedOuter.PaddedGame.tracedExperiment adversary q hq]).toReal+
       ((q:ℝ)/2^128/2^18+1/2^700+1/2^152+((q:ℝ)/2^128)/2^128)≤2*((q:ℝ)/2^128) := by
   have hsmall : (q:ℝ)/2^128≤2163/1000000 := hhigh.trans (by norm_num)
@@ -8644,7 +8644,7 @@ attribute [local instance] Classical.propDecidable
 
 theorem completed_partial_certifiedG (adversary : Final.Paired.AdversaryP) (q : Nat) (hq:q≤2^127) :
     Pr[PartialForestNoOverflow adversary q | PairedSeccLaw.completedExperiment adversary q hq] ≤
-      ((2^128-q:Nat):ENNReal)⁻¹*((q*(q-1):Nat):ENNReal)*((22894/50)+28883/2500000)/(2*2^128)+BPair.pairTerm q := by
+      ((2^128-q:Nat):ENNReal)⁻¹*((q*(q-1):Nat):ENNReal)*((22894/50)+28994/2500000)/(2*2^128)+BPair.pairTerm q := by
   apply completed_partial_bound ClaudeWCT.Bank.Paired.nearLawSpec
     ClaudeWCT.Bank.Paired.nearLawSpec_producer rfl ClaudeWCT.Bank.Paired.nearCovered_mono
     (fun X N h => by
@@ -8654,13 +8654,13 @@ theorem completed_partial_certifiedG (adversary : Final.Paired.AdversaryP) (q : 
 
 theorem excess_middle_actualG :
     ClaudeWCT.Numerics.Law.lawAvg ClaudeWCT.Bank.Paired.honestLaw (2^32)
-      (fun W=>ClaudeWCT.Bank.Paired.price W-((397071:ENNReal)/200000-28883/2500000))≤2143/1000000 := by
+      (fun W=>ClaudeWCT.Bank.Paired.price W-((9926997:ENNReal)/5000000-28994/2500000))≤2143/1000000 := by
   have h:=ClaudeWCT.Bank.Paired.excess_middle_certified
   simpa (disch:=positivity) only [ENNReal.ofReal_sub,ENNReal.ofReal_div_of_pos,ENNReal.ofReal_ofNat,ENNReal.ofReal_one] using h
 
 theorem excess_tiny_actualG :
     ClaudeWCT.Numerics.Law.lawAvg ClaudeWCT.Bank.Paired.honestLaw (2^32)
-      (fun W=>ClaudeWCT.Bank.Paired.price W-((249:ENNReal)/125-28883/2500000))≤18/5000 := by
+      (fun W=>ClaudeWCT.Bank.Paired.price W-((249:ENNReal)/125-28994/2500000))≤18/5000 := by
   have h:=ClaudeWCT.Bank.Paired.excess_tiny_certified
   simpa (disch:=positivity) only [ENNReal.ofReal_sub,ENNReal.ofReal_div_of_pos,ENNReal.ofReal_ofNat,ENNReal.ofReal_one] using h
 

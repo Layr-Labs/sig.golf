@@ -923,9 +923,9 @@ theorem prob_proj_eq (position : Extract.Pos) (target : Digest) :
   | node lay tree level node=>
     rw [Extract.Paired.proj_node]
     exact ClaudeWCT.W9.T3.Security.Wots.prob_proj_eq _ target
-  -- witness stack: FTS chains 1, 3 keep the high half on steps < 3
+  -- witness stack: FTS chains 1, 3 keep the high half on steps < 3; C52: chain 0 on every step
   | wctChain index coord child chain step=>
-    by_cases h:WCT9.ftsChainHigh chain step
+    by_cases h:WCT9.ftsChainHighC chain step
     · simp only [Extract.Paired.proj,if_pos h]
       exact prob_high_eq target
     · simp only [Extract.Paired.proj,if_neg h]
@@ -1515,16 +1515,53 @@ theorem nodes_short {A T : Answers} (hAT : ShortAgree A T) (index coord : Nat) (
     · rw [pairPrev_short hAT index (coord/2) (by omega),firstNodes_short hAT index (coord/2) (by omega)]
     · rw [pairPrev_short hAT index (coord/2) (by omega),secondNodes_short hAT index (coord/2) (by omega)]
 
+/-- C52: a step of the current scheme's chain (any pads) makes one short query. -/
+theorem chainC_short (index coord selected i start count : Nat) (pd : Digest × Digest) (v : Digest) :
+    AllQueriesSatisfy (WCT9.chainC index coord selected i start count pd v) ShortQuery := by
+  unfold WCT9.chainC
+  refine SigGolfCandidate.T3.Security.SourceQueries.foldlM_allowed _ _ _ (fun v step => ?_) _
+  unfold projHash publicHash
+  refine SigGolfCandidate.T3.Security.SourceQueries.bind_allowed _ ((allQueriesSatisfy_query_iff _ _).mpr ?_)
+    fun _ => SigGolfCandidate.T3.Security.SourceQueries.pure_allowed _ _
+  apply short_of_le
+  rw [WCT9.ftsChainInputC_length]
+  omega
+/-- C52: the paired chain values (chain 0 with its pads `P`, `E1`) agree on short-agreeing answers. -/
+theorem wctValueC_short {A T : Answers} (hAT : ShortAgree A T) (index coord child chain step : Nat)
+    (hc : coord<9) (hch : child<128) (ht : chain<6) (hs : step≤4) :
+    Extract.Paired.wctValueC A index coord child chain step = Extract.Paired.wctValueC T index coord child chain step := by
+  have hseed : Extract.wctSeed A index coord child chain = Extract.wctSeed T index coord child chain :=
+    Ref.wctValue_short hAT index coord child chain 0 hc hch ht (by omega)
+  have hpd : Extract.Paired.chainPd A index coord child = Extract.Paired.chainPd T index coord child := by
+    unfold Extract.Paired.chainPd
+    rw [pads_short hAT index coord _ hc, Ref.wctValue_short hAT index coord child 1 4 hc hch (by decide) le_rfl]
+  unfold Extract.Paired.wctValueC
+  rw [hpd, hseed]
+  exact ClaudeWCT.W9.T3.Security.WPair.eval_congr_allowed (chainC_short _ _ _ _ _ _ _ _) hAT
+theorem wctEndsC_short {A T : Answers} (hAT : ShortAgree A T) (index coord child : Nat) (hc : coord<9)
+    (hch : child<128) :
+    Extract.Paired.wctEndsC A index coord child = Extract.Paired.wctEndsC T index coord child := by
+  unfold Extract.Paired.wctEndsC
+  exact congrArg List.ofFn (funext fun t => wctValueC_short hAT index coord child t.val 4 hc hch t.isLt le_rfl)
+
 theorem honestInput_short {A T : Answers} (hAT : ShortAgree A T)
     (position : Extract.Pos) (hb : Extract.Paired.Bounded position) :
     Extract.Paired.honestInput A position = Extract.Paired.honestInput T position := by
   cases position with
-  | chain | leaf | node | wctChain => exact Ref.honestInput_short hAT _ hb.legacy
+  | chain | leaf | node => exact Ref.honestInput_short hAT _ hb.legacy
+  | wctChain index coord child chain step =>
+      -- C52: the paired chain input reads the pads `chainPd` (chain 0) and the paired chain value.
+      obtain ⟨hi,hc,hch,ht,hs⟩ := hb.legacy
+      have hpd : Extract.Paired.chainPd A index coord child = Extract.Paired.chainPd T index coord child := by
+        unfold Extract.Paired.chainPd
+        rw [pads_short hAT index coord _ hc, Ref.wctValue_short hAT index coord child 1 4 hc hch (by decide) le_rfl]
+      rw [Extract.Paired.honestInput_wctChain, Extract.Paired.honestInput_wctChain, hpd,
+        wctValueC_short hAT index coord child chain step hc hch ht (by omega)]
   | forest => exact hb.elim
   | wctLeaf index coord child =>
       obtain ⟨hi,hc,hch⟩ := hb
       simp only [Extract.Paired.honestInput]
-      rw [pads_short hAT index coord _ hc,Ref.wctEnds_short hAT index coord child hc hch]
+      rw [pads_short hAT index coord _ hc,wctEndsC_short hAT index coord child hc hch]
   | wctNode index coord level node =>
       have hc := hb.legacy.2.1
       simp only [Extract.Paired.honestInput, Extract.Paired.honestFtsNonce]
@@ -1538,12 +1575,16 @@ theorem honestInput_length (T : Answers) (position : Extract.Pos) :
   | leaf lay tree leaf => exact Ref.honestInput_length T (.leaf lay tree leaf)
   | node lay tree level node => exact Ref.honestInput_length T (.node lay tree level node)
   | forest index => exact Ref.honestInput_length T (.forest index)
-  | wctChain index coord child chain step => exact Ref.honestInput_length T (.wctChain index coord child chain step)
+  | wctChain index coord child chain step =>
+      rw [Extract.Paired.honestInput_wctChain]
+      apply short_of_le
+      rw [WCT9.ftsChainInputC_length]
+      omega
   | wctLeaf index coord child =>
       simp only [Extract.Paired.honestInput]
       apply short_of_le
       simp only [Extract.wctLeafInputP,Extract.listInput_length',List.length_cons,List.length_drop,
-        Extract.wctEnds,List.length_ofFn]
+        Extract.Paired.wctEndsC,List.length_ofFn]
       omega
   | wctNode index coord level node =>
       simp only [Extract.Paired.honestInput]
@@ -8722,6 +8763,22 @@ theorem treeNodeAt_spec {lay : Layer} {tree : Fin (2^31)} {level c : Nat} {m : T
   split_ifs at h
   cases h
   exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+/-- C52: the child slots of an FTS chain node: chain items of its own chain or of chain 1 (`E1`) or, for chain 0,
+the leaf pad source. -/
+theorem chain_childSlots_cases {p : CanonGraph.WctPoint} {cs : Coord×Nat} (hc : cs∈childSlots (.wctChain p)) :
+    (∃ q, cs.1 = wctItem p.1 q ∨ cs.1 = wctItem (p.1.1, p.1.2.1, p.1.2.2.1, 1) q) ∨
+      padCoord p.1.1 p.1.2.1 (p.1.2.2.1.val % 2) 0 = some cs.1 := by
+  obtain ⟨c, b⟩ := cs
+  simp only [childSlots] at hc
+  split_ifs at hc with h0
+  · simp only [chainSlots, List.mem_append, List.mem_singleton, Option.mem_toList, Option.map_eq_some_iff,
+      Prod.mk.injEq] at hc
+    rcases hc with (⟨rfl, -⟩ | ⟨x, hx, rfl, -⟩) | ⟨rfl, -⟩
+    · exact Or.inl ⟨_, Or.inl rfl⟩
+    · exact Or.inr hx
+    · exact Or.inl ⟨4, Or.inr rfl⟩
+  · simp only [LargeResidual.childSlots, List.mem_singleton, Prod.mk.injEq] at hc
+    exact Or.inl ⟨_, Or.inl hc.1⟩
 /-- E8: the child slots of an FTS node are FTS children of its own coordinate (one level down) or, at level 4, a pad
 of the previous coordinate. -/
 theorem wct_childSlots_cases {n : WctNodePos} {cs : Coord×Nat} (hc : cs∈childSlots (.wctNode n)) :
@@ -8812,10 +8869,10 @@ theorem childSlots_node_child {N : CanonGraph.Node} {cs : Coord × Nat} (hc : cs
     obtain ⟨i, -, h, -⟩ := hc
     simp at h
   | wctChain p =>
-    simp only [childSlots, LargeResidual.childSlots, List.mem_singleton, Prod.mk.injEq] at hc
-    have := hc.1
-    unfold wctItem at this
-    split_ifs at this <;> simp at this
+    rcases chain_childSlots_cases hc with ⟨q, this | this⟩ | hx
+    all_goals try (unfold wctItem at this; split_ifs at this <;> simp at this)
+    · unfold padCoord ftsChild at hx
+      split_ifs at hx <;> simp at hx
   | wctLeaf L =>
     simp only [childSlots, List.mem_append, List.mem_ofFn, Option.mem_toList, Option.map_eq_some_iff,
       Prod.mk.injEq] at hc
@@ -8876,10 +8933,10 @@ theorem childSlots_wct_nonce {N : CanonGraph.Node} {cs : Coord × Nat} (hc : cs 
     obtain ⟨i, -, h, -⟩ := hc
     simp at h
   | wctChain p =>
-    simp only [childSlots, LargeResidual.childSlots, List.mem_singleton, Prod.mk.injEq] at hc
-    have := hc.1
-    unfold wctItem at this
-    split_ifs at this <;> simp at this
+    rcases chain_childSlots_cases hc with ⟨q, this | this⟩ | hx
+    all_goals try (unfold wctItem at this; split_ifs at this <;> simp at this)
+    · unfold padCoord at hx
+      split_ifs at hx <;> exact (ftsChild_wct hx).2.2
   | wctLeaf L =>
     simp only [childSlots, List.mem_append, List.mem_ofFn, Option.mem_toList, Option.map_eq_some_iff,
       Prod.mk.injEq] at hc

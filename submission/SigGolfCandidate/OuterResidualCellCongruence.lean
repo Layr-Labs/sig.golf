@@ -17,6 +17,15 @@ open OuterLifted.ClaudeWCT.W9.T3.Security.LargeResidual.Paired (ftsChild padCoor
 open OuterLifted2.ClaudeWCT.W9.T3.Security.LargeResidual.Paired (cellValues ftsChildVal_congr)
 open OuterResidualValueLaws (wActiveV_congr)
 attribute [local instance] Classical.propDecidable
+/-- C52: the lifted paired cell of an FTS chain node (chain 0: value, leaf pad `P` through its selected trial,
+chain 1's end `E1`). -/
+theorem cellValues_wctChain (p : WctPoint) (v : Coord → Digest) :
+    cellValues (.wctChain p) v = if p.1.2.2.2.val=0 then
+      ClaudeWCT.WCT9.ftsChainInputC p.1.1.val p.1.2.1.val p.1.2.2.1.val p.1.2.2.2.val p.2.val
+        ((padVals v p.1.1 p.1.2.1 (p.1.2.2.1.val%2)).1, v (wctItem (p.1.1,p.1.2.1,p.1.2.2.1,1) 4))
+        (v (wctItem p.1 p.2.val))
+    else OuterLifted2.ClaudeWCT.W9.T3.Security.LargeResidual.cellValues (.wctChain p) v := rfl
+
 theorem cellValues_congr (N : Node) (v v' : Coord → Digest)
     (hdep : ∀ c ∈ cellDepsP N, v c = v' c) : cellValues N v = cellValues N v' := by
   have h : ∀ cs ∈ childSlots N, v cs.1 = v' cs.1 := by
@@ -27,6 +36,7 @@ theorem cellValues_congr (N : Node) (v v' : Coord → Digest)
     | wctNode n => exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
         (List.mem_append_left _ (List.mem_map.mpr ⟨cs, hcs, rfl⟩))))
     | wctLeaf L => exact List.mem_append_left _ (List.mem_map.mpr ⟨cs,hcs,rfl⟩)
+    | wctChain p => exact List.mem_append_left _ (List.mem_map.mpr ⟨cs, hcs, rfl⟩)
     | _ => exact List.mem_map.mpr ⟨cs, hcs, rfl⟩
   cases N with
   | chain p => exact OuterLifted2.ClaudeWCT.W9.T3.Security.LargeResidual.cellValues_congr (.chain p) v v' hdep
@@ -35,7 +45,23 @@ theorem cellValues_congr (N : Node) (v v' : Coord → Digest)
 
   | node n => exact OuterLifted2.ClaudeWCT.W9.T3.Security.LargeResidual.cellValues_congr (.node n) v v' hdep
 
-  | wctChain p => exact OuterLifted2.ClaudeWCT.W9.T3.Security.LargeResidual.cellValues_congr (.wctChain p) v v' hdep
+  | wctChain p =>
+      rw [cellValues_wctChain, cellValues_wctChain]
+      by_cases h0 : p.1.2.2.2.val=0
+      · -- C52: chain 0 reads its value, the leaf pad `P` and chain 1's end `E1`.
+        have h1 := h (wctItem p.1 p.2.val, 0) (by simp [childSlots, OuterResidualGroundChildren.chainSlots, h0])
+        have h2 := h (wctItem (p.1.1, p.1.2.1, p.1.2.2.1, 1) 4, 3)
+          (by simp [childSlots, OuterResidualGroundChildren.chainSlots, h0])
+        have hp := OuterResidualPadCongruence.padValue_congr v v' p.1.1 p.1.2.1 (p.1.2.2.1.val%2) 0
+          (fun c hc => h (c,2) (by simp [childSlots, OuterResidualGroundChildren.chainSlots, h0, hc]))
+          (fun c hc => hdep c (by simp only [cellDepsP, if_pos h0]; exact List.mem_append_right _ hc))
+        rw [if_pos h0, if_pos h0]
+        unfold padVals
+        rw [h1, h2, hp]
+      · rw [if_neg h0, if_neg h0]
+        exact OuterLifted2.ClaudeWCT.W9.T3.Security.LargeResidual.cellValues_congr (.wctChain p) v v' (fun c hc => hdep c (by
+          simp only [cellDepsP, if_neg h0, List.append_nil, childSlots]
+          exact hc))
 
   | wctLeaf L =>
       have hfg : (fun t : Fin 6 => v (wctItem (L.index, L.coord, L.child, t) 4)) =

@@ -11,7 +11,7 @@ open SigGolfCandidate.Research.SharedForest
 theorem inner_honest (answers : Answers) (first : Bool) (index coord : Nat)
     (selected : Child) (word : Rank) (pads : Nat → PairRoot)
     (values : Fin 6 → Digest) (path : Nat → Digest)
-    (hvalues : ∀ i, values i = chainValue answers index coord (rawChild first selected.val) word i)
+    (hvalues : ∀ i, values i = chainValueH answers index coord (rawChild first selected.val) (pads (selected.val / 64)).1 word i)
     (hpath : ∀ level, level < 5 → path level =
       authAt (OuterCanonicalModel.nodes answers first index coord pads) selected.val level) :
     (evalWithAnswerFn answers (recoverSharedInner first index coord selected word values path

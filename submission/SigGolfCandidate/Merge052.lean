@@ -475,18 +475,35 @@ open SigGolfCandidate.T3M (sibOff)
 starts at absolute 4256. -/
 def regionBase (k : Nat) : Nat := 80 + 848 * (8 - k)
 def wctEnd : Nat := 7664
-/-- Witness stack: offset of FTS chain `t`'s block in its region. Chain 0 (F) at 592 (its value slot is the leaf
-block), pair (G1, F2) at 504/528, pair (G3, F4) at 400/424, chain 5 (F) at 320. -/
+/-- Witness stack: offset of FTS chain `t`'s block in its region. C52: chain 0 (H) at 640, value-first in the leaf
+block (`value | header | P | E1`: its pads are the leaf pad slot 672 and chain 1's leaf slot 688); pair (G1, F2) at
+504/528, pair (G3, F4) at 400/424, chain 5 (F) at 320. -/
 def wctChainOff (t : Nat) : Nat :=
+  if t = 0 then 640 else if t = 5 then 320 else if t % 2 = 1 then 504 - 104 * (t / 2) else 528 - 104 * (t / 2 - 1)
+/-- The legacy (pre-C52) layout, kept by the legacy padded verifier track A (`wctCoordP`, `recoverCoordinateP`, the
+legacy witness encoding): chain 0 (F) at 592, its value slot the leaf block. -/
+def wctChainOffF (t : Nat) : Nat :=
   if t = 0 then 592 else if t = 5 then 320 else if t % 2 = 1 then 504 - 104 * (t / 2) else 528 - 104 * (t / 2 - 1)
-def wctChainBlock (k t : Nat) : Nat := regionBase k + wctChainOff t
+def wctChainBlock (k t : Nat) : Nat := regionBase k + wctChainOffF t
 def wctLeafBlock (k : Nat) : Nat := regionBase k + 640
 def wctLeafSlot (k t : Nat) : Nat := regionBase k + (if t = 0 then 640 else 672 + 16 * t)
-/-- Witness stack: offset of the supplied value / of the two zero pads inside an FTS chain block (F: 48 / 0, 32;
-G: 0 / 32, 48). -/
-def wctValueOff (t : Nat) : Nat := if WCT9.ftsIsG t then 0 else 48
-def wctPad0Off (t : Nat) : Nat := if WCT9.ftsIsG t then 32 else 0
-def wctPad1Off (t : Nat) : Nat := if WCT9.ftsIsG t then 48 else 32
+/-- Witness stack: offset of the supplied value / of the two pads inside an FTS chain block (F: 48 / 0, 32;
+G and C52's H chain 0: 0 / 32, 48). -/
+def wctValueOff (t : Nat) : Nat := if WCT9.ftsIsG t || WCT9.ftsIsH t then 0 else 48
+def wctPad0Off (t : Nat) : Nat := if WCT9.ftsIsG t || WCT9.ftsIsH t then 32 else 0
+def wctPad1Off (t : Nat) : Nat := if WCT9.ftsIsG t || WCT9.ftsIsH t then 48 else 32
+/-- Legacy track A (pre-C52) value / pad offsets (chain 0 F). -/
+def wctValueOffF (t : Nat) : Nat := if WCT9.ftsIsG t then 0 else 48
+def wctPad0OffF (t : Nat) : Nat := if WCT9.ftsIsG t then 32 else 0
+def wctPad1OffF (t : Nat) : Nat := if WCT9.ftsIsG t then 48 else 32
+theorem wctChainOff_of_ne {t : Nat} (h : t ≠ 0) : wctChainOff t = wctChainOffF t := by
+  simp [wctChainOff, wctChainOffF, h]
+theorem wctValueOff_of_ne {t : Nat} (h : t ≠ 0) : wctValueOff t = wctValueOffF t := by
+  simp [wctValueOff, wctValueOffF, WCT9.ftsIsH, h]
+theorem wctPad0Off_of_ne {t : Nat} (h : t ≠ 0) : wctPad0Off t = wctPad0OffF t := by
+  simp [wctPad0Off, wctPad0OffF, WCT9.ftsIsH, h]
+theorem wctPad1Off_of_ne {t : Nat} (h : t ≠ 0) : wctPad1Off t = wctPad1OffF t := by
+  simp [wctPad1Off, wctPad1OffF, WCT9.ftsIsH, h]
 def authPlans : List (List Nat × Nat) :=
   [([0,32,64,96,128,784], 224),
    ([0,48,80,112,144,784], 240),
@@ -560,11 +577,11 @@ def authRoot (child : Nat) : Nat := (authPlans.getD (child % 64) ([], 0)).2
 def authSibOff (child l : Nat) : Nat :=
   if l < 6 then authBase child l + sibOff (child / 2 ^ l % 2) else authRoot child
 def authPadOff (child l : Nat) : Nat := authBase child l + 32
-def wopen (w : WBytes) (k t : Nat) : Digest := wdig w (wctChainBlock k t + wctValueOff t)
+def wopen (w : WBytes) (k t : Nat) : Digest := wdig w (wctChainBlock k t + wctValueOffF t)
 def wleaf (w : WBytes) (k t : Nat) : Digest := wdig w (wctLeafSlot k t)
 def wreveal (w : WBytes) (k t d : Nat) : Digest := if d = 0 then wleaf w k t else wopen w k t
 def wcpads (w : WBytes) (k t : Nat) : Digest × Digest :=
-  (wdig w (wctChainBlock k t + wctPad0Off t), wdig w (wctChainBlock k t + wctPad1Off t))
+  (wdig w (wctChainBlock k t + wctPad0OffF t), wdig w (wctChainBlock k t + wctPad1OffF t))
 /-- Nested FTS (r1-1): the supplied top sibling of coordinate `k` sits in coordinate `k + 1`'s region: its leaf pad
 slot (`regionBase k - 176`) when the computed top is the right one (bit 6 set), else its level-6 pad slot
 (`regionBase k - 32`). For `k = 8` these are the L3 block's left slot (offset 0) and the R9 slot (witness trim:
@@ -602,10 +619,10 @@ def wbcRight (w : WBytes) : Digest := wdig w 48
 else the root window of `upLayer lay`; honest 1). -/
 def wbcHigh (w : WBytes) (index : Nat) (lay : Layer) : BitVec 64 := (wdig w (rowBlock index lay + 16)).extractLsb' 64 64
 theorem wctLeafSlot_zero (k : Nat) : wctLeafSlot k 0 = wctChainBlock k 0 + 48 := by
-  simp [wctLeafSlot, wctChainBlock, wctChainOff]
-theorem wctValueOff_zero : wctValueOff 0 = 48 := by simp [wctValueOff, WCT9.ftsIsG]
+  simp [wctLeafSlot, wctChainBlock, wctChainOffF]
+theorem wctValueOffF_zero : wctValueOffF 0 = 48 := by simp [wctValueOffF, WCT9.ftsIsG]
 theorem wleaf_zero (w : WBytes) (k : Nat) : wleaf w k 0 = wopen w k 0 := by
-  unfold wleaf wopen; rw [wctLeafSlot_zero, wctValueOff_zero]
+  unfold wleaf wopen; rw [wctLeafSlot_zero, wctValueOffF_zero]
 end ClaudeWCT.W9.T3M
 end
 section
@@ -617,18 +634,52 @@ def wctChainInputP (index coord child t step : Nat) (padA : Digest) (padB : BitV
     HashInput :=
   bytesLE 16 padA ++ bytesLE 16 (WCT9.ftsChainHeaderP index coord child t step padB) ++ bytesLE 16 padC ++
     bytesLE 16 value
-/-- Witness stack: the padded FTS step input in either format (G chains 1, 3: `value | header | padA | padC`). -/
+/-- C52: the padded FTS step input of the current scheme: value-first (`value | header | padA | padC`) for the G chains
+1, 3 and the H chain 0 (`padA = P`, `padC = E1`), `padA | header | padC | value` for the F chains. -/
 def wctChainInputPW (index coord child t step : Nat) (padA : Digest) (padB : BitVec 64) (padC value : Digest) :
+    HashInput :=
+  if WCT9.ftsIsG t || WCT9.ftsIsH t then
+    bytesLE 16 value ++ bytesLE 16 (WCT9.ftsChainHeaderP index coord child t step padB) ++ bytesLE 16 padA ++
+      bytesLE 16 padC
+  else wctChainInputP index coord child t step padA padB padC value
+/-- C52: the padded FTS chain of the current scheme (chain 0 keeps the high half on every step). -/
+def wctChainP (index coord child t start count : Nat) (padA : Digest) (padB : BitVec 64) (padC value : Digest) :
+    M Digest :=
+  (List.range' start count).foldlM
+    (fun value step => projHash (WCT9.ftsChainHighC t step) (wctChainInputPW index coord child t step padA padB padC value))
+    value
+/-- Legacy track A (pre-C52): the padded FTS step input in either format (G chains 1, 3: `value | header | padA |
+padC`; chain 0 F). -/
+def wctChainInputPF (index coord child t step : Nat) (padA : Digest) (padB : BitVec 64) (padC value : Digest) :
     HashInput :=
   if WCT9.ftsIsG t then
     bytesLE 16 value ++ bytesLE 16 (WCT9.ftsChainHeaderP index coord child t step padB) ++ bytesLE 16 padA ++
       bytesLE 16 padC
   else wctChainInputP index coord child t step padA padB padC value
-def wctChainP (index coord child t start count : Nat) (padA : Digest) (padB : BitVec 64) (padC value : Digest) :
+def wctChainPF (index coord child t start count : Nat) (padA : Digest) (padB : BitVec 64) (padC value : Digest) :
     M Digest :=
   (List.range' start count).foldlM
-    (fun value step => projHash (WCT9.ftsChainHigh t step) (wctChainInputPW index coord child t step padA padB padC value))
+    (fun value step => projHash (WCT9.ftsChainHigh t step) (wctChainInputPF index coord child t step padA padB padC value))
     value
+theorem wctChainInputPW_of_ne {t : Nat} (h : t ≠ 0) (index coord child step : Nat) (padA : Digest) (padB : BitVec 64)
+    (padC value : Digest) :
+    wctChainInputPW index coord child t step padA padB padC value =
+      wctChainInputPF index coord child t step padA padB padC value := by
+  simp [wctChainInputPW, wctChainInputPF, WCT9.ftsIsH, h]
+theorem wctChainP_of_ne {t : Nat} (h : t ≠ 0) (index coord child start count : Nat) (padA : Digest)
+    (padB : BitVec 64) (padC value : Digest) :
+    wctChainP index coord child t start count padA padB padC value =
+      wctChainPF index coord child t start count padA padB padC value := by
+  unfold wctChainP wctChainPF
+  simp only [WCT9.ftsChainHighC_of_ne h, wctChainInputPW_of_ne h]
+/-- C52: the H chain 0's padded step with the honest header high word is the scheme's step with pads `(a, c)`. -/
+theorem wctChainInputPW_H (index coord child step : Nat) (a c value : Digest) :
+    wctChainInputPW index coord child 0 step a 0 c value =
+      WCT9.ftsChainInputC index coord child 0 step (a, c) value := by
+  simp [wctChainInputPW, WCT9.ftsChainInputC, WCT9.ftsIsH, WCT9.ftsChainHeader]
+theorem wctChainP_H (index coord child start count : Nat) (a c value : Digest) :
+    wctChainP index coord child 0 start count a 0 c value = WCT9.chainC index coord child 0 start count (a, c) value := by
+  simp only [wctChainP, WCT9.chainC, wctChainInputPW_H]
 def wctNodeHashP (coord index heap : Nat) (left : Digest) (hp : BitVec 64) (pad right : Digest) : M Digest :=
   shortHash (SigGolfCandidate.T3M.SecurityInputs.nodeInputPH 3 (WCT9.nodeLayer coord) index heap left hp pad right)
 def digestP (m : Message) (w : WBytes) : M (Option HashOutput) :=
@@ -636,11 +687,12 @@ def digestP (m : Message) (w : WBytes) : M (Option HashOutput) :=
 def gateOk (N : HashOutput) : Bool := decide (N.toNat / 2 ^ 242 % 2 ^ 14 < WCT9.gateLimit)
 def fieldOk (N : HashOutput) (coord : WCT9.Coord) : Bool := decide (WCT9.field N coord < WCT9.fieldLimit)
 /-- One FTS coordinate of the padded verifier (nested FTS r1-1): `prev` is the previous coordinate's top pair; its
-left value is this coordinate's leaf pad and its right value the pad of the top node hash (high half). -/
+left value is this coordinate's leaf pad and its right value the pad of the top node hash (high half). Legacy track
+A: the pre-C52 chains (`wctChainPF`, chain 0 F) and witness layout (`wctChainBlock`). -/
 def wctCoordP (w : WBytes) (index : Nat) (coord : WCT9.Coord) (child : WCT9.Child) (word : WCT9.Rank)
     (prev : Digest × Digest) : M (Digest × Digest) := do
   let ends ← (List.finRange 6).mapM fun t =>
-    wctChainP index coord.val child.val t.val (4 - WCT9.wordDigit word t) (WCT9.wordDigit word t)
+    wctChainPF index coord.val child.val t.val (4 - WCT9.wordDigit word t) (WCT9.wordDigit word t)
       (wcpads w coord.val t.val).1 (wcHeaderPad w coord.val t.val) (wcpads w coord.val t.val).2
       (wreveal w coord.val t.val (WCT9.wordDigit word t))
   let leaf ← WCT9.leafHashP index coord.val child.val prev.1 ends
@@ -785,7 +837,7 @@ def recoverCoordinateP (sig : WCT9.Signature) (pads : Pads) (index : Nat) (outpu
   let selected := WCT9.child output coord
   let word := WCT9.rank output coord
   let ends ← (List.finRange 6).mapM fun i =>
-    wctChainP index coord.val selected.val i.val (4 - WCT9.wordDigit word i) (WCT9.wordDigit word i)
+    wctChainPF index coord.val selected.val i.val (4 - WCT9.wordDigit word i) (WCT9.wordDigit word i)
       (pads.wctChain coord i).1 (pads.wctChainHigh coord i) (pads.wctChain coord i).2
       ((sig.openings coord).values i)
   let root ← WCT9.leafHashP index coord.val selected.val prev.1 ends
@@ -1194,21 +1246,22 @@ def chainLow (index coord child chain step : Nat) : Nat :=
   if coord = 8 then (child * 2 ^ 20 + 1045961009583841792 + (256 * chain + step) + (2 ^ 64 - index * 2 ^ 33)) % 2 ^ 64
   else SigGolfCandidate.T3.ftsBias (chainPrefix index coord child + (256 * chain + step) + 1)
 abbrev HeaderPad := BitVec 64
-/-- Witness stack: F chains (0, 2, 4, 5) hash `a | header | c | value`, G chains (1, 3) hash
-`value | header | a | c`. -/
+/-- Witness stack: F chains (2, 4, 5) hash `a | header | c | value`, G chains (1, 3) and (C52) the H chain 0 hash
+`value | header | a | c` (chain 0: `a = P`, the leaf pad, and `c = E1`, chain 1's end). -/
 def chainInput (index coord child chain step : Nat) (a : Digest) (b : HeaderPad)
     (c value : Digest) : HashInput :=
-  if ClaudeWCT.WCT9.ftsIsG chain then
+  if ClaudeWCT.WCT9.ftsIsG chain || ClaudeWCT.WCT9.ftsIsH chain then
     bytesLE 16 value ++ bytesLE 8 (chainLow index coord child chain step) ++ bytesLE 8 b ++
       bytesLE 16 a ++ bytesLE 16 c
   else
     bytesLE 16 a ++ bytesLE 8 (chainLow index coord child chain step) ++ bytesLE 8 b ++
       bytesLE 16 c ++ bytesLE 16 value
-/-- Witness stack: interior G steps keep the high half (`ftsChainHigh`), every other step the low half. -/
+/-- Witness stack: interior G steps and (C52) every chain-0 step keep the high half (`ftsChainHighC`), every other
+step the low half. -/
 def chainP (index coord child chain start count : Nat) (a : Digest) (b : HeaderPad)
     (c value : Digest) : M Digest :=
   (List.range' start count).foldlM
-    (fun v step => projHash (ClaudeWCT.WCT9.ftsChainHigh chain step)
+    (fun v step => projHash (ClaudeWCT.WCT9.ftsChainHighC chain step)
       (chainInput index coord child chain step a b c v)) value
 def regionOffset (coord : Nat) : Nat := 80 + 848 * (8 - coord)
 def chainOffset (coord chain : Nat) : Nat := regionOffset coord + ClaudeWCT.W9.T3M.wctChainOff chain
@@ -1222,13 +1275,28 @@ def chainPadC (w : WBytes) (coord chain : Nat) : Digest :=
 def reveal (w : WBytes) (coord chain deficit : Nat) : Digest :=
   if deficit = 0 then wdig w (regionOffset coord + leafSlot chain)
   else wdig w (chainOffset coord chain + ClaudeWCT.W9.T3M.wctValueOff chain)
+/-- One chain of coordinate `k` from the witness view `w` (its digit from the codeword; pads read from `w`). -/
+def chainRun (w : WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (rank : Fin 666) (t : Nat) : M Digest :=
+  let d := (ClaudeWCT.WCT9.codeword rank).getD t 0
+  chainP index k.val j.val t (4 - d) d (chainPadA w k.val t) (chainPadB w k.val t) (chainPadC w k.val t)
+    (reveal w k.val t d)
+/-- C52: the chains of coordinate `k`: chains 1..5 in index order, then the H chain 0 with pads `pa` (P, the leaf
+pad), `pb` (its header high word, the leaf header-high pad) and chain 1's end (as fed to the leaf). Ends in chain order. -/
+def chainProgramP (w : WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (rank : Fin 666)
+    (pa : Digest) (pb : HeaderPad) : M (List Digest) := do
+  let rest ← (List.range' 1 5).mapM (chainRun w index k j rank)
+  let d0 := (ClaudeWCT.WCT9.codeword rank).getD 0 0
+  let e0 ← chainP index k.val j.val 0 (4 - d0) d0 pa pb (rest.getD 0 0) (reveal w k.val 0 d0)
+  pure (e0 :: rest)
+/-- The chains with chain 0's pads read from `w` (P at `+672`, the header high word at `+664`). -/
 def chainProgram (w : WBytes) (index : Nat) (k : Fin 9) (j : Fin 128)
     (rank : Fin 666) : M (List Digest) :=
-  (List.finRange 6).mapM fun t =>
-    let d := ClaudeWCT.WCT9.digit rank t
-    chainP index k.val j.val t.val (4 - d) d
-      (chainPadA w k.val t.val) (chainPadB w k.val t.val)
-      (chainPadC w k.val t.val) (reveal w k.val t.val d)
+  chainProgramP w index k j rank (chainPadA w k.val 0) (chainPadB w k.val 0)
+/-- C52+Z: the FTS leaf header high word of region `coord` (`+664`), also chain 0's header high word. -/
+def leafHigh (w : WBytes) (coord : Nat) : HeaderPad := w.extractLsb' (8 * (regionOffset coord + 664)) 64
+theorem chainPadB_zero (w : WBytes) (coord : Nat) : chainPadB w coord 0 = leafHigh w coord := by
+  unfold chainPadB leafHigh chainOffset
+  simp [ClaudeWCT.W9.T3M.wctChainOff, Nat.add_assoc]
 def leafLow (index coord child : Nat) : Nat := ClaudeWCT.WCT9.ftsLeafLow index coord child
 /-- C46: the pair-shared tag base `a5` (`ftsNodeLow2`; C48g: `index * 2^33 - G - 2048 * (coord / 2)` mod 2^64). -/
 def nodeLow (coord index : Nat) : Nat := ClaudeWCT.WCT9.ftsNodeLow2 index coord
@@ -1268,13 +1336,19 @@ def topOtherOff (coord child : Nat) : Nat :=
   if coord = 8 then (if child / 64 % 2 = 0 then 64 else 0) else
   if child / 64 % 2 = 0 then regionOffset coord - 32 else regionOffset coord - 176
 def topOther (w : WBytes) (coord child : Nat) : Digest := wdig w (topOtherOff coord child)
-/-- The eight 16-byte fields of the T8 leaf `end0 | header | pad | end1..end5`. -/
-def leafFields (coord index child : Nat) (pad : Digest) (ends : List Digest) (slot : Nat) : Digest :=
+/-- The eight 16-byte fields of the T8 leaf `end0 | header | pad | end1..end5`. C52+Z: the header's high word `hp`
+is a witness pad (memory `+664`; honest 0). -/
+def leafFields (coord index child : Nat) (hp : HeaderPad) (pad : Digest) (ends : List Digest) (slot : Nat) : Digest :=
   if slot = 0 then ends.getD 0 0
-  else if slot = 1 then ClaudeWCT.WCT9.ftsLeafHeader index coord child
+  else if slot = 1 then hp ++ BitVec.ofNat 64 (leafLow index coord child)
   else if slot = 2 then pad else ends.getD (slot - 2) 0
-def leafInput (coord index child : Nat) (pad : Digest) (ends : List Digest) : HashInput :=
-  (List.range 8).flatMap fun slot => bytesLE 16 (leafFields coord index child pad ends slot)
+def leafInput (coord index child : Nat) (hp : HeaderPad) (pad : Digest) (ends : List Digest) : HashInput :=
+  (List.range 8).flatMap fun slot => bytesLE 16 (leafFields coord index child hp pad ends slot)
+theorem leafFields_hp_zero (coord index child : Nat) (pad : Digest) (ends : List Digest) (slot : Nat) :
+    leafFields coord index child 0 pad ends slot =
+      if slot = 0 then ends.getD 0 0
+      else if slot = 1 then ClaudeWCT.WCT9.ftsLeafHeader index coord child
+      else if slot = 2 then pad else ends.getD (slot - 2) 0 := rfl
 structure RootPair where
   left : Digest
   right : Digest
@@ -1282,9 +1356,9 @@ def orderPair (child : Nat) (computed other : Digest) : RootPair :=
   if child / 64 % 2 = 0 then ⟨computed, other⟩ else ⟨other, computed⟩
 /-- One nested FTS tree with explicit nested pads: `padL` in the leaf pad slot and `padZ` in the level-5 (heap 2/3)
 fold's pad slot. Levels 0..4 keep the low half; level 5 keeps the high half. Returns the computed top node. -/
-def childN (w : WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (ends : List Digest)
+def childN (w : WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (ends : List Digest) (hp : HeaderPad)
     (padL padZ : Digest) : M Digest := do
-  let leaf ← shortHash (leafInput k.val index j.val padL ends)
+  let leaf ← shortHash (leafInput k.val index j.val hp padL ends)
   let v ← (List.range 5).foldlM (fun value level =>
     let other := sibling w k.val j.val level
     let left := if j.val / 2 ^ level % 2 = 0 then value else other
@@ -1299,7 +1373,7 @@ def childN (w : WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (ends : List Dig
 of `w` with the previous tree's pair in the hand-off slots). -/
 def childProgram (w : WBytes) (index : Nat) (k : Fin 9) (j : Fin 128)
     (ends : List Digest) : M Digest :=
-  childN w index k j ends (leafPad w k.val) (nodePad w k.val j.val 5)
+  childN w index k j ends (leafHigh w k.val) (leafPad w k.val) (nodePad w k.val j.val 5)
 end W9Machine.V3
 
 /-! The arbitrary-witness source for the shared-path verifier. Chain addresses
@@ -1356,9 +1430,9 @@ def direction (coord child : Nat) : Nat := child / 2 ^ (lastLevel coord + 1) % 2
 /-- A/B children keep the high half of their top node. The final singleton (merged "Cm", stage 2) keeps the HIGH
 half of its left top node (heap 2, direction 0; the value lands on `WIT + 0`, the junk low half below the witness)
 and the LOW half of its right top node (heap 3, direction 1; at `WIT + 48`). -/
-def childN (w : WBytes) (index : Nat) (k : Fin 9) (raw : Fin 128) (ends : List Digest)
+def childN (w : WBytes) (index : Nat) (k : Fin 9) (raw : Fin 128) (ends : List Digest) (hp : V3.HeaderPad)
     (padL padR : Digest) : M Digest := do
-  let leaf ← hashSel (hiOut (physical k.val raw.val) 0) (V3.leafInput k.val index raw.val padL ends)
+  let leaf ← hashSel (hiOut (physical k.val raw.val) 0) (V3.leafInput k.val index raw.val hp padL ends)
   let j := physical k.val raw.val
   let n := lastLevel k.val
   let value ← (List.range n).foldlM
@@ -1368,7 +1442,7 @@ def childN (w : WBytes) (index : Nat) (k : Fin 9) (raw : Fin 128) (ends : List D
 
 def childProgram (w : WBytes) (index : Nat) (k : Fin 9) (raw : Fin 128)
     (ends : List Digest) : M Digest :=
-  childN w index k raw ends (leafPad w k.val) (nodePad w k.val (physical k.val raw.val) 4)
+  childN w index k raw ends (V3.leafHigh w k.val) (leafPad w k.val) (nodePad w k.val (physical k.val raw.val) 4)
 
 def topOtherOff (coord child : Nat) : Nat :=
   V3.regionOffset coord + (if direction coord child = 0 then handR (coord + 1) else handL (coord + 1)) - 848
@@ -1381,15 +1455,31 @@ def orderPair (coord child : Nat) (computed other : Digest) : PairRoot :=
 def initialPair (w : WBytes) : PairRoot :=
   (leafPad w 0, wdig w (V3.regionOffset 0 + 160))
 
-def coordinate (w : WBytes) (index : Nat) (k : Fin 9) (raw : Fin 128) (rank : Fin 666)
+/-- C52+Z: the leaf header high word of coordinate `k` at routine entry (chain 0's header high word too): `0` after a
+direction-0 hand-off from coordinate `k - 1` (its path's `sd zero,57(s0)`), else the witness word at `+664`. -/
+def entryHigh (w : WBytes) (raw : Fin 9 → Fin 128) (k : Fin 9) : V3.HeaderPad :=
+  if k.val ≠ 0 ∧ direction (k.val - 1)
+      (physical (k.val - 1) (raw ⟨k.val - 1, Nat.lt_of_le_of_lt (Nat.sub_le _ _) k.isLt⟩).val) = 0 then 0
+  else V3.leafHigh w k.val
+
+/-- C52: one coordinate: chains 1..5, then chain 0 with pads `prev.1` (P) and `hp` (the leaf header-high word),
+then the child with the same `hp` in its leaf header. -/
+def coordinate (w : WBytes) (index : Nat) (k : Fin 9) (raw : Fin 128) (rank : Fin 666) (hp : V3.HeaderPad)
     (prev : PairRoot) : M PairRoot := do
-  let ends ← V3.chainProgram w index k raw rank
-  let computed ← childN w index k raw ends prev.1 prev.2
+  let ends ← V3.chainProgramP w index k raw rank prev.1 hp
+  let computed ← childN w index k raw ends hp prev.1 prev.2
   pure (orderPair k.val (physical k.val raw.val) computed
     (topOther w k.val (physical k.val raw.val)))
 
 def forest (w : WBytes) (index : Nat) (raw : Fin 9 → Fin 128) (ranks : Fin 9 → Fin 666) : M PairRoot :=
-  (List.finRange 9).foldlM (fun prev k => coordinate w index k (raw k) (ranks k) prev) (initialPair w)
+  (List.finRange 9).foldlM (fun prev k => coordinate w index k (raw k) (ranks k) (entryHigh w raw k) prev)
+    (initialPair w)
+
+set_option maxRecDepth 100000 in
+/-- C52+Z: the hand-off direction of the shared verifier is `SharedForest.handoffDir` on the raw child. -/
+theorem direction_handoffDir : ∀ k : Fin 8, ∀ raw : Fin 128,
+    direction k.val (physical k.val raw.val) = SharedForest.handoffDir k.val raw.val := by
+  decide +kernel
 
 theorem physical_lt (coord raw : Nat) (h : raw < 128) : physical coord raw < 128 :=
   SharedForest.physicalChild_lt _ _ h
@@ -1794,7 +1884,8 @@ def ftsStep (w : WBytes) (output : HashOutput) (state : Option (List (Digest × 
   let some pairs := state | pure none
   if ¬rawForestRank output coord.val < 563 then return none
   let pair ← SharedV3.coordinate w (WCT9.digestIndex output) coord (rawChildFromOutput output coord)
-    (WCT9.embed (forestRank output coord.val)) (pairs.getLastD (SharedV3.initialPair w))
+    (WCT9.embed (forestRank output coord.val)) (SharedV3.entryHigh w (rawChildFromOutput output) coord)
+    (pairs.getLastD (SharedV3.initialPair w))
   pure (some (pairs ++ [pair]))
 
 def ftsP (w : WBytes) (output : HashOutput) : M (Option (Digest × Digest)) := do
@@ -1856,7 +1947,7 @@ set_option backward.isDefEq.respectTransparency false
 def plainFtsStep (w : WBytes) (output : HashOutput) (prev : Digest × Digest) (coord : Fin 9) :
     M (Digest × Digest) :=
   SharedV3.coordinate w (WCT9.digestIndex output) coord (rawChildFromOutput output coord)
-    (WCT9.embed (forestRank output coord.val)) prev
+    (WCT9.embed (forestRank output coord.val)) (SharedV3.entryHigh w (rawChildFromOutput output) coord) prev
 
 theorem fts_fold_none (w : WBytes) (output : HashOutput) (xs : List (Fin 9)) :
     xs.foldlM (ftsStep w output) none = pure none := by
@@ -2226,16 +2317,23 @@ theorem leafHashW_zero (lay : Layer) (tree leaf : Nat) (ends : List Digest) :
 theorem wctChainInputP_zero (index coord child t step : Nat) (value : Digest) :
     wctChainInputP index coord child t step 0 0 0 value = WCT9.chainInput index coord child t step value := by
   simp only [wctChainInputP, WCT9.chainInput, WCT9.ftsChainHeader, bytesLE_zero16]
-/-- Witness stack: zero pads give the paired FTS step input of the scheme (either format). -/
-theorem wctChainInputPW_zero (index coord child t step : Nat) (value : Digest) :
-    wctChainInputPW index coord child t step 0 0 0 value = WCT9.ftsChainInputW index coord child t step value := by
-  unfold wctChainInputPW WCT9.ftsChainInputW
+/-- Witness stack (legacy track A): zero pads give the paired FTS step input of the legacy scheme (either format). -/
+theorem wctChainInputPF_zero (index coord child t step : Nat) (value : Digest) :
+    wctChainInputPF index coord child t step 0 0 0 value = WCT9.ftsChainInputW index coord child t step value := by
+  unfold wctChainInputPF WCT9.ftsChainInputW
   split
   · simp only [WCT9.ftsChainHeader, bytesLE_zero16, zero16]
   · exact wctChainInputP_zero index coord child t step value
-@[simp] theorem wctChainP_zero (index coord child t start count : Nat) (value : Digest) :
+@[simp] theorem wctChainPF_zero (index coord child t start count : Nat) (value : Digest) :
+    wctChainPF index coord child t start count 0 0 0 value = WCT9.chain index coord child t start count value := by
+  simp only [wctChainPF, WCT9.chain, wctChainInputPF_zero]
+/-- C52: off chain 0, zero pads give the scheme's step input. -/
+theorem wctChainInputPW_zero_of_ne {t : Nat} (h : t ≠ 0) (index coord child step : Nat) (value : Digest) :
+    wctChainInputPW index coord child t step 0 0 0 value = WCT9.ftsChainInputW index coord child t step value := by
+  rw [wctChainInputPW_of_ne h, wctChainInputPF_zero]
+theorem wctChainP_zero_of_ne {t : Nat} (h : t ≠ 0) (index coord child start count : Nat) (value : Digest) :
     wctChainP index coord child t start count 0 0 0 value = WCT9.chain index coord child t start count value := by
-  simp only [wctChainP, WCT9.chain, wctChainInputPW_zero]
+  rw [wctChainP_of_ne h, wctChainPF_zero]
 @[simp] theorem wctNodeHashP_zero (coord index heap : Nat) (left right : Digest) :
     wctNodeHashP coord index heap left 0 0 right = WCT9.wctNodeHash coord index heap left right := by
   rw [WCT9.wctNodeHash_eq_short]
@@ -2245,7 +2343,7 @@ theorem recoverCoordinateP_zero (sig : WCT9.Signature) (index : Nat) (output : H
     (prev : Digest × Digest) :
     recoverCoordinateP sig 0 index output coord prev = WCT9.recoverCoordinate sig index output coord prev := by
   simp only [recoverCoordinateP, WCT9.recoverCoordinate, Pads.zero_wctChain, Pads.zero_wctChainHigh,
-    Pads.zero_wctMerkle, Pads.zero_wctMerkleHigh, Pads.zero_wctLeaf, WCT9.leafHashP_zero, wctChainP_zero,
+    Pads.zero_wctMerkle, Pads.zero_wctMerkleHigh, Pads.zero_wctLeaf, WCT9.leafHashP_zero, wctChainPF_zero,
     wctNodeHashP_zero]
 theorem recoverFtsP_zero (sig : WCT9.Signature) (index : Nat) (output : HashOutput) :
     recoverFtsP sig 0 index output = WCT9.recoverFts sig index output := by
@@ -3731,36 +3829,36 @@ def ftsCell (t : Fin 6) : List UInt8 :=
 theorem ftsCell_length (t : Fin 6) : (ftsCell op t).length = 64 := by
   unfold ftsCell; split <;> simp [zeros, bytesLE_length]
 theorem chainBytes_cell (t : Fin 6) (ht : t.val ≠ 0) :
-    ∃ A B, chainBytes op = A ++ (ftsCell op t ++ B) ∧ A.length = wctChainOff t.val - 320 := by
+    ∃ A B, chainBytes op = A ++ (ftsCell op t ++ B) ∧ A.length = wctChainOffF t.val - 320 := by
   fin_cases t
   · exact absurd rfl ht
   · refine ⟨zeros 48 ++ bytesLE 16 (op.values 5) ++ ftsPairBytes (op.values 3) (op.values 4) ++ zeros 16,
-      zeros 8 ++ bytesLE 16 (op.values 2), ?_, by simp [zeros, bytesLE_length, ftsPairBytes_length, wctChainOff]⟩
+      zeros 8 ++ bytesLE 16 (op.values 2), ?_, by simp [zeros, bytesLE_length, ftsPairBytes_length, wctChainOffF]⟩
     rw [chainBytes, ftsPair_G (op.values 1)]
     simp [ftsCell, WCT9.ftsIsG, List.append_assoc]
   · refine ⟨zeros 48 ++ bytesLE 16 (op.values 5) ++ ftsPairBytes (op.values 3) (op.values 4) ++
       (zeros 16 ++ bytesLE 16 (op.values 1) ++ zeros 8), [], ?_,
-      by simp [zeros, bytesLE_length, ftsPairBytes_length, wctChainOff]⟩
+      by simp [zeros, bytesLE_length, ftsPairBytes_length, wctChainOffF]⟩
     rw [chainBytes, ftsPair_F (op.values 1)]
     simp [ftsCell, WCT9.ftsIsG, List.append_assoc]
   · refine ⟨zeros 48 ++ bytesLE 16 (op.values 5) ++ zeros 16,
       zeros 8 ++ bytesLE 16 (op.values 4) ++ ftsPairBytes (op.values 1) (op.values 2), ?_,
-      by simp [zeros, bytesLE_length, wctChainOff]⟩
+      by simp [zeros, bytesLE_length, wctChainOffF]⟩
     rw [chainBytes, ftsPair_G (op.values 3)]
     simp [ftsCell, WCT9.ftsIsG, List.append_assoc]
   · refine ⟨zeros 48 ++ bytesLE 16 (op.values 5) ++ (zeros 16 ++ bytesLE 16 (op.values 3) ++ zeros 8),
-      ftsPairBytes (op.values 1) (op.values 2), ?_, by simp [zeros, bytesLE_length, wctChainOff]⟩
+      ftsPairBytes (op.values 1) (op.values 2), ?_, by simp [zeros, bytesLE_length, wctChainOffF]⟩
     rw [chainBytes, ftsPair_F (op.values 3)]
     simp [ftsCell, WCT9.ftsIsG, List.append_assoc]
   · refine ⟨[], ftsPairBytes (op.values 3) (op.values 4) ++ ftsPairBytes (op.values 1) (op.values 2), ?_,
-      by simp [wctChainOff]⟩
+      by simp [wctChainOffF]⟩
     simp [chainBytes, ftsCell, WCT9.ftsIsG, List.append_assoc]
-theorem wctChainOff_bound (t : Fin 6) : 320 ≤ wctChainOff t.val ∧ wctChainOff t.val + 64 ≤ 656 ∧
-    (t.val ≠ 0 → wctChainOff t.val + 64 ≤ 592) := by
-  fin_cases t <;> simp [wctChainOff]
-/-- Witness stack (charge 86): every FTS chain block `[wctChainOff t, +64)` of a region holds `ftsCell`. -/
+theorem wctChainOff_bound (t : Fin 6) : 320 ≤ wctChainOffF t.val ∧ wctChainOffF t.val + 64 ≤ 656 ∧
+    (t.val ≠ 0 → wctChainOffF t.val + 64 ≤ 592) := by
+  fin_cases t <;> simp [wctChainOffF]
+/-- Witness stack (charge 86): every FTS chain block `[wctChainOffF t, +64)` of a region holds `ftsCell`. -/
 theorem region_cell (hL : padL.length = 16) (t : Fin 6) (o : Nat) (ho : o + 16 ≤ 64) :
-    window (regionBytes c op padL padZ) (wctChainOff t.val + o) 16 = window (ftsCell op t) o 16 := by
+    window (regionBytes c op padL padZ) (wctChainOffF t.val + o) 16 = window (ftsCell op t) o 16 := by
   have hb := wctChainOff_bound t
   by_cases ht : t.val = 0
   · have h0 : t = 0 := Fin.ext ht
@@ -3769,15 +3867,15 @@ theorem region_cell (hL : padL.length = 16) (t : Fin 6) (o : Nat) (ho : o + 16 �
     rw [hc]
     refine window_cell (A := merkleBytes c op ++ chainBytes op)
       (B := (zeros 16 ++ padL ++ (List.finRange 5).flatMap fun i => bytesLE 16 (op.values i.succ)) ++ zeros 16 ++
-        topBlockBytes c op padZ) ?_ (by simp [merkleBytes_length, chainBytes_length, wctChainOff])
+        topBlockBytes c op padZ) ?_ (by simp [merkleBytes_length, chainBytes_length, wctChainOffF])
       (by simp [zeros, bytesLE_length]; omega)
     simp only [regionBytes, leafBytes, List.append_assoc]
   · obtain ⟨A, B, hAB, hA⟩ := chainBytes_cell op t ht
     rw [region_chain _ _ _ _ _ _ (by omega) (by have := hb.2.2 ht; omega),
-      show wctChainOff t.val + o - 320 = (wctChainOff t.val - 320) + o by omega]
+      show wctChainOffF t.val + o - 320 = (wctChainOffF t.val - 320) + o by omega]
     exact window_cell hAB hA (by rw [ftsCell_length]; omega)
-theorem ftsCell_value (t : Fin 6) : window (ftsCell op t) (wctValueOff t.val) 16 = bytesLE 16 (op.values t) := by
-  unfold ftsCell wctValueOff
+theorem ftsCell_value (t : Fin 6) : window (ftsCell op t) (wctValueOffF t.val) 16 = bytesLE 16 (op.values t) := by
+  unfold ftsCell wctValueOffF
   by_cases hG : WCT9.ftsIsG t.val = true
   · rw [if_pos hG, if_pos hG, window_append_left _ _ _ _ (by simp [bytesLE_length]),
       window_full _ _ (bytesLE_length _ _)]
@@ -3840,7 +3938,7 @@ variable (N : HashOutput) (w : WCT9.Witness)
 theorem wopen_witEnc (k : WCT9.Coord) (t : Fin 6) :
     wopen (witEnc N w) k.val t.val = (w.signature.openings k).values t := by
   have hb := wctChainOff_bound t
-  have hv : wctValueOff t.val ≤ 48 := by unfold wctValueOff; split <;> omega
+  have hv : wctValueOffF t.val ≤ 48 := by unfold wctValueOffF; split <;> omega
   unfold wopen wctChainBlock
   rw [Nat.add_assoc, wdig_region N w k _ (by omega),
     region_cell _ _ _ _ (prevSibL_length _ _ _) t _ (by omega), ftsCell_value, Correctness.readDigest_bytesLE]
@@ -3866,14 +3964,14 @@ theorem wreveal_witEnc (k : WCT9.Coord) (t : Fin 6) (d : Nat) :
   · exact wopen_witEnc N w k t
 theorem wcpads_witEnc (k : WCT9.Coord) (t : Fin 6) : wcpads (witEnc N w) k.val t.val = (0, 0) := by
   have hb := wctChainOff_bound t
-  have h0 : wctPad0Off t.val ≤ 48 := by unfold wctPad0Off; split <;> omega
-  have h1 : wctPad1Off t.val ≤ 48 := by unfold wctPad1Off; split <;> omega
+  have h0 : wctPad0OffF t.val ≤ 48 := by unfold wctPad0OffF; split <;> omega
+  have h1 : wctPad1OffF t.val ≤ 48 := by unfold wctPad1OffF; split <;> omega
   unfold wcpads wctChainBlock
   rw [Nat.add_assoc, Nat.add_assoc, wdig_region N w k _ (by omega), wdig_region N w k _ (by omega),
     region_cell _ _ _ _ (prevSibL_length _ _ _) t _ (by omega),
     region_cell _ _ _ _ (prevSibL_length _ _ _) t _ (by omega),
-    ftsCell_zero _ _ _ (by unfold wctPad0Off; split <;> simp_all),
-    ftsCell_zero _ _ _ (by unfold wctPad1Off; split <;> simp_all), readDigest_zeros]
+    ftsCell_zero _ _ _ (by unfold wctPad0OffF; split <;> simp_all),
+    ftsCell_zero _ _ _ (by unfold wctPad1OffF; split <;> simp_all), readDigest_zeros]
 theorem wcHeaderPad_witEnc (k : WCT9.Coord) (t : Fin 6) : wcHeaderPad (witEnc N w) k.val t.val = 0 := by
   have hb := wctChainOff_bound t
   unfold wcHeaderPad wctChainBlock
@@ -3986,7 +4084,7 @@ theorem wmpad_witEnc (k : WCT9.Coord) (l : Nat) (hl : l < 5) : wmpad (witEnc N w
   · unfold wmpad
     rw [if_neg (by omega), hp]
     have hz := congrArg Prod.fst (wcpads_witEnc N w k (5 : Fin 6))
-    simpa [wcpads, wctChainBlock, wctChainOff, wctPad0Off, WCT9.ftsIsG] using hz
+    simpa [wcpads, wctChainBlock, wctChainOffF, wctPad0OffF, WCT9.ftsIsG] using hz
   · have hb : authPadOff (WCT9.child N k).val l + 16 ≤ 320 :=
       (auth_pad_bound _ hc l hl).resolve_right hp
     unfold wmpad
@@ -6099,10 +6197,12 @@ open SigGolfCandidate.Research
 set_option maxHeartbeats 0
 set_option maxRecDepth 100000
 
-/-- Witness fields whose honest value is zero: chain pads, node pads below the R pad and (C1) the high header
-word of every packed level `0..3`. -/
+/-- Witness fields whose honest value is zero: chain pads (C52: of chain 0 only its header high word at `+664`, the
+leaf header-high pad; its pads `P`, `E1` are the leaf pad and chain 1's leaf slot), node pads below the R pad and
+(C1) the high header word of every packed level `0..3`. -/
 def zeroFields (child : Nat) : List (Nat×Nat) :=
-  ((List.range 6).flatMap fun i=>[(ClaudeWCT.W9.T3M.wctChainOff i+ClaudeWCT.W9.T3M.wctPad0Off i,16),
+  ((List.range 6).flatMap fun i=>if i = 0 then [(ClaudeWCT.W9.T3M.wctChainOff 0+24,8)] else
+    [(ClaudeWCT.W9.T3M.wctChainOff i+ClaudeWCT.W9.T3M.wctPad0Off i,16),
     (ClaudeWCT.W9.T3M.wctChainOff i+24,8),(ClaudeWCT.W9.T3M.wctChainOff i+ClaudeWCT.W9.T3M.wctPad1Off i,16)]) ++
   ((List.range 6).filterMap fun l=>if l=4 then none else
     some ((if l<5 then SharedPathPacking.block child l else 784)+32,16)) ++
@@ -6153,7 +6253,8 @@ theorem extract_witEnc_zero_field (output : HashOutput) (witness : SharedForest.
     obtain ⟨tag,hs,_⟩:=forestSlot_entry output witness.signature p hp
     exact hs.zero_fields pathCounts_le k q hq
 
-theorem chain_zero_fields (child : Nat) (i : Fin 6) :
+/-- C52: the pads of chains 1..5 are zero fields. -/
+theorem chain_zero_fields (child : Nat) (i : Fin 6) (hi : i.val ≠ 0) :
     (ClaudeWCT.W9.T3M.wctChainOff i.val+ClaudeWCT.W9.T3M.wctPad0Off i.val,16)∈zeroFields child ∧
     (ClaudeWCT.W9.T3M.wctChainOff i.val+24,8)∈zeroFields child ∧
     (ClaudeWCT.W9.T3M.wctChainOff i.val+ClaudeWCT.W9.T3M.wctPad1Off i.val,16)∈zeroFields child := by
@@ -6163,32 +6264,48 @@ theorem chain_zero_fields (child : Nat) (i : Fin 6) :
     intro q hq
     apply List.mem_append_left
     apply List.mem_append_left
-    exact List.mem_flatMap.mpr ⟨i.val,List.mem_range.mpr i.isLt,hq⟩
+    exact List.mem_flatMap.mpr ⟨i.val,List.mem_range.mpr i.isLt,by simpa only [if_neg hi] using hq⟩
   exact ⟨hs _ (by simp),hs _ (by simp),hs _ (by simp)⟩
 
-/-- Witness stack (charge 86): the FTS chain blocks end below region offset 656. -/
-theorem chain_field_bound (i : Fin 6) : ClaudeWCT.W9.T3M.wctChainOff i.val+64≤656 ∧
+/-- C52+Z: chain 0's header high word (the leaf header-high pad, region `+664`) is a zero field. -/
+theorem chain0_zero_field (child : Nat) : (ClaudeWCT.W9.T3M.wctChainOff 0+24,8)∈zeroFields child := by
+  apply List.mem_append_left
+  apply List.mem_append_left
+  exact List.mem_flatMap.mpr ⟨0,List.mem_range.mpr (by decide),by simp⟩
+
+/-- Witness stack (charge 86): the FTS chain blocks of chains 1..5 end below region offset 656. -/
+theorem chain_field_bound (i : Fin 6) (hi : i.val ≠ 0) : ClaudeWCT.W9.T3M.wctChainOff i.val+64≤656 ∧
     ClaudeWCT.W9.T3M.wctPad0Off i.val≤48 ∧ ClaudeWCT.W9.T3M.wctPad1Off i.val≤48 := by
-  fin_cases i <;> simp [ClaudeWCT.W9.T3M.wctChainOff,ClaudeWCT.W9.T3M.wctPad0Off,ClaudeWCT.W9.T3M.wctPad1Off,
-    ClaudeWCT.WCT9.ftsIsG]
+  fin_cases i <;> simp_all [ClaudeWCT.W9.T3M.wctChainOff,ClaudeWCT.W9.T3M.wctPad0Off,ClaudeWCT.W9.T3M.wctPad1Off,
+    ClaudeWCT.WCT9.ftsIsG,ClaudeWCT.WCT9.ftsIsH]
 
 theorem chainPadA_witEnc (output : HashOutput) (witness : SharedForest.Witness)
-    (k : Fin 9) (i : Fin 6) : V3.chainPadA (Paired.witEnc output witness) k.val i.val=0 := by
-  have hb:=chain_field_bound i
+    (k : Fin 9) (i : Fin 6) (hi : i.val ≠ 0) : V3.chainPadA (Paired.witEnc output witness) k.val i.val=0 := by
+  have hb:=chain_field_bound i hi
   simpa only[V3.chainPadA,V3.chainOffset,W9Machine.wdig,ClaudeWCT.W9.T3M.wdig,Nat.add_assoc] using
-    extract_witEnc_zero_field output witness k _ (chain_zero_fields _ i).1 (Or.inr (by simp only; omega))
+    extract_witEnc_zero_field output witness k _ (chain_zero_fields _ i hi).1 (Or.inr (by simp only; omega))
 
 theorem chainPadB_witEnc (output : HashOutput) (witness : SharedForest.Witness)
     (k : Fin 9) (i : Fin 6) : V3.chainPadB (Paired.witEnc output witness) k.val i.val=0 := by
-  have hb:=chain_field_bound i
-  simpa only[V3.chainPadB,V3.chainOffset,Nat.add_assoc] using
-    extract_witEnc_zero_field output witness k _ (chain_zero_fields _ i).2.1 (Or.inr (by simp only; omega))
+  by_cases hi : i.val = 0
+  · have h0 := extract_witEnc_zero_field output witness k _ (chain0_zero_field _)
+      (Or.inr (by simp [ClaudeWCT.W9.T3M.wctChainOff]))
+    simpa only [V3.chainPadB, V3.chainOffset, hi, Nat.add_assoc] using h0
+  · have hb:=chain_field_bound i hi
+    simpa only[V3.chainPadB,V3.chainOffset,Nat.add_assoc] using
+      extract_witEnc_zero_field output witness k _ (chain_zero_fields _ i hi).2.1 (Or.inr (by simp only; omega))
 
 theorem chainPadC_witEnc (output : HashOutput) (witness : SharedForest.Witness)
-    (k : Fin 9) (i : Fin 6) : V3.chainPadC (Paired.witEnc output witness) k.val i.val=0 := by
-  have hb:=chain_field_bound i
+    (k : Fin 9) (i : Fin 6) (hi : i.val ≠ 0) : V3.chainPadC (Paired.witEnc output witness) k.val i.val=0 := by
+  have hb:=chain_field_bound i hi
   simpa only[V3.chainPadC,V3.chainOffset,W9Machine.wdig,ClaudeWCT.W9.T3M.wdig,Nat.add_assoc] using
-    extract_witEnc_zero_field output witness k _ (chain_zero_fields _ i).2.2 (Or.inr (by simp only; omega))
+    extract_witEnc_zero_field output witness k _ (chain_zero_fields _ i hi).2.2 (Or.inr (by simp only; omega))
+
+/-- C52+Z: the honest witness holds 0 in every leaf header-high word (chain 0's header high word). -/
+theorem leafHigh_witEnc (output : HashOutput) (witness : SharedForest.Witness) (k : Fin 9) :
+    V3.leafHigh (Paired.witEnc output witness) k.val = 0 := by
+  rw [← V3.chainPadB_zero]
+  exact chainPadB_witEnc output witness k 0
 
 end ClaudeWCT.W9.T3M.PairedReadout
 

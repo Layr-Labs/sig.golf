@@ -24,7 +24,7 @@ structure Inv (n : Nat) (ns : List Nat) (u : MachineState) : Prop where
 
 theorem keep {image : Image} {w : W9Machine.WBytes} {index : Nat} {raw : Fin 9 → Fin 128}
     {u entry t : MachineState} {k : Fin 9} {ends : List Digest} {res : Digest×Nat×Nat×Nat}
-    (hp : Chain.Post (SharedDispatch.layout image k) (SharedV3.viewWB 2904 w k.val u) index k (raw k)
+    (hp : Chain.Post (SharedDispatch.layout image k) (SharedV3.viewWB 2904 w k.val ((SharedDispatch.result k.val).toState u)) index k (raw k)
       ((SharedDispatch.result k.val).toState u) ends entry)
     (ht : OuterSharedPost.Post (SharedDispatch.layout image k) k (raw k) entry res t)
     (m : Fin 9) (hm : m.val<k.val) (hfirst : SharedV3.first m.val=false) :
@@ -52,7 +52,7 @@ theorem keep {image : Image} {w : W9Machine.WBytes} {index : Nat} {raw : Fin 9 �
 theorem next {image : Image} {w : W9Machine.WBytes} {index : Nat} {raw : Fin 9 → Fin 128}
     {u entry t : MachineState} {k : Fin 9} {ns : List Nat} {ends : List Digest} {res : Digest×Nat×Nat×Nat}
     (hr : Inv k.val ns u)
-    (hp : Chain.Post (SharedDispatch.layout image k) (SharedV3.viewWB 2904 w k.val u) index k (raw k)
+    (hp : Chain.Post (SharedDispatch.layout image k) (SharedV3.viewWB 2904 w k.val ((SharedDispatch.result k.val).toState u)) index k (raw k)
       ((SharedDispatch.result k.val).toState u) ends entry)
     (ht : OuterSharedPost.Post (SharedDispatch.layout image k) k (raw k) entry res t) :
     Inv (k.val+1) (if SharedV3.first k.val then ns else ns++[res.2.2.2]) t := by

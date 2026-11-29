@@ -78,16 +78,49 @@ theorem nodes_short {A T : Answers} (hAT : ShortAgree A T) (index coord : Nat) (
     · rw [pairPrev_short hAT index (coord/2) (by omega),firstNodes_short hAT index (coord/2) (by omega)]
     · rw [pairPrev_short hAT index (coord/2) (by omega),secondNodes_short hAT index (coord/2) (by omega)]
 
+/-- C52: the outer paired chain values (chain 0 with its pads) agree on short-agreeing answers. -/
+theorem wctValueC_short {A T : Answers} (hAT : ShortAgree A T) (index coord child chain step : Nat)
+    (hc : coord<9) (hch : child<128) (ht : chain<6) (hs : step≤4) :
+    OuterExtractModel.wctValueC A index coord child chain step = OuterExtractModel.wctValueC T index coord child chain step := by
+  have hseed : Extract.wctSeed A index coord child chain = Extract.wctSeed T index coord child chain :=
+    ClaudeWCT.W9.T3.Security.Wots.Ref.wctValue_short hAT index coord child chain 0 hc hch ht (by omega)
+  have hpd : OuterExtractModel.chainPd A index coord child = OuterExtractModel.chainPd T index coord child := by
+    unfold OuterExtractModel.chainPd
+    rw [pads_short hAT index coord _ hc,
+      ClaudeWCT.W9.T3.Security.Wots.Ref.wctValue_short hAT index coord child 1 4 hc hch (by decide) le_rfl]
+  unfold OuterExtractModel.wctValueC
+  rw [hpd, hseed]
+  exact ClaudeWCT.W9.T3.Security.WPair.eval_congr_allowed
+    (ClaudeWCT.W9.T3.Security.Wots.PairedReference.chainC_short _ _ _ _ _ _ _ _) hAT
+theorem wctEndsC_short {A T : Answers} (hAT : ShortAgree A T) (index coord child : Nat) (hc : coord<9)
+    (hch : child<128) :
+    OuterExtractModel.wctEndsC A index coord child = OuterExtractModel.wctEndsC T index coord child := by
+  unfold OuterExtractModel.wctEndsC
+  exact congrArg List.ofFn (funext fun t => wctValueC_short hAT index coord child t.val 4 hc hch t.isLt le_rfl)
+theorem chainInput_short {A T : Answers} (hAT : ShortAgree A T) (index coord child chain step : Nat)
+    (hc : coord<9) (hch : child<128) (ht : chain<6) (hs : step<4) :
+    OuterExtractModel.honestInput A (.wctChain index coord child chain step) =
+      OuterExtractModel.honestInput T (.wctChain index coord child chain step) := by
+  have hpd : OuterExtractModel.chainPd A index coord child = OuterExtractModel.chainPd T index coord child := by
+    unfold OuterExtractModel.chainPd
+    rw [pads_short hAT index coord _ hc,
+      ClaudeWCT.W9.T3.Security.Wots.Ref.wctValue_short hAT index coord child 1 4 hc hch (by decide) le_rfl]
+  rw [OuterExtractModel.honestInput_wctChain, OuterExtractModel.honestInput_wctChain, hpd,
+    wctValueC_short hAT index coord child chain step hc hch ht (by omega)]
+
 theorem honestInput_short {A T : Answers} (hAT : ShortAgree A T)
     (position : Extract.Pos) (hb : Extract.Paired.Bounded position) :
     OuterExtractModel.honestInput A position = OuterExtractModel.honestInput T position := by
   cases position with
-  | chain | leaf | node | wctChain => exact ClaudeWCT.W9.T3.Security.Wots.Ref.honestInput_short hAT _ hb.legacy
+  | chain | leaf | node => exact ClaudeWCT.W9.T3.Security.Wots.Ref.honestInput_short hAT _ hb.legacy
+  | wctChain index coord child chain step =>
+      obtain ⟨hi,hc,hch,ht,hs⟩ := hb.legacy
+      exact chainInput_short hAT index coord child chain step hc hch ht hs
   | forest => exact hb.elim
   | wctLeaf index coord child =>
       obtain ⟨hi,hc,hch⟩ := hb
       simp only [OuterExtractModel.honestInput]
-      rw [pads_short hAT index coord _ hc,ClaudeWCT.W9.T3.Security.Wots.Ref.wctEnds_short hAT index coord child hc hch]
+      rw [pads_short hAT index coord _ hc,wctEndsC_short hAT index coord child hc hch]
   | wctNode index coord level node =>
       have hc := hb.legacy.2.1
       simp only [OuterExtractModel.honestInput, OuterExtractModel.honestFtsNonce]
@@ -98,11 +131,14 @@ theorem honestInput_short_all {A T : Answers} (hAT : ShortAgree A T)
     (position : Extract.Pos) (hb : position.Bounded) :
     OuterExtractModel.honestInput A position = OuterExtractModel.honestInput T position := by
   cases position with
-  | chain | leaf | node | wctChain | forest => exact ClaudeWCT.W9.T3.Security.Wots.Ref.honestInput_short hAT _ hb
+  | chain | leaf | node | forest => exact ClaudeWCT.W9.T3.Security.Wots.Ref.honestInput_short hAT _ hb
+  | wctChain index coord child chain step =>
+      obtain ⟨hi,hc,hch,ht,hs⟩ := hb
+      exact chainInput_short hAT index coord child chain step hc hch ht hs
   | wctLeaf index coord child =>
       obtain ⟨hi,hc,hch⟩ := hb
       simp only [OuterExtractModel.honestInput]
-      rw [pads_short hAT index coord _ hc,ClaudeWCT.W9.T3.Security.Wots.Ref.wctEnds_short hAT index coord child hc hch]
+      rw [pads_short hAT index coord _ hc,wctEndsC_short hAT index coord child hc hch]
   | wctNode index coord level node =>
       have hc := hb.2.1
       simp only [OuterExtractModel.honestInput, OuterExtractModel.honestFtsNonce]

@@ -35,7 +35,7 @@ theorem run {L : W9Machine.Layout} {sk : BitVec 256} (k : Fin 9) (raw : Fin 128)
     simp [SharedV3.first,hz] at hf
   have hp:=pre_of_shared w index k raw ends x (bankPc j.val x) hx (fun _=>rfl) (fun _=>rfl) rfl
   have hp' : ChildPre j.val (coordRegion k.val) k.val index
-      (V3.leafFields k.val index raw.val (SharedV3.leafPad w k.val) ends)
+      (V3.leafFields k.val index raw.val (V3.leafHigh w k.val) (SharedV3.leafPad w k.val) ends)
       (SharedV3.nodePad w k.val j.val) (SharedV3.sibling w k.val j.val) (SharedV3.nodeTw w k.val j.val) (bankPc j.val x) := by
     simpa only [hbase] using hp
   have H:=OuterCopyChildB.run (sk:=sk) j k index hc1 hc hi hcode hbank hS hT hS16 hT16 hp' rfl (by rw [hx.pc,hchild])

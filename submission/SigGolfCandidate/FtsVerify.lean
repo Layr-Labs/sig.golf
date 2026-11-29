@@ -56,9 +56,7 @@ theorem ground_canon (index coord child : Nat) (hc : child < 128) (path : Nat �
 theorem recoverSharedInnerN_canon (first : Bool) (index coord : Nat) (child : Child) (word : Rank)
     (values : Fin 6 → Digest) (path : Nat → Digest) (n n16 : Nat) (prev : PairRoot) :
     recoverSharedInnerN first index coord child word values path n n16 prev = (do
-      let ends ← (List.finRange 6).mapM fun i =>
-        ClaudeWCT.WCT9.chain index coord (rawChild first child.val) i.val (4 - wordDigit word i)
-          (wordDigit word i) (values i)
+      let ends ← recoverEndsH index coord (rawChild first child.val) word values prev.1
       let leaf ← leafHashH (128 + child.val) index coord (rawChild first child.val) prev.1 ends
       (List.range 5).foldlM (canonicalStepN first index coord child.val path prev.2 (nDig n) (pad16 coord n16))
         leaf) := by
@@ -257,7 +255,15 @@ theorem forest_canonicalN (w : SharedV3.WBytes) (index : Nat) (hi : index < 2 ^ 
   rw [hstart]
   apply foldlM_congr_mem
   intro acc coord _
-  rw [coordinate_canonical w index coord _ _ _ _ acc _ _ hi (hc coord) (hp coord),
+  -- C52+Z: on a zero-pad readout every leaf header-high word (chain 0's header high word) is 0
+  have hh : SharedV3.entryHigh w (coordinateRaw selected) coord = 0 := by
+    have hb : V3.chainPadB w coord.val 0 = 0 := (hc coord).padB ⟨0, by decide⟩
+    rw [V3.chainPadB_zero] at hb
+    unfold SharedV3.entryHigh
+    split_ifs
+    · rfl
+    · exact hb
+  rw [hh, coordinate_canonical w index coord _ _ _ _ acc _ _ hi (hc coord) (hp coord),
     canonicalCoordinate_eq_sourceN]
 
 end W9Drv.SharedCanonical

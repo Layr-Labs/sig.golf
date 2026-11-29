@@ -34,6 +34,16 @@ theorem pubGood_chain (index coord child t start count : Nat) (v : Digest) :
     AllQueriesSatisfy (WCT9.chain index coord child t start count v) PubGood :=
   allQ_foldlM _ _ (fun _ _ => SigGolfCandidate.T3M.pubGood_projHash _ _ (by
     rw [WCT9.ftsChainInputW_length]; omega)) _
+/-- C52: the current scheme's chain (`chainC`). -/
+theorem pubGood_chainC (index coord child t start count : Nat) (pd : Digest × Digest) (v : Digest) :
+    AllQueriesSatisfy (WCT9.chainC index coord child t start count pd v) PubGood :=
+  allQ_foldlM _ _ (fun _ _ => SigGolfCandidate.T3M.pubGood_projHash _ _ (by
+    rw [WCT9.ftsChainInputC_length]; omega)) _
+/-- Legacy track A's padded chain (`wctChainPF`). -/
+theorem pubGood_wctChainPF (index coord child t start count : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) :
+    AllQueriesSatisfy (wctChainPF index coord child t start count pa pb pc v) PubGood :=
+  allQ_foldlM _ _ (fun _ _ => SigGolfCandidate.T3M.pubGood_projHash _ _ (by
+    unfold wctChainInputPF wctChainInputP; split <;> simp [bytesLE_length])) _
 theorem pubGood_leafHash (index coord child : Nat) (ends : List Digest) :
     AllQueriesSatisfy (WCT9.leafHash index coord child ends) PubGood :=
   pubGood_shortHash _ (by simp [bytesLE_length])
@@ -190,7 +200,7 @@ theorem pubGood_layersBCPrepass (w : WBytes) (index : Nat) : ∀ n msg,
 theorem pubGood_wctCoordP (w : WBytes) (index : Nat) (coord : WCT9.Coord) (child : WCT9.Child)
     (word : WCT9.Rank) (prev : Digest × Digest) : AllQueriesSatisfy (wctCoordP w index coord child word prev) PubGood := by
   unfold wctCoordP
-  exact allQ_bind (allQ_mapM _ _ fun _ => pubGood_wctChainP _ _ _ _ _ _ _ _ _ _) fun _ =>
+  exact allQ_bind (allQ_mapM _ _ fun _ => pubGood_wctChainPF _ _ _ _ _ _ _ _ _ _) fun _ =>
     allQ_bind (pubGood_leafHashP _ _ _ _ _) fun _ =>
       allQ_bind (allQ_foldlM _ _ (fun _ _ => pubGood_wctNodeHashP _ _ _ _ _ _ _) _) fun _ =>
         allQ_bind (pubGood_wctTopHash _ _ _ _ _ _) fun _ => allQ_pure _
@@ -256,7 +266,7 @@ theorem pubGood_recoverCoordinateP (sig : WCT9.Signature) (pads : Pads) (index :
     (coord : WCT9.Coord) (prev : Digest × Digest) :
     AllQueriesSatisfy (recoverCoordinateP sig pads index output coord prev) PubGood := by
   unfold recoverCoordinateP
-  exact allQ_bind (allQ_mapM _ _ fun _ => pubGood_wctChainP _ _ _ _ _ _ _ _ _ _) fun _ =>
+  exact allQ_bind (allQ_mapM _ _ fun _ => pubGood_wctChainPF _ _ _ _ _ _ _ _ _ _) fun _ =>
     allQ_bind (pubGood_leafHashP _ _ _ _ _) fun _ =>
       allQ_bind (allQ_foldlM _ _ (fun _ _ => pubGood_wctNodeHashP _ _ _ _ _ _ _) _) fun _ =>
         allQ_bind (pubGood_wctTopHash _ _ _ _ _ _) fun _ => allQ_pure _
@@ -519,6 +529,9 @@ theorem public_projHash (high : Bool) (input : HashInput) : Only (projHash high 
   SourceQueries.projHash_allowed _ (fun _=>trivial) _ _
 theorem public_chain (index coord child t start count : Nat) (v : Digest) : Only (ClaudeWCT.WCT9.chain index coord child t start count v) :=
   allQ_mono (ClaudeWCT.W9.T3M.pubGood_chain ..) fun _ h=>h.1
+theorem public_chainC (index coord child t start count : Nat) (pd : Digest × Digest) (v : Digest) :
+    Only (ClaudeWCT.WCT9.chainC index coord child t start count pd v) :=
+  allQ_mono (ClaudeWCT.W9.T3M.pubGood_chainC ..) fun _ h=>h.1
 theorem public_leafHashP (index coord child : Nat) (pad : Digest) (ends : List Digest) : Only (ClaudeWCT.WCT9.leafHashP index coord child pad ends) :=
   allQ_mono (ClaudeWCT.W9.T3M.pubGood_leafHashP ..) fun _ h=>h.1
 theorem public_wctNodeHash (coord index heap : Nat) (left right : Digest) : Only (wctNodeHash coord index heap left right) :=
@@ -573,8 +586,9 @@ theorem public_sharedNodeAt (first : Bool) (coord index heap : Nat)
 theorem public_recoverSharedInner (first : Bool) (index coord : Nat) (selected : Child)
     (word : Rank) (values : Fin 6 → Digest) (path : Nat → Digest) (prev : PairRoot) :
     Only (recoverSharedInner first index coord selected word values path prev) := by
-  unfold recoverSharedInner
-  refine public_bind (public_mapM _ _ (fun _ => public_chain _ _ _ _ _ _ _)) fun _ => ?_
+  unfold recoverSharedInner recoverEndsH
+  refine public_bind (public_bind (public_mapM _ _ (fun _ => public_chain _ _ _ _ _ _ _)) fun _ =>
+    public_bind (public_chainC _ _ _ _ _ _ _ _) fun _ => public_pure _) fun _ => ?_
   refine public_bind (public_leafHashH _ _ _ _ _ _) fun _ => ?_
   exact public_foldlM _ _ (fun _ _ => public_bind (public_sharedNodeAt _ _ _ _ _ _ _) fun _ => public_pure _) _
 theorem public_recoverSharedOuter (index coord : Nat) (selected : Child) (word : Rank)
@@ -669,12 +683,16 @@ theorem publicOnly_expandN (message : Message) (pk : Digest) (sig : SigGolfCandi
 theorem publicOnly_expandB (message : Message) (pk : Digest) (sig : SigGolfCandidate.Research.SharedForest.Signature) : Only (expandB message pk sig) :=
   allQ_map _ (publicOnly_expandN ..)
 
-theorem publicOnly_coordinate (w : WBytes) (index : Nat) (k : Fin 9) (raw : Fin 128) (rank : Fin 666) (prev : Digest×Digest) :
-    Only (SharedV3.coordinate w index k raw rank prev) := by
+theorem publicOnly_coordinate (w : WBytes) (index : Nat) (k : Fin 9) (raw : Fin 128) (rank : Fin 666)
+    (hp : V3.HeaderPad) (prev : Digest×Digest) :
+    Only (SharedV3.coordinate w index k raw rank hp prev) := by
   unfold SharedV3.coordinate
   refine allQ_bind ?_ fun ends=>?_
-  · unfold V3.chainProgram
-    exact allQ_mapM _ _ fun _=>allQ_foldlM _ _ (fun _ _=>public_projHash _ _) _
+  · unfold V3.chainProgramP
+    refine allQ_bind (allQ_mapM _ _ fun _=>?_) fun _=>?_
+    · unfold V3.chainRun
+      exact allQ_foldlM _ _ (fun _ _=>public_projHash _ _) _
+    · exact allQ_bind (allQ_foldlM _ _ (fun _ _=>public_projHash _ _) _) fun _=>allQ_pure _
   · refine allQ_bind ?_ fun _=>allQ_pure _
     unfold SharedV3.childN
     have hsel : ∀ hi input, Only (SharedV3.hashSel hi input) := by
@@ -773,6 +791,9 @@ theorem good_projHash (high : Bool) (input : HashInput) (h : 0 < input.length) :
   allQ_mono (SigGolfCandidate.T3M.pubGood_projHash high input h) fun _ h=>h.2
 theorem good_chain (index coord child t start count : Nat) (v : Digest) : Good (ClaudeWCT.WCT9.chain index coord child t start count v) :=
   allQ_mono (ClaudeWCT.W9.T3M.pubGood_chain ..) fun _ h=>h.2
+theorem good_chainC (index coord child t start count : Nat) (pd : Digest × Digest) (v : Digest) :
+    Good (ClaudeWCT.WCT9.chainC index coord child t start count pd v) :=
+  allQ_mono (ClaudeWCT.W9.T3M.pubGood_chainC ..) fun _ h=>h.2
 theorem good_leafHashP (index coord child : Nat) (pad : Digest) (ends : List Digest) : Good (ClaudeWCT.WCT9.leafHashP index coord child pad ends) :=
   allQ_mono (ClaudeWCT.W9.T3M.pubGood_leafHashP ..) fun _ h=>h.2
 theorem good_wctNodeHash (coord index heap : Nat) (left right : Digest) : Good (wctNodeHash coord index heap left right) :=
@@ -828,8 +849,9 @@ theorem good_sharedNodeAt (first : Bool) (coord index heap : Nat)
 theorem good_recoverSharedInner (first : Bool) (index coord : Nat) (selected : Child)
     (word : Rank) (values : Fin 6 → Digest) (path : Nat → Digest) (prev : PairRoot) :
     Good (recoverSharedInner first index coord selected word values path prev) := by
-  unfold recoverSharedInner
-  refine good_bind (good_mapM _ _ (fun _ => good_chain _ _ _ _ _ _ _)) fun _ => ?_
+  unfold recoverSharedInner recoverEndsH
+  refine good_bind (good_bind (good_mapM _ _ (fun _ => good_chain _ _ _ _ _ _ _)) fun _ =>
+    good_bind (good_chainC _ _ _ _ _ _ _ _) fun _ => good_pure _) fun _ => ?_
   refine good_bind (good_leafHashH _ _ _ _ _ _) fun _ => ?_
   exact good_foldlM _ _ (fun _ _ => good_bind (good_sharedNodeAt _ _ _ _ _ _ _) fun _ => good_pure _) _
 theorem good_recoverSharedOuter (index coord : Nat) (selected : Child) (word : Rank)
@@ -874,8 +896,9 @@ theorem good_sharedNodeN (first : Bool) (coord index heap : Nat)
 theorem good_recoverSharedInnerN (first : Bool) (index coord : Nat) (selected : Child)
     (word : Rank) (values : Fin 6 → Digest) (path : Nat → Digest) (nonce nonce16 : Nat) (prev : PairRoot) :
     Good (recoverSharedInnerN first index coord selected word values path nonce nonce16 prev) := by
-  unfold recoverSharedInnerN
-  refine good_bind (good_mapM _ _ (fun _ => good_chain _ _ _ _ _ _ _)) fun _ => ?_
+  unfold recoverSharedInnerN recoverEndsH
+  refine good_bind (good_bind (good_mapM _ _ (fun _ => good_chain _ _ _ _ _ _ _)) fun _ =>
+    good_bind (good_chainC _ _ _ _ _ _ _ _) fun _ => good_pure _) fun _ => ?_
   refine good_bind (good_leafHashH _ _ _ _ _ _) fun _ => ?_
   exact good_foldlM _ _ (fun _ _ => good_sharedNodeN _ _ _ _ _ _ _ _ _) _
 theorem good_recoverForestN (index : Nat) (selected : ForestSelection) (words : ForestWords)
@@ -963,13 +986,19 @@ theorem goodQ_expandN (message : Message) (pk : Digest) (sig : SigGolfCandidate.
 theorem goodQ_expandB (message : Message) (pk : Digest) (sig : SigGolfCandidate.Research.SharedForest.Signature) : Good (expandB message pk sig) :=
   allQ_map _ (goodQ_expandN ..)
 
-theorem goodQ_coordinate (w : WBytes) (index : Nat) (k : Fin 9) (raw : Fin 128) (rank : Fin 666) (prev : Digest×Digest) :
-    Good (SharedV3.coordinate w index k raw rank prev) := by
+theorem goodQ_coordinate (w : WBytes) (index : Nat) (k : Fin 9) (raw : Fin 128) (rank : Fin 666)
+    (hp : V3.HeaderPad) (prev : Digest×Digest) :
+    Good (SharedV3.coordinate w index k raw rank hp prev) := by
   unfold SharedV3.coordinate
   refine allQ_bind ?_ fun ends=>?_
-  · unfold V3.chainProgram
-    exact allQ_mapM _ _ fun _=>allQ_foldlM _ _ (fun _ _=>good_projHash _ _ (by
-      unfold V3.chainInput; split <;> simp only [List.length_append, SphincsSecurity.bytesLE_length] <;> omega)) _
+  · unfold V3.chainProgramP
+    refine allQ_bind (allQ_mapM _ _ fun _=>?_) fun _=>?_
+    · unfold V3.chainRun
+      exact allQ_foldlM _ _ (fun _ _=>good_projHash _ _ (by
+        unfold V3.chainInput; split <;> simp only [List.length_append, SphincsSecurity.bytesLE_length] <;> omega)) _
+    · exact allQ_bind (allQ_foldlM _ _ (fun _ _=>good_projHash _ _ (by
+        unfold V3.chainInput; split <;> simp only [List.length_append, SphincsSecurity.bytesLE_length] <;> omega)) _)
+        fun _=>allQ_pure _
   · refine allQ_bind ?_ fun _=>allQ_pure _
     unfold SharedV3.childN
     have hsel : ∀ hi input, 0 < input.length → Good (SharedV3.hashSel hi input) := by
@@ -4166,11 +4195,12 @@ instance (b : HashInput) : Decidable (TopLow b) :=
     readLE (b.take 8) = 14336 ∨ (SigGolfCandidate.T3.TopNine (readLE (b.take 8)) ∨ SigGolfCandidate.T3.TopStep (readLE (b.take 8))) ∨
     (4096 ≤ readLE (b.take 8) ∧ readLE (b.take 8) < 8192) ∨
     (131072 ≤ readLE (b.take 8) ∧ readLE (b.take 8) < 262144 ∧ readLE (b.take 8) % 32 = 0)))
-/-- C3 (FULL, S2-2) + C4: the decoding key of an input's header block. Leaf-length inputs (704 or 832 bytes) and
-64-byte inputs with a top label (`TopLow`) are keyed by the low tweak word only (their high word is a witness pad);
-every other input by its canonical header. -/
+/-- C3 (FULL, S2-2) + C4: the decoding key of an input's header block. Leaf-length inputs (704 or 832 bytes; C52+Z:
+and the 128-byte FTS leaves, whose header high word is the leaf header-high witness pad) and 64-byte inputs with a top
+label (`TopLow`) are keyed by the low tweak word only (their high word is a witness pad); every other input by its
+canonical header. -/
 def hdrKey (x : HashInput) : HashInput :=
-  if x.length = 704 ∨ x.length = 832 then (hdrBlock x).take 8 ++ List.replicate 8 0
+  if x.length = 704 ∨ x.length = 832 ∨ x.length = 128 then (hdrBlock x).take 8 ++ List.replicate 8 0
   else if x.length = 64 ∧ TopLow (hdrBlock x) then (hdrBlock x).take 8 ++ List.replicate 8 0
   else canonicalHeader (hdrBlock x)
 /-- Same length and same decoding key (C3 FULL; S2-2). -/
@@ -4197,7 +4227,7 @@ theorem hdrKey_congr {a b : HashInput} (hl : a.length = b.length) (hb : hdrBlock
 theorem SameHeader.of_hdrBlock {a b : HashInput} (hl : a.length = b.length) (hb : hdrBlock a = hdrBlock b) :
     SameHeader a b := ⟨hl, hdrKey_congr hl hb⟩
 theorem SameHeader.of_canonical {a b : HashInput} (hl : a.length = b.length)
-    (hn : ¬ (b.length = 704 ∨ b.length = 832))
+    (hn : ¬ (b.length = 704 ∨ b.length = 832 ∨ b.length = 128))
     (hc : canonicalHeader (hdrBlock a) = canonicalHeader (hdrBlock b)) : SameHeader a b := by
   refine ⟨hl, ?_⟩
   unfold hdrKey
@@ -4259,6 +4289,24 @@ def pads (answers : Answers) (index coord branch : Nat) : SharedForest.PairRoot 
   else SharedForest.nodesPair
     (SharedForest.firstNodes answers index (coord/2) (pairPrev answers index (coord/2))) branch
 
+/-- C52: chain 0's pads `(P, E1)` of child `child` of coordinate `coord` on the paired tree: the paired leaf pad and
+the end of chain 1. -/
+def chainPd (answers : Answers) (index coord child : Nat) : Digest × Digest :=
+  ((pads answers index coord (physical coord child / 64)).1, wctValue answers index coord child 1 4)
+/-- C52: the current scheme's honest chain value after `step` steps (chain 0: the H chain with pads `chainPd`). -/
+def wctValueC (answers : Answers) (index coord child chain step : Nat) : Digest :=
+  evalWithAnswerFn answers (ClaudeWCT.WCT9.chainC index coord child chain 0 step (chainPd answers index coord child)
+    (wctSeed answers index coord child chain))
+def wctEndsC (answers : Answers) (index coord child : Nat) : List Digest :=
+  List.ofFn fun t : Fin 6 => wctValueC answers index coord child t.val 4
+theorem wctValueC_of_ne (answers : Answers) (index coord child : Nat) {chain : Nat} (h : chain ≠ 0) (step : Nat) :
+    wctValueC answers index coord child chain step = wctValue answers index coord child chain step := by
+  unfold wctValueC wctValue
+  rw [ClaudeWCT.WCT9.chainC_of_ne h]
+theorem wctEndsC_length (answers : Answers) (index coord child : Nat) :
+    (wctEndsC answers index coord child).length = 6 := by
+  simp [wctEndsC]
+
 def nodes (answers : Answers) (index coord : Nat) : Array Digest :=
   if coord = 8 then SharedForest.sharedNodes answers false index 8 (fun _ => pairPrev answers index 4)
   else if first coord then SharedForest.firstNodes answers index (coord/2) (pairPrev answers index (coord/2))
@@ -4315,7 +4363,7 @@ def proj : Pos → HashOutput → Digest
       fun answer => answer.extractLsb' 128 128 else fun answer => answer.extractLsb' 0 128
   | .chain lay _ _ i step => if ClaudeWCT.WCT9.chainHigh lay i step then
       fun answer => answer.extractLsb' 128 128 else fun answer => answer.extractLsb' 0 128
-  | .wctChain _ _ _ t step => if ClaudeWCT.WCT9.ftsChainHigh t step then
+  | .wctChain _ _ _ t step => if ClaudeWCT.WCT9.ftsChainHighC t step then
       fun answer => answer.extractLsb' 128 128 else fun answer => answer.extractLsb' 0 128
   | .leaf lay _ leaf => if ClaudeWCT.WCT9.lowerHigh lay.val leaf then
       fun answer => answer.extractLsb' 128 128 else fun answer => answer.extractLsb' 0 128
@@ -4325,7 +4373,8 @@ def proj : Pos → HashOutput → Digest
 
 /-- C2/C3: on every non-FTS position the paired projection is the legacy (#866) `Pos.proj`. -/
 theorem proj_lower (position : Pos) (hn : ∀ index coord level node, position ≠ .wctNode index coord level node)
-    (hl : ∀ index coord child, position ≠ .wctLeaf index coord child) : proj position = position.proj := by
+    (hl : ∀ index coord child, position ≠ .wctLeaf index coord child)
+    (hc : ∀ index coord child step, position ≠ .wctChain index coord child 0 step) : proj position = position.proj := by
   funext answer
   rw [Pos.proj_eq]
   cases position with
@@ -4335,16 +4384,19 @@ theorem proj_lower (position : Pos) (hn : ∀ index coord level node, position �
   | leaf lay tree leaf => simp only [proj, Pos.high, ite_apply] <;> rfl
   | node lay tree level node => simp only [proj, Pos.high, ite_apply] <;> rfl
   | forest index => simp only [proj, Pos.high, Bool.false_eq_true, ↓reduceIte]
-  | wctChain index coord child t step => simp only [proj, Pos.high, ite_apply] <;> rfl
+  | wctChain index coord child t step =>
+      by_cases ht : t = 0
+      · subst ht; exact (hc index coord child step rfl).elim
+      · simp only [proj, Pos.high, ClaudeWCT.WCT9.ftsChainHighC_of_ne ht, ite_apply] <;> rfl
 /-- The main (lower-tree) positions: the paired projection is `Pos.proj` (unconditional forms of `proj_lower`). -/
 theorem proj_chain (lay : Layer) (tree leaf i step : Nat) :
     proj (.chain lay tree leaf i step) = (Pos.chain lay tree leaf i step).proj :=
-  proj_lower _ (fun _ _ _ _ h => Pos.noConfusion h) (fun _ _ _ h => Pos.noConfusion h)
+  proj_lower _ (fun _ _ _ _ h => Pos.noConfusion h) (fun _ _ _ h => Pos.noConfusion h) (fun _ _ _ _ h => Pos.noConfusion h)
 theorem proj_leaf (lay : Layer) (tree leaf : Nat) : proj (.leaf lay tree leaf) = (Pos.leaf lay tree leaf).proj :=
-  proj_lower _ (fun _ _ _ _ h => Pos.noConfusion h) (fun _ _ _ h => Pos.noConfusion h)
+  proj_lower _ (fun _ _ _ _ h => Pos.noConfusion h) (fun _ _ _ h => Pos.noConfusion h) (fun _ _ _ _ h => Pos.noConfusion h)
 theorem proj_node (lay : Layer) (tree level node : Nat) :
     proj (.node lay tree level node) = (Pos.node lay tree level node).proj :=
-  proj_lower _ (fun _ _ _ _ h => Pos.noConfusion h) (fun _ _ _ h => Pos.noConfusion h)
+  proj_lower _ (fun _ _ _ _ h => Pos.noConfusion h) (fun _ _ _ h => Pos.noConfusion h) (fun _ _ _ _ h => Pos.noConfusion h)
 
 /-- C1: a leaf position projects onto the half of its heap `128 + physical`. -/
 theorem proj_wctLeaf (index coord child : Nat) :
@@ -4513,8 +4565,10 @@ noncomputable def honestFtsNonce (answers : Answers) (index coord heap : Nat) : 
 /-- E8: the honest input of a level-3 (heap `8..15`) FTS node carries its honest (found) nonce in the pad slot; Y5:
 so does a level-2 (heap `16..31`) node of coordinates `0..3` (`ftsNonceLevel`). -/
 noncomputable def honestInput (answers : Answers) : Pos → HashInput
+  | .wctChain index coord child chain step => pad64 (ClaudeWCT.WCT9.ftsChainInputC index coord child chain step
+      (chainPd answers index coord child) (wctValueC answers index coord child chain step))
   | .wctLeaf index coord child => pad64 (wctLeafInputP index coord child
-      (pads answers index coord (physical coord child/64)).1 (wctEnds answers index coord child))
+      (pads answers index coord (physical coord child/64)).1 (wctEndsC answers index coord child))
   | .wctNode index coord level node =>
       let heap := 2^(6-level)+node
       pad64 (ClaudeWCT.WCT9.wctTopInput coord index heap
@@ -4524,6 +4578,12 @@ noncomputable def honestInput (answers : Answers) : Pos → HashInput
             BitVec.ofNat 128 (honestFtsNonce answers index coord heap % 2 ^ 64) else 0)
         ((nodes answers index coord).getD (2*heap+1) 0))
   | position => Extract.honestInput answers position
+
+/-- C52: the honest input of a paired chain position (chain 0: the H step with pads `chainPd`). -/
+theorem honestInput_wctChain (answers : Answers) (index coord child chain step : Nat) :
+    honestInput answers (.wctChain index coord child chain step) =
+      pad64 (ClaudeWCT.WCT9.ftsChainInputC index coord child chain step (chainPd answers index coord child)
+        (wctValueC answers index coord child chain step)) := rfl
 
 /-- Only positions actually constructed by the paired source are charged. -/
 def Bounded (position : Pos) : Prop :=
@@ -5240,7 +5300,8 @@ theorem leafHashW_extract (answers : Answers) (lay : Layer) (tree leaf : Nat) (p
         rw [leafInput_padded_length lay tree leaf honest hc]; split <;> simp
       refine ⟨hl, ?_⟩
       unfold hdrKey
-      rw [if_pos (by rw [hl]; exact hll), if_pos hll, hdrBlock_leafInputW, hdrBlock_leafInput]
+      rw [if_pos (by rw [hl]; exact hll.imp_right Or.inl), if_pos (hll.imp_right Or.inl), hdrBlock_leafInputW,
+        hdrBlock_leafInput]
       unfold WCT9.leafTweakW leafTweak
       rw [SigGolfCandidate.T3M.Extract.bytesLE_header_words, SigGolfCandidate.T3M.Extract.bytesLE_header_words,
         List.take_left' (bytesLE_length 8 _), List.take_left' (bytesLE_length 8 _)]
@@ -6089,10 +6150,19 @@ theorem Pos.len_leafLen {p : Pos} : (p.len = 704 ∨ p.len = 832) ↔ ∃ lay tr
     simp only [Pos.len_leaf]; split <;> simp
 theorem Pos.len_of_ne_leaf {p : Pos} (h : ∀ lay tree leaf, p ≠ .leaf lay tree leaf) : ¬ (p.len = 704 ∨ p.len = 832) :=
   fun hl => by obtain ⟨lay, tree, leaf, e⟩ := Pos.len_leafLen.mp hl; exact h lay tree leaf e
-theorem hdrKey_of_leafLen {x : HashInput} (h : x.length = 704 ∨ x.length = 832) :
+/-- C52+Z: the only 128-byte positions are the FTS leaves. -/
+theorem Pos.len_wctLeafLen {p : Pos} : p.len = 128 ↔ ∃ index coord child, p = .wctLeaf index coord child := by
+  constructor
+  · intro h
+    cases p with
+    | wctLeaf index coord child => exact ⟨index, coord, child, rfl⟩
+    | leaf lay tree leaf => simp only [Pos.len_leaf] at h; split at h <;> omega
+    | _ => simp [Pos.len] at h
+  · rintro ⟨index, coord, child, rfl⟩; rfl
+theorem hdrKey_of_leafLen {x : HashInput} (h : x.length = 704 ∨ x.length = 832 ∨ x.length = 128) :
     hdrKey x = (hdrBlock x).take 8 ++ List.replicate 8 0 := by
   unfold hdrKey; rw [if_pos h]
-theorem hdrKey_of_not_leafLen {x : HashInput} (h : ¬ (x.length = 704 ∨ x.length = 832))
+theorem hdrKey_of_not_leafLen {x : HashInput} (h : ¬ (x.length = 704 ∨ x.length = 832 ∨ x.length = 128))
     (ht : ¬ (x.length = 64 ∧ TopLow (hdrBlock x))) :
     hdrKey x = canonicalHeader (hdrBlock x) := by
   unfold hdrKey; rw [if_neg h, if_neg ht]
@@ -6115,11 +6185,17 @@ theorem leafKey_hdr (lay : Layer) (tree leaf : Nat) :
 /-- For a bounded position, the key of an input whose header block is the position's header is that header. -/
 theorem hdrKey_of_hdrBlock {x : HashInput} {p : Pos} (hb : p.Bounded) (hlen : x.length = p.len)
     (h : hdrBlock x = bytesLE 16 p.hdr) : hdrKey x = bytesLE 16 p.hdr := by
-  by_cases hl : x.length = 704 ∨ x.length = 832
+  by_cases hl : x.length = 704 ∨ x.length = 832 ∨ x.length = 128
   · rw [hdrKey_of_leafLen hl, h]
     rw [hlen] at hl
-    obtain ⟨lay, tree, leaf, rfl⟩ := Pos.len_leafLen.mp hl
-    exact leafKey_hdr lay tree leaf
+    rcases hl with hl | hl | hl
+    · obtain ⟨lay, tree, leaf, rfl⟩ := Pos.len_leafLen.mp (Or.inl hl)
+      exact leafKey_hdr lay tree leaf
+    · obtain ⟨lay, tree, leaf, rfl⟩ := Pos.len_leafLen.mp (Or.inr hl)
+      exact leafKey_hdr lay tree leaf
+    · obtain ⟨index, coord, child, rfl⟩ := Pos.len_wctLeafLen.mp hl
+      simp only [Pos.hdr, WCT9.ftsLeafHeader]
+      exact bytesLE_high_zero_key _ _ rfl
   · by_cases ht : x.length = 64 ∧ TopLow (hdrBlock x)
     · rw [hdrKey_of_top ht.1 ht.2, h]
       have hT := ht.2
@@ -6133,6 +6209,45 @@ theorem hdrKey_of_hdrBlock {x : HashInput} {p : Pos} (hb : p.Bounded) (hlen : x.
 theorem hdrKey_honestInput (answers : Answers) {p : Pos} (hb : p.Bounded) :
     hdrKey (honestInput answers p) = bytesLE 16 p.hdr :=
   hdrKey_of_hdrBlock hb (honestInput_length answers p) (hdrBlock_honestInput answers p)
+/-- C52+Z: the verifier's FTS leaf input with header-high pad `hp` (`V3.leafInput`): end 0, the header, the rest. -/
+theorem v3LeafInput_split (coord index child : Nat) (hp : W9Machine.V3.HeaderPad) (pad : Digest) (ends : List Digest) :
+    W9Machine.V3.leafInput coord index child hp pad ends =
+      bytesLE 16 (ends.getD 0 0) ++ bytesLE 16 (hp ++ BitVec.ofNat 64 (W9Machine.V3.leafLow index coord child)) ++
+        ((List.range' 2 6).flatMap fun slot => bytesLE 16 (W9Machine.V3.leafFields coord index child hp pad ends slot)) := by
+  unfold W9Machine.V3.leafInput
+  rw [show List.range 8 = 0 :: 1 :: List.range' 2 6 from rfl]
+  simp only [List.flatMap_cons, List.append_assoc]
+  rfl
+theorem v3LeafInput_length (coord index child : Nat) (hp : W9Machine.V3.HeaderPad) (pad : Digest) (ends : List Digest) :
+    (W9Machine.V3.leafInput coord index child hp pad ends).length = 128 := by
+  unfold W9Machine.V3.leafInput
+  rw [show List.range 8 = [0, 1, 2, 3, 4, 5, 6, 7] from rfl]
+  simp only [List.flatMap_cons, List.flatMap_nil, List.length_append, bytesLE_length, List.length_nil]
+theorem hdrBlock_v3LeafInput (coord index child : Nat) (hp : W9Machine.V3.HeaderPad) (pad : Digest)
+    (ends : List Digest) :
+    hdrBlock (pad64 (W9Machine.V3.leafInput coord index child hp pad ends)) =
+      bytesLE 16 (hp ++ BitVec.ofNat 64 (W9Machine.V3.leafLow index coord child)) := by
+  rw [hdrBlock_pad64' _ (by rw [v3LeafInput_length]; omega), v3LeafInput_split]
+  exact hdrBlock_prefix' _ _ _
+/-- C52+Z: an FTS leaf input with any header-high pad `hp` has the honest leaf's decoding key (128-byte inputs are
+keyed by the low header word). -/
+theorem sameHeader_v3Leaf (coord index child : Nat) (hp : W9Machine.V3.HeaderPad) (pad pad' : Digest)
+    (ends ends' : List Digest) (hends' : ends'.length = 6) :
+    SameHeader (pad64 (W9Machine.V3.leafInput coord index child hp pad ends))
+      (pad64 (wctLeafInputP index coord child pad' ends')) := by
+  have hl1 : (pad64 (W9Machine.V3.leafInput coord index child hp pad ends)).length = 128 := by
+    rw [pad64_length_of_mod (by rw [v3LeafInput_length])]; exact v3LeafInput_length ..
+  have hw : (wctLeafInputP index coord child pad' ends').length = 128 := by
+    simp only [wctLeafInputP, listInput, List.length_append, bytesLE_length,
+      SigGolfCandidate.T3.digest_list_bytes_length, List.length_cons, List.length_drop, hends']
+  have hl2 : (pad64 (wctLeafInputP index coord child pad' ends')).length = 128 := by
+    rw [pad64_length_of_mod (by rw [hw])]; exact hw
+  refine ⟨hl1.trans hl2.symm, ?_⟩
+  rw [hdrKey_of_leafLen (Or.inr (Or.inr hl1)), hdrKey_of_leafLen (Or.inr (Or.inr hl2)), hdrBlock_v3LeafInput,
+    hdrBlock_wctLeafInputP]
+  unfold WCT9.ftsLeafHeader W9Machine.V3.leafLow
+  rw [SigGolfCandidate.T3M.Extract.bytesLE_header_words, SigGolfCandidate.T3M.Extract.bytesLE_header_words,
+    List.take_left' (bytesLE_length 8 _), List.take_left' (bytesLE_length 8 _)]
 noncomputable def posOf (input : HashInput) : Option Pos := by
   classical
   exact if h : ∃ p : Pos, p.Bounded ∧ input.length = p.len ∧ hdrKey input = bytesLE 16 p.hdr
@@ -6250,6 +6365,16 @@ theorem rowTweak_low_ne_hdr (lay : Layer) (tree leaf : Nat) {p : Pos} (hb : p.Bo
   | node lay' => simp only [Pos.cls] at hk; split_ifs at hk <;> omega
   | _ => simp [Pos.cls] at hk
 end ClaudeWCT.W9.T3M.Extract
+namespace ClaudeWCT.W9.T3M.Extract.Paired
+open SigGolfCandidate.T3
+open SigGolfCandidate.T3.Correctness (Answers)
+/-- C52+Z: on the paired tree a verifier FTS leaf query with any header-high pad `hp` has the honest leaf's key. -/
+theorem sameHeader_wctLeafHP (answers : Answers) (index coord child : Nat) (hp : W9Machine.V3.HeaderPad)
+    (pad : Digest) (ends : List Digest) :
+    SameHeader (pad64 (W9Machine.V3.leafInput coord index child hp pad ends))
+      (honestInput answers (.wctLeaf index coord child)) :=
+  sameHeader_v3Leaf coord index child hp pad _ ends _ (wctEndsC_length answers index coord child)
+end ClaudeWCT.W9.T3M.Extract.Paired
 end
 -- ==== merged from ClaudeWCT_W9_T3M_Extract_Defs ====
 section
@@ -13116,15 +13241,32 @@ theorem buildChildF_cost_ge (answers : SigGolfCandidate.T3.Correctness.Answers) 
     (leafHashP_cost_ge answers index coord selected padL _))
   simp only [cost_bind, cost_pure, Nat.add_zero]
   exact le_trans (by omega) (Nat.add_le_add (chain_cost_ge answers _ _ _ _ _ _ _) (chain_cost_ge answers _ _ _ _ _ _ _))
+/-- C52: the current scheme's chain (`chainC`) costs at least one compression per step. -/
+theorem chainC_cost_ge (answers : SigGolfCandidate.T3.Correctness.Answers) (index coord selected i start count : Nat)
+    (pd : Digest × Digest) (value : Digest) :
+    count ≤ cost answers (ClaudeWCT.WCT9.chainC index coord selected i start count pd value) := by
+  unfold ClaudeWCT.WCT9.chainC
+  refine le_trans (by simp) (foldlM_cost_ge answers _ 1 (fun state step => ?_) (List.range' start count) value)
+  have h := projHash_cost answers (ClaudeWCT.WCT9.ftsChainHighC i step)
+    (ClaudeWCT.WCT9.ftsChainInputC index coord selected i step pd state)
+  rw [ClaudeWCT.Guess.ftsChainInputC_padded, ClaudeWCT.WCT9.ftsChainInputC_length] at h
+  omega
+/-- C52: chains 1..5 (20), chain 0 (4) and the leaf (at least 1). -/
 theorem buildChildH_cost_ge (answers : SigGolfCandidate.T3.Correctness.Answers) (heap index coord selected : Nat)
     (word : ClaudeWCT.WCT9.Rank) (coefs : List Digest) (padL : Digest) :
     25 ≤ cost answers (ClaudeWCT.WCT9.buildChildH heap index coord selected word coefs padL) := by
-  unfold ClaudeWCT.WCT9.buildChildH
-  rw [cost_bind, cost_bind, cost_pure, Nat.add_zero]
-  refine le_trans (by norm_num) (Nat.add_le_add (foldlM_cost_ge answers _ 4 (fun state i => ?_) (List.finRange 6) _)
-    (leafHashH_cost_ge answers heap index coord selected padL _))
+  rw [ClaudeWCT.WCT9.buildChildH_factor, cost_bind]
+  have hrows : 20 ≤ cost answers (ClaudeWCT.WCT9.childRowsH index coord selected word coefs padL) := by
+    unfold ClaudeWCT.WCT9.childRowsH
+    refine le_trans (by simp) (foldlM_cost_ge answers _ 4 (fun state i => ?_) ((List.finRange 6).tail) _)
+    unfold ClaudeWCT.WCT9.childStepH
+    simp only [cost_bind, cost_pure, Nat.add_zero]
+    exact le_trans (by omega) (Nat.add_le_add (chainC_cost_ge answers _ _ _ _ _ _ _ _)
+      (chainC_cost_ge answers _ _ _ _ _ _ _ _))
+  have hd := ClaudeWCT.WCT9.wordDigit_le_four word 0
   simp only [cost_bind, cost_pure, Nat.add_zero]
-  exact le_trans (by omega) (Nat.add_le_add (chain_cost_ge answers _ _ _ _ _ _ _) (chain_cost_ge answers _ _ _ _ _ _ _))
+  exact le_trans (by omega) (Nat.add_le_add hrows (Nat.add_le_add (chainC_cost_ge answers _ _ _ _ _ _ _ _)
+    (Nat.add_le_add (chainC_cost_ge answers _ _ _ _ _ _ _ _) (leafHashH_cost_ge answers _ _ _ _ _ _))))
 theorem buildCoordinateF_cost_ge (answers : SigGolfCandidate.T3.Correctness.Answers) (index : Nat)
     (coord : ClaudeWCT.WCT9.Coord) (selected : ClaudeWCT.WCT9.Child) (word : ClaudeWCT.WCT9.Rank)
     (prev : Digest × Digest) :

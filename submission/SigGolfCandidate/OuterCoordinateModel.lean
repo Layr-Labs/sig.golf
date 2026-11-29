@@ -11,8 +11,8 @@ open SigGolfCandidate.Research.SharedForest
 
 def coordinate (w : SharedV3.WBytes) (index : Nat) (coord : Fin 9) (raw : Child) (word : Rank) (prev : PairRoot) :
     M (PairRoot×Nat×Nat×Nat) := do
-  let ends←V3.chainProgram w index coord raw (ClaudeWCT.WCT9.embed word)
-  let comp←OuterChildModel.child w index coord raw ends prev.1 prev.2
+  let ends←V3.chainProgramP w index coord raw (ClaudeWCT.WCT9.embed word) prev.1 0
+  let comp←OuterChildModel.child w index coord raw ends 0 prev.1 prev.2
   pure (SharedV3.orderPair coord.val (SharedV3.physical coord.val raw.val) comp.1
     (SharedV3.topOther w coord.val (SharedV3.physical coord.val raw.val)),comp.2)
 
@@ -23,11 +23,11 @@ theorem canonical (w : SharedV3.WBytes) (index : Nat) (coord : Fin 9)
     coordinate w index coord raw word prev=OuterCanonicalCoordinate.canonical index coord raw word values path prev := by
   unfold coordinate OuterCanonicalCoordinate.canonical OuterChildModel.child
   simp only [hf,Bool.false_eq_true,if_false]
-  rw [chainProgram_zero _ _ _ _ _ _ hi hc]
+  rw [chainProgram_zero _ _ _ _ _ _ _ hi hc]
   simp only [bind_assoc]
   apply OracleComp.bind_congr_of_forall_mem_support
   intro ends hends
-  have hlen : ends.length=6 := by simpa using length_of_support_mapM _ (List.finRange 6) ends hends
+  have hlen : ends.length=6 := recoverEndsH_length_of_support _ _ _ _ _ _ ends hends
   rw [leafSel_eq _ _ _ _ (SharedV3.physical_lt _ _ raw.isLt) _ _ hlen]
   apply bind_congr
   intro leaf

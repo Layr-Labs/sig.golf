@@ -16,6 +16,35 @@ open ClaudeWCT.W9.T3M SigGolfCandidate.T3M.SecurityInputs SigGolfCandidate.T3M.S
 open SigGolfCandidate.T3.Security.Wots SphincsSecurity.Concrete
 attribute [local instance] Classical.propDecidable
 attribute [local irreducible] OuterCanonicalModel.nodes OuterCanonicalModel.firstNodes OuterCanonicalModel.secondNodes
+section C52
+variable {answers : Answers} {labels : Labels}
+/-- C52: the honest chain-0 pads of the outer model are the label pads once the leaf pad `P` is (chain 1's end `E1`
+always is). -/
+theorem chainPd_eqO (h : Agrees answers labels) (a : WctAddr)
+    (hP : (OuterExtractModel.pads answers a.1.val a.2.1.val (OuterExtractModel.physical a.2.1.val a.2.2.1.val / 64)).1 =
+      (pads labels a.1 a.2.1 (a.2.2.1.val % 2)).1) :
+    OuterExtractModel.chainPd answers a.1.val a.2.1.val a.2.2.1.val = chainPdL labels a := by
+  unfold OuterExtractModel.chainPd chainPdL
+  exact Prod.ext hP (wctEnd_eq h (a.1, a.2.1, a.2.2.1, 1) (by exact Nat.one_ne_zero))
+theorem wctValueC_eqO (h : Agrees answers labels) (a : WctAddr)
+    (hP : (OuterExtractModel.pads answers a.1.val a.2.1.val (OuterExtractModel.physical a.2.1.val a.2.2.1.val / 64)).1 =
+      (pads labels a.1 a.2.1 (a.2.2.1.val % 2)).1) (s : Nat) (hs : s ≤ 4) :
+    OuterExtractModel.wctValueC answers a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val s =
+      wctValueL (secretsOf answers) labels a s := by
+  unfold OuterExtractModel.wctValueC
+  rw [chainPd_eqO h a hP]
+  exact wctValueC_eqL h a s hs
+theorem wctEndsC_eqO (h : Agrees answers labels) (L : WctLeafPos)
+    (hP : (OuterExtractModel.pads answers L.index.val L.coord.val
+        (OuterExtractModel.physical L.coord.val L.child.val / 64)).1 =
+      (pads labels L.index L.coord (L.child.val % 2)).1) :
+    OuterExtractModel.wctEndsC answers L.index.val L.coord.val L.child.val =
+      List.ofFn fun t : Fin 6 => wctEndLabel labels (L.index, L.coord, L.child, t) := by
+  unfold OuterExtractModel.wctEndsC
+  congr 1
+  funext t
+  rw [wctValueC_eqO h (L.index, L.coord, L.child, t) hP 4 le_rfl, wctValueL_three]
+end C52
 theorem honestInput_eq (answers : Answers) (labels : Labels) (h : Agrees answers labels)
     (node : Node) (hb : Extract.Paired.Bounded node.toPos) :
     OuterExtractModel.honestInput answers node.toPos=cell (secretsOf answers) (node.sel labels) labels := by
@@ -40,11 +69,15 @@ theorem honestInput_eq (answers : Answers) (labels : Labels) (h : Agrees answers
         (builtTree_eq h _ _ _ _ (by omega) (by omega) hv3 (by omega))
         (builtTree_eq h _ _ _ _ (by omega) (by omega) hv3 (by omega))
   | wctChain p=>
-      simp only [Node.sel,Node.toPos,OuterExtractModel.honestInput,Extract.honestInput,cell,OuterCanonBase.cell]
-      rw [wctValue_eq h p.1 p.2.val (by have:=p.2.isLt;omega),WCT9.ftsChainInputW_padded]
-  | wctLeaf L=>
+      -- C52: chain 0 reads the leaf pad `P` and chain 1's end `E1` (`chainPd`).
+      have hP := congrArg Prod.fst (actual_leaf_pad answers labels h p.1.1 p.1.2.1 p.1.2.2.1)
       simp only [Node.sel,Node.toPos,OuterExtractModel.honestInput,cell]
-      rw [wctEnds_eq h L,actual_leaf_pad answers labels h L.index L.coord L.child]
+      rw [chainPd_eqO h p.1 hP, wctValueC_eqO h p.1 hP p.2.val (by have:=p.2.isLt;omega),
+        WctExtract.pad64_chainInputC]
+  | wctLeaf L=>
+      have hP := congrArg Prod.fst (actual_leaf_pad answers labels h L.index L.coord L.child)
+      simp only [Node.sel,Node.toPos,OuterExtractModel.honestInput,cell]
+      rw [wctEndsC_eqO h L hP,actual_leaf_pad answers labels h L.index L.coord L.child]
   | wctNode n=>
       have hl6:=n.1.level.isLt
       have hv':n.1.idx.val<2^(6-n.1.level.val) := by

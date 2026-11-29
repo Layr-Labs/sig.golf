@@ -32,14 +32,22 @@ theorem xF_chain (coord selected k start count : Nat) (value : Digest) (hi : k <
     (ftsChainInputW_header (S := fun _ _ => False) (fun _ _ h => h.elim) coord selected k step v)
     (fun c x _ he => ClaudeWCT.WCT9.wctNodeHeader_ne_ftsChainHeaderP c j x _ _ _ _ _ _ hi he.symm)) _
 
+theorem xF_chainC (coord selected k start count : Nat) (pd : Digest × Digest) (value : Digest) (hi : k < 6) :
+    AllQueriesSatisfy (ClaudeWCT.WCT9.chainC i coord selected k start count pd value) (NotF secret j S) := by
+  unfold ClaudeWCT.WCT9.chainC
+  exact allQ_foldlM _ _ (fun v step => notF_projHash _
+    (ftsChainInputC_header (S := fun _ _ => False) (fun _ _ h => h.elim) coord selected k step pd v)
+    (fun c x _ he => ClaudeWCT.WCT9.wctNodeHeader_ne_ftsChainHeaderP c j x _ _ _ _ _ _ hi he.symm)) _
+
 theorem xF_buildChildH (hS : HybridSet j S) (heap coord selected : Nat) (word : Rank) (coefs : List Digest)
     (pad : Digest) :
     AllQueriesSatisfy (ClaudeWCT.WCT9.buildChildH heap i coord selected word coefs pad) (NotF secret j S) := by
   -- C47 (C): the leaf of the six chain ends is longer than an FTS node trial (`notF_leafHash_long`).
+  -- C52: chains 1..5, then chain 0 (with its pads), then the leaf on `last0 :: ends1..5`.
   unfold ClaudeWCT.WCT9.buildChildH
-  rw [show List.finRange 6 = [0, 1, 2, 3, 4, 5] from rfl]
+  rw [show (List.finRange 6).tail = [1, 2, 3, 4, 5] from rfl]
   simp only [List.foldlM_cons, List.foldlM_nil, bind_assoc, pure_bind]
-  repeat (refine allQ_bind (xF_chain _ _ _ _ _ _ (Fin.isLt _)) fun _ => ?_)
+  repeat (refine allQ_bind (xF_chainC _ _ _ _ _ _ _ (by first | exact Fin.isLt _ | decide)) fun _ => ?_)
   exact allQ_bind (OuterGroundAvoid.notF_leafHash_long _ _ _ _ _ _ (by simp)) fun _ => allQ_pure _
 
 theorem xF_ftsCoefs (hS : HybridSet j S) (coord : Nat) :

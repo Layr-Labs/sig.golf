@@ -80,9 +80,10 @@ def Post (L : W9Machine.Layout) (w : W9Machine.WBytes) (index : Nat) (k : Fin 9)
     SharedChild.PostC L k raw childEntry res result
 
 theorem core_tbsim (L : W9Machine.Layout) (sk : BitVec 256)
-    (hwindow : (Frozen.image.code.drop 195584).take 49408=(L.image.code.drop 195584).take 49408)
+    (hbankA : ∀ j, j < 128 → W9Drv.SharedAProof.ChildCodeAt L.image j)
     (hcodes : W9Drv.SharedBank.CopyCodes L.image)
     (hcodeB : ∀ j, j < 128 → W9Drv.SharedBProof.ChildCodeAt L.image j)
+    (hbankC : ∀ j, j < 128 → W9Drv.SharedCProof.ChildCodeAt L.image j)
     (k : Fin 9) (raw : Fin 128) (rank : Fin 563)
     (hchild : L.childWord raw=W9Drv.SharedBank.copyWord k.val raw.val) (hret : k.val = 8 → L.returnWord k = 4398)
     (hbase : Chain.base L k=9768-848*k.val)
@@ -90,21 +91,25 @@ theorem core_tbsim (L : W9Machine.Layout) (sk : BitVec 256)
       TBSim L.image sk u 89 (N600.program w index k raw rank) (N600.Post L w index k raw u))
     (w : W9Machine.WBytes) (index : Nat) (snapshot u : MachineState) (padL padR : Digest)
     (hu : N600.Pre L (SharedV3.viewWB 2904 w k.val snapshot) index k raw rank u)
+    (hH : snapshot.getMem (BitVec.ofNat 64 (2904+V3.regionOffset k.val+664))=0)
     (hL : DigAt snapshot (2904+V3.regionOffset k.val+672) padL)
     (hR : DigAt snapshot (2904+V3.regionOffset k.val+160) padR) :
     TBSim L.image sk u (89+W9Drv.SharedBank.costG k)
-      (N600.program w index k raw rank >>=fun ends=>SharedV3.childNG w index k raw ends padL padR)
+      (V3.chainProgramP w index k raw (N600.embed rank) padL 0 >>=fun ends=>SharedV3.childNG w index k raw ends 0 padL padR)
       (Post L (SharedV3.viewWB 2904 w k.val snapshot) index k raw u) := by
-  have hspec : (N600.program w index k raw rank >>= fun ends=>SharedV3.childNG w index k raw ends padL padR)=
+  -- C52+Z: chain 0's pads (P = the leaf pad slot, the header-high word) and the leaf's header-high pad are hand-window
+  -- words of the view: the incoming pair and the dispatch's zero store.
+  have hspec : (V3.chainProgramP w index k raw (N600.embed rank) padL 0 >>= fun ends=>
+        SharedV3.childNG w index k raw ends 0 padL padR)=
       (N600.program (SharedV3.viewWB 2904 w k.val snapshot) index k raw rank >>=fun ends=>
         SharedChild.childProgramG (SharedV3.viewWB 2904 w k.val snapshot) index k raw ends) := by
     unfold N600.program
-    rw [SharedV3.chainProgram_viewB]
-    simp only [fun ends=>SharedV3.childNG_viewB 2904 w index k snapshot raw ends padL padR hL hR]
+    rw [SharedV3.chainProgram_viewB 2904 w index k snapshot raw (N600.embed rank) padL 0 hL hH]
+    simp only [fun ends=>SharedV3.childNG_viewB 2904 w index k snapshot raw ends 0 padL padR hH hL hR]
   rw [hspec]
   refine TBSim.bind (hchain _ _ _ hu) ?_
   intro ends childEntry hp
-  exact (W9Drv.SharedBank.childG_tbsim L sk k raw hwindow hcodes hcodeB hchild hret hbase _ index ends childEntry
+  exact (W9Drv.SharedBank.childG_tbsim L sk k raw hbankA hcodes hcodeB hbankC hchild hret hbase _ index ends childEntry
     (hp.sharedChild hu)).mono le_rfl (fun res t ht=>⟨ends,childEntry,hp,ht⟩)
 
 end ClaudeWCT.W9.Machine.Expand.SharedCore
@@ -155,6 +160,12 @@ def rawRead (k : Nat) (u : MachineState) : Word :=
 def rankRead (k : Nat) (u : MachineState) : Word :=
   (u.getMem (BitVec.ofNat 64 (0x20160+8*rankWord k)) >>> rankPosition k) &&& 1023#64
 
+/-- C52+Z: the address of the register stub's exit store `sd zero,905(s0)` (s0 as set by the block: coordinate 8
+derives it from the incoming `s0`, `- 848`). -/
+def storeAddr (k : Nat) : Addr :=
+  if k = 8 then ⟨some (.reg .x8), BitVec.ofNat 64 57⟩ else ⟨none, BitVec.ofNat 64 (10432-848*k)⟩
+/-- C52+Z: coordinate 8's store address is symbolic, so the path records its validity obligation. -/
+def storeObl (k : Nat) : List Oblig := if k = 8 then [.valid (storeAddr 8) 8] else []
 def result (k : Nat) : Result :=
   -- Repack: every raw read shifts (coordinate 0 now `srli tp,tp,20`; `lui t1,0x10` reuses the redundant `addi t3,t3,0` slot).
   let rawLd : E := .ld (.c (BitVec.ofNat 64 (0x20160+8*rawWord k)))
@@ -194,7 +205,7 @@ def result (k : Nat) : Result :=
   let regs := (regs.set .x29 (.c 1045961009583835136)).set .x18 (.c 266221387776)
   let regs := regs.set .x27 (.c 133169152)
   let regs := (regs.set .x11 (.c 64)).set .x1 (.c (pcOf (retWord k)))
-  ⟨⟨regs,[],[]⟩,mkBin .and chainPC (.c (~~~1#64)),.jump,length k+20,length k+20⟩
+  ⟨⟨regs,[(storeAddr k,.c 0)],storeObl k⟩,mkBin .and chainPC (.c (~~~1#64)),.jump,length k+20,length k+20⟩
 /-- C42: the step-register stub (expand words 88780..88799, called by `jal ra,88780` from every dispatch block, which
 replaces `addi s4,zero,4; addi s5,zero,5; addi s10,zero,6`): `s4 := 930564; s5 := 989957;
 s10 := 0x01801800000c0006`; C46: `a3 := 0xf1b02; t4 := 929 * 2^50; s2 := 0x1fc0c0000; s11 := 0x7f00000;
@@ -202,14 +213,18 @@ s1 := 0xfff01`; C47: `88799: jal 88824` (over the label chain 88800..88823, `Exp
 `sp := 0xffbde0` (`Child.heapLab 5`), `s3 := K = 0xe7404003` (`Child.heapLab 3`), `jalr zero,0(ra)` (88824..88830).
 The two words after the call: `nop`s on even coordinates, `t6 += 0xc0000` on odd.
 C51: `s4 := 863236`, `s10 := M'` (a 6-word stub at 88980), `s2 := S2' = 0x3dfc080000`, `s3 := S3' = 0xe6d02003`,
-`t4 := G'`; on odd coordinates `jal (88960 + 5 ((c - 1) / 2)); nop` (`t6 += 2^19 + 30 * 2^33`). -/
-def stub : List (BitVec 32) := [0xd3a37,0xc04a0a13,0xf2ab7,0xb05a8a93,0x3100006f,0x13,0x13,0x13,0x13,0xf26b7,0xb0268693,0x2840006f,0x13,0x7c937,0xf8190913,0x1391913,0x7f00db7,0x1004b7,0xf0148493,0x640006f,0xffc30193,0x19863,0xd3337,0xc0430313,0xe14aa06f,0xffb30193,0x19863,0xffc337,0xde030313,0xe00aa06f,0xffa30193,0x19e63,0x2bc0006f,0x13,0x13,0x13,0x13,0xde0aa06f,0xffe30193,0x19863,0xf2337,0xb0230313,0xdccaa06f,0x200006f,0xffc137,0xde010113,0x739b7,0x68198993,0xd99993,0x398993,0x8067,0xffd30193,0x19c63,0x73337,0x68130313,0xd31313,0x330313,0xd90aa06f,0xd8caa06f,0xffa7393,0xffb38393,0x38863,0x538393,0x39463,0x500393,0x839393,0x736333,0x809e393,0x736333,0xbf4aa06f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4c99806f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4dd9806f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4f19806f,0xfffb4b13,0x21b1b13,0x21b5b13,0x16eb023,0xfffb4b13,0x21b1b13,0x21b5b13,0xe3cd506f,0xfffb4b13,0x21b5b13,0xf2cd206f,0xfff34313,0x3435313,0xaf5d306f,0xfff54513,0x3455513,0x95cda06f,0xc5f00313,0x1731313,0x1d30313,0xd31313,0xb6330313,0xe31313,0x80030313,0xa05d606f,0xc5f00313,0x1731313,0x1d30313,0xd31313,0xb6330313,0xe31313,0x80030313,0xa89d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0xb09d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0xb89d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0x80030313,0xc05d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0x80030313,0xc81d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xd01d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xd81d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xdfdd606f,0x3a100e93,0x1ae9e93,0xf19e8e93,0xce9e93,0x275e8e93,0xce9e93,0x800e8e93,0xd69ff06f,0x78337,0x130313,0x1331313,0x6f8fb3,0x9c5d606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xae9d606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xc0dd606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xd31d606f,0xc00cd37,0xfd0d13,0x10d1d13,0x3d0d13,0x12d1d13,0x6d0d13,0xcedff06f,0xc00c337,0xf30313,0x1031313,0x330313,0x1231313,0x630313,0xb20aa06f]
+`t4 := G'`; on odd coordinates `jal (88960 + 5 ((c - 1) / 2)); nop` (`t6 += 2^19 + 30 * 2^33`).
+C52+Z: the exit `88830: jalr zero,0(ra)` becomes `jal zero,88994` onto `sd zero,905(s0); jalr zero,0(ra)` (88994..88995):
+the leaf header high word of the frame being dispatched (`base + 664`, s0 = `base - 241`) is zeroed once per coordinate
+(the bank routines no longer store it). -/
+def stub : List (BitVec 32) := [0xd3a37,0xc04a0a13,0xf2ab7,0xb05a8a93,0x3100006f,0x13,0x13,0x13,0x13,0xf26b7,0xb0268693,0x2840006f,0x13,0x7c937,0xf8190913,0x1391913,0x7f00db7,0x1004b7,0xf0148493,0x640006f,0xffc30193,0x19863,0xd3337,0xc0430313,0xe14aa06f,0xffb30193,0x19863,0xffc337,0xde030313,0xe00aa06f,0xffa30193,0x19e63,0x2bc0006f,0x13,0x13,0x13,0x13,0xde0aa06f,0xffe30193,0x19863,0xf2337,0xb0230313,0xdccaa06f,0x200006f,0xffc137,0xde010113,0x739b7,0x68198993,0xd99993,0x398993,0x2900006f,0xffd30193,0x19c63,0x73337,0x68130313,0xd31313,0x330313,0xd90aa06f,0xd8caa06f,0xffa7393,0xffb38393,0x38863,0x538393,0x39463,0x500393,0x839393,0x736333,0x809e393,0x736333,0xbf4aa06f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4c99806f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4dd9806f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4f19806f,0xfffb4b13,0x21b1b13,0x21b5b13,0x16eb023,0xfffb4b13,0x21b1b13,0x21b5b13,0xe3cd506f,0xfffb4b13,0x21b5b13,0xf2cd206f,0xfff34313,0x3435313,0xaf5d306f,0xfff54513,0x3455513,0x95cda06f,0xc5f00313,0x1731313,0x1d30313,0xd31313,0xb6330313,0xe31313,0x80030313,0xa05d606f,0xc5f00313,0x1731313,0x1d30313,0xd31313,0xb6330313,0xe31313,0x80030313,0xa89d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0xb09d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0xb89d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0x80030313,0xc05d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0x80030313,0xc81d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xd01d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xd81d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xdfdd606f,0x3a100e93,0x1ae9e93,0xf19e8e93,0xce9e93,0x275e8e93,0xce9e93,0x800e8e93,0xd69ff06f,0x78337,0x130313,0x1331313,0x6f8fb3,0x9c5d606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xae9d606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xc0dd606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xd31d606f,0xc00cd37,0xfd0d13,0x10d1d13,0x3d0d13,0x12d1d13,0x6d0d13,0xcedff06f,0xc00c337,0xf30313,0x1031313,0x330313,0x1231313,0x630313,0xb20aa06f,0x380434a3,0x8067]
 def look (k : Nat) (n : Nat) : Option (BitVec 32) :=
   if start k ≤ n ∧ n < endWord k then (words k)[n-start k]?
-  else if 88780 ≤ n ∧ n < 88994 then stub[n-88780]? else none
+  else if 88780 ≤ n ∧ n < 88996 then stub[n-88780]? else none
 /-- The dispatch path (block, stub, block tail) as a path result: C46: 20 more steps than the block (the 20 stub
-words; the two words after the call now run); C47: 27 (the `jal 88824` and the 7-word stub extension). -/
-def pres (k : Nat) : PRes := ⟨(result k).st,0,false,length k+27+extra k,length k+27+extra k,[],some (result k).pc⟩
+words; the two words after the call now run); C47: 27 (the `jal 88824` and the 7-word stub extension); C52+Z: 29 (the
+exit store and its `jalr`). -/
+def pres (k : Nat) : PRes := ⟨(result k).st,0,false,length k+29+extra k,length k+29+extra k,[],some (result k).pc⟩
 theorem checked0 : optBeq (pathAux {} (look 0) [] 96 (pcOf (start 0)) [.jmp] (σK []) []) (pres 0)=true := by decide +kernel
 theorem checked1 : optBeq (pathAux {} (look 1) [] 96 (pcOf (start 1)) [.jmp] (σK []) []) (pres 1)=true := by decide +kernel
 theorem checked2 : optBeq (pathAux {} (look 2) [] 96 (pcOf (start 2)) [.jmp] (σK []) []) (pres 2)=true := by decide +kernel
@@ -233,8 +248,56 @@ theorem checked (k : Fin 9) :
   · exact checked7
   · exact checked8
 
-theorem result_mem (k : Fin 9) (u : MachineState) (a : Word) :
-    ((result k.val).toState u).getMem a=u.getMem a := by fin_cases k <;> rfl
+theorem result_st_mem (k : Fin 9) : (result k.val).st.mem=[(storeAddr k.val,.c 0)] := by fin_cases k <;> rfl
+theorem result_st_obl (k : Fin 9) : (result k.val).st.obl=storeObl k.val := by fin_cases k <;> rfl
+
+/-- C52+Z: the exit store's address is the block's `s0 + 905`. -/
+theorem store_eval (k : Fin 9) (u : MachineState) :
+    (storeAddr k.val).eval u=((result k.val).toState u).getReg .x8+905#64 := by
+  by_cases h8 : k.val = 8
+  · obtain rfl : k = 8 := Fin.ext h8
+    rw [Result.toState_getReg, show (result (8 : Fin 9).val).st.regs.get .x8 =
+      E.bin .add (.reg .x8) (.c (BitVec.ofNat 64 (2^64-848))) from rfl,
+      show storeAddr (8 : Fin 9).val = ⟨some (.reg .x8), BitVec.ofNat 64 57⟩ from rfl]
+    simp only [Addr.eval, E.eval, BinOp.eval, BitVec.add_assoc]
+    rfl
+  · fin_cases k <;> first | exact absurd rfl h8 | rfl
+
+/-- C52+Z: the dispatch writes only the exit store's word (`s0 + 905`, the frame's `+ 664`). -/
+theorem result_mem (k : Fin 9) (u : MachineState) (a : Word)
+    (ha : a≠((result k.val).toState u).getReg .x8+905#64) :
+    ((result k.val).toState u).getMem a=u.getMem a := by
+  rw [← store_eval k u] at ha
+  rw [Result.toState_getMem, result_st_mem]
+  simp only [memEval, if_neg ha]
+
+/-- C52+Z: after the chain (which keeps `s0`), the exit store's address is the frame's `+ 664`; any address outside
+the frame differs from it. -/
+theorem store_ne_of_post {L : W9Machine.Layout} {w : W9Machine.WBytes} {index : Nat} {k : Fin 9} {raw : Fin 128}
+    {u entry : MachineState} {ends : List SigGolfCandidate.T3.Digest}
+    (hp : Chain.Post L w index k raw ((result k.val).toState u) ends entry) {addr : Nat} (ha : addr<2^64)
+    (hn : ¬(Chain.base L k ≤ addr ∧ addr<Chain.base L k+(if k.val = 0 then 784 else 864))) :
+    BitVec.ofNat 64 addr≠((result k.val).toState u).getReg .x8+905#64 := by
+  have hx : ((result k.val).toState u).getReg .x8=BitVec.ofNat 64 (Chain.base L k - 241) := by
+    rw [← hp.keep .x8 (by decide)]
+    exact hp.child.baseReg.2
+  have hb := hp.child.baseReg.1
+  have hbase : Chain.base L k ≤ 11120 := by unfold Chain.base coordinateBase; have := k.isLt; omega
+  rw [hx]
+  intro e
+  have e' := congrArg BitVec.toNat e
+  have h905 : (905#64 : BitVec 64).toNat=905 := rfl
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha,
+    Nat.mod_eq_of_lt (show Chain.base L k - 241<2^64 by omega), h905,
+    Nat.mod_eq_of_lt (show Chain.base L k - 241+905<2^64 by omega)] at e'
+  apply hn
+  split <;> omega
+
+theorem result_store (k : Fin 9) (u : MachineState) :
+    ((result k.val).toState u).getMem (((result k.val).toState u).getReg .x8+905#64)=0 := by
+  rw [Result.toState_getMem, result_st_mem, ← store_eval k u]
+  simp only [memEval, eq_self_iff_true, if_true]
+  rfl
 
 theorem result_raw (k : Fin 9) (u : MachineState) :
     ((result k.val).toState u).getReg .x4=rawRead k.val u := by
@@ -271,6 +334,43 @@ theorem result_base (k : Fin 9) (u : MachineState)
     simp only [E.eval, BinOp.eval, h8 rfl]
     decide
   · fin_cases k <;> first | exact absurd rfl hk | rfl
+
+/-- C52+Z: the exit store's address is the frame's `+ 664` (the FTS leaf header high word). -/
+theorem store_addr (k : Fin 9) (u : MachineState) (h8 : k.val = 8 → u.getReg .x8 = BitVec.ofNat 64 3591) :
+    ((result k.val).toState u).getReg .x8+905#64=BitVec.ofNat 64 (coordinateBase k - 1352+664) := by
+  have hB : 241 ≤ coordinateBase k - 1352 := by unfold coordinateBase; omega
+  rw [result_base k u h8, show coordinateBase k - 1352+664=(coordinateBase k - 1352 - 241)+905 by omega,
+    BitVec.ofNat_add]
+
+theorem store_ne (k : Fin 9) (u : MachineState) (h8 : k.val = 8 → u.getReg .x8 = BitVec.ofNat 64 3591)
+    (off : Nat) (ho : off<2^32) (h6 : off≠664) :
+    BitVec.ofNat 64 (coordinateBase k - 1352+off)≠((result k.val).toState u).getReg .x8+905#64 := by
+  rw [store_addr k u h8]
+  intro e
+  apply h6
+  have e' := congrArg BitVec.toNat e
+  have h1 : coordinateBase k - 1352+off<2^64 := by unfold coordinateBase; omega
+  have h2 : coordinateBase k - 1352+664<2^64 := by unfold coordinateBase; omega
+  rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt h2] at e'
+  omega
+
+/-- C52+Z: the dispatch writes only the frame's `+ 664`. -/
+theorem result_frame (k : Fin 9) (u : MachineState) (h8 : k.val = 8 → u.getReg .x8 = BitVec.ofNat 64 3591) :
+    Frame u ((result k.val).toState u) (fun A=>A=coordinateBase k - 1352+664) := by
+  intro A hA hn
+  apply result_mem k u
+  rw [store_addr k u h8]
+  intro e
+  apply hn
+  have e' := congrArg BitVec.toNat e
+  have h2 : coordinateBase k - 1352+664<2^64 := by unfold coordinateBase; omega
+  rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hA, Nat.mod_eq_of_lt h2] at e'
+  exact e'
+
+theorem result_high (k : Fin 9) (u : MachineState) (h8 : k.val = 8 → u.getReg .x8 = BitVec.ofNat 64 3591) :
+    ((result k.val).toState u).getMem (BitVec.ofNat 64 (coordinateBase k - 1352+664))=0 := by
+  rw [← store_addr k u h8]
+  exact result_store k u
 
 theorem result_return (k : Fin 9) (u : MachineState) :
     ((result k.val).toState u).getReg .x1=pcOf (retWord k.val) := by
@@ -310,10 +410,23 @@ theorem look_ok {image : Image} (k : Fin 9) (hcode : CodeAt image (pcOf (start k
 /-- C42: the dispatch of coordinate `k` (its block and the step stub) runs `length k + 20` steps (C46; C47: 27). -/
 theorem steps (image : Image) (k : Fin 9) (u : MachineState)
     (hcode : CodeAt image (pcOf (start k.val)) (words k.val)) (hstub : CodeAt image (pcOf 88780) stub)
-    (hpc : u.pc=pcOf (start k.val)) :
-    Steps image u (length k.val+27+extra k.val) (length k.val+27+extra k.val) ((result k.val).toState u) := by
+    (hpc : u.pc=pcOf (start k.val)) (h8 : k.val = 8 → u.getReg .x8 = BitVec.ofNat 64 3591) :
+    Steps image u (length k.val+29+extra k.val) (length k.val+29+extra k.val) ((result k.val).toState u) := by
+  have hobl : ∀ o ∈ (pres k.val).st.obl, o.holds u := by
+    intro o ho
+    change o ∈ (result k.val).st.obl at ho
+    rw [result_st_obl] at ho
+    by_cases hk : k.val = 8
+    · obtain rfl : k = 8 := Fin.ext hk
+      change o ∈ [Oblig.valid (storeAddr 8) 8] at ho
+      rw [List.mem_singleton.mp ho]
+      show accessValid (u.getReg .x8+BitVec.ofNat 64 57) 8 = true
+      rw [h8 rfl]
+      decide
+    · rw [storeObl, if_neg hk] at ho
+      cases ho
   have h:=(pathRun_sound (known:=[]) (checked k) (look_ok k hcode hstub) u hpc
-    (by intro p hp; cases hp) (by intro o ho; fin_cases k <;> cases ho) (by intro b hb; fin_cases k <;> cases hb)).1
+    (by intro p hp; cases hp) hobl (by intro b hb; fin_cases k <;> cases hb)).1
   exact h
 
 theorem result_child_raw (k : Fin 9) (u : MachineState) : ((result k.val).toState u).getReg .x23=
@@ -432,8 +545,9 @@ theorem chain_pre (image : Image) (k : Fin 9) (u : MachineState)
     (hraw : rawRead k.val u=BitVec.ofNat 64 raw.val)
     (hrank : rankRead k.val u=BitVec.ofNat 64 rank.val)
     (hslot : Frozen.layout.chainWord (N600.embed rank)=195584+64*rank.val)
-    (hW : ∀off,off<848 → off%8=0 → u.getMem (BitVec.ofNat 64 (coordinateBase k - 1352+off))=
+    (hW : ∀off,off<848 → off%8=0 → off≠664 → u.getMem (BitVec.ofNat 64 (coordinateBase k - 1352+off))=
       w.extractLsb' (8*(V3.regionOffset k.val+off)) 64)
+    (hZ : w.extractLsb' (8*(V3.regionOffset k.val+664)) 64=0)
     (h8 : k.val = 8 → u.getReg .x8 = BitVec.ofNat 64 3591) :
     N600.Pre (layout image k) w index k raw rank ((result k.val).toState u) := by
   have hk:=k.isLt
@@ -461,9 +575,15 @@ theorem chain_pre (image : Image) (k : Fin 9) (u : MachineState)
   case heapsO =>
     exact result_heapsO k u
   case witness =>
-    intro off ho h8
-    rw [result_mem, layout_base]
-    exact hW off ho h8
+    -- C52+Z: the dispatch zeroes the frame's `+ 664` (the leaf header high word); every other word is the witness.
+    intro off ho h8'
+    rw [layout_base]
+    by_cases h6 : off=664
+    · subst h6
+      rw [result_high k u h8]
+      exact hZ.symm
+    · rw [result_mem k u _ (store_ne k u h8 off (by omega) h6)]
+      exact hW off ho h8' h6
 end ClaudeWCT.W9.Machine.Expand.SharedDispatch
 
 namespace ClaudeWCT.W9.Machine.Expand.SharedForestRun
@@ -602,7 +722,9 @@ theorem core_frame_dispatch {L : W9Machine.Layout} {w : W9Machine.WBytes} {index
     (hp : Chain.Post L w index k raw ((SharedDispatch.result k.val).toState u) ends entry)
     (ht : SharedChild.PostC L k raw entry computed t) : Frame u t (childW L k raw) := by
   intro addr ha hn
-  exact (core_frame hp ht addr ha hn).trans (SharedDispatch.result_mem k u _)
+  refine (core_frame hp ht addr ha hn).trans (SharedDispatch.result_mem k u _ ?_)
+  -- C52+Z: the dispatch's exit store hits the frame's `+ 664`, inside the chain/child writes.
+  exact SharedDispatch.store_ne_of_post hp ha (fun h=>hn (Or.inl (Or.inl h)))
 
 theorem hand_address (image : Image) (k : Fin 9) (raw : Fin 128) :
     SharedChild.handAddr (SharedDispatch.layout image k) k raw=eRegion (k.val+1)+

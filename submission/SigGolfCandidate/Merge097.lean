@@ -1984,18 +1984,21 @@ theorem chainReadout_witEncN (output : HashOutput) (w : SigGolfCandidate.Researc
     (h : ChainReadout (Paired.witEnc output w) k word values) :
     ChainReadout (Paired.witEncN output w) k word values := by
   have hr := regionOffset_le k
-  refine ⟨fun i => Eq.trans ?_ (h.padA i), fun i => Eq.trans ?_ (h.padB i), fun i => Eq.trans ?_ (h.padC i),
+  refine ⟨fun i hi => Eq.trans ?_ (h.padA i hi), fun i => Eq.trans ?_ (h.padB i), fun i hi => Eq.trans ?_ (h.padC i hi),
     fun i => Eq.trans ?_ (h.reveal i)⟩
-  · have hb := PairedReadout.chain_field_bound i
+  · have hb := PairedReadout.chain_field_bound i hi
     unfold V3.chainPadA V3.chainOffset
     exact wdigM_witEncN_low output w _ (by omega)
-  · have hb := PairedReadout.chain_field_bound i
+  · -- C52: chain 0's header high word (`+640+24`, the leaf header-high pad) too
+    have hb : ClaudeWCT.W9.T3M.wctChainOff i.val ≤ 640 := by
+      unfold ClaudeWCT.W9.T3M.wctChainOff; split_ifs <;> omega
     unfold V3.chainPadB V3.chainOffset
     exact extract_witEncN_out output w _ 8 64 le_rfl (Or.inl (by omega))
-  · have hb := PairedReadout.chain_field_bound i
+  · have hb := PairedReadout.chain_field_bound i hi
     unfold V3.chainPadC V3.chainOffset
     exact wdigM_witEncN_low output w _ (by omega)
-  · have hb := PairedReadout.chain_field_bound i
+  · have hb : ClaudeWCT.W9.T3M.wctChainOff i.val ≤ 640 := by
+      unfold ClaudeWCT.W9.T3M.wctChainOff; split_ifs <;> omega
     have hi := i.isLt
     unfold V3.reveal V3.chainOffset
     split_ifs
@@ -2070,19 +2073,22 @@ theorem chainReadout_witEncG (output : HashOutput) (w : SigGolfCandidate.Researc
     (h : ChainReadout (Paired.witEnc output w) k word values) :
     ChainReadout (Paired.witEncG output w) k word values := by
   have hr := regionOffset_le k
-  refine ⟨fun i => Eq.trans ?_ (h.padA i), fun i => Eq.trans ?_ (h.padB i), fun i => Eq.trans ?_ (h.padC i),
+  refine ⟨fun i hi => Eq.trans ?_ (h.padA i hi), fun i => Eq.trans ?_ (h.padB i), fun i hi => Eq.trans ?_ (h.padC i hi),
     fun i => Eq.trans ?_ (h.reveal i)⟩
-  · have hb := PairedReadout.chain_field_bound i
+  · have hb := PairedReadout.chain_field_bound i hi
     unfold V3.chainPadA V3.chainOffset
     exact wdigM_witEncG_low output w _ (by omega)
-  · have hb := PairedReadout.chain_field_bound i
+  · -- C52: chain 0's header high word (`+640+24`, the leaf header-high pad) too
+    have hb : ClaudeWCT.W9.T3M.wctChainOff i.val ≤ 640 := by
+      unfold ClaudeWCT.W9.T3M.wctChainOff; split_ifs <;> omega
     unfold V3.chainPadB V3.chainOffset
     exact (extract_witEncG_low output w _ 8 64 le_rfl (by omega)).trans
       (extract_witEncN_out output w _ 8 64 le_rfl (Or.inl (by omega)))
-  · have hb := PairedReadout.chain_field_bound i
+  · have hb := PairedReadout.chain_field_bound i hi
     unfold V3.chainPadC V3.chainOffset
     exact wdigM_witEncG_low output w _ (by omega)
-  · have hb := PairedReadout.chain_field_bound i
+  · have hb : ClaudeWCT.W9.T3M.wctChainOff i.val ≤ 640 := by
+      unfold ClaudeWCT.W9.T3M.wctChainOff; split_ifs <;> omega
     have hi := i.isLt
     unfold V3.reveal V3.chainOffset
     split_ifs
@@ -2196,7 +2202,7 @@ theorem chainReadout_witEncF (output : HashOutput) (w : SigGolfCandidate.Researc
     (h : ChainReadout (Paired.witEncG output w) k word values) :
     ChainReadout (Paired.witEncF output w) k word values := by
   have hj := SharedV3.physical_lt k.val (rawChildFromOutput output k).val (Fin.isLt _)
-  refine ⟨fun i => Eq.trans ?_ (h.padA i), fun i => Eq.trans ?_ (h.padB i), fun i => Eq.trans ?_ (h.padC i),
+  refine ⟨fun i hi => Eq.trans ?_ (h.padA i hi), fun i => Eq.trans ?_ (h.padB i), fun i hi => Eq.trans ?_ (h.padC i hi),
     fun i => Eq.trans ?_ (h.reveal i)⟩
   · unfold V3.chainPadA V3.chainOffset
     rw [Nat.add_assoc]
@@ -2421,7 +2427,7 @@ theorem chainReadout_witEncF16 (output : HashOutput) (w : SigGolfCandidate.Resea
     (h : ChainReadout (Paired.witEncF output w) k word values) :
     ChainReadout (Paired.witEncF16 output w) k word values := by
   have hj := SharedV3.physical_lt k.val (rawChildFromOutput output k).val (Fin.isLt _)
-  refine ⟨fun i => Eq.trans ?_ (h.padA i), fun i => Eq.trans ?_ (h.padB i), fun i => Eq.trans ?_ (h.padC i),
+  refine ⟨fun i hi => Eq.trans ?_ (h.padA i hi), fun i => Eq.trans ?_ (h.padB i), fun i hi => Eq.trans ?_ (h.padC i hi),
     fun i => Eq.trans ?_ (h.reveal i)⟩
   · unfold V3.chainPadA V3.chainOffset
     rw [Nat.add_assoc]
@@ -2801,7 +2807,9 @@ theorem wchainValue_witEncN (output : HashOutput) (witness : SigGolfCandidate.Re
     wdig (witEncN output witness) (W9Machine.V3.chainOffset k.val i.val + ClaudeWCT.W9.T3M.wctValueOff i.val) =
       coordinateValues witness.signature.forest k i := by
   have hr := regionOffset_le k
-  have hb := PairedReadout.chain_field_bound i
+  -- C52: chain 0's block is at 640 (all chain blocks start at most there)
+  have hb : ClaudeWCT.W9.T3M.wctChainOff i.val ≤ 640 := by
+    unfold ClaudeWCT.W9.T3M.wctChainOff; split_ifs <;> omega
   have hv : ClaudeWCT.W9.T3M.wctValueOff i.val ≤ 48 := by
     unfold ClaudeWCT.W9.T3M.wctValueOff; split_ifs <;> omega
   refine Eq.trans ?_ (wchainValue_witEnc output witness k i)
@@ -2876,7 +2884,9 @@ theorem wchainValue_witEncG (output : HashOutput) (witness : SigGolfCandidate.Re
     wdig (witEncG output witness) (W9Machine.V3.chainOffset k.val i.val + ClaudeWCT.W9.T3M.wctValueOff i.val) =
       coordinateValues witness.signature.forest k i := by
   have hr := regionOffset_le k
-  have hb := PairedReadout.chain_field_bound i
+  -- C52: chain 0's block is at 640 (all chain blocks start at most there)
+  have hb : ClaudeWCT.W9.T3M.wctChainOff i.val ≤ 640 := by
+    unfold ClaudeWCT.W9.T3M.wctChainOff; split_ifs <;> omega
   have hv : ClaudeWCT.W9.T3M.wctValueOff i.val ≤ 48 := by
     unfold ClaudeWCT.W9.T3M.wctValueOff; split_ifs <;> omega
   rw [wdig_G_low output witness _ (by unfold W9Machine.V3.chainOffset; omega)]
@@ -3019,13 +3029,13 @@ theorem ftsP_accepted (w : WBytes) (output : HashOutput)
       pure (some p)) := by
   have hs : ftsStep w output = W9Drv.SharedAcceptedFold.step (SharedV3.initialPair w)
       (fun prev k=>SharedV3.coordinate w (WCT9.digestIndex output) k (rawChildFromOutput output k)
-        (WCT9.embed (forestRank output k.val)) prev)
+        (WCT9.embed (forestRank output k.val)) (SharedV3.entryHigh w (rawChildFromOutput output) k) prev)
       (fun k=>decide (rawForestRank output k.val<563)) := by
     funext state k
     cases state <;> simp [ftsStep,W9Drv.SharedAcceptedFold.step,hr k]
   have h := W9Drv.SharedAcceptedFold.accepted (m:=M) (SharedV3.initialPair w)
     (fun prev k=>SharedV3.coordinate w (WCT9.digestIndex output) k (rawChildFromOutput output k)
-      (WCT9.embed (forestRank output k.val)) prev)
+      (WCT9.embed (forestRank output k.val)) (SharedV3.entryHigh w (rawChildFromOutput output) k) prev)
     (fun k=>decide (rawForestRank output k.val<563)) (List.finRange 9)
     (fun k _=>by simp[hr k]) []
   have he : ftsP w output =
@@ -4961,6 +4971,48 @@ theorem notEnc_ftsChain (index coord selected i start count : Nat) (value : Dige
         rw [ftsChainHeaderP_byte1]
         split_ifs <;> omega))
 
+/-- C52: the current scheme's chain (chain 0 value-first with its pads) carries the chain header in bytes 16..32. -/
+theorem notEnc_ftsChainC (index coord selected i start count : Nat) (pd : Digest × Digest) (value : Digest)
+    (hi : i < 6) :
+    AllQueriesSatisfy (WCT9.chainC index coord selected i start count pd value) NotEncS := by
+  unfold WCT9.chainC
+  refine allQ_foldlM _ _ (fun v step => ?_) _
+  rw [← WCT9.halfHash_eq_projHash]
+  refine notEnc_halfHash _ _ (by rw [WCT9.ftsChainInputC_length]; omega) ?_
+  unfold WCT9.ftsChainInputC
+  split
+  · rw [List.append_assoc (bytesLE 16 v ++ _)]
+    exact nonEnc_of_hdr _ _ (hdrBlock_pad64_prefix _ _ _ (bytesLE_length _ _))
+      (notHyper_of_tag (by
+        unfold SigGolfCandidate.T3.tweakTag WCT9.ftsChainHeader
+        change 3 ≤ _ / 2^8 % 256
+        rw [ftsChainHeaderP_byte1]
+        split_ifs <;> omega))
+  · unfold WCT9.ftsChainInputW
+    split
+    · rw [List.append_assoc (bytesLE 16 v ++ _)]
+      exact nonEnc_of_hdr _ _ (hdrBlock_pad64_prefix _ _ _ (bytesLE_length _ _))
+        (notHyper_of_tag (by
+          unfold SigGolfCandidate.T3.tweakTag WCT9.ftsChainHeader
+          change 3 ≤ _ / 2^8 % 256
+          rw [ftsChainHeaderP_byte1]
+          split_ifs <;> omega))
+    · unfold WCT9.chainInput
+      rw [List.append_assoc (SigGolfCandidate.T3.zero16 ++ _)]
+      exact nonEnc_of_hdr _ _ (hdrBlock_pad64_prefix _ _ _ (by simp [SigGolfCandidate.T3.zero16]))
+        (notHyper_of_tag (by
+          unfold SigGolfCandidate.T3.tweakTag WCT9.ftsChainHeader
+          change 3 ≤ _ / 2^8 % 256
+          rw [ftsChainHeaderP_byte1]
+          split_ifs <;> omega))
+
+/-- C52: the recovered chain ends (chains 1..5, then chain 0 with its pads). -/
+theorem notEnc_recoverEndsH (index coord selected : Nat) (word : Rank) (values : Fin 6 → Digest) (pad : Digest) :
+    AllQueriesSatisfy (recoverEndsH index coord selected word values pad) NotEncS := by
+  unfold recoverEndsH
+  exact allQ_bind (allQ_mapM _ _ fun a => notEnc_ftsChain _ _ _ _ _ _ _ a.succ.isLt) fun _ =>
+    allQ_bind (notEnc_ftsChainC _ _ _ _ _ _ _ _ (by decide)) fun _ => allQ_pure _
+
 theorem notEnc_ftsLeaf (index coord selected : Nat) (pad : Digest) (ends : List Digest) :
     AllQueriesSatisfy (leafHashP index coord selected pad ends) NotEncS := by
   unfold leafHashP
@@ -5030,7 +5082,7 @@ theorem notEnc_inner (first : Bool) (index coord : Nat) (hcoord : coord < 9) (se
     (word : Rank) (values : Fin 6 → Digest) (path : Nat → Digest) (prev : PairRoot) :
     AllQueriesSatisfy (recoverSharedInner first index coord selected word values path prev) NotEncS := by
   unfold recoverSharedInner
-  exact allQ_bind (allQ_mapM _ _ fun a => notEnc_ftsChain _ _ _ _ _ _ _ a.isLt) fun _ =>
+  exact allQ_bind (notEnc_recoverEndsH _ _ _ _ _ _) fun _ =>
     allQ_bind (notEnc_ftsLeafH _ _ _ _ _ _) fun _ =>
       allQ_foldlM _ _ (fun _ _ => allQ_bind (notEnc_nodeAt _ _ _ _ hcoord _ _ _) fun _ => allQ_pure _) _
 
@@ -5075,7 +5127,7 @@ theorem notEnc_innerN (first : Bool) (index coord : Nat) (hcoord : coord < 9) (s
     (word : Rank) (values : Fin 6 → Digest) (path : Nat → Digest) (n n16 : Nat) (prev : PairRoot) :
     AllQueriesSatisfy (recoverSharedInnerN first index coord selected word values path n n16 prev) NotEncS := by
   unfold recoverSharedInnerN
-  exact allQ_bind (allQ_mapM _ _ fun a => notEnc_ftsChain _ _ _ _ _ _ _ a.isLt) fun _ =>
+  exact allQ_bind (notEnc_recoverEndsH _ _ _ _ _ _) fun _ =>
     allQ_bind (notEnc_ftsLeafH _ _ _ _ _ _) fun _ =>
       allQ_foldlM _ _ (fun _ _ => notEnc_nodeN _ _ _ _ hcoord _ _ _ _ _) _
 

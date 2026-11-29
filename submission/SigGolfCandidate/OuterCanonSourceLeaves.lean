@@ -57,8 +57,6 @@ theorem childRoot_eq (answers : Answers) (labels : Labels) (h : Agrees answers l
     WCT9.childRootH answers (128 + Extract.Paired.physical L.coord.val L.child.val)
       L.index.val L.coord.val L.child.val (pads labels L.index L.coord (L.child.val%2)).1 =
       Extract.Paired.proj (.wctLeaf L.index.val L.coord.val L.child.val) (labels (.wctLeaf L)) := by
-  have hends : (List.ofFn fun i : Fin 6 => WCT9.chainEnd answers L.index.val L.coord.val L.child.val i) =
-      Extract.wctEnds answers L.index.val L.coord.val L.child.val := rfl
   have hleaf : ∀ pad ends, WCT9.leafHashH (128 + Extract.Paired.physical L.coord.val L.child.val)
       L.index.val L.coord.val L.child.val pad ends =
       WCT9.ftsHash (128 + Extract.Paired.physical L.coord.val L.child.val)
@@ -67,7 +65,8 @@ theorem childRoot_eq (answers : Answers) (labels : Labels) (h : Agrees answers l
     unfold WCT9.leafHashH WCT9.leafInputP Extract.wctLeafInputP Extract.listInput
     simp only [List.flatMap_cons, List.append_assoc]
   unfold WCT9.childRootH
-  rw [hleaf,hends,wctEnds_eq h L,WCT9.eval_ftsHash,Extract.Paired.proj_wctLeaf]
+  -- C52: the signer's ends with the label leaf pad (chain 0 reads `P` and `E1`) are the label ends.
+  rw [hleaf,chainEndsH_eq h L,WCT9.eval_ftsHash,Extract.Paired.proj_wctLeaf]
   exact congrArg (WCT9.ftsHalf (128 + Extract.Paired.physical L.coord.val L.child.val)) (h (.wctLeaf L))
 
 theorem physical_rawLeaf (coord : Fin 9) (c : Nat) (hc : c<128) :

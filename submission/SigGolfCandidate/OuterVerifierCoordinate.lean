@@ -25,7 +25,7 @@ theorem first (w : SharedV3.WBytes) (index : Nat) (coord : Fin 9) (raw : Child) 
     (hi : index<2^31) (hc : ChainReadout w coord word values)
     (hp : OuterReadout.Path w coord raw path (nDig n3) (pad16 coord.val n2))
     (hf : SharedV3.first coord.val=true) :
-    SharedV3.coordinate w index coord raw (embed word) prev=source index coord raw word values path n3 n2 n5 prev := by
+    SharedV3.coordinate w index coord raw (embed word) 0 prev=source index coord raw word values path n3 n2 n5 prev := by
   rw [coordinate_canonical w index coord raw word values path prev _ _ hi hc (OuterReadout.to_old_first hp hf),
     canonicalCoordinate_eq_sourceN]
   unfold sourceCoordinateN source
@@ -37,18 +37,18 @@ theorem second (w : SharedV3.WBytes) (index : Nat) (coord : Fin 9) (raw : Child)
     (hp : OuterReadout.Path w coord raw path (nDig n3) (pad16 coord.val n2))
     (hf : SharedV3.first coord.val=false)
     (hp5 : SharedV3.nodePad w coord.val (SharedV3.physical coord.val raw.val) 5=nDig n5) :
-    SharedV3.coordinate w index coord raw (embed word) prev=source index coord raw word values path n3 n2 n5 prev := by
+    SharedV3.coordinate w index coord raw (embed word) 0 prev=source index coord raw word values path n3 n2 n5 prev := by
   have hraw : rawChild false (SharedV3.physical coord.val raw.val)=raw.val:=by
     simpa only [SharedV3.physical,hf] using raw_physical_child (SharedV3.first coord.val) raw.val raw.isLt
   have hlast : SharedV3.lastLevel coord.val=5:=by simp only [SharedV3.lastLevel,hf,Bool.false_eq_true,if_false]
   unfold SharedV3.coordinate source
   dsimp only
-  rw [chainProgram_zero _ _ _ _ _ _ hi hc]
+  rw [chainProgram_zero _ _ _ _ _ _ _ hi hc]
   simp only [recoverSharedInnerN_canon]
   simp only [hf,hraw,Bool.false_eq_true,if_false,bind_assoc,pure_bind]
   apply OracleComp.bind_congr_of_forall_mem_support
   intro ends hends
-  have hlen : ends.length=6:=by simpa using length_of_support_mapM _ (List.finRange 6) ends hends
+  have hlen : ends.length=6:=recoverEndsH_length_of_support _ _ _ _ _ _ ends hends
   unfold SharedV3.childN
   rw [leafSel_eq _ _ _ _ (SharedV3.physical_lt _ _ raw.isLt) _ _ hlen]
   simp only [hlast,bind_assoc]

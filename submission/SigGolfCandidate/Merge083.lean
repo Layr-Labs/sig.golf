@@ -153,44 +153,143 @@ namespace ClaudeWCT.W9.Machine.Sign.SharedLeaf
 set_option debug.skipKernelTC true
 open SigGolfCandidate.T3M.Verify
 set_option maxRecDepth 100000
-theorem leaf_run0 : runLeaf 0 = some (expected 0) := by
+/-! C52: the leaf prologue (`runLeafA`), the CZ checks/steps and the leaf epilogue (`runLeafB`) of every coordinate. -/
+theorem leafA_run0 : runLeafA 0 = some (expectedA 0) := by
   apply optBeq_eq
   decide +kernel
-theorem leaf_run1 : runLeaf 1 = some (expected 1) := by
+theorem leafB_run0 : runLeafB 0 = some (expectedB 0) := by
   apply optBeq_eq
   decide +kernel
-theorem leaf_run2 : runLeaf 2 = some (expected 2) := by
+theorem czChk_run0 : ∀ s, s < 5 → ∀ v, v < 3 → optBeq (runCzChk 0 s v) (expCzChk 0 s v) = true := by
+  decide +kernel
+theorem czStp_run0 : ∀ s, s < 4 → optBeq (runCzStp 0 s) (expCzStp 0 s) = true := by
+  decide +kernel
+theorem leafA_run1 : runLeafA 1 = some (expectedA 1) := by
   apply optBeq_eq
   decide +kernel
-theorem leaf_run3 : runLeaf 3 = some (expected 3) := by
+theorem leafB_run1 : runLeafB 1 = some (expectedB 1) := by
   apply optBeq_eq
   decide +kernel
-theorem leaf_run4 : runLeaf 4 = some (expected 4) := by
+theorem czChk_run1 : ∀ s, s < 5 → ∀ v, v < 3 → optBeq (runCzChk 1 s v) (expCzChk 1 s v) = true := by
+  decide +kernel
+theorem czStp_run1 : ∀ s, s < 4 → optBeq (runCzStp 1 s) (expCzStp 1 s) = true := by
+  decide +kernel
+theorem leafA_run2 : runLeafA 2 = some (expectedA 2) := by
   apply optBeq_eq
   decide +kernel
-theorem leaf_run5 : runLeaf 5 = some (expected 5) := by
+theorem leafB_run2 : runLeafB 2 = some (expectedB 2) := by
   apply optBeq_eq
   decide +kernel
-theorem leaf_run6 : runLeaf 6 = some (expected 6) := by
+theorem czChk_run2 : ∀ s, s < 5 → ∀ v, v < 3 → optBeq (runCzChk 2 s v) (expCzChk 2 s v) = true := by
+  decide +kernel
+theorem czStp_run2 : ∀ s, s < 4 → optBeq (runCzStp 2 s) (expCzStp 2 s) = true := by
+  decide +kernel
+theorem leafA_run3 : runLeafA 3 = some (expectedA 3) := by
   apply optBeq_eq
   decide +kernel
-theorem leaf_run7 : runLeaf 7 = some (expected 7) := by
+theorem leafB_run3 : runLeafB 3 = some (expectedB 3) := by
   apply optBeq_eq
   decide +kernel
-theorem leaf_run8 : runLeaf 8 = some (expected 8) := by
+theorem czChk_run3 : ∀ s, s < 5 → ∀ v, v < 3 → optBeq (runCzChk 3 s v) (expCzChk 3 s v) = true := by
+  decide +kernel
+theorem czStp_run3 : ∀ s, s < 4 → optBeq (runCzStp 3 s) (expCzStp 3 s) = true := by
+  decide +kernel
+theorem leafA_run4 : runLeafA 4 = some (expectedA 4) := by
   apply optBeq_eq
   decide +kernel
-theorem leaf_run {c : Nat} (hc:c<9) : runLeaf c = some (expected c) := by
+theorem leafB_run4 : runLeafB 4 = some (expectedB 4) := by
+  apply optBeq_eq
+  decide +kernel
+theorem czChk_run4 : ∀ s, s < 5 → ∀ v, v < 3 → optBeq (runCzChk 4 s v) (expCzChk 4 s v) = true := by
+  decide +kernel
+theorem czStp_run4 : ∀ s, s < 4 → optBeq (runCzStp 4 s) (expCzStp 4 s) = true := by
+  decide +kernel
+theorem leafA_run5 : runLeafA 5 = some (expectedA 5) := by
+  apply optBeq_eq
+  decide +kernel
+theorem leafB_run5 : runLeafB 5 = some (expectedB 5) := by
+  apply optBeq_eq
+  decide +kernel
+theorem czChk_run5 : ∀ s, s < 5 → ∀ v, v < 3 → optBeq (runCzChk 5 s v) (expCzChk 5 s v) = true := by
+  decide +kernel
+theorem czStp_run5 : ∀ s, s < 4 → optBeq (runCzStp 5 s) (expCzStp 5 s) = true := by
+  decide +kernel
+theorem leafA_run6 : runLeafA 6 = some (expectedA 6) := by
+  apply optBeq_eq
+  decide +kernel
+theorem leafB_run6 : runLeafB 6 = some (expectedB 6) := by
+  apply optBeq_eq
+  decide +kernel
+theorem czChk_run6 : ∀ s, s < 5 → ∀ v, v < 3 → optBeq (runCzChk 6 s v) (expCzChk 6 s v) = true := by
+  decide +kernel
+theorem czStp_run6 : ∀ s, s < 4 → optBeq (runCzStp 6 s) (expCzStp 6 s) = true := by
+  decide +kernel
+theorem leafA_run7 : runLeafA 7 = some (expectedA 7) := by
+  apply optBeq_eq
+  decide +kernel
+theorem leafB_run7 : runLeafB 7 = some (expectedB 7) := by
+  apply optBeq_eq
+  decide +kernel
+theorem czChk_run7 : ∀ s, s < 5 → ∀ v, v < 3 → optBeq (runCzChk 7 s v) (expCzChk 7 s v) = true := by
+  decide +kernel
+theorem czStp_run7 : ∀ s, s < 4 → optBeq (runCzStp 7 s) (expCzStp 7 s) = true := by
+  decide +kernel
+theorem leafA_run8 : runLeafA 8 = some (expectedA 8) := by
+  apply optBeq_eq
+  decide +kernel
+theorem leafB_run8 : runLeafB 8 = some (expectedB 8) := by
+  apply optBeq_eq
+  decide +kernel
+theorem czChk_run8 : ∀ s, s < 5 → ∀ v, v < 3 → optBeq (runCzChk 8 s v) (expCzChk 8 s v) = true := by
+  decide +kernel
+theorem czStp_run8 : ∀ s, s < 4 → optBeq (runCzStp 8 s) (expCzStp 8 s) = true := by
+  decide +kernel
+theorem leafA_run {c : Nat} (hc:c<9) : runLeafA c = some (expectedA c) := by
   match c,hc with
-  | 0,_ => exact leaf_run0
-  | 1,_ => exact leaf_run1
-  | 2,_ => exact leaf_run2
-  | 3,_ => exact leaf_run3
-  | 4,_ => exact leaf_run4
-  | 5,_ => exact leaf_run5
-  | 6,_ => exact leaf_run6
-  | 7,_ => exact leaf_run7
-  | 8,_ => exact leaf_run8
+  | 0,_ => exact leafA_run0
+  | 1,_ => exact leafA_run1
+  | 2,_ => exact leafA_run2
+  | 3,_ => exact leafA_run3
+  | 4,_ => exact leafA_run4
+  | 5,_ => exact leafA_run5
+  | 6,_ => exact leafA_run6
+  | 7,_ => exact leafA_run7
+  | 8,_ => exact leafA_run8
+theorem leafB_run {c : Nat} (hc:c<9) : runLeafB c = some (expectedB c) := by
+  match c,hc with
+  | 0,_ => exact leafB_run0
+  | 1,_ => exact leafB_run1
+  | 2,_ => exact leafB_run2
+  | 3,_ => exact leafB_run3
+  | 4,_ => exact leafB_run4
+  | 5,_ => exact leafB_run5
+  | 6,_ => exact leafB_run6
+  | 7,_ => exact leafB_run7
+  | 8,_ => exact leafB_run8
+theorem czChk_run {c s v : Nat} (hc:c<9) (hs:s<5) (hv:v<3) : runCzChk c s v = some (expCzChk c s v) := by
+  apply optBeq_eq
+  match c,hc with
+  | 0,_ => exact czChk_run0 s hs v hv
+  | 1,_ => exact czChk_run1 s hs v hv
+  | 2,_ => exact czChk_run2 s hs v hv
+  | 3,_ => exact czChk_run3 s hs v hv
+  | 4,_ => exact czChk_run4 s hs v hv
+  | 5,_ => exact czChk_run5 s hs v hv
+  | 6,_ => exact czChk_run6 s hs v hv
+  | 7,_ => exact czChk_run7 s hs v hv
+  | 8,_ => exact czChk_run8 s hs v hv
+theorem czStp_run {c s : Nat} (hc:c<9) (hs:s<4) : runCzStp c s = some (expCzStp c s) := by
+  apply optBeq_eq
+  match c,hc with
+  | 0,_ => exact czStp_run0 s hs
+  | 1,_ => exact czStp_run1 s hs
+  | 2,_ => exact czStp_run2 s hs
+  | 3,_ => exact czStp_run3 s hs
+  | 4,_ => exact czStp_run4 s hs
+  | 5,_ => exact czStp_run5 s hs
+  | 6,_ => exact czStp_run6 s hs
+  | 7,_ => exact czStp_run7 s hs
+  | 8,_ => exact czStp_run8 s hs
 end ClaudeWCT.W9.Machine.Sign.SharedLeaf
 
 namespace ClaudeWCT.W9.Machine.Sign.SharedReuse
@@ -223,8 +322,15 @@ theorem runCL_eq {c : Nat} (hc : c < 9) (b : Bool) : runCL c b = some (expCL c b
   · exact optBeq_eq h.1
 theorem runQ_eq {c i : Nat} (hc : c < 9) (hi : i < 6) : runQ c i = some (expQ c i) :=
   optBeq_eq (List.all_eq_true.mp (okCoord_parts hc).2.2.1 i (List.mem_range.mpr hi))
-theorem runS_eq {c i : Nat} (hc : c < 9) (hi : i < 6) : runS c i = some (expSW c i) :=
-  optBeq_eq (List.all_eq_true.mp (okCoord_parts hc).2.2.2.1 i (List.mem_range.mpr hi))
+/-- C52: chains 1..5 keep the chain-word step; chain 0's seed step is `expS0`. -/
+theorem runS_eq {c i : Nat} (hc : c < 9) (hi1 : 1 ≤ i) (hi : i < 6) : runS c i = some (expSW c i) := by
+  have h := (okCoord_parts hc).2.2.2.1
+  simp only [okS, Bool.and_eq_true] at h
+  exact optBeq_eq (List.all_eq_true.mp h.2 i (List.mem_range'_1.mpr ⟨hi1, by omega⟩))
+theorem runS0_eq {c : Nat} (hc : c < 9) : runS0 c = some (expS0 c) := by
+  have h := (okCoord_parts hc).2.2.2.1
+  simp only [okS, Bool.and_eq_true] at h
+  exact optBeq_eq h.1
 theorem runChk_eq {c i s v : Nat} (hc : c < 9) (hi : i < 6) (hs : s < 5) (hv : v < 3) :
     runChk c i s v = some (expChk c i s v) :=
   optBeq_eq (List.all_eq_true.mp (List.all_eq_true.mp (List.all_eq_true.mp (okCoord_parts hc).2.2.2.2.1 i

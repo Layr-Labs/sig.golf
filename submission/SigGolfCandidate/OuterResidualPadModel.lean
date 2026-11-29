@@ -35,6 +35,9 @@ def padDeps (index : Fin (2^31)) (coord : Fin 9) (branch : Nat) : List Coord :=
 
 def cellDepsP : Node → List Coord
   | .node n=>OuterLifted.ClaudeWCT.W9.T3.Security.LargeResidual.cellDeps (.node n)
+  -- C52: chain 0 reads its leaf pad `P` through the selected trial of its pad source.
+  | .wctChain p=>(OuterResidualGroundChildren.childSlots (.wctChain p)).map Prod.fst++
+    (if p.1.2.2.2.val=0 then padTrialDeps p.1.1 p.1.2.1 (p.1.2.2.1.val%2) 0 else [])
   | .wctNode n=>(OuterResidualGroundChildren.childSlots (.wctNode n)).map Prod.fst++wTrialDeps n++
     childWTrialDeps n.1.index n.1.coord n.1.level.val (2*n.1.idx.val)++
     childWTrialDeps n.1.index n.1.coord n.1.level.val (2*n.1.idx.val+1)++

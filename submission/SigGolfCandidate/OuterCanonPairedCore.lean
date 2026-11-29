@@ -157,7 +157,15 @@ def pads (labels : Labels) (index : Fin (2^31)) (coord : Fin 9) (branch : Nat) :
       (ftsLabel labels index previous 5 (2*branch),ftsLabel labels index previous 5 (2*branch+1))
     else (ftsLabel labels index previous 6 0,ftsLabel labels index previous 6 1)
 
+/-- C52: chain 0's pads from labels: the paired leaf pad `P` (the previous coordinate's node) and chain 1's end
+`E1`. Chains 1..5 ignore them (`ftsChainInputC_of_ne`). -/
+def chainPdL (labels : Labels) (a : WctAddr) : Digest × Digest :=
+  ((pads labels a.1 a.2.1 (a.2.2.1.val % 2)).1, wctEndLabel labels (a.1, a.2.1, a.2.2.1, 1))
+
+/-- C52: the FTS chain cells are the current scheme's step inputs (chain 0: `value | header | P | E1`). -/
 def cell (secrets : Secrets) : Node→Labels→HashInput
+  | .wctChain p,labels=>WCT9.ftsChainInputC p.1.1.val p.1.2.1.val p.1.2.2.1.val p.1.2.2.2.val p.2.val
+      (chainPdL labels p.1) (wctValueL secrets labels p.1 p.2.val)
   | .wctLeaf L,labels=>pad64 (Extract.wctLeafInputP L.index.val L.coord.val L.child.val
       (pads labels L.index L.coord (L.child.val%2)).1
       (List.ofFn fun t:Fin 6=>wctEndLabel labels (L.index,L.coord,L.child,t)))
@@ -208,7 +216,10 @@ theorem hdrBlock_cell (secrets : Secrets) (node : Node) (labels : Labels) (hp : 
   | chain v=>exact OuterCanonBase.hdrBlock_cell secrets (.chain v) labels (base_nonPhantom hp (by intro n he;cases he))
   | leaf v=>exact OuterCanonBase.hdrBlock_cell secrets (.leaf v) labels (base_nonPhantom hp (by intro n he;cases he))
   | node v=>exact OuterCanonBase.hdrBlock_cell secrets (.node v) labels (base_nonPhantom hp (by intro n he;cases he))
-  | wctChain v=>exact OuterCanonBase.hdrBlock_cell secrets (.wctChain v) labels (base_nonPhantom hp (by intro n he;cases he))
+  | wctChain v=>
+    simp only [cell]
+    rw [WctExtract.hdrBlock_chainInputC]
+    rfl
   | forest v=>exact OuterCanonBase.hdrBlock_cell secrets (.forest v) labels (base_nonPhantom hp (by intro n he;cases he))
 
 theorem cell_length (secrets : Secrets) (node : Node) (labels : Labels) (hp : ¬ PhantomAt node labels) :
@@ -226,7 +237,8 @@ theorem cell_length (secrets : Secrets) (node : Node) (labels : Labels) (hp : ¬
   | chain v=>exact OuterCanonBase.cell_length secrets (.chain v) labels (base_nonPhantom hp (by intro n he;cases he))
   | leaf v=>exact OuterCanonBase.cell_length secrets (.leaf v) labels (base_nonPhantom hp (by intro n he;cases he))
   | node v=>exact OuterCanonBase.cell_length secrets (.node v) labels (base_nonPhantom hp (by intro n he;cases he))
-  | wctChain v=>exact OuterCanonBase.cell_length secrets (.wctChain v) labels (base_nonPhantom hp (by intro n he;cases he))
+  | wctChain v=>
+    simp only [cell, WCT9.ftsChainInputC_length, Node.toPos, Extract.Pos.len]
   | forest v=>exact OuterCanonBase.cell_length secrets (.forest v) labels (base_nonPhantom hp (by intro n he;cases he))
 
 /-- The Paired cell differs from the base cell only on FTS leaves and nodes (never phantoms). -/

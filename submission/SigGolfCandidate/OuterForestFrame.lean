@@ -63,7 +63,9 @@ theorem core_frame_dispatch {L : W9Machine.Layout} {w : W9Machine.WBytes} {index
     (hp : Chain.Post L w index k raw ((SharedDispatch.result k.val).toState u) ends entry)
     (ht : OuterSharedPost.Post L k raw entry computed t) : Frame u t (childW L k raw) := by
   intro addr ha hn
-  exact (core_frame hp ht addr ha hn).trans (SharedDispatch.result_mem k u _)
+  refine (core_frame hp ht addr ha hn).trans (SharedDispatch.result_mem k u _ ?_)
+  -- C52+Z: the dispatch's exit store hits the frame's `+ 664`, inside the chain/child writes.
+  exact SharedDispatch.store_ne_of_post hp ha (fun h=>hn (Or.inl (Or.inl (Or.inl h))))
 
 theorem fields_frame {index : Nat} {raw : Fin 9 → Fin 128} {ranks : Fin 9 → Fin 563}
     {u t : MachineState} (hf : Frame u t writes) (hu : SharedForestRun.Fields index raw ranks u) :

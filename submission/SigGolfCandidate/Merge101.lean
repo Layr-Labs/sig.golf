@@ -1894,75 +1894,136 @@ theorem sat_ftsCoefs (coord : Coord) :
 
 #check sat_ftsCoefs
 
+/-! C52: the legacy `sat_fts_chain`/`sat_fts_childStep`/`sat_fts_childRows` (legacy chains, honest inputs through
+`Extract.honestInput`) are replaced by the `chainC` versions below (the paired honest chain input is `ftsChainInputC`). -/
+/-! C52: the current scheme's chains (`chainC`; chain 0 reads the pads `chainPd`). -/
+theorem wctValueC_add (A : Answers) (index coord child t a b : Nat) :
+    evalWithAnswerFn A (ClaudeWCT.WCT9.chainC index coord child t a b (Extract.Paired.chainPd A index coord child)
+      (Extract.Paired.wctValueC A index coord child t a)) = Extract.Paired.wctValueC A index coord child t (a + b) := by
+  unfold Extract.Paired.wctValueC
+  have h := ClaudeWCT.WCT9.eval_chainC_add A index coord child t 0 a b (Extract.Paired.chainPd A index coord child)
+    (Extract.wctSeed A index coord child t)
+  rw [Nat.zero_add] at h
+  exact h.symm
 include hidx in
-theorem sat_fts_chain (coord : Coord) (child : Child) (t : Fin 6) (start count : Nat)
+theorem sat_fts_chainC (coord : Coord) (child : Child) (t : Fin 6) (start count : Nat)
     (hcount : start+count ≤ 4) :
     QueriesSat T (HonestQuery T)
-      (ClaudeWCT.WCT9.chain index coord.val child.val t.val start count
-        (ftsChainValue T index coord child t start)) := by
+      (ClaudeWCT.WCT9.chainC index coord.val child.val t.val start count
+        (Extract.Paired.chainPd T index coord.val child.val)
+        (Extract.Paired.wctValueC T index coord.val child.val t.val start)) := by
   induction count with
-  | zero => rw [chain_zero']; exact QueriesSat.pure' _
+  | zero => exact QueriesSat.pure' _
   | succ count ih =>
-      rw [chain_add index coord.val child.val t.val start count 1]
+      rw [ClaudeWCT.WCT9.chainC_add index coord.val child.val t.val start count 1]
       refine QueriesSat.bind (ih (by omega)) ?_
-      rw [eval_ftsChain]
+      have hv : evalWithAnswerFn T (ClaudeWCT.WCT9.chainC index coord.val child.val t.val start count
+          (Extract.Paired.chainPd T index coord.val child.val)
+          (Extract.Paired.wctValueC T index coord.val child.val t.val start)) =
+          Extract.Paired.wctValueC T index coord.val child.val t.val (start + count) := by
+        exact wctValueC_add T index coord.val child.val t.val start count
+      rw [hv]
       intro q hq
-      rw [ClaudeWCT.WCT9.Wots.queried_chain_one, List.mem_singleton] at hq
-      subst hq
+      have hq' : q ∈ [(.inl (.inr (pad64 (ClaudeWCT.WCT9.ftsChainInputC index coord.val child.val t.val (start+count)
+          (Extract.Paired.chainPd T index coord.val child.val)
+          (Extract.Paired.wctValueC T index coord.val child.val t.val (start+count))))) : SigGolfCandidate.T3.Spec.Domain)] := hq
+      rw [List.mem_singleton] at hq'
+      subst hq'
       refine Or.inr (Or.inl ⟨.wctChain index coord.val child.val t.val (start+count),
         ⟨hidx,coord.isLt,child.isLt,t.isLt,by omega⟩,?_⟩)
-      exact (Extract.honestInput_ofFts T index (.chain coord child t (start+count)) (by change start+count<4;omega)).symm
-
-#check sat_fts_chain
+      exact (Extract.Paired.honestInput_wctChain T _ _ _ _ _).symm
 
 include hidx in
-theorem sat_fts_childStep (coord : Coord) (child : Child) (word : Rank)
-    (t : Fin 6) (rows : List Digest × List Digest) :
+theorem sat_fts_childStepH (coord : Coord) (child : Child) (word : Rank) (padL : Digest)
+    (t : Fin 6) (ht : t.val ≠ 0) (rows : List Digest × List Digest) :
     QueriesSat T (HonestQuery T)
-      (childStep index coord.val child.val word (List.ofFn (ftsCoef T index coord.val)) rows t) := by
-  unfold childStep
+      (childStepH index coord.val child.val word (List.ofFn (ftsCoef T index coord.val)) padL rows t) := by
+  unfold childStepH
   have hd:=wordDigit_le_four word t
-  have hz : ftsFamilySeed (List.ofFn (ftsCoef T index coord.val)) child.val t.val=
-      ftsChainValue T index coord child t 0 := rfl
-  simp only []
+  have hz : ftsFamilySeed (List.ofFn (ftsCoef T index coord.val)) child.val t.val =
+      Extract.Paired.wctValueC T index coord.val child.val t.val 0 := by
+    unfold Extract.Paired.wctValueC
+    rw [ClaudeWCT.W9.T3M.WctExtract.eval_chainC_zero]
+    rfl
+  have hp : ∀ s c (v : Digest), ClaudeWCT.WCT9.chainC index coord.val child.val t.val s c (padL, 0) v =
+      ClaudeWCT.WCT9.chainC index coord.val child.val t.val s c (Extract.Paired.chainPd T index coord.val child.val) v :=
+    fun s c v => by rw [ClaudeWCT.WCT9.chainC_of_ne ht, ClaudeWCT.WCT9.chainC_of_ne ht]
+  simp only [hp]
   rw [hz]
-  refine QueriesSat.bind (sat_fts_chain T index hidx coord child t 0 _ (by omega)) ?_
-  rw [eval_ftsChain,Nat.zero_add]
-  exact QueriesSat.bind (sat_fts_chain T index hidx coord child _ _ _ (by omega)) (QueriesSat.pure' _)
-
-#check sat_fts_childStep
+  refine QueriesSat.bind (sat_fts_chainC T index hidx coord child t 0 _ (by omega)) ?_
+  have hv : evalWithAnswerFn T (ClaudeWCT.WCT9.chainC index coord.val child.val t.val 0 (4 - wordDigit word t)
+      (Extract.Paired.chainPd T index coord.val child.val)
+      (Extract.Paired.wctValueC T index coord.val child.val t.val 0)) =
+      Extract.Paired.wctValueC T index coord.val child.val t.val (4 - wordDigit word t) := by
+    rw [wctValueC_add, Nat.zero_add]
+  rw [hv]
+  exact QueriesSat.bind (sat_fts_chainC T index hidx coord child t _ _ (by omega)) (QueriesSat.pure' _)
 
 include hidx in
-theorem sat_fts_childRows (coord : Coord) (child : Child) (word : Rank) :
+theorem sat_fts_childRowsH (coord : Coord) (child : Child) (word : Rank) (padL : Digest) :
     QueriesSat T (HonestQuery T)
-      (childRows index coord.val child.val word (List.ofFn (ftsCoef T index coord.val))) := by
-  unfold childRows
+      (childRowsH index coord.val child.val word (List.ofFn (ftsCoef T index coord.val)) padL) := by
+  unfold childRowsH
+  rw [ClaudeWCT.WCT9.finRange_six_tail, List.foldlM_map]
   refine QueriesSat.foldlM_list _ _ (fun _ _ => True) _ trivial (fun i hi rows _ => ⟨?_,trivial⟩)
-  have hi6:i<6 := by simpa using hi
+  have hi5:i<5 := by simpa using hi
   simp only [List.getElem_finRange,Fin.cast_mk]
-  exact sat_fts_childStep T index hidx coord child word ⟨i,hi6⟩ rows
-
-#check sat_fts_childRows
+  exact sat_fts_childStepH T index hidx coord child word padL _ (Nat.succ_ne_zero i) rows
 
 include hidx in
+/-- C52: the paired child's chains 1..5, its H chain 0 (with the pads `chainPd`) and its leaf are honest queries. -/
 theorem sat_fts_buildChild (coord : Coord) (child : Child) (word : Rank) :
     QueriesSat T (HonestQuery T)
       (buildChildH (128 + Extract.Paired.physical coord.val child.val) index coord.val child.val word
         (List.ofFn (ftsCoef T index coord.val))
         (Extract.Paired.pads T index coord.val (Extract.Paired.physical coord.val child.val/64)).1) := by
   rw [buildChildH_factor]
-  refine QueriesSat.bind (sat_fts_childRows T index hidx coord child word) ?_
-  rw [eval_childRows_ends T index coord.val child.val word]
+  refine QueriesSat.bind (sat_fts_childRowsH T index hidx coord child word _) ?_
+  rw [eval_childRowsH_eq]
+  have hd0 := wordDigit_le_four word 0
+  have hpd : ((Extract.Paired.pads T index coord.val (Extract.Paired.physical coord.val child.val/64)).1,
+      (List.ofFn (fun j : Fin 5 => chainEnd T index coord.val child.val j.succ)).getD 0 0) =
+      Extract.Paired.chainPd T index coord.val child.val := by
+    unfold Extract.Paired.chainPd
+    simp only [List.getD_eq_getElem _ _ (show 0 < (List.ofFn (fun j : Fin 5 =>
+      chainEnd T index coord.val child.val j.succ)).length by simp), List.getElem_ofFn]
+    rfl
+  have hseed : ftsFamilySeed (List.ofFn (ftsCoef T index coord.val)) child.val 0 =
+      Extract.Paired.wctValueC T index coord.val child.val 0 0 := by
+    unfold Extract.Paired.wctValueC
+    rw [ClaudeWCT.W9.T3M.WctExtract.eval_chainC_zero]
+    rfl
+  simp only []
+  rw [hpd, hseed]
+  refine QueriesSat.bind (sat_fts_chainC T index hidx coord child 0 0 _ (by omega)) ?_
+  have hv0 : evalWithAnswerFn T (ClaudeWCT.WCT9.chainC index coord.val child.val 0 0 (4 - wordDigit word 0)
+      (Extract.Paired.chainPd T index coord.val child.val)
+      (Extract.Paired.wctValueC T index coord.val child.val 0 0)) =
+      Extract.Paired.wctValueC T index coord.val child.val 0 (4 - wordDigit word 0) := by
+    rw [wctValueC_add, Nat.zero_add]
+  rw [hv0]
+  refine QueriesSat.bind (sat_fts_chainC T index hidx coord child 0 _ _ (by omega)) ?_
+  have hv4 : evalWithAnswerFn T (ClaudeWCT.WCT9.chainC index coord.val child.val 0 (4 - wordDigit word 0)
+      (wordDigit word 0) (Extract.Paired.chainPd T index coord.val child.val)
+      (Extract.Paired.wctValueC T index coord.val child.val 0 (4 - wordDigit word 0))) =
+      Extract.Paired.wctValueC T index coord.val child.val 0 4 := by
+    rw [wctValueC_add, Nat.sub_add_cancel hd0]
+  rw [hv4]
   refine QueriesSat.bind ?_ (QueriesSat.pure' _)
   rw [ClaudeWCT.W9.T3M.WctExtract.leafHashH_eq_ftsHash]
   refine ClaudeWCT.WCT9.Wots.Structural.sat_ftsHash T _ _ ?_
   refine Or.inr (Or.inl ⟨.wctLeaf index coord.val child.val,⟨hidx,coord.isLt,child.isLt⟩,?_⟩)
-  have he : List.ofFn (fun t : Fin 6 => chainEnd T index coord.val child.val t) =
-      Extract.wctEnds T index coord.val child.val := by
-    unfold Extract.wctEnds
-    apply congrArg List.ofFn
-    funext t
-    rfl
+  have he : Extract.Paired.wctValueC T index coord.val child.val 0 4 ::
+      List.ofFn (fun j : Fin 5 => chainEnd T index coord.val child.val j.succ) =
+      Extract.Paired.wctEndsC T index coord.val child.val := by
+    unfold Extract.Paired.wctEndsC
+    rw [List.ofFn_succ]
+    congr 1
+    all_goals
+      apply congrArg List.ofFn
+      funext j
+      rw [Extract.Paired.wctValueC_of_ne _ _ _ _ (Nat.succ_ne_zero j.val)]
+      rfl
   change pad64 (Extract.wctLeafInputP _ _ _ _ _) = pad64 (Extract.wctLeafInputP _ _ _ _ _)
   rw [he]
 

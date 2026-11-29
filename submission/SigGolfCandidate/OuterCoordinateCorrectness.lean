@@ -12,7 +12,7 @@ theorem prelude_result (answers : A) (first : Bool) (index coord : Nat) (selecte
     (word : Rank) (pads : Nat → PairRoot) :
     evalWithAnswerFn answers (OuterCoordinate.prelude first index coord selected word pads)=
       (sharedLeaves answers first index coord pads,
-        List.ofFn (fun i : Fin 6 => chainValue answers index coord (rawChild first selected.val) word i)) := by
+        List.ofFn (fun i : Fin 6 => chainValueH answers index coord (rawChild first selected.val) (pads (selected.val / 64)).1 word i)) := by
   let rows:=evalWithAnswerFn answers (sharedRows first index coord selected word (List.ofFn (ftsCoef answers index coord)) pads)
   have hr : SharedRows answers first index coord selected word pads 128 rows := eval_sharedRows answers first index coord selected word pads
   rcases hr with ⟨hlen,hroot,hvalues⟩
@@ -68,7 +68,7 @@ theorem nodes_agree (answers : A) (index coord : Nat) (pads : Nat → PairRoot) 
 
 theorem build_result (answers : A) (index coord : Nat) (selected : Child) (word : Rank) (pads : Nat → PairRoot) :
     evalWithAnswerFn answers (OuterCoordinate.build index coord selected word pads)=
-      (nodes answers index coord pads,List.ofFn (fun i : Fin 6 => chainValue answers index coord (rawChild false selected.val) word i)) := by
+      (nodes answers index coord pads,List.ofFn (fun i : Fin 6 => chainValueH answers index coord (rawChild false selected.val) (pads (selected.val / 64)).1 word i)) := by
   unfold OuterCoordinate.build
   rw [evalWithAnswerFn_bind,prelude_result]
   simp only [evalWithAnswerFn_bind,evalWithAnswerFn_pure]
@@ -98,7 +98,7 @@ theorem auth_index_ge4 (selected level : Nat) (hs : selected<128) (hl : level<5)
 
 theorem recover_inner (answers : A) (index coord : Nat) (selected : Child) (word : Rank)
     (pads : Nat → PairRoot) (values : Fin 6 → Digest) (path : Nat → Digest)
-    (hv : ∀ i,values i=chainValue answers index coord (rawChild false selected.val) word i)
+    (hv : ∀ i,values i=chainValueH answers index coord (rawChild false selected.val) (pads (selected.val / 64)).1 word i)
     (hp : ∀ level,level<5→path level=authAt (nodes answers index coord pads) selected.val level) :
     (evalWithAnswerFn answers (recoverSharedInner false index coord selected word values path (pads (selected.val/64)))).1=
       (nodes answers index coord pads).getD ((128+selected.val)/32) 0 := by

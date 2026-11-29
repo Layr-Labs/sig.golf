@@ -808,7 +808,7 @@ theorem fts_good {P : SigGolfCandidate.Legacy.Hash → Prop} :
     FtsGoodByCost ftsAcceptCost (P := P) :=
   fts_good_of SharedGate.gCheck_linked SharedGate.gSetup_linked SharedDispatch.linked
     (fun k => N600.allGood_layout (P := P) (SharedLayout.layout k) rfl (fun _ => rfl))
-    sharedChildGood
+    sharedChildGoodV
 end W9Drv.SharedCoord
 
 namespace W9Fin.V7.Canonical

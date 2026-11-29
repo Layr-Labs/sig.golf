@@ -182,6 +182,38 @@ theorem listInput_injective {hdr : BitVec 128} {ds ds' : List Digest}
   simp only [List.getD_cons_zero] at h0
   simp only [List.drop_succ_cons, List.drop_zero] at hd
   rw [h0, hd]
+/-! C52: the current scheme's FTS step input `ftsChainInputC` (chain 0 value-first with the pads `P`, `E1`). -/
+theorem chainInputC_block4 (index coord child t step : Nat) (pd : Digest × Digest) (value : Digest) :
+    WCT9.ftsChainInputC index coord child t step pd value =
+      if t = 0 then block4 value (WCT9.ftsChainHeader index coord child t step) pd.1 pd.2
+      else WCT9.ftsChainInputW index coord child t step value := by
+  by_cases h : t = 0
+  · subst h; rw [if_pos rfl, WCT9.ftsChainInputC_zero]; rfl
+  · rw [if_neg h, WCT9.ftsChainInputC_of_ne h]
+theorem pad64_chainInputC (index coord child t step : Nat) (pd : Digest × Digest) (value : Digest) :
+    pad64 (WCT9.ftsChainInputC index coord child t step pd value) = WCT9.ftsChainInputC index coord child t step pd value := by
+  rw [chainInputC_block4]; split
+  · exact pad64_block4 _ _ _ _
+  · exact WCT9.ftsChainInputW_padded _ _ _ _ _ _
+theorem eval_chainC_zero (answers : Answers) (index coord selected i : Nat) (pd : Digest × Digest) (v : Digest) :
+    evalWithAnswerFn answers (WCT9.chainC index coord selected i 0 0 pd v) = v := by
+  show evalWithAnswerFn answers (pure v) = v
+  rw [evalWithAnswerFn_pure]
+theorem eval_chainC_succ (answers : Answers) (index coord selected i s : Nat) (pd : Digest × Digest) (v : Digest) :
+    evalWithAnswerFn answers (WCT9.chainC index coord selected i 0 (s + 1) pd v) =
+      projHalf (WCT9.ftsChainHighC i s) (answers (.inl (.inr (WCT9.ftsChainInputC index coord selected i s pd
+        (evalWithAnswerFn answers (WCT9.chainC index coord selected i 0 s pd v)))))) := by
+  rw [WCT9.chainC_add, evalWithAnswerFn_bind, Nat.zero_add]
+  show evalWithAnswerFn answers (projHash (WCT9.ftsChainHighC i s) (WCT9.ftsChainInputC index coord selected i s pd _)
+    >>= fun y => pure y) = _
+  rw [bind_pure, WCT9.eval_proj answers _ _ (WCT9.ftsChainInputC_length _ _ _ _ _ _ _)]
+  rfl
+theorem hdrBlock_chainInputC (index coord child t step : Nat) (pd : Digest × Digest) (value : Digest) :
+    Extract.hdrBlock (WCT9.ftsChainInputC index coord child t step pd value) =
+      bytesLE 16 (WCT9.ftsChainHeader index coord child t step) := by
+  rw [chainInputC_block4]; split
+  · exact hdrBlock_block4W _ _ _ _
+  · exact Extract.hdrBlock_ftsChainInputW _ _ _ _ _ _
 section chain
 variable (answers : Answers) (index coord child t : Nat)
 theorem wctChainInputP_block4 (step : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) :
@@ -208,11 +240,53 @@ theorem canonicalHeader_ftsChainHeaderP (step : Nat) (pb : BitVec 64) (ht : t < 
     split_ifs <;> omega
   rw [SigGolfCandidate.T3M.Extract.canonicalHeader_fts_words _ _ hm htag,
     SigGolfCandidate.T3M.Extract.canonicalHeader_fts_words _ _ hm htag]
-/-! Witness stack (charge 86): FTS chains 1, 3 are G chains (`value | header | padA | padC`, interior steps
+/-! Legacy track A (pre-C52, `wctChainInputPF`): FTS chains 1, 3 are G chains (`value | header | padA | padC`, interior steps
 `< 3` keep the HIGH half). The chain walk is a half-aware path (`Extract.hashPathW` with `ftsChainHigh`). -/
+theorem wctChainInputPF_block4 (step : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) :
+    wctChainInputPF index coord child t step pa pb pc v =
+      if WCT9.ftsIsG t then block4 v (WCT9.ftsChainHeaderP index coord child t step pb) pa pc
+      else block4 pa (WCT9.ftsChainHeaderP index coord child t step pb) pc v := by
+  unfold wctChainInputPF; split <;> rfl
+theorem pad64_wctChainInputPF (step : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) :
+    pad64 (wctChainInputPF index coord child t step pa pb pc v) = wctChainInputPF index coord child t step pa pb pc v := by
+  rw [wctChainInputPF_block4]; split <;> exact pad64_block4 _ _ _ _
+theorem wctChainInputPF_length (step : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) :
+    (wctChainInputPF index coord child t step pa pb pc v).length = 64 := by
+  rw [wctChainInputPF_block4]; split <;> exact block4_length _ _ _ _
+theorem hdrBlock_wctChainInputPF (step : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) :
+    Extract.hdrBlock (wctChainInputPF index coord child t step pa pb pc v) =
+      bytesLE 16 (WCT9.ftsChainHeaderP index coord child t step pb) := by
+  rw [wctChainInputPF_block4]; split <;> exact hdrBlock_block4W _ _ _ _
+/-- Same-position parse of the padded FTS step input (either format): an input equal to the honest one has the
+honest value and zero pads. -/
+theorem wctChainInputPF_parse {step : Nat} {pa : Digest} {pb : BitVec 64} {pc v w : Digest}
+    (heq : pad64 (wctChainInputPF index coord child t step pa pb pc v) =
+      pad64 (WCT9.ftsChainInputW index coord child t step w)) :
+    v = w ∧ (pa = 0 ∧ pb = 0 ∧ pc = 0) := by
+  rw [wctChainInputPF_block4, Extract.ftsChainInputW_block4] at heq
+  cases hG : WCT9.ftsIsG t
+  · simp only [hG, Bool.false_eq_true, if_false, pad64_block4] at heq
+    obtain ⟨h0, hh, h1, hv⟩ := block4_injective heq
+    have hpb := congrArg (fun x : BitVec 128 => x.extractLsb' 64 64) hh
+    simp only [WCT9.ftsChainHeader, WCT9.ftsChainHeaderP_high] at hpb
+    exact ⟨hv, h0, hpb, h1⟩
+  · simp only [hG, if_true, pad64_block4] at heq
+    obtain ⟨hv, hh, h0, h1⟩ := block4_injective heq
+    have hpb := congrArg (fun x : BitVec 128 => x.extractLsb' 64 64) hh
+    simp only [WCT9.ftsChainHeader, WCT9.ftsChainHeaderP_high] at hpb
+    exact ⟨hv, h0, hpb, h1⟩
+theorem wctChainPF_eq_hashPathW (start count : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) :
+    wctChainPF index coord child t start count pa pb pc v =
+      Extract.hashPathW (fun s => WCT9.ftsChainHigh t (start + s))
+        (fun step value => wctChainInputPF index coord child t (start + step) pa pb pc value) count v := by
+  unfold wctChainPF Extract.hashPathW
+  rw [List.range'_eq_map_range, List.foldlM_map]
+  simp only [WCT9.halfHash_eq_projHash]
+/-! C52 (`wctChainInputPW`): the G chains 1, 3 and the H chain 0 are value-first (`value | header | padA | padC`,
+chain 0 with `padA = P`, `padC = E1`); the used halves follow `ftsChainHighC`. -/
 theorem wctChainInputPW_block4 (step : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) :
     wctChainInputPW index coord child t step pa pb pc v =
-      if WCT9.ftsIsG t then block4 v (WCT9.ftsChainHeaderP index coord child t step pb) pa pc
+      if (WCT9.ftsIsG t || WCT9.ftsIsH t) = true then block4 v (WCT9.ftsChainHeaderP index coord child t step pb) pa pc
       else block4 pa (WCT9.ftsChainHeaderP index coord child t step pb) pc v := by
   unfold wctChainInputPW; split <;> rfl
 theorem pad64_wctChainInputPW (step : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) :
@@ -225,27 +299,29 @@ theorem hdrBlock_wctChainInputPW (step : Nat) (pa : Digest) (pb : BitVec 64) (pc
     Extract.hdrBlock (wctChainInputPW index coord child t step pa pb pc v) =
       bytesLE 16 (WCT9.ftsChainHeaderP index coord child t step pb) := by
   rw [wctChainInputPW_block4]; split <;> exact hdrBlock_block4W _ _ _ _
-/-- Same-position parse of the padded FTS step input (either format): an input equal to the honest one has the
-honest value and zero pads. -/
-theorem wctChainInputPW_parse {step : Nat} {pa : Digest} {pb : BitVec 64} {pc v w : Digest}
+/-- C52: the honest pads of chain `t`: chain 0's `(P, E1)`, zero for chains 1..5. -/
+def honestPd (t : Nat) (pd : Digest × Digest) : Digest × Digest := if t = 0 then pd else (0, 0)
+/-- C52: same-position parse of the padded FTS step input against the current scheme's input: an input equal to the
+honest one has the honest value and the honest pads. -/
+theorem wctChainInputPW_parseC {step : Nat} {pa : Digest} {pb : BitVec 64} {pc v w : Digest} {pd : Digest × Digest}
     (heq : pad64 (wctChainInputPW index coord child t step pa pb pc v) =
-      pad64 (WCT9.ftsChainInputW index coord child t step w)) :
-    v = w ∧ (pa = 0 ∧ pb = 0 ∧ pc = 0) := by
-  rw [wctChainInputPW_block4, Extract.ftsChainInputW_block4] at heq
-  cases hG : WCT9.ftsIsG t
-  · simp only [hG, Bool.false_eq_true, if_false, pad64_block4] at heq
-    obtain ⟨h0, hh, h1, hv⟩ := block4_injective heq
+      pad64 (WCT9.ftsChainInputC index coord child t step pd w)) :
+    v = w ∧ (pa = (honestPd t pd).1 ∧ pb = 0 ∧ pc = (honestPd t pd).2) := by
+  by_cases h0 : t = 0
+  · subst h0
+    rw [wctChainInputPW_block4, chainInputC_block4, if_pos rfl,
+      if_pos (by decide : (WCT9.ftsIsG 0 || WCT9.ftsIsH 0) = true), pad64_block4, pad64_block4] at heq
+    obtain ⟨hv, hh, h1, h2⟩ := block4_injective heq
     have hpb := congrArg (fun x : BitVec 128 => x.extractLsb' 64 64) hh
     simp only [WCT9.ftsChainHeader, WCT9.ftsChainHeaderP_high] at hpb
-    exact ⟨hv, h0, hpb, h1⟩
-  · simp only [hG, if_true, pad64_block4] at heq
-    obtain ⟨hv, hh, h0, h1⟩ := block4_injective heq
-    have hpb := congrArg (fun x : BitVec 128 => x.extractLsb' 64 64) hh
-    simp only [WCT9.ftsChainHeader, WCT9.ftsChainHeaderP_high] at hpb
-    exact ⟨hv, h0, hpb, h1⟩
+    exact ⟨hv, h1, hpb, h2⟩
+  · rw [wctChainInputPW_of_ne h0, WCT9.ftsChainInputC_of_ne h0] at heq
+    obtain ⟨hv, hz⟩ := wctChainInputPF_parse index coord child t heq
+    simp only [honestPd, if_neg h0]
+    exact ⟨hv, hz⟩
 theorem wctChainP_eq_hashPathW (start count : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) :
     wctChainP index coord child t start count pa pb pc v =
-      Extract.hashPathW (fun s => WCT9.ftsChainHigh t (start + s))
+      Extract.hashPathW (fun s => WCT9.ftsChainHighC t (start + s))
         (fun step value => wctChainInputPW index coord child t (start + step) pa pb pc value) count v := by
   unfold wctChainP Extract.hashPathW
   rw [List.range'_eq_map_range, List.foldlM_map]
@@ -301,22 +377,22 @@ theorem queried_hashPathW_honest (high : Nat → Bool) (input : Nat → Digest �
 /-- The FTS chain walk from `4 - d` to the end: either the revealed value and the pads are honest and every query
 is an honest chain input, or some step is a hit on its used half. -/
 theorem chain_walk (d : Nat) (hd : d ≤ 4) (pa : Digest) (pb : BitVec 64) (pc v : Digest)
-    (reaches : evalWithAnswerFn answers (wctChainP index coord child t (4 - d) d pa pb pc v) =
+    (reaches : evalWithAnswerFn answers (wctChainPF index coord child t (4 - d) d pa pb pc v) =
       Extract.wctValue answers index coord child t 4) :
     (v = Extract.wctValue answers index coord child t (4 - d) ∧ (0 < d → pa = 0 ∧ pb = 0 ∧ pc = 0) ∧
-      ∀ q ∈ queried answers (wctChainP index coord child t (4 - d) d pa pb pc v), ∃ s, 4 - d ≤ s ∧ s < 4 ∧
+      ∀ q ∈ queried answers (wctChainPF index coord child t (4 - d) d pa pb pc v), ∃ s, 4 - d ≤ s ∧ s < 4 ∧
         q = .inl (.inr (Extract.honestInput answers (.wctChain index coord child t s)))) ∨
     ∃ step, step < d ∧
-      .inl (.inr (pad64 (wctChainInputPW index coord child t (4 - d + step) pa pb pc
+      .inl (.inr (pad64 (wctChainInputPF index coord child t (4 - d + step) pa pb pc
         (Extract.pathValueW answers (fun s => WCT9.ftsChainHigh t (4 - d + s))
-          (fun step value => wctChainInputPW index coord child t (4 - d + step) pa pb pc value) v step)))) ∈
-        queried answers (wctChainP index coord child t (4 - d) d pa pb pc v) ∧
+          (fun step value => wctChainInputPF index coord child t (4 - d + step) pa pb pc value) v step)))) ∈
+        queried answers (wctChainPF index coord child t (4 - d) d pa pb pc v) ∧
       Extract.HashHitH answers (WCT9.ftsChainHigh t (4 - d + step))
         (Extract.honestInput answers (.wctChain index coord child t (4 - d + step)))
-        (pad64 (wctChainInputPW index coord child t (4 - d + step) pa pb pc
+        (pad64 (wctChainInputPF index coord child t (4 - d + step) pa pb pc
           (Extract.pathValueW answers (fun s => WCT9.ftsChainHigh t (4 - d + s))
-            (fun step value => wctChainInputPW index coord child t (4 - d + step) pa pb pc value) v step))) := by
-  rw [wctChainP_eq_hashPathW] at reaches ⊢
+            (fun step value => wctChainInputPF index coord child t (4 - d + step) pa pb pc value) v step))) := by
+  rw [wctChainPF_eq_hashPathW] at reaches ⊢
   have href : ∀ step, step < d →
       evalWithAnswerFn answers (WCT9.halfHash (WCT9.ftsChainHigh t (4 - d + step))
         (WCT9.ftsChainInputW index coord child t (4 - d + step)
@@ -325,13 +401,13 @@ theorem chain_walk (d : Nat) (hd : d ≤ 4) (pa : Digest) (pb : BitVec 64) (pc v
     intro step _
     rw [wctValue_succ, Nat.add_assoc]
   have hparse : ∀ step, step < d → ∀ value,
-      pad64 (wctChainInputPW index coord child t (4 - d + step) pa pb pc value) =
+      pad64 (wctChainInputPF index coord child t (4 - d + step) pa pb pc value) =
         pad64 (WCT9.ftsChainInputW index coord child t (4 - d + step)
           (Extract.wctValue answers index coord child t (4 - d + step))) →
       value = Extract.wctValue answers index coord child t (4 - d + step) ∧ (pa = 0 ∧ pb = 0 ∧ pc = 0) :=
-    fun _ _ _ heq => wctChainInputPW_parse index coord child t heq
+    fun _ _ _ heq => wctChainInputPF_parse index coord child t heq
   have h := Extract.hashPathW_extract answers (fun s => WCT9.ftsChainHigh t (4 - d + s))
-    (fun step value => wctChainInputPW index coord child t (4 - d + step) pa pb pc value)
+    (fun step value => wctChainInputPF index coord child t (4 - d + step) pa pb pc value)
     (fun step => WCT9.ftsChainInputW index coord child t (4 - d + step)
       (Extract.wctValue answers index coord child t (4 - d + step)))
     (fun step => Extract.wctValue answers index coord child t (4 - d + step))
@@ -341,13 +417,13 @@ theorem chain_walk (d : Nat) (hd : d ≤ 4) (pa : Digest) (pb : BitVec 64) (pc v
   · left
     refine ⟨by simpa using hv, fun hd0 => hgood 0 hd0, fun q hq => ?_⟩
     obtain ⟨step, hs, rfl⟩ := queried_hashPathW_honest answers (fun s => WCT9.ftsChainHigh t (4 - d + s))
-      (fun step value => wctChainInputPW index coord child t (4 - d + step) pa pb pc value)
+      (fun step value => wctChainInputPF index coord child t (4 - d + step) pa pb pc value)
       (fun step => WCT9.ftsChainInputW index coord child t (4 - d + step)
         (Extract.wctValue answers index coord child t (4 - d + step)))
       (fun step => Extract.wctValue answers index coord child t (4 - d + step)) v d href
       (fun step hs => by
         obtain ⟨h0, hB, h1⟩ := hgood step hs
-        simp only [h0, hB, h1, wctChainInputPW_zero]) hv q hq
+        simp only [h0, hB, h1, wctChainInputPF_zero]) hv q hq
     refine ⟨4 - d + step, by omega, by omega, ?_⟩
     rw [honestInput_wctChain, WCT9.ftsChainInputW_padded]
   · right
@@ -363,20 +439,29 @@ theorem chain_sameHeader (s : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest
   rw [Extract.hdrBlock_honestInput, pad64_wctChainInputPW, hdrBlock_wctChainInputPW]
   simp only [Extract.Pos.hdr]
   exact canonicalHeader_ftsChainHeaderP index coord child t _ _ ht
+/-- Legacy track A: the SameHeader side of a chain hit (either format: header in bytes 16..32). -/
+theorem chain_sameHeaderF (s : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) (ht : t < 6) :
+    Extract.SameHeader (pad64 (wctChainInputPF index coord child t s pa pb pc v))
+      (Extract.honestInput answers (.wctChain index coord child t s)) := by
+  refine Extract.SameHeader.of_canonical ?_ (by rw [Extract.honestInput_length]; simp [Extract.Pos.len]) ?_
+  · rw [Extract.honestInput_length, pad64_wctChainInputPF, wctChainInputPF_length]; rfl
+  rw [Extract.hdrBlock_honestInput, pad64_wctChainInputPF, hdrBlock_wctChainInputPF]
+  simp only [Extract.Pos.hdr]
+  exact canonicalHeader_ftsChainHeaderP index coord child t _ _ ht
 theorem chain_extract (d : Nat) (hd : d ≤ 4) (pa : Digest) (pb : BitVec 64) (pc v : Digest)
     (hb : index < 2 ^ 31 ∧ coord < 9 ∧ child < 128 ∧ t < 6)
-    (reaches : evalWithAnswerFn answers (wctChainP index coord child t (4 - d) d pa pb pc v) =
+    (reaches : evalWithAnswerFn answers (wctChainPF index coord child t (4 - d) d pa pb pc v) =
       Extract.wctValue answers index coord child t 4) :
     (v = Extract.wctValue answers index coord child t (4 - d) ∧ (0 < d → pa = 0 ∧ pb = 0 ∧ pc = 0) ∧
-      ∀ q ∈ queried answers (wctChainP index coord child t (4 - d) d pa pb pc v), ∃ s, 4 - d ≤ s ∧ s < 4 ∧
+      ∀ q ∈ queried answers (wctChainPF index coord child t (4 - d) d pa pb pc v), ∃ s, 4 - d ≤ s ∧ s < 4 ∧
         q = .inl (.inr (Extract.honestInput answers (.wctChain index coord child t s)))) ∨
-    Extract.HitIn answers (queried answers (wctChainP index coord child t (4 - d) d pa pb pc v)) := by
+    Extract.HitIn answers (queried answers (wctChainPF index coord child t (4 - d) d pa pb pc v)) := by
   rcases chain_walk answers index coord child t d hd pa pb pc v reaches with h | ⟨step, hstep, hq, hhit⟩
   · exact Or.inl h
   · right
     obtain ⟨hi, hc, hj, ht⟩ := hb
     exact ⟨.wctChain index coord child t (4 - d + step), _, ⟨hi, hc, hj, ht, by omega⟩, hq, hhit,
-      chain_sameHeader answers index coord child t _ pa pb pc _ ht⟩
+      chain_sameHeaderF answers index coord child t _ pa pb pc _ ht⟩
 end chain
 theorem leafHash_eq_shortHash (index coord child : Nat) (ends : List Digest) :
     WCT9.leafHash index coord child ends = shortHash (Extract.wctLeafInput index coord child ends) := by
@@ -677,7 +762,7 @@ theorem top_extract (hidx : index < 2 ^ 31) (hj : j < 128) (v other z : Digest)
 end merkle
 theorem recoverCoordinateP_dec (N : HashOutput) (w : WBytes) (index : Nat) (c : WCT9.Coord) (prev : Digest × Digest) :
     recoverCoordinateP (witDecP N w).signature (padDecP N w) index N c prev =
-      ((List.finRange 6).mapM (fun t => wctChainP index c.val (WCT9.child N c).val t.val
+      ((List.finRange 6).mapM (fun t => wctChainPF index c.val (WCT9.child N c).val t.val
           (4 - WCT9.wordDigit (WCT9.rank N c) t) (WCT9.wordDigit (WCT9.rank N c) t)
           (wcpads w c.val t.val).1 (wcHeaderPad w c.val t.val) (wcpads w c.val t.val).2
           (wreveal w c.val t.val (WCT9.wordDigit (WCT9.rank N c) t))) >>= fun ends =>
@@ -722,7 +807,7 @@ theorem coord_extract (answers : Answers) (N : HashOutput) (w : WBytes) (c : WCT
   rw [evalWithAnswerFn_bind, evalWithAnswerFn_bind, evalWithAnswerFn_bind, evalWithAnswerFn_bind,
     evalWithAnswerFn_pure] at reaches
   simp only [queried_pure, List.append_nil]
-  generalize hE : evalWithAnswerFn answers ((List.finRange 6).mapM (fun t => wctChainP (WCT9.digestIndex N) c.val
+  generalize hE : evalWithAnswerFn answers ((List.finRange 6).mapM (fun t => wctChainPF (WCT9.digestIndex N) c.val
       (WCT9.child N c).val t.val (4 - WCT9.wordDigit (WCT9.rank N c) t) (WCT9.wordDigit (WCT9.rank N c) t)
       (wcpads w c.val t.val).1 (wcHeaderPad w c.val t.val) (wcpads w c.val t.val).2
       (wreveal w c.val t.val (WCT9.wordDigit (WCT9.rank N c) t)))) = ends at reaches ⊢
@@ -751,7 +836,7 @@ theorem coord_extract (answers : Answers) (N : HashOutput) (w : WBytes) (c : WCT
     ⟨hidx, c.isLt, hj⟩ (hL.trans hleaf) with ⟨hends, hpad, hqL⟩ | hhit
   swap
   · exact Or.inr (hhit.mono fun q hq => List.mem_append_right _ (List.mem_append_left _ hq))
-  have hend : ∀ t : Fin 6, evalWithAnswerFn answers (wctChainP (WCT9.digestIndex N) c.val (WCT9.child N c).val t.val
+  have hend : ∀ t : Fin 6, evalWithAnswerFn answers (wctChainPF (WCT9.digestIndex N) c.val (WCT9.child N c).val t.val
       (4 - WCT9.wordDigit (WCT9.rank N c) t) (WCT9.wordDigit (WCT9.rank N c) t)
       (wcpads w c.val t.val).1 (wcHeaderPad w c.val t.val) (wcpads w c.val t.val).2
       (wreveal w c.val t.val (WCT9.wordDigit (WCT9.rank N c) t))) =
@@ -764,7 +849,7 @@ theorem coord_extract (answers : Answers) (N : HashOutput) (w : WBytes) (c : WCT
       Fin.eta, Fin.cast_eq_self] using h
   have hch := fun t : Fin 6 => chain_extract answers (WCT9.digestIndex N) c.val (WCT9.child N c).val t.val
     (WCT9.wordDigit (WCT9.rank N c) t) (WCT9.wordDigit_le_four _ t) _ _ _ _ ⟨hidx, c.isLt, hj, t.isLt⟩ (hend t)
-  by_cases hhit : ∃ t : Fin 6, Extract.HitIn answers (queried answers (wctChainP (WCT9.digestIndex N) c.val
+  by_cases hhit : ∃ t : Fin 6, Extract.HitIn answers (queried answers (wctChainPF (WCT9.digestIndex N) c.val
       (WCT9.child N c).val t.val (4 - WCT9.wordDigit (WCT9.rank N c) t) (WCT9.wordDigit (WCT9.rank N c) t)
       (wcpads w c.val t.val).1 (wcHeaderPad w c.val t.val) (wcpads w c.val t.val).2
       (wreveal w c.val t.val (WCT9.wordDigit (WCT9.rank N c) t))))
@@ -1082,7 +1167,10 @@ theorem hdrBlock_honestInput (answers : Answers) (p : Pos) :
   | leaf lay tree lf => exact Extract.hdrBlock_honestInput answers (.leaf lay tree lf)
   | node lay tree level nd => exact Extract.hdrBlock_honestInput answers (.node lay tree level nd)
   | forest index => exact Extract.hdrBlock_honestInput answers (.forest index)
-  | wctChain index coord child t step => exact Extract.hdrBlock_honestInput answers (.wctChain index coord child t step)
+  | wctChain index coord child t step =>
+      -- C52: the current scheme's chain input (chain 0 with its pads) has the chain header in bytes 16..32.
+      simp only [honestInput, Pos.hdr]
+      rw [WctExtract.pad64_chainInputC, WctExtract.hdrBlock_chainInputC]
 
 /-- Stage 2 (C3 length-aware decoding): every paired honest input has its position's length. -/
 theorem honestInput_length (answers : Answers) (p : Pos) : (honestInput answers p).length = p.len := by
@@ -1090,7 +1178,7 @@ theorem honestInput_length (answers : Answers) (p : Pos) : (honestInput answers 
   | wctLeaf index coord child =>
       simp only [honestInput, Pos.len]
       rw [Extract.pad64_length_of_mod] <;>
-        simp [Extract.wctLeafInputP, Extract.listInput, bytesLE_length, Extract.wctEnds]
+        simp [Extract.wctLeafInputP, Extract.listInput, bytesLE_length, wctEndsC]
   | wctNode index coord level nd =>
       simp only [honestInput, Pos.len]
       rw [wctTopInput_block4, pad64_block4]
@@ -1099,32 +1187,122 @@ theorem honestInput_length (answers : Answers) (p : Pos) : (honestInput answers 
   | leaf lay tree lf => exact Extract.honestInput_length answers (.leaf lay tree lf)
   | node lay tree level nd => exact Extract.honestInput_length answers (.node lay tree level nd)
   | forest index => exact Extract.honestInput_length answers (.forest index)
-  | wctChain index coord child t step => exact Extract.honestInput_length answers (.wctChain index coord child t step)
+  | wctChain index coord child t step =>
+      simp only [honestInput, Pos.len]
+      rw [WctExtract.pad64_chainInputC, WCT9.ftsChainInputC_length]
 
 section chain
 variable (answers : Answers) (index coord child t : Nat)
-theorem honestInput_wctChain (s : Nat) :
+/-- C52: the paired honest chain input without the padding (`honestInput_wctChain` is the `pad64` form). -/
+theorem honestInputC_wctChain (s : Nat) :
     honestInput answers (.wctChain index coord child t s) =
-      WCT9.ftsChainInputW index coord child t s (Extract.wctValue answers index coord child t s) :=
-  WctExtract.honestInput_wctChain answers index coord child t s
-/-- Witness stack: an FTS chain position projects onto the half `ftsChainHigh` of its step. -/
-theorem proj_wctChain (s : Nat) : proj (.wctChain index coord child t s) = WCT9.halfOf (WCT9.ftsChainHigh t s) := by
+      WCT9.ftsChainInputC index coord child t s (chainPd answers index coord child) (wctValueC answers index coord child t s) := by
+  simp only [honestInput, WctExtract.pad64_chainInputC]
+/-- C52: an FTS chain position projects onto the half `ftsChainHighC` of its step (chain 0: always HIGH). -/
+theorem proj_wctChain (s : Nat) : proj (.wctChain index coord child t s) = WCT9.halfOf (WCT9.ftsChainHighC t s) := by
   funext a
-  cases h : WCT9.ftsChainHigh t s <;> simp [proj, WCT9.halfOf, h]
+  cases h : WCT9.ftsChainHighC t s <;> simp [proj, WCT9.halfOf, h]
+theorem wctValueC_succ (s : Nat) :
+    evalWithAnswerFn answers (WCT9.halfHash (WCT9.ftsChainHighC t s) (WCT9.ftsChainInputC index coord child t s
+      (chainPd answers index coord child) (wctValueC answers index coord child t s))) =
+      wctValueC answers index coord child t (s + 1) := by
+  unfold wctValueC
+  rw [WctExtract.eval_chainC_succ, WCT9.halfHash_eq_projHash,
+    WCT9.eval_proj answers _ _ (WCT9.ftsChainInputC_length _ _ _ _ _ _ _)]
+  rfl
+/-- C52: the paired chain walk from `4 - d` to the end: either the revealed value and the pads are honest (chain 0:
+`(P, E1)`; chains 1..5: zero) and every query is an honest chain input, or some step is a hit on its used half. -/
+theorem chain_walkC (d : Nat) (hd : d ≤ 4) (pa : Digest) (pb : BitVec 64) (pc v : Digest)
+    (reaches : evalWithAnswerFn answers (wctChainP index coord child t (4 - d) d pa pb pc v) =
+      wctValueC answers index coord child t 4) :
+    (v = wctValueC answers index coord child t (4 - d) ∧
+      (0 < d → pa = (honestPd t (chainPd answers index coord child)).1 ∧ pb = 0 ∧
+        pc = (honestPd t (chainPd answers index coord child)).2) ∧
+      ∀ q ∈ queried answers (wctChainP index coord child t (4 - d) d pa pb pc v), ∃ s, 4 - d ≤ s ∧ s < 4 ∧
+        q = .inl (.inr (honestInput answers (.wctChain index coord child t s)))) ∨
+    ∃ step, step < d ∧
+      .inl (.inr (pad64 (wctChainInputPW index coord child t (4 - d + step) pa pb pc
+        (Extract.pathValueW answers (fun s => WCT9.ftsChainHighC t (4 - d + s))
+          (fun step value => wctChainInputPW index coord child t (4 - d + step) pa pb pc value) v step)))) ∈
+        queried answers (wctChainP index coord child t (4 - d) d pa pb pc v) ∧
+      Extract.HashHitH answers (WCT9.ftsChainHighC t (4 - d + step))
+        (honestInput answers (.wctChain index coord child t (4 - d + step)))
+        (pad64 (wctChainInputPW index coord child t (4 - d + step) pa pb pc
+          (Extract.pathValueW answers (fun s => WCT9.ftsChainHighC t (4 - d + s))
+            (fun step value => wctChainInputPW index coord child t (4 - d + step) pa pb pc value) v step))) := by
+  rw [wctChainP_eq_hashPathW] at reaches ⊢
+  have href : ∀ step, step < d →
+      evalWithAnswerFn answers (WCT9.halfHash (WCT9.ftsChainHighC t (4 - d + step))
+        (WCT9.ftsChainInputC index coord child t (4 - d + step) (chainPd answers index coord child)
+          (wctValueC answers index coord child t (4 - d + step)))) =
+        wctValueC answers index coord child t (4 - d + (step + 1)) := by
+    intro step _
+    rw [wctValueC_succ, Nat.add_assoc]
+  have hparse : ∀ step, step < d → ∀ value,
+      pad64 (wctChainInputPW index coord child t (4 - d + step) pa pb pc value) =
+        pad64 (WCT9.ftsChainInputC index coord child t (4 - d + step) (chainPd answers index coord child)
+          (wctValueC answers index coord child t (4 - d + step))) →
+      value = wctValueC answers index coord child t (4 - d + step) ∧
+        (pa = (honestPd t (chainPd answers index coord child)).1 ∧ pb = 0 ∧
+          pc = (honestPd t (chainPd answers index coord child)).2) :=
+    fun _ _ _ heq => wctChainInputPW_parseC index coord child t heq
+  have h := Extract.hashPathW_extract answers (fun s => WCT9.ftsChainHighC t (4 - d + s))
+    (fun step value => wctChainInputPW index coord child t (4 - d + step) pa pb pc value)
+    (fun step => WCT9.ftsChainInputC index coord child t (4 - d + step) (chainPd answers index coord child)
+      (wctValueC answers index coord child t (4 - d + step)))
+    (fun step => wctValueC answers index coord child t (4 - d + step))
+    (fun _ => pa = (honestPd t (chainPd answers index coord child)).1 ∧ pb = 0 ∧
+      pc = (honestPd t (chainPd answers index coord child)).2) v d href hparse
+    (by rw [show 4 - d + d = 4 by omega]; exact reaches)
+  rcases h with ⟨hv, hgood⟩ | ⟨step, hstep, hq, hhit⟩
+  · left
+    refine ⟨by simpa using hv, fun hd0 => hgood 0 hd0, fun q hq => ?_⟩
+    obtain ⟨step, hs, rfl⟩ := queried_hashPathW_honest answers (fun s => WCT9.ftsChainHighC t (4 - d + s))
+      (fun step value => wctChainInputPW index coord child t (4 - d + step) pa pb pc value)
+      (fun step => WCT9.ftsChainInputC index coord child t (4 - d + step) (chainPd answers index coord child)
+        (wctValueC answers index coord child t (4 - d + step)))
+      (fun step => wctValueC answers index coord child t (4 - d + step)) v d href
+      (fun step hs => by
+        obtain ⟨h0, hB, h1⟩ := hgood step hs
+        by_cases ht : t = 0
+        · subst ht
+          have e0 : pa = (chainPd answers index coord child).1 := h0
+          have e1 : pc = (chainPd answers index coord child).2 := h1
+          rw [e0, hB, e1, wctChainInputPW_H]
+        · have e0 : pa = 0 := by rw [h0]; simp [honestPd, ht]
+          have e1 : pc = 0 := by rw [h1]; simp [honestPd, ht]
+          rw [e0, hB, e1, wctChainInputPW_zero_of_ne ht, WCT9.ftsChainInputC_of_ne ht]) hv q hq
+    refine ⟨4 - d + step, by omega, by omega, ?_⟩
+    rw [honestInputC_wctChain, WctExtract.pad64_chainInputC]
+  · right
+    refine ⟨step, hstep, hq, ?_⟩
+    rw [honestInputC_wctChain, ← WctExtract.pad64_chainInputC]
+    exact hhit
+/-- C52: the SameHeader side of a chain hit against the paired honest input. -/
+theorem chain_sameHeaderC (s : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) (ht : t < 6) :
+    Extract.SameHeader (pad64 (wctChainInputPW index coord child t s pa pb pc v))
+      (honestInput answers (.wctChain index coord child t s)) := by
+  refine Extract.SameHeader.of_canonical ?_ (by rw [honestInput_length]; simp [Extract.Pos.len]) ?_
+  · rw [honestInput_length, pad64_wctChainInputPW, wctChainInputPW_length]; rfl
+  rw [hdrBlock_honestInput, pad64_wctChainInputPW, hdrBlock_wctChainInputPW]
+  simp only [Extract.Pos.hdr]
+  exact canonicalHeader_ftsChainHeaderP index coord child t _ _ ht
 theorem chain_extract (d : Nat) (hd : d ≤ 4) (pa : Digest) (pb : BitVec 64) (pc v : Digest)
     (hb : index < 2 ^ 31 ∧ coord < 9 ∧ child < 128 ∧ t < 6)
     (reaches : evalWithAnswerFn answers (wctChainP index coord child t (4 - d) d pa pb pc v) =
-      Extract.wctValue answers index coord child t 4) :
-    (v = Extract.wctValue answers index coord child t (4 - d) ∧ (0 < d → pa = 0 ∧ pb = 0 ∧ pc = 0) ∧
+      wctValueC answers index coord child t 4) :
+    (v = wctValueC answers index coord child t (4 - d) ∧
+      (0 < d → pa = (honestPd t (chainPd answers index coord child)).1 ∧ pb = 0 ∧
+        pc = (honestPd t (chainPd answers index coord child)).2) ∧
       ∀ q ∈ queried answers (wctChainP index coord child t (4 - d) d pa pb pc v), ∃ s, 4 - d ≤ s ∧ s < 4 ∧
         q = .inl (.inr (honestInput answers (.wctChain index coord child t s)))) ∨
     HitIn answers (queried answers (wctChainP index coord child t (4 - d) d pa pb pc v)) := by
-  rcases WctExtract.chain_walk answers index coord child t d hd pa pb pc v reaches with h | ⟨step, hstep, hq, hhit⟩
+  rcases chain_walkC answers index coord child t d hd pa pb pc v reaches with h | ⟨step, hstep, hq, hhit⟩
   · exact Or.inl h
   · right
     obtain ⟨hi, hc, hj, ht⟩ := hb
     refine ⟨.wctChain index coord child t (4 - d + step), _, ⟨hi, hc, hj, ht, by omega⟩, hq, ?_,
-      WctExtract.chain_sameHeader answers index coord child t _ pa pb pc _ ht⟩
+      chain_sameHeaderC answers index coord child t _ pa pb pc _ ht⟩
     refine ⟨hhit.1, ?_⟩
     rw [proj_wctChain]
     exact hhit.2
@@ -1143,7 +1321,7 @@ theorem leaf_extract (answers : Answers) (index coord child : Nat) (pad : Digest
     (reaches : evalWithAnswerFn answers (WCT9.leafHashH (128 + physical coord child) index coord child pad ends) =
       WCT9.childRootH answers (128 + physical coord child) index coord child
         (pads answers index coord (physical coord child/64)).1) :
-    (ends = Extract.wctEnds answers index coord child ∧ pad = (pads answers index coord (physical coord child/64)).1 ∧
+    (ends = wctEndsC answers index coord child ∧ pad = (pads answers index coord (physical coord child/64)).1 ∧
       queried answers (WCT9.leafHashH (128 + physical coord child) index coord child pad ends) =
         [.inl (.inr (honestInput answers (.wctLeaf index coord child)))]) ∨
     HitIn answers (queried answers (WCT9.leafHashH (128 + physical coord child) index coord child pad ends)) := by
@@ -1154,10 +1332,10 @@ theorem leaf_extract (answers : Answers) (index coord child : Nat) (pad : Digest
   · left
     have hw : honestInput answers (.wctLeaf index coord child) =
         pad64 (Extract.wctLeafInputP index coord child (pads answers index coord (physical coord child/64)).1
-          (Extract.wctEnds answers index coord child)) := rfl
-    obtain ⟨h0, hr⟩ := listInput_inj (by simp [hlen, wctEnds_length]) (heq.trans hw)
+          (wctEndsC answers index coord child)) := rfl
+    obtain ⟨h0, hr⟩ := listInput_inj (by simp [hlen, wctEndsC_length]) (heq.trans hw)
     obtain ⟨hpad, hrest⟩ := List.cons.inj hr
-    exact ⟨eq_of_getD_drop (by rw [hlen, wctEnds_length]) (by omega) h0 hrest, hpad, by rw [heq]⟩
+    exact ⟨eq_of_getD_drop (by rw [hlen, wctEndsC_length]) (by omega) h0 hrest, hpad, by rw [heq]⟩
   · right
     refine ⟨.wctLeaf index coord child, _, hb, List.mem_singleton_self _, ⟨heq, ?_⟩, ?_⟩
     · rw [WCT9.eval_ftsHash] at reaches
@@ -1469,6 +1647,36 @@ theorem leaf_reference (answers : Answers) (index coord raw : Nat)
     SharedForest.raw_physical_child (first coord) raw hr] at hl
   exact hl
 
+/-- C52: the honest leaf pad `P` of raw child `raw` (chain 0's block-2 pad) is the honest value of the pad source node
+of the previous coordinate: heap `4 + 2 (raw % 2)` of an A tree for a B coordinate, heap 2 of the previous pair's B
+tree (or of coordinate 7 for the singleton) for an A coordinate. -/
+theorem pad_reference (answers : Answers) (index coord raw : Nat) (hc : coord < 9) (h0 : coord ≠ 0) (hr : raw < 128) :
+    (pads answers index coord (physical coord raw / 64)).1 =
+      if coord % 2 = 1 then (nodes answers index (coord - 1)).getD (4 + 2 * (raw % 2)) 0
+      else (nodes answers index (coord - 1)).getD 2 0 := by
+  by_cases hodd : coord % 2 = 1
+  · rw [if_pos hodd]
+    obtain ⟨pair, rfl⟩ : ∃ pair, coord = 2 * pair + 1 := ⟨coord / 2, by omega⟩
+    have hp : pair < 4 := by omega
+    have hb : physical (2 * pair + 1) raw / 64 = raw % 2 := by
+      simp only [physical, SharedForest.physicalChild, first_odd pair, Bool.false_eq_true, if_false]
+      omega
+    rw [pads_odd, hb, show 2 * pair + 1 - 1 = 2 * pair by omega, nodes_even answers index pair hp]
+    simp only [SharedForest.nodesPair]
+  · rw [if_neg hodd]
+    by_cases h8 : coord = 8
+    · subst h8
+      have hn : nodes answers index 7 = SharedForest.secondNodes answers index 3 (pairPrev answers index 3) :=
+        nodes_odd answers index 3
+      simp only [pads, if_pos rfl]
+      rw [show (8 : Nat) - 1 = 7 by rfl, hn]
+      simp only [pairPrev, SharedForest.expectedPairRoot, if_true, ↓reduceIte]
+    · obtain ⟨pair, rfl⟩ : ∃ pair, coord = 2 * (pair + 1) := ⟨coord / 2 - 1, by omega⟩
+      have hp : pair + 1 < 4 := by omega
+      rw [pads_even answers index (pair + 1) _ hp, show 2 * (pair + 1) - 1 = 2 * pair + 1 by omega,
+        nodes_odd answers index pair]
+      simp only [pairPrev, SharedForest.expectedPairRoot]
+
 end ClaudeWCT.W9.T3M.Extract.Paired
 
 namespace ClaudeWCT.W9.T3M.Extract.Paired
@@ -1482,11 +1690,15 @@ set_option maxRecDepth 10000
 set_option backward.isDefEq.respectTransparency false
 section chain
 variable (answers : Answers) (index coord child t : Nat)
+/-- C52: the verifier's chain `t` reaching the honest end opens honestly: the revealed value, and (when active) the
+pads `honestPd t (chainPd ..)` (chain 0: `P`, `E1`; chains 1..5: zero) and a zero header high word. -/
 theorem chainV3_extract (d : Nat) (hd : d ≤ 4) (pa : Digest) (pb : BitVec 64) (pc v : Digest)
     (hb : index < 2 ^ 31 ∧ coord < 9 ∧ child < 128 ∧ t < 6)
     (reaches : evalWithAnswerFn answers (W9Machine.V3.chainP index coord child t (4 - d) d pa pb pc v) =
-      Extract.wctValue answers index coord child t 4) :
-    (v = Extract.wctValue answers index coord child t (4 - d) ∧ (0 < d → pa = 0 ∧ pb = 0 ∧ pc = 0) ∧
+      wctValueC answers index coord child t 4) :
+    (v = wctValueC answers index coord child t (4 - d) ∧
+      (0 < d → pa = (honestPd t (chainPd answers index coord child)).1 ∧ pb = 0 ∧
+        pc = (honestPd t (chainPd answers index coord child)).2) ∧
       ∀ q ∈ queried answers (W9Machine.V3.chainP index coord child t (4 - d) d pa pb pc v), ∃ s, 4 - d ≤ s ∧ s < 4 ∧
         q = .inl (.inr (honestInput answers (.wctChain index coord child t s)))) ∨
     HitIn answers (queried answers (W9Machine.V3.chainP index coord child t (4 - d) d pa pb pc v)) := by
@@ -1495,14 +1707,25 @@ theorem chainV3_extract (d : Nat) (hd : d ≤ 4) (pa : Digest) (pb : BitVec 64) 
   rw [he] at reaches ⊢
   exact chain_extract answers index coord child t d hd pa pb pc v hb reaches
 end chain
-/-- The verifier's leaf input is the source's padded leaf input. -/
+/-- The verifier's leaf input (C52+Z: header high word `hp`, honest 0) is the source's padded leaf input. -/
 theorem leafInputV3_eq (k index j : Nat) (pad : Digest) (ends : List Digest) (h : ends.length = 6) :
-    W9Machine.V3.leafInput k index j pad ends = WCT9.leafInputP index k j pad ends := by
+    W9Machine.V3.leafInput k index j 0 pad ends = WCT9.leafInputP index k j pad ends := by
   match ends, h with
   | [e0, e1, e2, e3, e4, e5], _ =>
     simp only [W9Machine.V3.leafInput, show List.range 8 = [0, 1, 2, 3, 4, 5, 6, 7] from rfl,
       List.flatMap_cons, List.flatMap_nil, W9Machine.V3.leafFields, WCT9.leafInputP,
       List.drop_succ_cons, List.drop_zero, List.append_nil, List.append_assoc]
+    rfl
+/-- C52+Z: the verifier's leaf input with header high word `hp` as a list input. -/
+theorem leafInputV3_hp (k index j : Nat) (hp : BitVec 64) (pad : Digest) (ends : List Digest)
+    (h : ends.length = 6) :
+    W9Machine.V3.leafInput k index j hp pad ends =
+      Extract.listInput (ends.getD 0 0) (hp ++ BitVec.ofNat 64 (WCT9.ftsLeafLow index k j)) (pad :: ends.drop 1) := by
+  match ends, h with
+  | [e0, e1, e2, e3, e4, e5], _ =>
+    simp only [W9Machine.V3.leafInput, show List.range 8 = [0, 1, 2, 3, 4, 5, 6, 7] from rfl,
+      List.flatMap_cons, List.flatMap_nil, W9Machine.V3.leafFields, Extract.listInput,
+      List.drop_succ_cons, List.drop_zero, List.append_nil, List.append_assoc, List.getD_cons_zero]
     rfl
 
 /-- C1: the verifier's leaf half selector is the source's heap rule at heap `128 + physical`. -/
@@ -1525,27 +1748,48 @@ theorem hashSel_eq_ftsHash {hi : Bool} {heap : Nat} (h : hi = WCT9.ftsHighHeap h
 /-- C1: the verifier's leaf hash is the source's paired leaf of heap `128 + physical`. -/
 theorem leafV3_eq (k index raw : Nat) (pad : Digest) (ends : List Digest) (h : ends.length = 6) :
     W9Machine.SharedV3.hashSel (W9Machine.SharedV3.hiOut (W9Machine.SharedV3.physical k raw) 0)
-        (W9Machine.V3.leafInput k index raw pad ends) =
+        (W9Machine.V3.leafInput k index raw 0 pad ends) =
       WCT9.leafHashH (128 + W9Machine.SharedV3.physical k raw) index k raw pad ends := by
   rw [hashSel_eq_ftsHash (hiOut_zero _), leafInputV3_eq k index raw pad ends h]
   rfl
 
-theorem leafV3_extract (answers : Answers) (index coord child : Nat) (pad : Digest) (ends : List Digest)
-    (hlen : ends.length = 6) (hb : index < 2 ^ 31 ∧ coord < 9 ∧ child < 128)
+/-- C52+Z: the verifier's leaf reaching the honest leaf opens honestly, including a zero header high word `hp`. -/
+theorem leafV3_extract (answers : Answers) (index coord child : Nat) (hp : BitVec 64) (pad : Digest)
+    (ends : List Digest) (hlen : ends.length = 6) (hb : index < 2 ^ 31 ∧ coord < 9 ∧ child < 128)
     (reaches : evalWithAnswerFn answers (W9Machine.SharedV3.hashSel
         (W9Machine.SharedV3.hiOut (W9Machine.SharedV3.physical coord child) 0)
-        (W9Machine.V3.leafInput coord index child pad ends)) =
+        (W9Machine.V3.leafInput coord index child hp pad ends)) =
       WCT9.childRootH answers (128 + physical coord child) index coord child
         (pads answers index coord (physical coord child/64)).1) :
-    (ends = Extract.wctEnds answers index coord child ∧ pad = (pads answers index coord (physical coord child/64)).1 ∧
+    (hp = 0 ∧ ends = wctEndsC answers index coord child ∧ pad = (pads answers index coord (physical coord child/64)).1 ∧
       queried answers (W9Machine.SharedV3.hashSel (W9Machine.SharedV3.hiOut (W9Machine.SharedV3.physical coord child) 0)
-          (W9Machine.V3.leafInput coord index child pad ends)) =
+          (W9Machine.V3.leafInput coord index child hp pad ends)) =
         [.inl (.inr (honestInput answers (.wctLeaf index coord child)))]) ∨
     HitIn answers (queried answers (W9Machine.SharedV3.hashSel
       (W9Machine.SharedV3.hiOut (W9Machine.SharedV3.physical coord child) 0)
-      (W9Machine.V3.leafInput coord index child pad ends))) := by
-  rw [leafV3_eq _ _ _ _ _ hlen] at reaches ⊢
-  exact leaf_extract answers index coord child pad ends hlen hb reaches
+      (W9Machine.V3.leafInput coord index child hp pad ends))) := by
+  by_cases h0 : hp = 0
+  · subst h0
+    rw [leafV3_eq _ _ _ _ _ hlen] at reaches ⊢
+    exact (leaf_extract answers index coord child pad ends hlen hb reaches).imp_left fun h => ⟨rfl, h⟩
+  · -- a nonzero header high word: the query differs from the honest leaf, so reaching its value is a hit
+    -- (C52+Z: FTS leaves are keyed by the low header word, `sameHeader_wctLeafHP`)
+    right
+    rw [hashSel_eq_ftsHash (hiOut_zero _)] at reaches ⊢
+    rw [queried_ftsHash]
+    have hne : pad64 (W9Machine.V3.leafInput coord index child hp pad ends) ≠
+        honestInput answers (.wctLeaf index coord child) := by
+      intro he
+      have hh := congrArg Extract.hdrBlock he
+      rw [leafInputV3_hp _ _ _ _ _ _ hlen, hdrBlock_listInput, hdrBlock_honestInput] at hh
+      have hx := congrArg (fun x : BitVec 128 => x.extractLsb' 64 64) (SphincsSecurity.bytesLE_injective hh)
+      simp only [Pos.hdr, WCT9.ftsLeafHeader, BitVec.extractLsb'_append_eq_left] at hx
+      exact h0 hx
+    refine ⟨.wctLeaf index coord child, _, hb, List.mem_singleton_self _, ⟨hne, ?_⟩,
+      sameHeader_wctLeafHP answers index coord child hp pad ends⟩
+    have hph : W9Machine.SharedV3.physical coord child = physical coord child := rfl
+    rw [hph, WCT9.eval_ftsHash] at reaches
+    rw [proj_wctLeaf, reaches, childRoot_eq_out, proj_wctLeaf]
 
 theorem nodeV3_block_extract (answers : Answers) (index : Nat) (coord : Fin 9)
     (level node : Nat) (left pad right : Digest) (hp : BitVec 64)
@@ -1770,10 +2014,10 @@ theorem posHash_pathPos (index coord physical level : Nat) (hc : coord<9)
     rfl
 
 theorem childN_eq_projectedPath (w : SharedV3.WBytes) (index : Nat)
-    (coord : Fin 9) (raw : Fin 128) (ends : List Digest) (padL padR : Digest) :
-    SharedV3.childN w index coord raw ends padL padR = (do
+    (coord : Fin 9) (raw : Fin 128) (ends : List Digest) (hp : V3.HeaderPad) (padL padR : Digest) :
+    SharedV3.childN w index coord raw ends hp padL padR = (do
       let leaf ← SharedV3.hashSel (SharedV3.hiOut (SharedV3.physical coord.val raw.val) 0)
-        (V3.leafInput coord.val index raw.val padL ends)
+        (V3.leafInput coord.val index raw.val hp padL ends)
       projectedPath (pathPos index coord.val (SharedV3.physical coord.val raw.val))
         (fun level value => SharedV3.childInput w index coord.val
           (SharedV3.physical coord.val raw.val) padR value level)
@@ -2008,12 +2252,15 @@ set_option maxHeartbeats 1000000
 set_option maxRecDepth 10000
 set_option backward.isDefEq.respectTransparency false
 
+/-- C52: every revealed value is the current scheme's chain value (`wctValueC`; chain 0 with its pads `P`, `E1`), and
+an active chain `t ≠ 0` reads zero witness pads. Chain 0's pads are not witness words: the verifier feeds it the
+leaf pad `P`, the leaf header-high word and chain 1's computed end (`coordinate_extract` records them). -/
 def ChainOpenings (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
     (coord : Fin 9) (raw : Fin 128) (rank : Fin 666) : Prop :=
   ∀ t : Fin 6,
     V3.reveal w coord.val t.val (WCT9.digit rank t) =
-      Extract.wctValue answers index coord.val raw.val t.val (4-WCT9.digit rank t) ∧
-    (0<WCT9.digit rank t → V3.chainPadA w coord.val t.val=0 ∧
+      wctValueC answers index coord.val raw.val t.val (4-WCT9.digit rank t) ∧
+    (0<WCT9.digit rank t → t.val ≠ 0 → V3.chainPadA w coord.val t.val=0 ∧
       V3.chainPadB w coord.val t.val=0 ∧ V3.chainPadC w coord.val t.val=0)
 
 def CoordinateOpenings (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
@@ -2025,31 +2272,76 @@ def CoordinateOpenings (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
     (nodes answers index coord.val).getD
       (((128+SharedV3.physical coord.val raw.val)/2^(SharedV3.lastLevel coord.val+1))^^^1) 0
 
+/-- C52: the verifier's chain program (chains 1..5, then chain 0 with pads `pa`, `pb` and chain 1's end). -/
+theorem chainProgramP_split (w : SharedV3.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (rank : Fin 666)
+    (pa : Digest) (pb : V3.HeaderPad) :
+    V3.chainProgramP w index k j rank pa pb = (do
+      let rest ← (List.range' 1 5).mapM (V3.chainRun w index k j rank)
+      let e0 ← V3.chainP index k.val j.val 0 (4 - WCT9.digit rank 0) (WCT9.digit rank 0) pa pb (rest.getD 0 0)
+        (V3.reveal w k.val 0 (WCT9.digit rank 0))
+      pure (e0 :: rest)) := rfl
+theorem chainRun_eq (w : SharedV3.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (rank : Fin 666) (t : Fin 6) :
+    V3.chainRun w index k j rank t.val = V3.chainP index k.val j.val t.val (4 - WCT9.digit rank t) (WCT9.digit rank t)
+      (V3.chainPadA w k.val t.val) (V3.chainPadB w k.val t.val) (V3.chainPadC w k.val t.val)
+      (V3.reveal w k.val t.val (WCT9.digit rank t)) := rfl
+theorem range'_one_five : List.range' 1 5 = [1, 2, 3, 4, 5] := rfl
+/-- C52: the queries of chain `t ≠ 0` and of chain 0 lie in the chain program's queries. -/
+theorem chainRun_queried_sub (answers : Answers) (w : SharedV3.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128)
+    (rank : Fin 666) (pa : Digest) (pb : V3.HeaderPad) (t : Fin 6) (ht : t.val ≠ 0) :
+    ∀ q ∈ queried answers (V3.chainRun w index k j rank t.val),
+      q ∈ queried answers (V3.chainProgramP w index k j rank pa pb) := by
+  intro q hq
+  rw [chainProgramP_split, queried_bind]
+  apply List.mem_append_left
+  rw [queried_mapM]
+  exact List.mem_flatMap.mpr ⟨t.val, by rw [range'_one_five]; have := t.isLt; simp; omega, hq⟩
+theorem chain0_queried_sub (answers : Answers) (w : SharedV3.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128)
+    (rank : Fin 666) (pa : Digest) (pb : V3.HeaderPad) :
+    ∀ q ∈ queried answers (V3.chainP index k.val j.val 0 (4 - WCT9.digit rank 0) (WCT9.digit rank 0) pa pb
+        ((evalWithAnswerFn answers ((List.range' 1 5).mapM (V3.chainRun w index k j rank))).getD 0 0)
+        (V3.reveal w k.val 0 (WCT9.digit rank 0))),
+      q ∈ queried answers (V3.chainProgramP w index k j rank pa pb) := by
+  intro q hq
+  rw [chainProgramP_split, queried_bind]
+  apply List.mem_append_right
+  rw [queried_bind]
+  exact List.mem_append_left _ hq
+/-- C52: the chain program's ends: chain 0's end first, then chains 1..5. -/
+theorem eval_chainProgramP (answers : Answers) (w : SharedV3.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128)
+    (rank : Fin 666) (pa : Digest) (pb : V3.HeaderPad) :
+    evalWithAnswerFn answers (V3.chainProgramP w index k j rank pa pb) =
+      evalWithAnswerFn answers (V3.chainP index k.val j.val 0 (4 - WCT9.digit rank 0) (WCT9.digit rank 0) pa pb
+        ((evalWithAnswerFn answers ((List.range' 1 5).mapM (V3.chainRun w index k j rank))).getD 0 0)
+        (V3.reveal w k.val 0 (WCT9.digit rank 0))) ::
+      [1, 2, 3, 4, 5].map (fun t => evalWithAnswerFn answers (V3.chainRun w index k j rank t)) := by
+  rw [chainProgramP_split, evalWithAnswerFn_bind, evalWithAnswerFn_bind, evalWithAnswerFn_pure,
+    Correctness.eval_mapM, range'_one_five]
+
 theorem coordinate_extract (answers : Answers) (w : SharedV3.WBytes)
     (index : Nat) (coord : Fin 9) (raw : Fin 128) (rank : Fin 666)
-    (hi : index<2^31) (prev : SharedV3.PairRoot)
-    (reaches : evalWithAnswerFn answers (SharedV3.coordinate w index coord raw rank prev) =
+    (hi : index<2^31) (hp : V3.HeaderPad) (prev : SharedV3.PairRoot)
+    (reaches : evalWithAnswerFn answers (SharedV3.coordinate w index coord raw rank hp prev) =
       targetPair answers index coord.val (SharedV3.physical coord.val raw.val)) :
-    (CoordinateOpenings answers w index coord raw rank prev ∧
+    (CoordinateOpenings answers w index coord raw rank prev ∧ hp = 0 ∧
       prev=pads answers index coord.val (SharedV3.physical coord.val raw.val/64)) ∨
-    HitIn answers (queried answers (SharedV3.coordinate w index coord raw rank prev)) := by
-  have hp := SharedV3.physical_lt coord.val raw.val raw.isLt
+    HitIn answers (queried answers (SharedV3.coordinate w index coord raw rank hp prev)) := by
+  have hph := SharedV3.physical_lt coord.val raw.val raw.isLt
   have hlast := SharedV3.lastLevel_cases coord.val
   simp only [SharedV3.coordinate, childN_eq_projectedPath, bind_assoc] at reaches ⊢
   rw [queried_bind, queried_bind, queried_bind]
   rw [evalWithAnswerFn_bind, evalWithAnswerFn_bind, evalWithAnswerFn_bind,
     evalWithAnswerFn_pure] at reaches
   simp only [queried_pure, List.append_nil]
-  generalize hE : evalWithAnswerFn answers (V3.chainProgram w index coord raw rank) = ends at reaches ⊢
+  generalize hE : evalWithAnswerFn answers (V3.chainProgramP w index coord raw rank prev.1 hp) = ends at reaches ⊢
   generalize hL : evalWithAnswerFn answers
     (SharedV3.hashSel (SharedV3.hiOut (SharedV3.physical coord.val raw.val) 0)
-      (V3.leafInput coord.val index raw.val prev.1 ends)) = leaf at reaches ⊢
+      (V3.leafInput coord.val index raw.val hp prev.1 ends)) = leaf at reaches ⊢
   generalize hT : evalWithAnswerFn answers
     (projectedPath (pathPos index coord.val (SharedV3.physical coord.val raw.val))
       (fun level value => SharedV3.childInput w index coord.val
         (SharedV3.physical coord.val raw.val) prev.2 value level)
       (SharedV3.lastLevel coord.val+1) leaf) = top at reaches
-  have hpairs := reaches.trans (ordered_target_pair answers index coord.val _ hp).symm
+  have hpairs := reaches.trans (ordered_target_pair answers index coord.val _ hph).symm
   have hout : top=pathTarget answers index coord.val (SharedV3.physical coord.val raw.val)
         (SharedV3.lastLevel coord.val+1) ∧
       SharedV3.topOther w coord.val (SharedV3.physical coord.val raw.val) =
@@ -2060,48 +2352,84 @@ theorem coordinate_extract (answers : Answers) (w : SharedV3.WBytes)
     · have h := hpairs
       simp only [SharedV3.orderPair, if_neg hd, Prod.mk.injEq] at h
       exact ⟨h.2,h.1⟩
-  rcases path_extract answers w index coord _ _ hi hp le_rfl prev.2 leaf
+  rcases path_extract answers w index coord _ _ hi hph le_rfl prev.2 leaf
       (by rw [projectedValue, hT]; exact hout.1) with ⟨hleaf,hpath⟩|hhit
   swap
   · exact Or.inr (hhit.mono fun q hq => List.mem_append_right _ (List.mem_append_right _ hq))
   have hlen : ends.length=6 := by
-    rw [←hE, V3.chainProgram, Correctness.eval_mapM]
+    rw [←hE, eval_chainProgramP]
     simp
   have hleaf' : leaf=WCT9.childRootH answers (128 + SharedV3.physical coord.val raw.val) index coord.val raw.val
       (pads answers index coord.val (SharedV3.physical coord.val raw.val/64)).1 := by
     rw [hleaf]
     simpa only [pathTarget, pow_zero, Nat.div_one, SharedV3.physical, physical, SharedV3.first, first] using
       leaf_reference answers index coord.val raw.val coord.isLt raw.isLt
-  rcases leafV3_extract answers index coord.val raw.val prev.1 ends hlen
-      ⟨hi,coord.isLt,raw.isLt⟩ (hL.trans hleaf') with ⟨hends,hpad,hqL⟩|hhit
+  rcases leafV3_extract answers index coord.val raw.val hp prev.1 ends hlen
+      ⟨hi,coord.isLt,raw.isLt⟩ (hL.trans hleaf') with ⟨hhp,hends,hpad,hqL⟩|hhit
   swap
   · exact Or.inr (hhit.mono fun q hq => List.mem_append_right _ (List.mem_append_left _ hq))
-  have hend (t : Fin 6) : evalWithAnswerFn answers
-      (V3.chainP index coord.val raw.val t.val (4-WCT9.digit rank t) (WCT9.digit rank t)
-        (V3.chainPadA w coord.val t.val) (V3.chainPadB w coord.val t.val)
-        (V3.chainPadC w coord.val t.val) (V3.reveal w coord.val t.val (WCT9.digit rank t))) =
-      Extract.wctValue answers index coord.val raw.val t.val 4 := by
-    rw [←hE, V3.chainProgram, Correctness.eval_mapM] at hends
-    have h := List.getElem_of_eq hends (i:=t.val) (by simp)
-    simpa only [List.getElem_map, List.getElem_finRange, Extract.wctEnds,
-      List.getElem_ofFn, Fin.cast_mk, Fin.eta, Fin.cast_eq_self] using h
-  have hchain (t : Fin 6) := chainV3_extract answers index coord.val raw.val t.val
+  -- the chain ends: chain 0's at slot 0, chain `t`'s at slot `t`
+  have hendsE := hE
+  rw [eval_chainProgramP, hends] at hendsE
+  have hC : ∀ t : Fin 6, (wctEndsC answers index coord.val raw.val).getD t.val 0 =
+      wctValueC answers index coord.val raw.val t.val 4 := by
+    intro t
+    unfold wctEndsC
+    rw [List.getD_eq_getElem _ _ (by simp), List.getElem_ofFn]
+  have hrun : ∀ t : Fin 6, t.val ≠ 0 →
+      evalWithAnswerFn answers (V3.chainRun w index coord raw rank t.val) =
+        wctValueC answers index coord.val raw.val t.val 4 := by
+    intro t ht
+    rw [← hC t, ← hendsE]
+    have := t.isLt
+    interval_cases h : t.val <;> first | omega | rfl
+  have hE1 : (evalWithAnswerFn answers ((List.range' 1 5).mapM (V3.chainRun w index coord raw rank))).getD 0 0 =
+      wctValueC answers index coord.val raw.val 1 4 := by
+    rw [Correctness.eval_mapM, range'_one_five]
+    exact hrun 1 (by decide)
+  have hend0 : evalWithAnswerFn answers (V3.chainP index coord.val raw.val 0 (4 - WCT9.digit rank 0) (WCT9.digit rank 0)
+      prev.1 hp ((evalWithAnswerFn answers ((List.range' 1 5).mapM (V3.chainRun w index coord raw rank))).getD 0 0)
+      (V3.reveal w coord.val 0 (WCT9.digit rank 0))) = wctValueC answers index coord.val raw.val 0 4 := by
+    have hc0 : (wctEndsC answers index coord.val raw.val).getD 0 0 = wctValueC answers index coord.val raw.val 0 4 :=
+      hC 0
+    rw [← hc0, ← hendsE]
+    rfl
+  have hchain0 := chainV3_extract answers index coord.val raw.val 0 (WCT9.digit rank 0) (WCT9.digit_le_four rank 0)
+    _ _ _ _ ⟨hi,coord.isLt,raw.isLt,by decide⟩ hend0
+  have hchain (t : Fin 6) (ht : t.val ≠ 0) := chainV3_extract answers index coord.val raw.val t.val
     (WCT9.digit rank t) (WCT9.digit_le_four rank t) _ _ _ _
-    ⟨hi,coord.isLt,raw.isLt,t.isLt⟩ (hend t)
-  by_cases hhit : ∃ t : Fin 6, HitIn answers (queried answers
+    ⟨hi,coord.isLt,raw.isLt,t.isLt⟩ (by rw [← chainRun_eq]; exact hrun t ht)
+  have hsub : ∀ q ∈ queried answers (V3.chainProgramP w index coord raw rank prev.1 hp),
+      q ∈ queried answers (V3.chainProgramP w index coord raw rank prev.1 hp) ++
+        (queried answers (SharedV3.hashSel (SharedV3.hiOut (SharedV3.physical coord.val raw.val) 0)
+          (V3.leafInput coord.val index raw.val hp prev.1 ends)) ++
+        queried answers (projectedPath (pathPos index coord.val (SharedV3.physical coord.val raw.val))
+          (fun level value => SharedV3.childInput w index coord.val
+            (SharedV3.physical coord.val raw.val) prev.2 value level)
+          (SharedV3.lastLevel coord.val+1) leaf)) := fun q hq => List.mem_append_left _ hq
+  rcases hchain0 with hgood0 | hhit0
+  swap
+  · exact Or.inr (hhit0.mono fun q hq => hsub q (chain0_queried_sub answers w index coord raw rank prev.1 hp q hq))
+  by_cases hhit : ∃ t : Fin 6, ∃ ht : t.val ≠ 0, HitIn answers (queried answers
       (V3.chainP index coord.val raw.val t.val (4-WCT9.digit rank t) (WCT9.digit rank t)
         (V3.chainPadA w coord.val t.val) (V3.chainPadB w coord.val t.val)
         (V3.chainPadC w coord.val t.val) (V3.reveal w coord.val t.val (WCT9.digit rank t))))
-  · obtain ⟨t,ht⟩ := hhit
-    exact Or.inr (ht.mono fun q hq => List.mem_append_left _ (by
-      rw [V3.chainProgram, queried_mapM]
-      exact List.mem_flatMap.mpr ⟨t,List.mem_finRange t,hq⟩))
+  · obtain ⟨t,ht,hh⟩ := hhit
+    exact Or.inr (hh.mono fun q hq => hsub q (chainRun_queried_sub answers w index coord raw rank prev.1 hp t ht q
+      (by rw [chainRun_eq]; exact hq)))
   · push Not at hhit
-    have hgood (t : Fin 6) := (hchain t).resolve_right (hhit t)
+    have hgood (t : Fin 6) (ht : t.val ≠ 0) := ((hchain t ht).resolve_right (hhit t ht))
     left
-    refine ⟨⟨?_,?_,hout.2⟩,Prod.ext hpad ?_⟩
+    refine ⟨⟨?_,?_,hout.2⟩,hhp,Prod.ext hpad ?_⟩
     · intro t
-      exact ⟨(hgood t).1,(hgood t).2.1⟩
+      by_cases ht : t.val = 0
+      · have h0 : t = 0 := Fin.ext ht
+        subst h0
+        exact ⟨hgood0.1, fun _ hne => absurd rfl hne⟩
+      · refine ⟨(hgood t ht).1, fun hd _ => ?_⟩
+        obtain ⟨hA,hB,hC'⟩ := (hgood t ht).2.1 hd
+        simp [honestPd, ht] at hA hC'
+        exact ⟨hA,hB,hC'⟩
     · intro level hl
       exact hpath level (by omega)
     · exact (hpath 4 (by omega)).2 rfl
@@ -2164,7 +2492,7 @@ variable (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
 
 def forestPrefix (n : Nat) : M SharedV3.PairRoot :=
   ((List.finRange 9).take n).foldlM
-    (fun prev k => SharedV3.coordinate w index k (raw k) (ranks k) prev)
+    (fun prev k => SharedV3.coordinate w index k (raw k) (ranks k) (SharedV3.entryHigh w raw k) prev)
     (SharedV3.initialPair w)
 
 def forestState (n : Nat) : SharedV3.PairRoot :=
@@ -2177,7 +2505,7 @@ theorem forestState_zero : forestState answers w index raw ranks 0 = SharedV3.in
 theorem forestPrefix_succ (n : Nat) (hn : n<9) :
     forestPrefix w index raw ranks (n+1) = (do
       let prev ← forestPrefix w index raw ranks n
-      SharedV3.coordinate w index ⟨n,hn⟩ (raw ⟨n,hn⟩) (ranks ⟨n,hn⟩) prev) := by
+      SharedV3.coordinate w index ⟨n,hn⟩ (raw ⟨n,hn⟩) (ranks ⟨n,hn⟩) (SharedV3.entryHigh w raw ⟨n,hn⟩) prev) := by
   unfold forestPrefix
   rw [WctExtract.finRange_take_succ n hn, List.foldlM_append]
   simp only [List.foldlM_cons, List.foldlM_nil, bind_pure]
@@ -2187,7 +2515,7 @@ theorem forestPrefix_succ (n : Nat) (hn : n<9) :
 theorem forestState_succ (n : Nat) (hn : n<9) :
     forestState answers w index raw ranks (n+1) =
       evalWithAnswerFn answers (SharedV3.coordinate w index ⟨n,hn⟩
-        (raw ⟨n,hn⟩) (ranks ⟨n,hn⟩) (forestState answers w index raw ranks n)) := by
+        (raw ⟨n,hn⟩) (ranks ⟨n,hn⟩) (SharedV3.entryHigh w raw ⟨n,hn⟩) (forestState answers w index raw ranks n)) := by
   rw [forestState, forestPrefix_succ w index raw ranks n hn, evalWithAnswerFn_bind]
   rfl
 
@@ -2200,7 +2528,7 @@ theorem forest_eq_prefix_drop (n : Nat) :
     SharedV3.forest w index raw ranks = (do
       let prev ← forestPrefix w index raw ranks n
       ((List.finRange 9).drop n).foldlM
-        (fun prev k => SharedV3.coordinate w index k (raw k) (ranks k) prev) prev) := by
+        (fun prev k => SharedV3.coordinate w index k (raw k) (ranks k) (SharedV3.entryHigh w raw k) prev) prev) := by
   have he := List.take_append_drop n (List.finRange 9)
   conv_lhs =>
     unfold SharedV3.forest
@@ -2216,7 +2544,7 @@ theorem forestPrefix_trace_sub (n : Nat) :
 
 theorem coordinate_trace_sub (coord : Fin 9) :
     ∀ q ∈ queried answers (SharedV3.coordinate w index coord (raw coord) (ranks coord)
-      (forestState answers w index raw ranks coord.val)),
+      (SharedV3.entryHigh w raw coord) (forestState answers w index raw ranks coord.val)),
       q ∈ queried answers (SharedV3.forest w index raw ranks) := by
   intro q hq
   apply forestPrefix_trace_sub answers w index raw ranks (coord.val+1) q
@@ -2228,7 +2556,8 @@ end forestFold
 Keeping the actual prefix equality makes trace membership available without rerunning the fold. -/
 def ForestOpenings (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
     (raw : Fin 9 → Fin 128) (ranks : Fin 9 → Fin 666) : Prop :=
-  SharedV3.initialPair w = WCT9.ftsStart ∧
+  -- C52+Z: every coordinate's leaf (and chain-0) header high word at entry is zero.
+  (SharedV3.initialPair w = WCT9.ftsStart ∧ ∀ coord : Fin 9, SharedV3.entryHigh w raw coord = 0) ∧
     ∀ coord : Fin 9,
       forestState answers w index raw ranks coord.val = canonicalBefore answers index raw coord ∧
       CoordinateOpenings answers w index coord (raw coord) (ranks coord)
@@ -2249,7 +2578,7 @@ theorem forest_extract (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
       (SharedV3.initialPair w=WCT9.ftsStart ∧ ∀ k : Fin 9, k.val≤c →
         forestState answers w index raw ranks k.val=canonicalBefore answers index raw k ∧
         CoordinateOpenings answers w index k (raw k) (ranks k)
-          (canonicalBefore answers index raw k)) ∨
+          (canonicalBefore answers index raw k) ∧ SharedV3.entryHigh w raw k = 0) ∨
         HitIn answers (queried answers (SharedV3.forest w index raw ranks)) := by
     intro c
     induction c with
@@ -2257,7 +2586,7 @@ theorem forest_extract (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
       intro hc hr
       rw [forestState_succ answers w index raw ranks 0 hc] at hr
       rcases coordinate_extract answers w index ⟨0,hc⟩ (raw ⟨0,hc⟩) (ranks ⟨0,hc⟩)
-          hi (forestState answers w index raw ranks 0) hr with ⟨hop,hprev⟩|hhit
+          hi _ (forestState answers w index raw ranks 0) hr with ⟨hop,hhp,hprev⟩|hhit
       · have hp : forestState answers w index raw ranks 0=canonicalBefore answers index raw 0 := hprev
         rw [hp] at hop
         left
@@ -2265,13 +2594,13 @@ theorem forest_extract (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
         · exact hp.trans (canonicalBefore_zero answers index raw)
         · have he : k=0 := Fin.ext (by omega)
           subst k
-          exact ⟨hp,hop⟩
+          exact ⟨hp,hop,hhp⟩
       · exact Or.inr (hhit.mono (coordinate_trace_sub answers w index raw ranks ⟨0,hc⟩))
     | succ c ih =>
       intro hc hr
       rw [forestState_succ answers w index raw ranks (c+1) hc] at hr
       rcases coordinate_extract answers w index ⟨c+1,hc⟩ (raw ⟨c+1,hc⟩) (ranks ⟨c+1,hc⟩)
-          hi (forestState answers w index raw ranks (c+1)) hr with ⟨hop,hprev⟩|hhit
+          hi _ (forestState answers w index raw ranks (c+1)) hr with ⟨hop,hhp,hprev⟩|hhit
       · have hp : forestState answers w index raw ranks (c+1)=
             canonicalBefore answers index raw ⟨c+1,hc⟩ := hprev
         have hprior := hp.trans (canonicalBefore_succ answers index raw shared c (by omega))
@@ -2283,7 +2612,7 @@ theorem forest_extract (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
           · have he : k=⟨c+1,hc⟩ := Fin.ext (by show k.val=c+1; omega)
             subst k
             rw [hp] at hop
-            exact ⟨hp,hop⟩
+            exact ⟨hp,hop,hhp⟩
         · exact Or.inr hhit
       · exact Or.inr (hhit.mono (coordinate_trace_sub answers w index raw ranks ⟨c+1,hc⟩))
   have hlast : forestState answers w index raw ranks 9 =
@@ -2291,7 +2620,8 @@ theorem forest_extract (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
     rw [targetPair_singleton, forestState, ←forest_eq_prefix w index raw ranks]
     exact reaches
   rcases claim 8 (by decide) hlast with ⟨hstart,hall⟩|hhit
-  · exact Or.inl ⟨hstart,fun k => hall k (by have := k.isLt; omega)⟩
+  · exact Or.inl ⟨⟨hstart,fun k => (hall k (by have := k.isLt; omega)).2.2⟩,
+      fun k => ⟨(hall k (by have := k.isLt; omega)).1,(hall k (by have := k.isLt; omega)).2.1⟩⟩
   · exact Or.inr hhit
 
 /-- Concrete output fields enforce the branch equality required by reverse extraction. -/
@@ -2330,45 +2660,96 @@ theorem chainV3_first_queried (answers : Answers) (index coord raw chain start c
     exact List.mem_append_left _ (by simp only [SigGolfCandidate.T3M.SecurityExtraction.queried_projHash,
       List.mem_singleton])
 
-/-- Chain membership is independent of the incoming pair, which is consumed only after the chains. -/
+/-- C52: chain `t ≠ 0`'s queries lie in the coordinate's queries (independent of the incoming pair and `hp`). -/
 theorem chainV3_coordinate_trace_sub (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
-    (coord : Fin 9) (raw : Fin 128) (rank : Fin 666) (prev : SharedV3.PairRoot) (t : Fin 6) :
+    (coord : Fin 9) (raw : Fin 128) (rank : Fin 666) (hp : V3.HeaderPad) (prev : SharedV3.PairRoot) (t : Fin 6)
+    (ht : t.val ≠ 0) :
     ∀ q ∈ queried answers (V3.chainP index coord.val raw.val t.val
       (4-WCT9.digit rank t) (WCT9.digit rank t)
       (V3.chainPadA w coord.val t.val) (V3.chainPadB w coord.val t.val)
       (V3.chainPadC w coord.val t.val) (V3.reveal w coord.val t.val (WCT9.digit rank t))),
-      q ∈ queried answers (SharedV3.coordinate w index coord raw rank prev) := by
+      q ∈ queried answers (SharedV3.coordinate w index coord raw rank hp prev) := by
   intro q hq
   rw [SharedV3.coordinate, queried_bind]
   apply List.mem_append_left
-  rw [V3.chainProgram, queried_mapM]
-  exact List.mem_flatMap.mpr ⟨t,List.mem_finRange t,hq⟩
+  exact chainRun_queried_sub answers w index coord raw rank prev.1 hp t ht q (by rw [chainRun_eq]; exact hq)
 
-/-- A successful no-collision opening exposes the canonical first input at the *raw* chain address. -/
-theorem active_chain_queried (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
+/-- C52: an honestly opened chain `t ≠ 0` reaches its honest end. -/
+theorem chainRun_honest (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
     (coord : Fin 9) (raw : Fin 128) (rank : Fin 666) (hi : index<2^31)
-    (honest : ChainOpenings answers w index coord raw rank) (t : Fin 6)
-    (active : 0<WCT9.digit rank t) (prev : SharedV3.PairRoot) :
-    (.inl (.inr (honestInput answers
-      (.wctChain index coord.val raw.val t.val (4-WCT9.digit rank t)))) : Spec.Domain) ∈
-      queried answers (SharedV3.coordinate w index coord raw rank prev) := by
+    (honest : ChainOpenings answers w index coord raw rank) (t : Fin 6) (ht : t.val ≠ 0) :
+    evalWithAnswerFn answers (V3.chainRun w index coord raw rank t.val) =
+      wctValueC answers index coord.val raw.val t.val 4 := by
   have hd := WCT9.digit_le_four rank t
   obtain ⟨hvalue,hpads⟩ := honest t
-  obtain ⟨hA,hB,hC⟩ := hpads active
-  have hfirst := chainV3_first_queried answers index coord.val raw.val t.val
-    (4-WCT9.digit rank t) (WCT9.digit rank t)
-    (V3.chainPadA w coord.val t.val) (V3.chainPadB w coord.val t.val)
-    (V3.chainPadC w coord.val t.val) (V3.reveal w coord.val t.val (WCT9.digit rank t)) active
-  have hinput : pad64 (V3.chainInput index coord.val raw.val t.val (4-WCT9.digit rank t)
+  rw [chainRun_eq, hvalue, wctValueC_of_ne _ _ _ _ ht, wctValueC_of_ne _ _ _ _ ht]
+  by_cases h0 : WCT9.digit rank t = 0
+  · rw [h0, Nat.sub_zero]
+    simp only [V3.chainP, List.range'_zero, List.foldlM_nil, evalWithAnswerFn_pure]
+  · obtain ⟨hA,hB,hC⟩ := hpads (by omega) ht
+    rw [hA,hB,hC, W9Machine.chainP_canonical _ _ _ _ _ _ _ _ _ _ hi coord.isLt raw.isLt t.isLt (by omega),
+      wctChainP_zero_of_ne ht]
+    unfold Extract.wctValue
+    have he := WCT9.eval_chain_add answers index coord.val raw.val t.val 0 (4 - WCT9.digit rank t)
+      (WCT9.digit rank t) (wctSeed answers index coord.val raw.val t.val)
+    rw [Nat.zero_add, Nat.sub_add_cancel hd] at he
+    exact he.symm
+
+/-- A successful no-collision opening exposes the canonical first input at the *raw* chain address. C52: chain 0's
+first input also needs the honest leaf pad (`prev.1`) and a zero header high word (`hp`). -/
+theorem active_chain_queried (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
+    (coord : Fin 9) (raw : Fin 128) (rank : Fin 666) (hi : index<2^31)
+    (honest : ChainOpenings answers w index coord raw rank) (hp : V3.HeaderPad) (prev : SharedV3.PairRoot)
+    (hhp : hp = 0) (hprev : prev.1 = (pads answers index coord.val (SharedV3.physical coord.val raw.val/64)).1)
+    (t : Fin 6) (active : 0<WCT9.digit rank t) :
+    (.inl (.inr (honestInput answers
+      (.wctChain index coord.val raw.val t.val (4-WCT9.digit rank t)))) : Spec.Domain) ∈
+      queried answers (SharedV3.coordinate w index coord raw rank hp prev) := by
+  have hd := WCT9.digit_le_four rank t
+  obtain ⟨hvalue,hpads⟩ := honest t
+  by_cases ht : t.val = 0
+  · -- chain 0: pads `prev.1 = P`, `hp = 0` and chain 1's computed (honest) end
+    have h0 : t = 0 := Fin.ext ht
+    subst h0
+    have hvalue0 : V3.reveal w coord.val 0 (WCT9.digit rank 0) =
+        wctValueC answers index coord.val raw.val 0 (4 - WCT9.digit rank 0) := hvalue
+    have hE1 : (evalWithAnswerFn answers ((List.range' 1 5).mapM (V3.chainRun w index coord raw rank))).getD 0 0 =
+        wctValueC answers index coord.val raw.val 1 4 := by
+      rw [Correctness.eval_mapM, range'_one_five]
+      exact chainRun_honest answers w index coord raw rank hi honest 1 (by decide)
+    have hfirst := chainV3_first_queried answers index coord.val raw.val 0
+      (4-WCT9.digit rank 0) (WCT9.digit rank 0) prev.1 hp
+      ((evalWithAnswerFn answers ((List.range' 1 5).mapM (V3.chainRun w index coord raw rank))).getD 0 0)
+      (V3.reveal w coord.val 0 (WCT9.digit rank 0)) active
+    have hinput : pad64 (V3.chainInput index coord.val raw.val 0 (4-WCT9.digit rank 0) prev.1 hp
+        ((evalWithAnswerFn answers ((List.range' 1 5).mapM (V3.chainRun w index coord raw rank))).getD 0 0)
+        (V3.reveal w coord.val 0 (WCT9.digit rank 0))) =
+        honestInput answers (.wctChain index coord.val raw.val 0 (4-WCT9.digit rank 0)) := by
+      have hpd : (prev.1, (evalWithAnswerFn answers ((List.range' 1 5).mapM
+          (V3.chainRun w index coord raw rank))).getD 0 0) = chainPd answers index coord.val raw.val := by
+        unfold chainPd
+        rw [hprev, hE1, wctValueC_of_ne _ _ _ _ (by decide)]
+        rfl
+      rw [hhp, hvalue0,
+        W9Machine.chainInput_canonical _ _ _ _ _ _ _ _ _ hi coord.isLt raw.isLt (by decide) (by omega),
+        wctChainInputPW_H, hpd, honestInput_wctChain]
+    rw [hinput] at hfirst
+    rw [SharedV3.coordinate, queried_bind]
+    exact List.mem_append_left _ (chain0_queried_sub answers w index coord raw rank prev.1 hp _ hfirst)
+  · obtain ⟨hA,hB,hC⟩ := hpads active ht
+    have hfirst := chainV3_first_queried answers index coord.val raw.val t.val
+      (4-WCT9.digit rank t) (WCT9.digit rank t)
       (V3.chainPadA w coord.val t.val) (V3.chainPadB w coord.val t.val)
-      (V3.chainPadC w coord.val t.val) (V3.reveal w coord.val t.val (WCT9.digit rank t))) =
-      honestInput answers (.wctChain index coord.val raw.val t.val (4-WCT9.digit rank t)) := by
-    rw [hA,hB,hC,hvalue,
-      W9Machine.chainInput_canonical _ _ _ _ _ _ _ _ _ hi coord.isLt raw.isLt t.isLt (by omega),
-      wctChainInputPW_zero, WCT9.ftsChainInputW_padded,
-      honestInput_wctChain]
-  rw [hinput] at hfirst
-  exact chainV3_coordinate_trace_sub answers w index coord raw rank prev t _ hfirst
+      (V3.chainPadC w coord.val t.val) (V3.reveal w coord.val t.val (WCT9.digit rank t)) active
+    have hinput : pad64 (V3.chainInput index coord.val raw.val t.val (4-WCT9.digit rank t)
+        (V3.chainPadA w coord.val t.val) (V3.chainPadB w coord.val t.val)
+        (V3.chainPadC w coord.val t.val) (V3.reveal w coord.val t.val (WCT9.digit rank t))) =
+        honestInput answers (.wctChain index coord.val raw.val t.val (4-WCT9.digit rank t)) := by
+      rw [hA,hB,hC,hvalue,
+        W9Machine.chainInput_canonical _ _ _ _ _ _ _ _ _ hi coord.isLt raw.isLt t.isLt (by omega),
+        wctChainInputPW_zero_of_ne ht, honestInput_wctChain, WCT9.ftsChainInputC_of_ne ht]
+    rw [hinput] at hfirst
+    exact chainV3_coordinate_trace_sub answers w index coord raw rank hp prev t ht _ hfirst
 
 /-- Export consumed by paired coverage: each active slot contributes its canonical start query.
 No physical child permutation appears in this address. -/
@@ -2381,7 +2762,8 @@ theorem active_slot_queried (answers : Answers) (w : SharedV3.WBytes) (index : N
       queried answers (SharedV3.forest w index raw ranks) := by
   exact coordinate_trace_sub answers w index raw ranks coord _
     (active_chain_queried answers w index coord (raw coord) (ranks coord) hi
-      (honest.2 coord).2.1 t active (forestState answers w index raw ranks coord.val))
+      (honest.2 coord).2.1 _ (forestState answers w index raw ranks coord.val) (honest.1.2 coord)
+      (by rw [(honest.2 coord).1]; rfl) t active)
 
 /-- The extraction-facing corollary hides intermediate path facts from coverage clients. -/
 theorem forest_extract_active (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
@@ -2452,7 +2834,8 @@ theorem buildForest_opening (answers : Answers) (index : Nat)
     (evalWithAnswerFn answers (buildForest index selected words)).1 =
       ⟨fun pair => expectedPairOpening answers index pair.val (selected.pairs pair)
         (words.first pair) (words.second pair) (pairPrev answers index pair.val),
-       ⟨fun i => chainValue answers index 8 (rawChild false selected.singleton.val) words.singleton i,
+       ⟨fun i => chainValueH answers index 8 (rawChild false selected.singleton.val) (pairPrev answers index 4).1
+          words.singleton i,
         fun i => authAt (nodes answers index 8) selected.singleton.val i.val⟩⟩ := by
   have hfour : List.finRange 4 = [0,1,2,3] := by decide
   simp only [buildForest,hfour,List.foldlM_cons,List.foldlM_nil,
@@ -2500,15 +2883,64 @@ theorem raw_selected_singleton (output : HashOutput) :
       (rawChildFromOutput output 8).val := by
   exact raw_physical_child false _ (rawChildFromOutput output 8).isLt
 
+/-- C52: the honest revealed chain values with the coordinate's paired leaf pad are `wctValueC`. -/
+theorem chainValueH_honest (answers : Answers) (index coord child : Nat) (word : Rank) (t : Fin 6) :
+    chainValueH answers index coord child (pads answers index coord (physical coord child / 64)).1 word t =
+      wctValueC answers index coord child t.val (4 - wordDigit word t) := rfl
+
+theorem coordValues_first (answers : Answers) (output : HashOutput) (p : Fin 4) (i : Fin 6) :
+    (expectedPairOpening answers (digestIndex output) p.val ((forestSelectionFromOutput output).pairs p)
+      ((forestWordsFromOutput output).first p) ((forestWordsFromOutput output).second p)
+      (pairPrev answers (digestIndex output) p.val)).firstValues i =
+      wctValueC answers (digestIndex output) (2 * p.val)
+        (rawChildFromOutput output ⟨2 * p.val, by have := p.isLt; omega⟩).val i.val
+        (4 - wordDigit (forestRank output (2 * p.val)) i) := by
+  rw [← chainValueH_honest]
+  change (List.ofFn _).getD i.val 0 = _
+  rw [List.getD_eq_getElem _ _ (by simp only [List.length_ofFn]; exact i.isLt), List.getElem_ofFn,
+    raw_selected_first, pads_even _ _ _ _ p.isLt]
+  rfl
+
+theorem coordValues_second (answers : Answers) (output : HashOutput) (p : Fin 4) (i : Fin 6) :
+    (expectedPairOpening answers (digestIndex output) p.val ((forestSelectionFromOutput output).pairs p)
+      ((forestWordsFromOutput output).first p) ((forestWordsFromOutput output).second p)
+      (pairPrev answers (digestIndex output) p.val)).secondValues i =
+      wctValueC answers (digestIndex output) (2 * p.val + 1)
+        (rawChildFromOutput output ⟨2 * p.val + 1, by have := p.isLt; omega⟩).val i.val
+        (4 - wordDigit (forestRank output (2 * p.val + 1)) i) := by
+  rw [← chainValueH_honest]
+  have hs : (secondChild ((forestSelectionFromOutput output).pairs p)).val =
+      physical (2 * p.val + 1) (rawChildFromOutput output ⟨2 * p.val + 1, by have := p.isLt; omega⟩).val :=
+    (congrArg Fin.val (physicalFromOutput_second output p)).symm
+  change (List.ofFn _).getD i.val 0 = _
+  rw [List.getD_eq_getElem _ _ (by simp only [List.length_ofFn]; exact i.isLt), List.getElem_ofFn,
+    raw_selected_second, pads_odd, hs]
+  rfl
+
+theorem coordValues_singleton (answers : Answers) (output : HashOutput) (i : Fin 6) :
+    chainValueH answers (digestIndex output) 8 (rawChild false (forestSelectionFromOutput output).singleton.val)
+        (pairPrev answers (digestIndex output) 4).1 (forestWordsFromOutput output).singleton i =
+      wctValueC answers (digestIndex output) 8 (rawChildFromOutput output 8).val i.val
+        (4 - wordDigit (forestRank output 8) i) := by
+  rw [← chainValueH_honest, raw_selected_singleton]
+  rfl
+
 theorem buildForest_coordinateValues (answers : Answers) (output : HashOutput) (coord : Fin 9) (i : Fin 6) :
     T3M.Paired.coordinateValues (evalWithAnswerFn answers (buildForest (digestIndex output)
       (forestSelectionFromOutput output) (forestWordsFromOutput output))).1 coord i =
-      chainValue answers (digestIndex output) coord.val (rawChildFromOutput output coord).val
-        (forestRank output coord.val) i := by
+      wctValueC answers (digestIndex output) coord.val (rawChildFromOutput output coord).val i.val
+        (4 - wordDigit (forestRank output coord.val) i) := by
   rw [buildForest_opening]
-  fin_cases coord <;> fin_cases i <;>
-    simp [T3M.Paired.coordinateValues,expectedPairOpening,forestWordsFromOutput,
-      raw_selected_first,raw_selected_second,raw_selected_singleton,List.getD_eq_getElem]
+  fin_cases coord
+  · exact coordValues_first answers output 0 i
+  · exact coordValues_second answers output 0 i
+  · exact coordValues_first answers output 1 i
+  · exact coordValues_second answers output 1 i
+  · exact coordValues_first answers output 2 i
+  · exact coordValues_second answers output 2 i
+  · exact coordValues_first answers output 3 i
+  · exact coordValues_second answers output 3 i
+  · exact coordValues_singleton answers output i
 
 theorem buildForest_coordinatePath (answers : Answers) (output : HashOutput) (coord : Fin 9)
     (level : Nat) (hl : level < (if coord.val < 8 ∧ coord.val % 2 = 0 then 6 else 7)) :
@@ -2694,27 +3126,34 @@ theorem chainV3_ftsQueries (answers : Answers) (index coord raw t start count : 
   refine ⟨.wctChain index coord raw t (start+step),trivial,hb,?_⟩
   exact posOf_padded_chainW index coord raw t (start+step) pa pb pc _ hb
 
+/-- C52: the chain program's queries (chains 1..5, then chain 0) are FTS chain queries. -/
 theorem chainProgram_ftsQueries (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
-    (coord : Fin 9) (raw : Fin 128) (rank : Fin 666) (hi:index<2^31) :
-    FtsQueries answers (V3.chainProgram w index coord raw rank) := by
+    (coord : Fin 9) (raw : Fin 128) (rank : Fin 666) (pa : Digest) (pb : V3.HeaderPad) (hi:index<2^31) :
+    FtsQueries answers (V3.chainProgramP w index coord raw rank pa pb) := by
   intro q hq
-  rw [V3.chainProgram,queried_mapM] at hq
-  obtain ⟨t,ht,hq⟩:=List.mem_flatMap.mp hq
-  exact chainV3_ftsQueries answers _ _ _ _ _ _ _ _ _ _ hi coord.isLt raw.isLt t.isLt
-    (by have:=ClaudeWCT.WCT9.digit_le_four rank t;omega) q hq
+  rw [chainProgramP_split, queried_bind, queried_bind, queried_pure, List.append_nil] at hq
+  rcases List.mem_append.mp hq with hq | hq
+  · rw [queried_mapM] at hq
+    obtain ⟨t,ht,hq⟩:=List.mem_flatMap.mp hq
+    rw [range'_one_five] at ht
+    have ht6 : t < 6 := by simp at ht; omega
+    have hd : (ClaudeWCT.WCT9.codeword rank).getD t 0 ≤ 4 := ClaudeWCT.WCT9.digit_le_four rank ⟨t,ht6⟩
+    exact chainV3_ftsQueries answers _ _ _ _ _ _ _ _ _ _ hi coord.isLt raw.isLt ht6 (by omega) q hq
+  · exact chainV3_ftsQueries answers _ _ _ _ _ _ _ _ _ _ hi coord.isLt raw.isLt (by decide)
+      (by have := ClaudeWCT.WCT9.digit_le_four rank 0; omega) q hq
 
+/-- C52+Z: the leaf query (any header high word) decodes to the FTS leaf position. -/
 theorem leafV3_ftsQueries (answers : Answers) (index : Nat) (coord : Fin 9) (raw : Fin 128)
-    (pad : Digest) (ends : List Digest) (hlen:ends.length=6) (hi:index<2^31) :
+    (hp : V3.HeaderPad) (pad : Digest) (ends : List Digest) (hi:index<2^31) :
     FtsQueries answers (SharedV3.hashSel (SharedV3.hiOut (SharedV3.physical coord.val raw.val) 0)
-      (V3.leafInput coord.val index raw.val pad ends)) := by
-  rw [leafV3_eq _ _ _ _ _ hlen,leafHashH_eq_ftsHash]
+      (V3.leafInput coord.val index raw.val hp pad ends)) := by
+  rw [hashSel_eq_ftsHash (hiOut_zero _)]
   intro q hq
   rw [queried_ftsHash,List.mem_singleton] at hq
   subst hq
   have hb : (Pos.wctLeaf index coord.val raw.val).Bounded := ⟨hi,coord.isLt,raw.isLt⟩
   refine ⟨.wctLeaf index coord.val raw.val,trivial,hb,?_⟩
-  refine posOf_eq hb ?_ (hdrBlock_wctLeafInputP ..)
-  simp [Extract.wctLeafInputP, Extract.listInput, pad64, SphincsSecurity.bytesLE_length, digest_list_bytes_length, hlen, Pos.len]
+  exact posOf_sameHeader answers _ hb _ (sameHeader_wctLeafHP answers index coord.val raw.val hp pad ends)
 
 theorem path_ftsQueries (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
     (coord : Fin 9) (physical : Nat) (padR value : Digest) (hi:index<2^31) (hp:physical<128) :
@@ -2733,22 +3172,21 @@ theorem path_ftsQueries (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
   exact childInput_sameHeader w answers index coord physical level hp hl' padR _
 
 theorem coordinate_ftsQueries (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
-    (coord : Fin 9) (raw : Fin 128) (rank : Fin 666) (prev : SharedV3.PairRoot) (hi:index<2^31) :
-    FtsQueries answers (SharedV3.coordinate w index coord raw rank prev) := by
+    (coord : Fin 9) (raw : Fin 128) (rank : Fin 666) (hp : V3.HeaderPad) (prev : SharedV3.PairRoot) (hi:index<2^31) :
+    FtsQueries answers (SharedV3.coordinate w index coord raw rank hp prev) := by
   unfold SharedV3.coordinate
-  refine FtsQueries.bind answers (chainProgram_ftsQueries answers w index coord raw rank hi) ?_
+  refine FtsQueries.bind answers (chainProgram_ftsQueries answers w index coord raw rank prev.1 hp hi) ?_
   rw [childN_eq_projectedPath,bind_assoc]
-  refine FtsQueries.bind answers (leafV3_ftsQueries answers index coord raw prev.1 _ ?_ hi) ?_
-  · rw [V3.chainProgram,Correctness.eval_mapM];simp
-  · exact FtsQueries.bind answers (path_ftsQueries answers w index coord _ _ _ hi (SharedV3.physical_lt _ _ raw.isLt))
-      (FtsQueries.pure' answers _)
+  refine FtsQueries.bind answers (leafV3_ftsQueries answers index coord raw hp prev.1 _ hi) ?_
+  exact FtsQueries.bind answers (path_ftsQueries answers w index coord _ _ _ hi (SharedV3.physical_lt _ _ raw.isLt))
+    (FtsQueries.pure' answers _)
 
 theorem forest_ftsQueries (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
     (raw : Fin 9→Fin 128) (rank : Fin 9→Fin 666) (hi:index<2^31) :
     FtsQueries answers (SharedV3.forest w index raw rank) := by
   unfold SharedV3.forest
   exact FtsQueries.fold answers (List.finRange 9) _
-    (fun k _ prev=>coordinate_ftsQueries answers w index k (raw k) (rank k) prev hi) _
+    (fun k _ prev=>coordinate_ftsQueries answers w index k (raw k) (rank k) _ prev hi) _
 
 def FtsHitIn (answers : Answers) (qs : List Spec.Domain) : Prop :=
   ∃ p input, FtsPosition p ∧ Bounded p ∧ .inl (.inr input)∈qs ∧
@@ -4515,13 +4953,20 @@ theorem childRoot_congr (coord : Coord) (child : Child) (pad : Digest) :
       List.ofFn (fun i : Fin 6 => chainEnd T' index coord.val child.val i) from
     congrArg List.ofFn (funext (chainEnd_congr hTT coord child))]
   exact eval_congr hTT (allQueriesSatisfy_of_bound (ftsBound_leafHashP index _ _ _ _ coord.isLt child.isLt (by simp)))
+/-- C52: chain `t` with explicit leaf pad (chain 0 the H chain with pads `(pad, E1)`) only reads FTS queries. -/
+theorem chainEndH_congr (coord : Coord) (child : Child) (pad : Digest) (t : Fin 6) :
+    chainEndH T index coord.val child.val pad t = chainEndH T' index coord.val child.val pad t := by
+  unfold chainEndH chainPdH
+  rw [seed_congr hTT coord child t, chainEnd_congr hTT coord child 1]
+  exact eval_congr hTT (allQueriesSatisfy_of_bound
+    (ftsBound_chainC index _ _ _ 0 4 _ _ coord.isLt child.isLt t.isLt (by omega)))
 /-- C1: the paired leaf of heap `heap` only reads FTS queries. -/
 theorem childRootH_congr (heap : Nat) (coord : Coord) (child : Child) (pad : Digest) :
     childRootH T heap index coord.val child.val pad = childRootH T' heap index coord.val child.val pad := by
   unfold childRootH
-  rw [show List.ofFn (fun i : Fin 6 => chainEnd T index coord.val child.val i) =
-      List.ofFn (fun i : Fin 6 => chainEnd T' index coord.val child.val i) from
-    congrArg List.ofFn (funext (chainEnd_congr hTT coord child))]
+  rw [show List.ofFn (fun i : Fin 6 => chainEndH T index coord.val child.val pad i) =
+      List.ofFn (fun i : Fin 6 => chainEndH T' index coord.val child.val pad i) from
+    congrArg List.ofFn (funext (chainEndH_congr hTT coord child pad))]
   exact eval_congr hTT (allQueriesSatisfy_of_bound
     (ftsBound_leafHashH index heap _ _ _ _ coord.isLt child.isLt (by simp)))
 theorem coordNodesWith_congr (coord : Coord) (prev : Digest × Digest) :
@@ -5898,8 +6343,8 @@ def Node.depth : Node → Nat
   | .chain p => p.2.val
   | .leaf _ => 7
   | .node n => 8 + n.1.level.val * 2 ^ 18 + n.1.nonce.val
-  | .wctChain p => p.2.val
-  | .wctLeaf L => 512 * (4 + 7 * L.coord.val)
+  | .wctChain p => if p.1.2.2.2.val = 0 then 512 * (4 + 7 * p.1.2.1.val) + p.2.val else p.2.val
+  | .wctLeaf L => 512 * (4 + 7 * L.coord.val) + 4
   | .wctNode n => 512 * (5 + 7 * n.1.coord.val + n.1.level.val) + n.1.nonce.val
   | .forest _ => 512 * 70
 /-- Coefficient index of the FTS seed families (campaign X1, stage A): `(index, coord, j)`, `j < 54`. -/
@@ -6029,18 +6474,19 @@ def endPt (L : LeafPos) (i : Nat) : Point :=
 0 of a lower layer). -/
 def endLabel (_secrets : Secrets) (labels : Labels) (L : LeafPos) (i : Nat) : Digest :=
   (Node.chain (endPt L i)).toPos.proj (labels (.chain (endPt L i)))
+/-- C52: a chain value read from labels; chain 0 (H) keeps the HIGH half on every step (`ftsChainHighC`). -/
 def wctValueL (secrets : Secrets) (labels : Labels) (a : WctAddr) (s : Nat) : Digest :=
   if s = 0 then wctSeedsOf secrets a
-  else projHalf (WCT9.ftsChainHigh a.2.2.2.val ((s - 1) % 4))
+  else projHalf (WCT9.ftsChainHighC a.2.2.2.val ((s - 1) % 4))
     (labels (.wctChain (a, ⟨(s - 1) % 4, Nat.mod_lt _ (by decide)⟩)))
-def wctEndLabel (labels : Labels) (a : WctAddr) : Digest := (labels (.wctChain (a, 3))).extractLsb' 0 128
+/-- C52: the chain end the FTS leaf reads (the high half for chain 0, the low half for chains 1..5). -/
+def wctEndLabel (labels : Labels) (a : WctAddr) : Digest :=
+  projHalf (WCT9.ftsChainHighC a.2.2.2.val 3) (labels (.wctChain (a, 3)))
 /-- The chain end (campaign T8: position 4; the name is kept from the 3-step code). -/
 theorem wctValueL_three (secrets : Secrets) (labels : Labels) (a : WctAddr) :
     wctValueL secrets labels a 4 = wctEndLabel labels a := by
   unfold wctValueL wctEndLabel
   rw [if_neg (by decide)]
-  show projHalf (WCT9.ftsChainHigh a.2.2.2.val 3) (labels (.wctChain (a, 3))) = _
-  rw [WCT9.ftsChainHigh_three]
   rfl
 def treeNodeAt (lay : Layer) (tree : Fin (2^31)) (level c : Nat) : Option TreeNode :=
   if h : level < height lay ∧ c < 2 ^ (height lay - level - 1) ∧ tree.val < 2 ^ treeBits lay ∧
@@ -6214,6 +6660,38 @@ def ftsLabel (labels : Labels) (index : Fin (2^31)) (coord : Fin 9) (level c : N
 def ftsPrevLabel (labels : Labels) (index : Fin (2^31)) (coord : Fin 9) : Digest × Digest :=
   if h : coord.val = 0 then (0, 0) else
     (ftsLabel labels index ⟨coord.val - 1, by omega⟩ 6 0, ftsLabel labels index ⟨coord.val - 1, by omega⟩ 6 1)
+/-! C52: the paired leaf pads are defined here (before `cell`) because chain 0's cell reads its leaf pad `P`. -/
+namespace Paired
+def first (coord : Nat) : Prop := coord<8 ∧ coord%2=0
+instance (coord : Nat) : Decidable (first coord) := by unfold first;infer_instance
+/-- Inverse of the fixed physical placement used by B and C trees. -/
+def rawLeaf (coord physical : Nat) : Nat :=
+  if first coord then physical else 2*(physical%64)+physical/64
+
+def ftsLabel (labels : Labels) (index : Fin (2^31)) (coord : Fin 9) (level physical : Nat) : Digest :=
+  if level=0 then
+    if h:rawLeaf coord.val physical<128 then
+      Extract.Paired.proj (.wctLeaf index.val coord.val (rawLeaf coord.val physical))
+        (labels (.wctLeaf ⟨index,coord,⟨rawLeaf coord.val physical,h⟩⟩))
+    else 0
+  else
+    match ftsNodeAt index coord (level-1) physical with
+    | some n=>Extract.Paired.proj (.wctNode index.val coord.val (level-1) physical)
+        (labels (.wctNode (wSelNode labels n)))
+    | none=>0
+
+/-- A and C bind the preceding pair; B binds the selected A branch. -/
+def pads (labels : Labels) (index : Fin (2^31)) (coord : Fin 9) (branch : Nat) : Digest×Digest :=
+  if h:coord.val=0 then (0,0) else
+    let previous : Fin 9:=⟨coord.val-1,by have:=coord.isLt;omega⟩
+    if coord.val%2=1 then
+      (ftsLabel labels index previous 5 (2*branch),ftsLabel labels index previous 5 (2*branch+1))
+    else (ftsLabel labels index previous 6 0,ftsLabel labels index previous 6 1)
+end Paired
+/-- C52: chain 0's pads from labels: the paired leaf pad `P` (the previous coordinate's node) and chain 1's end
+`E1`. Chains 1..5 ignore them (`ftsChainInputC_of_ne`). -/
+def chainPdL (labels : Labels) (a : WctAddr) : Digest × Digest :=
+  ((Paired.pads labels a.1 a.2.1 (a.2.2.1.val % 2)).1, wctEndLabel labels (a.1, a.2.1, a.2.2.1, 1))
 def cell (secrets : Secrets) : Node → Labels → HashInput
   | .chain p, labels => inputW (seedsOf secrets) p (chainLabels labels)
   | .leaf L, labels => pad64 (Extract.leafInput L.1.lay L.1.tree.val L.1.leaf.val
@@ -6222,18 +6700,20 @@ def cell (secrets : Secrets) : Node → Labels → HashInput
       (2 ^ (height n.1.lay - n.1.level.val - 1) + n.1.idx.val) n.1.nonce.val
       (treeLabel labels n.1.lay n.1.tree n.1.level.val (2 * n.1.idx.val))
       (treeLabel labels n.1.lay n.1.tree n.1.level.val (2 * n.1.idx.val + 1))) else phantom n
-  | .wctChain p, labels => WCT9.ftsChainInputW p.1.1.val p.1.2.1.val p.1.2.2.1.val p.1.2.2.2.val p.2.val
-      (wctValueL secrets labels p.1 p.2.val)
+  | .wctChain p, labels => WCT9.ftsChainInputC p.1.1.val p.1.2.1.val p.1.2.2.1.val p.1.2.2.2.val p.2.val
+      (chainPdL labels p.1) (wctValueL secrets labels p.1 p.2.val)
+  -- C52 (D86): the FTS leaf and node cells are the paired ones (`Paired.pads`, `Paired.ftsLabel`), so the case-C
+  -- world programs the paired forest and chain 0's pads `P`, `E1` are world labels.
   | .wctLeaf L, labels => pad64 (Extract.wctLeafInputP L.index.val L.coord.val L.child.val
-      (ftsPrevLabel labels L.index L.coord).1
+      (Paired.pads labels L.index L.coord (L.child.val%2)).1
       (List.ofFn fun t : Fin 6 => wctEndLabel labels (L.index, L.coord, L.child, t)))
   | .wctNode n, labels => if WActive labels n then pad64 (nodeInputP 3 (WCT9.nodeLayer n.1.coord.val) n.1.index.val
       (2 ^ (7 - n.1.level.val - 1) + n.1.idx.val)
-      (ftsLabel labels n.1.index n.1.coord n.1.level.val (2 * n.1.idx.val))
-      (if n.1.level.val = 5 then (ftsPrevLabel labels n.1.index n.1.coord).2
+      (Paired.ftsLabel labels n.1.index n.1.coord n.1.level.val (2 * n.1.idx.val))
+      (if n.1.level.val = 4 then (Paired.pads labels n.1.index n.1.coord (n.1.idx.val/2)).2
         else if Extract.Paired.ftsNonceLevel n.1.coord.val n.1.level.val then
           BitVec.ofNat 128 (n.1.nonce.val % 2 ^ 64) else 0)
-      (ftsLabel labels n.1.index n.1.coord n.1.level.val (2 * n.1.idx.val + 1))) else wphantom n
+      (Paired.ftsLabel labels n.1.index n.1.coord n.1.level.val (2 * n.1.idx.val + 1))) else wphantom n
   | .forest index, labels => pad64 (Extract.forestInput index.val
       ((List.range 9).map fun coord => (ftsLabel labels index (fin9 coord) 6 0, ftsLabel labels index (fin9 coord) 6 1)))
 def SourcePos : Extract.Pos → Prop
@@ -6489,11 +6969,11 @@ theorem cell_node_inactive {secrets : Secrets} {n : TreeNode} {labels : Labels} 
 theorem cell_wctNode_active {secrets : Secrets} {n : WctNodePos} {labels : Labels} (h : WActive labels n) :
     cell secrets (.wctNode n) labels = pad64 (nodeInputP 3 (WCT9.nodeLayer n.1.coord.val) n.1.index.val
       (2 ^ (7 - n.1.level.val - 1) + n.1.idx.val)
-      (ftsLabel labels n.1.index n.1.coord n.1.level.val (2 * n.1.idx.val))
-      (if n.1.level.val = 5 then (ftsPrevLabel labels n.1.index n.1.coord).2
+      (Paired.ftsLabel labels n.1.index n.1.coord n.1.level.val (2 * n.1.idx.val))
+      (if n.1.level.val = 4 then (Paired.pads labels n.1.index n.1.coord (n.1.idx.val/2)).2
         else if Extract.Paired.ftsNonceLevel n.1.coord.val n.1.level.val then
           BitVec.ofNat 128 (n.1.nonce.val % 2 ^ 64) else 0)
-      (ftsLabel labels n.1.index n.1.coord n.1.level.val (2 * n.1.idx.val + 1))) := by
+      (Paired.ftsLabel labels n.1.index n.1.coord n.1.level.val (2 * n.1.idx.val + 1))) := by
   simp only [cell, if_pos h]
 theorem cell_wctNode_inactive {secrets : Secrets} {n : WctNodePos} {labels : Labels} (h : ¬ WActive labels n) :
     cell secrets (.wctNode n) labels = wphantom n := by
@@ -6540,7 +7020,7 @@ theorem cell_length (secrets : Secrets) (node : Node) (labels : Labels) (hp : ¬
       simp only [Node.toPos, Extract.Pos.len]
       rw [WCT9.pad64_merkleNodeInputN, WCT9.merkleNodeInputN_length]
   | wctChain p =>
-      simp only [cell, WCT9.ftsChainInputW_length, Node.toPos, Extract.Pos.len]
+      simp only [cell, WCT9.ftsChainInputC_length, Node.toPos, Extract.Pos.len]
   | wctLeaf L =>
       simp only [cell, Extract.wctLeafInputP, Node.toPos, Extract.Pos.len]
       rw [Cost.pad64_length, Extract.listInput_length']
@@ -6570,7 +7050,7 @@ theorem hdrBlock_cell (secrets : Secrets) (node : Node) (labels : Labels) (hp : 
       rfl
   | wctChain p =>
       simp only [cell]
-      rw [Extract.hdrBlock_ftsChainInputW]
+      rw [WctExtract.hdrBlock_chainInputC]
       rfl
   | wctLeaf L =>
       simp only [cell]
@@ -6691,8 +7171,8 @@ theorem cell_separated (secrets : Secrets) : Separated (cell secrets) := by
                 have hp := nodeInputP_pad_eq heq
                 have h23 := Extract.Paired.ftsNonceLevel_le h3
                 have h3' : Extract.Paired.ftsNonceLevel m.1.coord.val m.1.level.val := by rw [← hlv, ← hco]; exact h3
-                rwa [if_neg (show n.1.level.val ≠ 5 by omega), if_pos h3,
-                  if_neg (show m.1.level.val ≠ 5 by rw [← hlv]; omega), if_pos h3'] at hp)]
+                rwa [if_neg (show n.1.level.val ≠ 4 by omega), if_pos h3,
+                  if_neg (show m.1.level.val ≠ 4 by rw [← hlv]; omega), if_pos h3'] at hp)]
           | _ => simp [Node.base] at hb
       | _ =>
           cases right <;> first
@@ -6946,7 +7426,7 @@ theorem ftsLabel_congr (left right : Labels) (index : Fin (2^31)) (coord : Fin 9
   unfold ftsLabel
   split_ifs with hzero hc
   · have hd : (Node.wctLeaf ⟨index, coord, ⟨c, hc⟩⟩).depth < 512 * (5 + 7 * coord.val + level) := by
-      show 512 * (4 + 7 * coord.val) < _; omega
+      show 512 * (4 + 7 * coord.val) + 4 < _; omega
     rw [h _ hd]
   · rfl
   all_goals
@@ -6978,6 +7458,34 @@ theorem activeCongr (left right : Labels) (n : TreeNode)
     Active left n ↔ Active right n := by
   unfold Active
   exact and_congr_right fun _ => forall_congr' fun j => imp_congr_right fun hj => trialFails_congr (h j hj)
+namespace Paired
+theorem ftsLabel_congr (left right : Labels) (index : Fin (2^31)) (coord : Fin 9) (level c : Nat)
+    (h : ∀other:Node,other.depth<512*(5+7*coord.val+level)→left other=right other) :
+    ftsLabel left index coord level c=ftsLabel right index coord level c := by
+  unfold ftsLabel
+  split_ifs with hzero hc
+  · rw [h _ (by simp only [Node.depth];omega)]
+  · rfl
+  all_goals
+    cases hn:ftsNodeAt index coord (level-1) c with
+    | none=>rfl
+    | some n=>
+      have hd : ∀ j < wTrialCap n.1.coord.val n.1.level.val,
+          left (.wctNode (wWithNonce n j)) = right (.wctNode (wWithNonce n j)) := fun j _ =>
+        h _ (depth_wWithNonce_lt n j (by rw [ftsNodeAt_level hn,ftsNodeAt_coord hn]; omega))
+      simp only [wSelNode_label_congr hd]
+
+theorem pads_congr (left right : Labels) (index : Fin (2^31)) (coord : Fin 9) (branch : Nat)
+    (h : ∀other:Node,other.depth<512*(4+7*coord.val)→left other=right other) :
+    pads left index coord branch=pads right index coord branch := by
+  unfold pads
+  split_ifs with hz hodd
+  · rfl
+  all_goals
+    dsimp only
+    apply Prod.ext
+    all_goals dsimp only;apply ftsLabel_congr;intro other ho;apply h;dsimp at ho;omega
+end Paired
 theorem cell_congr (secrets : Secrets) (node : Node) (left right : Labels)
     (h : ∀ other : Node, other.depth < node.depth → left other = right other) :
     cell secrets node left = cell secrets node right := by
@@ -7011,24 +7519,34 @@ theorem cell_congr (secrets : Secrets) (node : Node) (left right : Labels)
         unfold wctValueL
         split_ifs with hz
         · rfl
-        · rw [h _ (by simp only [Node.depth]; have := p.2.isLt; omega)]
-      simp only [cell, hv]
+        · rw [h _ (by simp only [Node.depth]; have := p.2.isLt; split_ifs <;> omega)]
+      by_cases h0 : p.1.2.2.2.val = 0
+      · -- C52: chain 0 also reads its leaf pad `P` (the previous coordinate) and chain 1's end `E1`.
+        have hd : (Node.wctChain p).depth = 512 * (4 + 7 * p.1.2.1.val) + p.2.val := by
+          simp only [Node.depth, h0, if_true]
+        have hpd : chainPdL left p.1 = chainPdL right p.1 := by
+          unfold chainPdL wctEndLabel
+          rw [Paired.pads_congr left right p.1.1 p.1.2.1 (p.1.2.2.1.val % 2)
+            (fun other ho => h other (by rw [hd]; omega))]
+          rw [h (.wctChain ((p.1.1, p.1.2.1, p.1.2.2.1, 1), 3)) (by rw [hd]; simp only [Node.depth]; split_ifs <;> omega)]
+        simp only [cell, hv, hpd]
+      · simp only [cell, WCT9.ftsChainInputC_of_ne h0, hv]
   | wctLeaf L =>
       have hends : (List.ofFn fun t : Fin 6 => wctEndLabel left (L.index, L.coord, L.child, t)) =
           (List.ofFn fun t : Fin 6 => wctEndLabel right (L.index, L.coord, L.child, t)) := by
         congr 1
         funext t
         unfold wctEndLabel
-        rw [h _ (by show 3 < 512 * (4 + 7 * L.coord.val); omega)]
-      have hpad := ftsPrevLabel_congr left right L.index L.coord
-        (fun other ho => h other (by show other.depth < 512 * (4 + 7 * L.coord.val); omega))
+        rw [h _ (by show _ < 512 * (4 + 7 * L.coord.val) + 4; simp only [Node.depth]; split_ifs <;> omega)]
+      have hpad := Paired.pads_congr left right L.index L.coord (L.child.val%2)
+        (fun other ho => h other (by show other.depth < 512 * (4 + 7 * L.coord.val) + 4; omega))
       simp only [cell, hends, hpad]
   | wctNode n =>
-      have hl := ftsLabel_congr left right n.1.index n.1.coord n.1.level.val (2 * n.1.idx.val)
+      have hl := Paired.ftsLabel_congr left right n.1.index n.1.coord n.1.level.val (2 * n.1.idx.val)
         (fun other ho => h other (by rw [depth_wctNode]; omega))
-      have hr := ftsLabel_congr left right n.1.index n.1.coord n.1.level.val (2 * n.1.idx.val + 1)
+      have hr := Paired.ftsLabel_congr left right n.1.index n.1.coord n.1.level.val (2 * n.1.idx.val + 1)
         (fun other ho => h other (by rw [depth_wctNode]; omega))
-      have hpad := ftsPrevLabel_congr left right n.1.index n.1.coord
+      have hpad := Paired.pads_congr left right n.1.index n.1.coord (n.1.idx.val/2)
         (fun other ho => h other (by rw [depth_wctNode]; omega))
       have ha : WActive left n ↔ WActive right n :=
         wActiveCongr left right n (fun j hj => h _ (depth_wtrial_lt n hj))
@@ -7135,7 +7653,7 @@ theorem cell_length_le (secrets : Secrets) (node : Node) (labels : Labels) :
       · rw [cell_node_active ha, WCT9.pad64_merkleNodeInputN, WCT9.merkleNodeInputN_length]; omega
       · rw [cell_node_inactive ha, phantom_length]; omega
   | wctChain p =>
-      simp only [cell, WCT9.ftsChainInputW_length]
+      simp only [cell, WCT9.ftsChainInputC_length]
       omega
   | wctLeaf L =>
       simp only [cell, Extract.wctLeafInputP]
@@ -7498,10 +8016,20 @@ abbrev LowLabels := Node → Digest
 FTS positions the top FTS nodes (`wctNode` level 5, nested FTS r1-1; the paired forest's own halves are
 `CanonGraph.Paired.highNode`), the left children of the lower trees (C2) and the last step of lower chain 0 (C3).
 The name is historical. -/
-def Node.isTop (N : Node) : Bool := N.toPos.high
-theorem proj_toPos (N : Node) (y : HashOutput) :
+def Node.isTop : Node → Bool
+  | .wctChain p => WCT9.ftsChainHighC p.1.2.2.2.val p.2.val
+  | N => N.toPos.high
+/-- C52: the half of a node's output that its parents read. It is `Pos.proj` except on FTS chain nodes, where
+chain 0 (H) keeps the HIGH half on every step (`ftsChainHighC`; the legacy `Pos.high` describes the F chain 0). -/
+def Node.proj (N : Node) (y : HashOutput) : Digest := if N.isTop then y.extractLsb' 128 128 else y.extractLsb' 0 128
+theorem isTop_wctChain (p : WctPoint) : (Node.wctChain p).isTop = WCT9.ftsChainHighC p.1.2.2.2.val p.2.val := rfl
+theorem isTop_of_not_chain {N : Node} (h : ∀ p, N ≠ .wctChain p) : N.isTop = N.toPos.high := by
+  cases N <;> first | rfl | exact absurd rfl (h _)
+theorem proj_toPos {N : Node} (hN : ∀ p, N ≠ .wctChain p) (y : HashOutput) :
     N.toPos.proj y = if N.isTop then y.extractLsb' 128 128 else y.extractLsb' 0 128 := by
-  rw [Extract.Pos.proj_eq]; rfl
+  rw [Extract.Pos.proj_eq, isTop_of_not_chain hN]
+theorem Node.proj_eq_toPos {N : Node} (hN : ∀ p, N ≠ .wctChain p) : N.proj = N.toPos.proj := by
+  funext y; rw [proj_toPos hN]; rfl
 theorem high_chain (q : Point) : (Node.chain q).toPos.high = WCT9.chainHigh q.1.layer q.1.chain.val q.2.val := rfl
 /-- C3: a point of an F chain (`isG = false`) below the last step uses the low half. -/
 theorem proj_chain_of_lt {q : Point} (hG : WCT9.isG q.1.layer q.1.chain.val = false) (h : q.2.val < 6)
@@ -7510,14 +8038,14 @@ theorem proj_chain_of_lt {q : Point} (hG : WCT9.isG q.1.layer q.1.chain.val = fa
 theorem isTop_wctNode (n : WctNodePos) : (Node.wctNode n).isTop = decide (n.1.level.val = 5) := rfl
 theorem isTop_wctLeaf (L : WctLeafPos) : (Node.wctLeaf L).isTop = false := rfl
 theorem proj_toPos_of_not_top {N : Node} (h : N.isTop = false) (y : HashOutput) :
-    N.toPos.proj y = y.extractLsb' 0 128 := by
-  rw [proj_toPos, h]; rfl
+    N.proj y = y.extractLsb' 0 128 := by
+  unfold Node.proj; rw [h]; rfl
 /-- The two halves of an output, swapped. -/
 noncomputable def swapOut : HashOutput ≃ HashOutput :=
   (ChainGraph.outputEquiv.trans (Equiv.prodComm _ _)).trans ChainGraph.outputEquiv.symm
 theorem proj_top (index : Fin (2^31)) (coord : Fin 9) (b : Fin 2) (y : HashOutput) :
     (Node.wctNode (ftsTopNode index coord b)).toPos.proj y = y.extractLsb' 128 128 := by
-  rw [proj_toPos]; rfl
+  rw [proj_toPos (fun _ => Node.noConfusion)]; rfl
 theorem swapOut_low (y : HashOutput) : (swapOut y).extractLsb' 0 128 = y.extractLsb' 128 128 :=
   ChainGraph.joinOutput_low _ _
 theorem swapOut_high (y : HashOutput) : (swapOut y).extractLsb' 128 128 = y.extractLsb' 0 128 :=
@@ -7525,20 +8053,21 @@ theorem swapOut_high (y : HashOutput) : (swapOut y).extractLsb' 128 128 = y.extr
 /-- How node `N` stores its value: an output whose low half is the value, presented with the halves swapped for the
 top FTS nodes, so that the value always sits in the half that `N.toPos.proj` reads. -/
 noncomputable def presentEquiv (N : Node) : HashOutput ≃ HashOutput := if N.isTop then swapOut else Equiv.refl _
-theorem proj_presentEquiv (N : Node) (y : HashOutput) : N.toPos.proj (presentEquiv N y) = y.extractLsb' 0 128 := by
-  rw [proj_toPos]
-  unfold presentEquiv
+theorem proj_presentEquiv (N : Node) (y : HashOutput) : N.proj (presentEquiv N y) = y.extractLsb' 0 128 := by
+  unfold Node.proj presentEquiv
   cases N.isTop
   · rfl
   · exact swapOut_high y
-/-- Witness stack: an FTS chain node reads the half `ftsChainHigh t step` (HIGH for G chains 1, 3 on steps < 3). -/
+/-- C52: an FTS chain node reads the half `ftsChainHighC t step` (HIGH for chain 0 on every step and for the G chains
+1, 3 on steps < 3). -/
 theorem proj_wctChain (p : WctPoint) (y : HashOutput) :
-    (Node.wctChain p).toPos.proj y = projHalf (WCT9.ftsChainHigh p.1.2.2.2.val p.2.val) y := by
-  simp only [Node.toPos, Extract.Pos.proj, Extract.Pos.high]
-  cases WCT9.ftsChainHigh p.1.2.2.2.val p.2.val <;> rfl
+    (Node.wctChain p).proj y = projHalf (WCT9.ftsChainHighC p.1.2.2.2.val p.2.val) y := by
+  unfold Node.proj
+  rw [isTop_wctChain]
+  cases WCT9.ftsChainHighC p.1.2.2.2.val p.2.val <;> rfl
 /-- The used half of a presented FTS chain label is its stored low half. -/
 theorem projHalf_presentEquiv_wctChain (p : WctPoint) (low high : Digest) :
-    projHalf (WCT9.ftsChainHigh p.1.2.2.2.val p.2.val)
+    projHalf (WCT9.ftsChainHighC p.1.2.2.2.val p.2.val)
       (presentEquiv (Node.wctChain p) (ChainGraph.joinOutput low high)) = low := by
   rw [← proj_wctChain, proj_presentEquiv, ChainGraph.joinOutput_low]
 noncomputable def labelPairEquiv : Labels ≃ LowLabels × LowLabels :=
@@ -7551,7 +8080,7 @@ noncomputable def joinLabels (low high : LowLabels) : Labels :=
   fun node => presentEquiv node (ChainGraph.joinOutput (low node) (high node))
 theorem labelPairEquiv_symm (low high : LowLabels) : labelPairEquiv.symm (low, high) = joinLabels low high := rfl
 theorem joinLabels_val (low high : LowLabels) (node : Node) :
-    node.toPos.proj (joinLabels low high node) = low node :=
+    node.proj (joinLabels low high node) = low node :=
   (proj_presentEquiv node _).trans (ChainGraph.joinOutput_low _ _)
 theorem joinLabels_low {low high : LowLabels} {node : Node} (h : node.isTop = false) :
     (joinLabels low high node).extractLsb' 0 128 = low node := by
@@ -7659,32 +8188,6 @@ set_option maxRecDepth 10000
 set_option backward.isDefEq.respectTransparency false
 attribute [local instance] Classical.propDecidable
 
-def first (coord : Nat) : Prop := coord<8 ∧ coord%2=0
-instance (coord : Nat) : Decidable (first coord) := by unfold first;infer_instance
-/-- Inverse of the fixed physical placement used by B and C trees. -/
-def rawLeaf (coord physical : Nat) : Nat :=
-  if first coord then physical else 2*(physical%64)+physical/64
-
-def ftsLabel (labels : Labels) (index : Fin (2^31)) (coord : Fin 9) (level physical : Nat) : Digest :=
-  if level=0 then
-    if h:rawLeaf coord.val physical<128 then
-      Extract.Paired.proj (.wctLeaf index.val coord.val (rawLeaf coord.val physical))
-        (labels (.wctLeaf ⟨index,coord,⟨rawLeaf coord.val physical,h⟩⟩))
-    else 0
-  else
-    match ftsNodeAt index coord (level-1) physical with
-    | some n=>Extract.Paired.proj (.wctNode index.val coord.val (level-1) physical)
-        (labels (.wctNode (wSelNode labels n)))
-    | none=>0
-
-/-- A and C bind the preceding pair; B binds the selected A branch. -/
-def pads (labels : Labels) (index : Fin (2^31)) (coord : Fin 9) (branch : Nat) : Digest×Digest :=
-  if h:coord.val=0 then (0,0) else
-    let previous : Fin 9:=⟨coord.val-1,by have:=coord.isLt;omega⟩
-    if coord.val%2=1 then
-      (ftsLabel labels index previous 5 (2*branch),ftsLabel labels index previous 5 (2*branch+1))
-    else (ftsLabel labels index previous 6 0,ftsLabel labels index previous 6 1)
-
 def cell (secrets : Secrets) : Node→Labels→HashInput
   | .wctLeaf L,labels=>pad64 (Extract.wctLeafInputP L.index.val L.coord.val L.child.val
       (pads labels L.index L.coord (L.child.val%2)).1
@@ -7754,6 +8257,10 @@ theorem cell_length (secrets : Secrets) (node : Node) (labels : Labels) (hp : ¬
 /-- The Paired cell differs from the base cell only on FTS leaves and nodes (never phantoms). -/
 theorem cell_node (secrets : Secrets) (n : TreeNode) (labels : Labels) :
     cell secrets (.node n) labels = CanonGraph.cell secrets (.node n) labels := rfl
+/-- C52 (D86): the base cell is the paired one on every node (the base FTS leaf and node cells are paired). -/
+theorem cell_eq_base (secrets : Secrets) (node : Node) (labels : Labels) :
+    cell secrets node labels = CanonGraph.cell secrets node labels := by
+  cases node <;> rfl
 theorem cell_separated (secrets : Secrets) : Separated (cell secrets) := by
   intro left right hne before after heq
   -- A tree node with the same cell: both are tree nodes (phantoms only collide with phantoms; a non-phantom
@@ -7811,33 +8318,6 @@ theorem cell_separated (secrets : Secrets) : Separated (cell secrets) := by
             | exact hne hb
             | (simp [Node.base] at hb)
 
-theorem ftsLabel_congr (left right : Labels) (index : Fin (2^31)) (coord : Fin 9) (level c : Nat)
-    (h : ∀other:Node,other.depth<512*(5+7*coord.val+level)→left other=right other) :
-    ftsLabel left index coord level c=ftsLabel right index coord level c := by
-  unfold ftsLabel
-  split_ifs with hzero hc
-  · rw [h _ (by simp only [Node.depth];omega)]
-  · rfl
-  all_goals
-    cases hn:ftsNodeAt index coord (level-1) c with
-    | none=>rfl
-    | some n=>
-      have hd : ∀ j < wTrialCap n.1.coord.val n.1.level.val,
-          left (.wctNode (wWithNonce n j)) = right (.wctNode (wWithNonce n j)) := fun j _ =>
-        h _ (depth_wWithNonce_lt n j (by rw [ftsNodeAt_level hn,ftsNodeAt_coord hn]; omega))
-      simp only [wSelNode_label_congr hd]
-
-theorem pads_congr (left right : Labels) (index : Fin (2^31)) (coord : Fin 9) (branch : Nat)
-    (h : ∀other:Node,other.depth<512*(4+7*coord.val)→left other=right other) :
-    pads left index coord branch=pads right index coord branch := by
-  unfold pads
-  split_ifs with hz hodd
-  · rfl
-  all_goals
-    dsimp only
-    apply Prod.ext
-    all_goals dsimp only;apply ftsLabel_congr;intro other ho;apply h;dsimp at ho;omega
-
 theorem cell_congr (secrets : Secrets) (node : Node) (left right : Labels)
     (h : ∀other:Node,other.depth<node.depth→left other=right other) :
     cell secrets node left=cell secrets node right := by
@@ -7848,9 +8328,9 @@ theorem cell_congr (secrets : Secrets) (node : Node) (left right : Labels)
       congr 1
       funext t
       unfold wctEndLabel
-      rw [h _ (by show 3<512*(4+7*L.coord.val);omega)]
+      rw [h _ (by show _<512*(4+7*L.coord.val)+4;simp only [Node.depth];split_ifs <;> omega)]
     have hpad:=pads_congr left right L.index L.coord (L.child.val%2)
-      (fun other ho=>h other ho)
+      (fun other ho=>h other (by show other.depth<512*(4+7*L.coord.val)+4;omega))
     simp only [cell,hends,hpad]
   | wctNode n=>
     have hl:=ftsLabel_congr left right n.1.index n.1.coord n.1.level.val (2*n.1.idx.val)
@@ -8160,17 +8640,30 @@ theorem cell_congr_nonforest (secrets : Secrets) (node : Node)
         unfold wctValueL
         split_ifs with hz
         · rfl
-        · rw [h (.wctChain (p.1,⟨(p.2.val-1)%4,Nat.mod_lt _ (by decide)⟩)) trivial (by simp only [Node.depth]; have := p.2.isLt; omega)]
-      simp only [Paired.cell, CanonGraph.cell, hv]
+        · rw [h (.wctChain (p.1,⟨(p.2.val-1)%4,Nat.mod_lt _ (by decide)⟩)) trivial
+            (by simp only [Node.depth]; have := p.2.isLt; split_ifs <;> omega)]
+      by_cases h0 : p.1.2.2.2.val = 0
+      · -- C52: chain 0 also reads its leaf pad `P` and chain 1's end `E1`.
+        have hd : (Node.wctChain p).depth = 512 * (4 + 7 * p.1.2.1.val) + p.2.val := by
+          simp only [Node.depth, h0, if_true]
+        have hpd : chainPdL left p.1 = chainPdL right p.1 := by
+          unfold chainPdL wctEndLabel
+          rw [pads_congr left right p.1.1 p.1.2.1 (p.1.2.2.1.val % 2)
+            (fun other hu ho => h other hu (by rw [hd]; omega))]
+          rw [h (.wctChain ((p.1.1, p.1.2.1, p.1.2.2.1, 1), 3)) trivial
+            (by rw [hd]; simp only [Node.depth]; split_ifs <;> omega)]
+        simp only [Paired.cell, CanonGraph.cell, hv, hpd]
+      · simp only [Paired.cell, CanonGraph.cell, WCT9.ftsChainInputC_of_ne h0, hv]
   | wctLeaf L =>
       have hends : (List.ofFn fun t : Fin 6 => wctEndLabel left (L.index,L.coord,L.child,t)) =
           (List.ofFn fun t : Fin 6 => wctEndLabel right (L.index,L.coord,L.child,t)) := by
         congr 1
         funext t
         unfold wctEndLabel
-        rw [h (.wctChain ((L.index,L.coord,L.child,t),3)) trivial (by show 3<512*(4+7*L.coord.val); omega)]
+        rw [h (.wctChain ((L.index,L.coord,L.child,t),3)) trivial
+          (by show _<512*(4+7*L.coord.val)+4; simp only [Node.depth]; split_ifs <;> omega)]
       have hpad := pads_congr left right L.index L.coord (L.child.val%2)
-        (fun other ho hd => h other ho hd)
+        (fun other ho hd => h other ho (by show other.depth<512*(4+7*L.coord.val)+4; omega))
       simp only [Paired.cell,hends,hpad]
   | wctNode n =>
       have hh : first n.1.coord.val → n.1.level.val ≤ 5 := fun _ => Nat.le_of_lt_succ n.1.level.isLt
@@ -8336,7 +8829,7 @@ def highNode : Node → Bool
   | .chain p => (Node.chain p).toPos.high
   | .leaf L => (Node.leaf L).toPos.high
   | .node n => (Node.node n).toPos.high
-  | .wctChain p => (Node.wctChain p).toPos.high
+  | .wctChain p => WCT9.ftsChainHighC p.1.2.2.2.val p.2.val
   | .forest _ => false
 
 theorem proj_toPos (N : Node) (y : HashOutput) :
@@ -8349,7 +8842,7 @@ theorem proj_toPos (N : Node) (y : HashOutput) :
   | chain p => simp only [Node.toPos,highNode,Extract.Paired.proj,Extract.Pos.high,ite_apply] <;> rfl
   | leaf L => simp only [Node.toPos,highNode,Extract.Paired.proj,Extract.Pos.high,ite_apply] <;> rfl
   | node n => simp only [Node.toPos,highNode,Extract.Paired.proj,Extract.Pos.high,ite_apply] <;> rfl
-  | wctChain p => simp only [Node.toPos,highNode,Extract.Paired.proj,Extract.Pos.high,ite_apply] <;> rfl
+  | wctChain p => simp only [Node.toPos,highNode,Extract.Paired.proj,ite_apply] <;> rfl
   | forest i => rfl
 
 /-- C2/C3: on the lower trees the paired projection is the legacy (#866) `Pos.proj`. -/
@@ -8929,61 +9422,9 @@ theorem honestPair_eq (h : Agrees answers labels) (lay : Layer) (tree : Fin (2^3
   unfold Extract.honestPair
   rw [builtTree_eq h lay tree (height lay - 1) 0 (by omega) (by omega) ht (Or.inr (by omega)),
     builtTree_eq h lay tree (height lay - 1) 1 (by omega) (by omega) ht (Or.inr (by omega))]
-theorem wctValue_eq (h : Agrees answers labels) (a : WctAddr) (s : Nat) (hs : s ≤ 4) :
-    Extract.wctValue answers a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val s = wctValueL (secretsOf answers) labels a s := by
-  induction s with
-  | zero =>
-      unfold Extract.wctValue
-      rw [WCT9.eval_chain_walk]
-      change Extract.wctSeed answers a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val = _
-      rw [wctSeed_secrets]
-      rfl
-  | succ s ih =>
-      have ih' := ih (by omega)
-      unfold Extract.wctValue at ih' ⊢
-      rw [WCT9.eval_chain_walk] at ih' ⊢
-      change WCT9.projAnswer answers (WCT9.ftsChainHigh a.2.2.2.val (0 + s))
-        (WCT9.ftsChainInputW a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val (0 + s) (WCT9.walk _ 0 s _)) = _
-      rw [ih', Nat.zero_add]
-      have hcell := h (.wctChain (a, ⟨s, by omega⟩))
-      simp only [cell] at hcell
-      unfold WCT9.projAnswer
-      rw [hcell]
-      have hnode : (Node.wctChain (a, ⟨(s + 1 - 1) % 4, Nat.mod_lt _ (by decide)⟩) : Node) =
-          .wctChain (a, ⟨s, by omega⟩) := by
-        congr
-        simp only [Nat.add_sub_cancel]
-        exact Nat.mod_eq_of_lt (by omega)
-      have hs4 : (s + 1 - 1) % 4 = s := by omega
-      unfold wctValueL
-      rw [if_neg (by omega), hnode, hs4]
-theorem wctEnd_eq (h : Agrees answers labels) (a : WctAddr) :
-    Extract.wctValue answers a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val 4 = wctEndLabel labels a := by
-  rw [wctValue_eq h a 4 le_rfl, wctValueL_three]
-theorem wctEnds_eq (h : Agrees answers labels) (L : WctLeafPos) :
-    Extract.wctEnds answers L.index.val L.coord.val L.child.val =
-      List.ofFn fun t : Fin 6 => wctEndLabel labels (L.index, L.coord, L.child, t) := by
-  unfold Extract.wctEnds
-  congr 1
-  funext t
-  exact wctEnd_eq h (L.index, L.coord, L.child, t)
-theorem childRoot_eq (h : Agrees answers labels) (L : WctLeafPos)
-    (hprev : Extract.ftsPrev answers L.index.val L.coord.val = ftsPrevLabel labels L.index L.coord) :
-    WCT9.childRoot answers L.index.val L.coord.val L.child.val (Extract.ftsPrev answers L.index.val L.coord.val).1 =
-      (labels (.wctLeaf L)).extractLsb' 0 128 := by
-  have hends : (List.ofFn fun i : Fin 6 => WCT9.chainEnd answers L.index.val L.coord.val L.child.val i) =
-      Extract.wctEnds answers L.index.val L.coord.val L.child.val := rfl
-  have hleaf : ∀ pad ends, WCT9.leafHashP L.index.val L.coord.val L.child.val pad ends =
-      shortHash (Extract.wctLeafInputP L.index.val L.coord.val L.child.val pad ends) := by
-    intro pad ends
-    unfold WCT9.leafHashP WCT9.leafInputP Extract.wctLeafInputP Extract.listInput
-    simp only [List.flatMap_cons, List.append_assoc]
-  unfold WCT9.childRoot
-  rw [hleaf, hends, wctEnds_eq h L, hprev]
-  change (answers (.inl (.inr (pad64 (Extract.wctLeafInputP L.index.val L.coord.val L.child.val
-    (ftsPrevLabel labels L.index L.coord).1
-    (List.ofFn fun t : Fin 6 => wctEndLabel labels (L.index, L.coord, L.child, t))))))).extractLsb' 0 128 = _
-  exact congrArg (fun output : HashOutput => output.extractLsb' 0 128) (h (.wctLeaf L))
+/-! C52: the base (unpaired) honest FTS lemmas (`wctValue_eq` .. `honestTop_eq`) are removed: the base cell of a
+chain-0 node reads the paired leaf pad, which the unpaired honest model does not compute. The paired section below
+proves them for the paired model. -/
 theorem ftsNodeAt_some (index : Fin (2^31)) (coord : Fin 9) (level c : Nat) (hlevel : level < 6)
     (hc : c < 2 ^ (7 - level - 1)) :
     ∃ n : WctNodePos, ftsNodeAt index coord level c = some n ∧ n.1.index = index ∧ n.1.coord = coord ∧
@@ -8995,129 +9436,6 @@ theorem eval_wctTopHash (coord index heap : Nat) (l p r : Digest) :
     evalWithAnswerFn answers (WCT9.wctTopHash coord index heap l p r) =
       (answers (.inl (.inr (pad64 (nodeInputP 3 (WCT9.nodeLayer coord) index heap l p r))))).extractLsb' 128 128 :=
   rfl
-theorem ftsTree_eqP (h : Agrees answers labels) (index : Fin (2^31)) (coord : Fin 9)
-    (hprev : Extract.ftsPrev answers index.val coord.val = ftsPrevLabel labels index coord) (level c : Nat)
-    (hlevel : level ≤ 6) (hc : c < 2 ^ (7 - level)) :
-    treeValue (Extract.ftsLevels answers index.val coord.val) level c = ftsLabel labels index coord level c := by
-  have hinv := WCT9.heap_complete answers index.val coord.val (Extract.ftsPrev answers index.val coord.val).2
-    (Extract.ftsLeaves answers index.val coord.val) (by simp [Extract.ftsLeaves])
-  have hleaves : ∀ j (hj : j < 128), (Extract.ftsLeaves answers index.val coord.val).getD j 0 =
-      (labels (.wctLeaf ⟨index, coord, ⟨j, hj⟩⟩)).extractLsb' 0 128 := by
-    intro j hj
-    unfold Extract.ftsLeaves
-    rw [List.getD_eq_getElem _ _ (by simp only [List.length_ofFn]; exact hj), List.getElem_ofFn]
-    exact childRoot_eq h ⟨index, coord, ⟨j, hj⟩⟩ hprev
-  unfold Extract.ftsLevels Extract.ftsNodes
-  generalize evalWithAnswerFn answers (WCT9.heapBuild index.val coord.val
-    (Extract.ftsPrev answers index.val coord.val).2 (Extract.ftsLeaves answers index.val coord.val)) = X at hinv ⊢
-  obtain ⟨-, hleaf, hnode⟩ := hinv
-  revert c
-  induction level with
-  | zero =>
-      intro c hc
-      have hc' : c < 128 := by simpa using hc
-      rw [WCT9.heapLevels_value X 0 c (by decide) (by simpa using hc)]
-      rw [show 2 ^ (7 - 0) + c = 128 + c by norm_num, hleaf (128 + c) (by omega) (by omega),
-        Nat.add_sub_cancel_left, hleaves c hc']
-      unfold ftsLabel
-      rw [if_pos rfl, dif_pos hc']
-  | succ level ih =>
-      intro c hc
-      have hlt : level < 6 := by omega
-      have hsub : 7 - (level + 1) = 7 - level - 1 := by omega
-      have hc1 : c < 2 ^ (7 - level - 1) := by rw [← hsub]; exact hc
-      have hpow : 2 ^ (7 - level) = 2 * 2 ^ (7 - level - 1) := by
-        rw [← pow_succ']; congr 1; omega
-      have hpos : 2 ≤ 2 ^ (7 - level - 1) := by
-        calc 2 = 2 ^ 1 := by norm_num
-          _ ≤ 2 ^ (7 - level - 1) := Nat.pow_le_pow_right (by decide) (by omega)
-      have hle : 2 ^ (7 - level - 1) ≤ 64 :=
-        (Nat.pow_le_pow_right (by decide) (by omega : 7 - level - 1 ≤ 6)).trans (by decide)
-      have hchild : ∀ j, j < 2 * c + 2 → treeValue (WCT9.heapLevels X) level j = ftsLabel labels index coord level j := by
-        intro j hj
-        exact ih (by omega) j (by omega)
-      obtain ⟨n, hn, hindex, hcoord, hlev, hidx⟩ := ftsNodeAt_some index coord level c hlt hc1
-      have hrhs : ftsLabel labels index coord (level + 1) c = if level + 1 = 6 then
-          (labels (.wctNode n)).extractLsb' 128 128 else (labels (.wctNode n)).extractLsb' 0 128 := by
-        unfold ftsLabel
-        rw [if_neg (by omega), show level + 1 - 1 = level by omega, hn]
-      have hinput : cell (secretsOf answers) (.wctNode n) labels =
-          pad64 (nodeInputP 3 (WCT9.nodeLayer coord.val) index.val (2 ^ (7 - level - 1) + c)
-            (ftsLabel labels index coord level (2 * c))
-            (if level = 5 then (ftsPrevLabel labels index coord).2 else 0)
-            (ftsLabel labels index coord level (2 * c + 1))) := by
-        rw [cell_wctNode_active (wActive_zero labels n (ftsNodeAt_nonce hn)), ftsNodeAt_nonce hn, nonce_pad_zero,
-          ite_self]
-        obtain ⟨⟨nindex, ncoord, nlevel, nidx, nk⟩, hv⟩ := n
-        simp only at hindex hcoord hlev hidx
-        subst hindex hcoord
-        dsimp only
-        rw [hlev, hidx]
-      rw [hrhs, WCT9.heapLevels_value X (level + 1) c (by omega) hc, hsub]
-      have hl := WCT9.heapLevels_value X level (2 * c) (by omega) (by omega)
-      have hr := WCT9.heapLevels_value X level (2 * c + 1) (by omega) (by omega)
-      rw [hnode (2 ^ (7 - level - 1) + c) (by omega) (by omega) (by omega)]
-      have e1 : 2 * (2 ^ (7 - level - 1) + c) = 2 ^ (7 - level) + 2 * c := by omega
-      rw [e1, show 2 ^ (7 - level) + 2 * c + 1 = 2 ^ (7 - level) + (2 * c + 1) by omega, ← hl, ← hr,
-        hchild (2 * c) (by omega), hchild (2 * c + 1) (by omega)]
-      by_cases h5 : level = 5
-      · subst h5
-        rw [if_pos rfl, WCT9.wctHeapNode_top (by norm_num at hc1 ⊢; omega), eval_wctTopHash, hprev]
-        rw [if_pos rfl] at hinput
-        rw [← hinput]
-        exact congrArg (fun output : HashOutput => output.extractLsb' 128 128) (h (.wctNode n))
-      · rw [if_neg (by omega), WCT9.wctHeapNode_low (by
-          have : 4 ≤ 2 ^ (7 - level - 1) := by
-            calc 4 = 2 ^ 2 := by norm_num
-              _ ≤ 2 ^ (7 - level - 1) := Nat.pow_le_pow_right (by decide) (by omega)
-          omega), WCT9.wctNodeHash,
-          nodeHash_eq_shortHash (SigGolfCandidate.T3.nodeHalfHigh_of_ne (by simp [WCT9.nodeLayer]) _), eval_shortHash]
-        rw [if_neg h5] at hinput
-        rw [← hinput]
-        exact congrArg (fun output : HashOutput => output.extractLsb' 0 128) (h (.wctNode n))
-theorem ftsPrev_eq (h : Agrees answers labels) (index : Fin (2^31)) :
-    ∀ c (hc : c < 9), Extract.ftsPrev answers index.val c = ftsPrevLabel labels index ⟨c, hc⟩
-  | 0, _ => by
-    unfold ftsPrevLabel
-    rw [dif_pos rfl]; rfl
-  | c + 1, hc => by
-    have ih := ftsPrev_eq h index c (by omega)
-    have hpair : Extract.ftsPair answers index.val c = Extract.ftsPrev answers index.val (c + 1) := by
-      unfold Extract.ftsPair Extract.ftsLevels
-      rw [WCT9.heapLevels_value _ 6 0 (by decide) (by decide), WCT9.heapLevels_value _ 6 1 (by decide) (by decide)]
-      rfl
-    rw [← hpair]
-    unfold Extract.ftsPair
-    rw [ftsTree_eqP h index ⟨c, by omega⟩ ih 6 0 le_rfl (by decide),
-      ftsTree_eqP h index ⟨c, by omega⟩ ih 6 1 le_rfl (by decide)]
-    unfold ftsPrevLabel
-    rw [dif_neg (by simp)]
-    rfl
-theorem ftsTree_eq (h : Agrees answers labels) (index : Fin (2^31)) (coord : Fin 9) (level c : Nat)
-    (hlevel : level ≤ 6) (hc : c < 2 ^ (7 - level)) :
-    treeValue (Extract.ftsLevels answers index.val coord.val) level c = ftsLabel labels index coord level c :=
-  ftsTree_eqP h index coord (ftsPrev_eq h index coord.val coord.isLt) level c hlevel hc
-theorem ftsPair_eq (h : Agrees answers labels) (index : Fin (2^31)) (coord : Fin 9) :
-    Extract.ftsPair answers index.val coord.val = (ftsLabel labels index coord 6 0, ftsLabel labels index coord 6 1) := by
-  unfold Extract.ftsPair
-  rw [ftsTree_eq h index coord 6 0 le_rfl (by decide), ftsTree_eq h index coord 6 1 le_rfl (by decide)]
-theorem ftsPairs_eq (h : Agrees answers labels) (index : Fin (2^31)) :
-    Extract.ftsPairsHonest answers index.val =
-      (List.range 9).map fun coord => (ftsLabel labels index (fin9 coord) 6 0, ftsLabel labels index (fin9 coord) 6 1) := by
-  unfold Extract.ftsPairsHonest
-  apply List.map_congr_left
-  intro coord hcoord
-  have hc : coord < 9 := List.mem_range.mp hcoord
-  have hval : (fin9 coord).val = coord := Nat.mod_eq_of_lt hc
-  have hx := ftsPair_eq h index (fin9 coord)
-  rw [hval] at hx
-  exact hx
-/-- The honest L3 message (nested FTS r1-1) in labels: the high halves of coordinate 8's two top nodes. -/
-theorem honestTop_eq (h : Agrees answers labels) (index : Fin (2^31)) :
-    Extract.honestTop answers index.val = (ftsLabel labels index 8 6 0, ftsLabel labels index 8 6 1) :=
-  ftsPair_eq h index 8
--- E8: the legacy (unpaired) `honestInput_eq`/`honest_answer` are dropped: a selected FTS ground trial is not the
--- legacy (zero-pad) input. The paired forms (`Paired.honestInput_eq`) are the ones used downstream.
 end Honest
 end ClaudeWCT.W9.T3.Security.CanonGraph
 
@@ -9138,6 +9456,9 @@ attribute [local irreducible] SigGolfCandidate.T3.buildTree SigGolfCandidate.T3.
   SigGolfCandidate.T3.buildLevels Correctness.builtTree ClaudeWCT.WCT9.heapBuild
 def Agrees (answers : Answers) (labels : Labels) : Prop :=
   ∀ node, answers (.inl (.inr (cell (secretsOf answers) node labels))) = labels node
+/-- C52 (D86): agreement with the base cells is agreement with the paired cells. -/
+theorem agrees_of_base {answers : Answers} {labels : Labels} (h : CanonGraph.Agrees answers labels) :
+    Agrees answers labels := fun node => by rw [cell_eq_base]; exact h node
 theorem secretsOf_eager (privateTable : FullGame.FullTable) (U : Finset HashInput) (publicTable : U → HashOutput) :
     secretsOf (eagerAnswers privateTable U publicTable) = privateSecrets privateTable := rfl
 theorem eagerAnswers_mem (privateTable : FullGame.FullTable) (U : Finset HashInput) (publicTable : U → HashOutput)
@@ -9301,25 +9622,20 @@ theorem honestPair_eq (h : Agrees answers labels) (lay : Layer) (tree : Fin (2^3
   unfold Extract.honestPair
   rw [builtTree_eq h lay tree (height lay - 1) 0 (by omega) (by omega) ht (Or.inr (by omega)),
     builtTree_eq h lay tree (height lay - 1) 1 (by omega) (by omega) ht (Or.inr (by omega))]
-theorem wctValue_eq (h : Agrees answers labels) (a : WctAddr) (s : Nat) (hs : s ≤ 4) :
-    Extract.wctValue answers a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val s = wctValueL (secretsOf answers) labels a s := by
+/-- C52: the honest chain values read with the pads of the labels (`chainPdL`): every chain node's cell is
+`ftsChainInputC .. (chainPdL labels a) value`, so the chain walk with these pads reproduces the labels. -/
+theorem wctValueC_eqL (h : Agrees answers labels) (a : WctAddr) (s : Nat) (hs : s ≤ 4) :
+    evalWithAnswerFn answers (WCT9.chainC a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val 0 s (chainPdL labels a)
+      (Extract.wctSeed answers a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val)) =
+      wctValueL (secretsOf answers) labels a s := by
   induction s with
   | zero =>
-      unfold Extract.wctValue
-      rw [WCT9.eval_chain_walk]
-      change Extract.wctSeed answers a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val = _
-      rw [wctSeed_secrets]
+      rw [WctExtract.eval_chainC_zero, wctSeed_secrets]
       rfl
   | succ s ih =>
-      have ih' := ih (by omega)
-      unfold Extract.wctValue at ih' ⊢
-      rw [WCT9.eval_chain_walk] at ih' ⊢
-      change WCT9.projAnswer answers (WCT9.ftsChainHigh a.2.2.2.val (0 + s))
-        (WCT9.ftsChainInputW a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val (0 + s) (WCT9.walk _ 0 s _)) = _
-      rw [ih', Nat.zero_add]
+      rw [WctExtract.eval_chainC_succ, ih (by omega)]
       have hcell := h (.wctChain (a, ⟨s, by omega⟩))
       simp only [cell,CanonGraph.cell] at hcell
-      unfold WCT9.projAnswer
       rw [hcell]
       have hnode : (Node.wctChain (a, ⟨(s + 1 - 1) % 4, Nat.mod_lt _ (by decide)⟩) : Node) =
           .wctChain (a, ⟨s, by omega⟩) := by
@@ -9329,17 +9645,51 @@ theorem wctValue_eq (h : Agrees answers labels) (a : WctAddr) (s : Nat) (hs : s 
       have hs4 : (s + 1 - 1) % 4 = s := by omega
       unfold wctValueL
       rw [if_neg (by omega), hnode, hs4]
-theorem wctEnd_eq (h : Agrees answers labels) (a : WctAddr) :
+/-- Chains 1..5 ignore the pads: the legacy chain values are the label values. -/
+theorem wctValue_eq (h : Agrees answers labels) (a : WctAddr) (ht : a.2.2.2.val ≠ 0) (s : Nat) (hs : s ≤ 4) :
+    Extract.wctValue answers a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val s = wctValueL (secretsOf answers) labels a s := by
+  rw [← wctValueC_eqL h a s hs]
+  unfold Extract.wctValue
+  rw [WCT9.chainC_of_ne ht]
+theorem wctEnd_eq (h : Agrees answers labels) (a : WctAddr) (ht : a.2.2.2.val ≠ 0) :
     Extract.wctValue answers a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val 4 = wctEndLabel labels a := by
-  rw [wctValue_eq h a 4 le_rfl, wctValueL_three]
-theorem wctEnds_eq (h : Agrees answers labels) (L : WctLeafPos) :
-    Extract.wctEnds answers L.index.val L.coord.val L.child.val =
+  rw [wctValue_eq h a ht 4 le_rfl, wctValueL_three]
+/-- C52: the honest chain-0 pads are the label pads once the leaf pad `P` is (chain 1's end `E1` always is). -/
+theorem chainPd_eq (h : Agrees answers labels) (a : WctAddr)
+    (hP : (Extract.Paired.pads answers a.1.val a.2.1.val (Extract.Paired.physical a.2.1.val a.2.2.1.val / 64)).1 =
+      (pads labels a.1 a.2.1 (a.2.2.1.val % 2)).1) :
+    Extract.Paired.chainPd answers a.1.val a.2.1.val a.2.2.1.val = chainPdL labels a := by
+  unfold Extract.Paired.chainPd chainPdL
+  exact Prod.ext hP (wctEnd_eq h (a.1, a.2.1, a.2.2.1, 1) (by exact Nat.one_ne_zero))
+theorem wctValueC_eq (h : Agrees answers labels) (a : WctAddr)
+    (hP : (Extract.Paired.pads answers a.1.val a.2.1.val (Extract.Paired.physical a.2.1.val a.2.2.1.val / 64)).1 =
+      (pads labels a.1 a.2.1 (a.2.2.1.val % 2)).1) (s : Nat) (hs : s ≤ 4) :
+    Extract.Paired.wctValueC answers a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val s =
+      wctValueL (secretsOf answers) labels a s := by
+  unfold Extract.Paired.wctValueC
+  rw [chainPd_eq h a hP]
+  exact wctValueC_eqL h a s hs
+theorem wctEndsC_eq (h : Agrees answers labels) (L : WctLeafPos)
+    (hP : (Extract.Paired.pads answers L.index.val L.coord.val (Extract.Paired.physical L.coord.val L.child.val / 64)).1 =
+      (pads labels L.index L.coord (L.child.val % 2)).1) :
+    Extract.Paired.wctEndsC answers L.index.val L.coord.val L.child.val =
       List.ofFn fun t : Fin 6 => wctEndLabel labels (L.index, L.coord, L.child, t) := by
-  unfold Extract.wctEnds
+  unfold Extract.Paired.wctEndsC
   congr 1
   funext t
-  exact wctEnd_eq h (L.index, L.coord, L.child, t)
-
+  rw [wctValueC_eq h (L.index, L.coord, L.child, t) hP 4 le_rfl, wctValueL_three]
+/-- C52: the signer's chain ends with an explicit leaf pad (`WCT9.chainEndH`) are the label ends when the pad is
+the label pad. -/
+theorem chainEndH_eq (h : Agrees answers labels) (L : WctLeafPos) (t : Fin 6) :
+    WCT9.chainEndH answers L.index.val L.coord.val L.child.val (pads labels L.index L.coord (L.child.val % 2)).1 t =
+      wctEndLabel labels (L.index, L.coord, L.child, t) := by
+  have hpd : WCT9.chainPdH answers L.index.val L.coord.val L.child.val (pads labels L.index L.coord (L.child.val % 2)).1 =
+      chainPdL labels (L.index, L.coord, L.child, t) := by
+    unfold WCT9.chainPdH chainPdL
+    exact Prod.ext rfl (wctEnd_eq h (L.index, L.coord, L.child, 1) (by exact Nat.one_ne_zero))
+  unfold WCT9.chainEndH
+  rw [hpd, ← wctValueL_three (secretsOf answers), ← wctValueC_eqL h _ 4 le_rfl]
+  rfl
 end Honest
 end ClaudeWCT.W9.T3.Security.CanonGraph.Paired
 
@@ -9551,8 +9901,13 @@ theorem childRoot_eq (answers : Answers) (labels : Labels) (h : Agrees answers l
     WCT9.childRootH answers (128 + Extract.Paired.physical L.coord.val L.child.val)
       L.index.val L.coord.val L.child.val (pads labels L.index L.coord (L.child.val%2)).1 =
       Extract.Paired.proj (.wctLeaf L.index.val L.coord.val L.child.val) (labels (.wctLeaf L)) := by
-  have hends : (List.ofFn fun i : Fin 6 => WCT9.chainEnd answers L.index.val L.coord.val L.child.val i) =
-      Extract.wctEnds answers L.index.val L.coord.val L.child.val := rfl
+  -- C52: the signer's ends with the label leaf pad (chain 0 reads `P` and `E1`) are the label ends.
+  have hends : (List.ofFn fun i : Fin 6 => WCT9.chainEndH answers L.index.val L.coord.val L.child.val
+      (pads labels L.index L.coord (L.child.val%2)).1 i) =
+      List.ofFn fun t : Fin 6 => wctEndLabel labels (L.index, L.coord, L.child, t) := by
+    congr 1
+    funext t
+    exact chainEndH_eq h L t
   have hleaf : ∀ pad ends, WCT9.leafHashH (128 + Extract.Paired.physical L.coord.val L.child.val)
       L.index.val L.coord.val L.child.val pad ends =
       WCT9.ftsHash (128 + Extract.Paired.physical L.coord.val L.child.val)
@@ -9561,7 +9916,7 @@ theorem childRoot_eq (answers : Answers) (labels : Labels) (h : Agrees answers l
     unfold WCT9.leafHashH WCT9.leafInputP Extract.wctLeafInputP Extract.listInput
     simp only [List.flatMap_cons, List.append_assoc]
   unfold WCT9.childRootH
-  rw [hleaf,hends,wctEnds_eq h L,WCT9.eval_ftsHash,Extract.Paired.proj_wctLeaf]
+  rw [hleaf,hends,WCT9.eval_ftsHash,Extract.Paired.proj_wctLeaf]
   exact congrArg (WCT9.ftsHalf (128 + Extract.Paired.physical L.coord.val L.child.val)) (h (.wctLeaf L))
 
 theorem physical_rawLeaf (coord : Fin 9) (c : Nat) (hc : c<128) :
@@ -9838,11 +10193,15 @@ theorem honestInput_eq (answers : Answers) (labels : Labels) (h : Agrees answers
         (builtTree_eq h _ _ _ _ (by omega) (by omega) hv3 (by omega))
         (builtTree_eq h _ _ _ _ (by omega) (by omega) hv3 (by omega))
   | wctChain p=>
-      simp only [Node.sel,Node.toPos,Extract.Paired.honestInput,Extract.honestInput,cell,CanonGraph.cell]
-      rw [wctValue_eq h p.1 p.2.val (by have:=p.2.isLt;omega),WCT9.ftsChainInputW_padded]
+      -- C52: chain 0 reads the leaf pad `P` and chain 1's end `E1` (`chainPd`).
+      have hP := congrArg Prod.fst (actual_leaf_pad answers labels h p.1.1 p.1.2.1 p.1.2.2.1)
+      simp only [Node.sel,Node.toPos,Extract.Paired.honestInput,cell,CanonGraph.cell]
+      rw [chainPd_eq h p.1 hP, wctValueC_eq h p.1 hP p.2.val (by have:=p.2.isLt;omega),
+        WctExtract.pad64_chainInputC]
   | wctLeaf L=>
+      have hP := congrArg Prod.fst (actual_leaf_pad answers labels h L.index L.coord L.child)
       simp only [Node.sel,Node.toPos,Extract.Paired.honestInput,cell]
-      rw [wctEnds_eq h L,actual_leaf_pad answers labels h L.index L.coord L.child]
+      rw [wctEndsC_eq h L hP,actual_leaf_pad answers labels h L.index L.coord L.child]
   | wctNode n=>
       have hl6:=n.1.level.isLt
       have hv':n.1.idx.val<2^(6-n.1.level.val) := by
@@ -10016,60 +10375,85 @@ set_option maxHeartbeats 1000000
 set_option backward.isDefEq.respectTransparency false
 theorem chainAddr_eq : Guess.ChainAddr = WctAddr := rfl
 theorem gCoord_eq : Guess.GCoord = WctPoint := rfl
+/-- C52: the paired leaf pads read FTS node labels only (no chain node). -/
+theorem pairedFtsLabel_ext (left right : Labels) (h : ∀ node : Node, (∀ q, node ≠ .wctChain q) → left node = right node)
+    (index : Fin (2^31)) (coord : Fin 9) (level c : Nat) :
+    Paired.ftsLabel left index coord level c = Paired.ftsLabel right index coord level c := by
+  unfold Paired.ftsLabel
+  split_ifs with hzero hc
+  · rw [h _ (fun _ => Node.noConfusion)]
+  · rfl
+  all_goals
+    cases ftsNodeAt index coord (level - 1) c with
+    | none => rfl
+    | some n => simp only; rw [wSelNode_label_congr (fun j _ => h _ (fun _ => Node.noConfusion))]
+theorem pairedPads_ext (left right : Labels) (h : ∀ node : Node, (∀ q, node ≠ .wctChain q) → left node = right node)
+    (index : Fin (2^31)) (coord : Fin 9) (branch : Nat) :
+    Paired.pads left index coord branch = Paired.pads right index coord branch := by
+  unfold Paired.pads
+  simp only [pairedFtsLabel_ext left right h]
+/-- C52: an FTS chain cell is the case-C probe with the chain-0 pads of its labels (`chainPdL`). -/
 theorem cell_wctChain (secrets : Secrets) (labels : Labels) (p : WctPoint) :
-    cell secrets (.wctChain p) labels = Guess.probeInput p.1 p.2 (wctValueL secrets labels p.1 p.2.val) := rfl
-theorem probeInput_hdr (a : WctAddr) (p : Fin 4) (c : Digest) :
-    Extract.hdrBlock (Guess.probeInput a p c) = bytesLE 16 (Node.toPos (.wctChain (a, p))).hdr :=
-  Extract.hdrBlock_ftsChainInputW _ _ _ _ _ _
-theorem probeInput_inj {a a' : WctAddr} {p p' : Fin 4} {c c' : Digest}
-    (h : Guess.probeInput a p c = Guess.probeInput a' p' c') : a = a' ∧ p = p' ∧ c = c' := by
-  have hh := probeInput_hdr a p c
-  rw [h, probeInput_hdr] at hh
-  have hn : (Node.wctChain (a', p') : Node) = .wctChain (a, p) :=
-    toPos_injective_base (left := .wctChain (a', p')) (right := .wctChain (a, p))
-      (Extract.Pos.hdr_injective (toPos_bounded _) (toPos_bounded _) rfl (bytesLE_injective hh))
-  simp only [Node.wctChain.injEq, Prod.mk.injEq] at hn
-  obtain ⟨rfl, rfl⟩ := hn
-  refine ⟨rfl, rfl, ?_⟩
-  exact (Guess.probeInput_injective h).2.2
-theorem decodeProbe_probe (a : WctAddr) (p : Fin 4) (c : Digest) :
-    Guess.decodeProbe (Guess.probeInput a p c) = some ((a, p), c) := by
-  have h : ∃ q : Guess.GCoord × Digest, Guess.probeInput a p c = Guess.probeInput q.1.1 q.1.2 q.2 :=
-    ⟨((a, p), c), rfl⟩
-  delta Guess.decodeProbe
-  rw [dif_pos h]
-  obtain ⟨h1, h2, h3⟩ := probeInput_inj (Classical.choose_spec h).symm
-  exact congrArg some (Prod.ext (Prod.ext h1 h2) h3)
-theorem decodeProbe_none {x : HashInput} (h : Guess.decodeProbe x = none) (a : WctAddr) (p : Fin 4) (c : Digest) :
-    x ≠ Guess.probeInput a p c := by
-  intro hx
-  rw [hx, decodeProbe_probe] at h
-  cases h
-theorem probeInput_mem (a : WctAddr) (p : Fin 4) (c : Digest) : Guess.probeInput a p c ∈ canonInputs := by
+    cell secrets (.wctChain p) labels = Guess.probeInput (chainPdL labels) p.1 p.2 (wctValueL secrets labels p.1 p.2.val) :=
+  rfl
+theorem probeInput_hdr (pd : Digest × Digest) (a : WctAddr) (p : Fin 4) (c : Digest) :
+    Extract.hdrBlock (Guess.probeInputP pd a p c) = bytesLE 16 (Node.toPos (.wctChain (a, p))).hdr :=
+  WctExtract.hdrBlock_chainInputC _ _ _ _ _ _ _
+theorem probeInput_inj {pd pd' : Digest × Digest} {a a' : WctAddr} {p p' : Fin 4} {c c' : Digest}
+    (h : Guess.probeInputP pd a p c = Guess.probeInputP pd' a' p' c') : a = a' ∧ p = p' ∧ c = c' := by
+  obtain ⟨h1, h2, h3, -⟩ := Guess.probeInputP_injective h
+  exact ⟨h1, h2, h3⟩
+theorem decodeProbe_probe (pd : Digest × Digest) (a : WctAddr) (p : Fin 4) (c : Digest) :
+    Guess.decodeProbe (Guess.probeInputP pd a p c) = some ((a, p), c) :=
+  Guess.decodeProbe_probeInputP pd a p c
+theorem decodeProbe_none {x : HashInput} (h : Guess.decodeProbe x = none) (a : WctAddr) (p : Fin 4) (c : Digest)
+    (pd : Digest × Digest) : x ≠ Guess.probeInputP pd a p c :=
+  Guess.decodeProbe_eq_none.mp h a p c pd
+/-- C52: the probe of chain `a` with the pads of labels `labels` is a cell (the labels changed only at the chain
+node before step `p`, which is never a pad source of `a`). -/
+theorem probeInput_mem (labels : Labels) (a : WctAddr) (p : Fin 4) (c : Digest) :
+    Guess.probeInput (chainPdL labels) a p c ∈ canonInputs := by
   obtain ⟨K, hK⟩ := ClaudeWCT.Arith.familyEval_surjective (n := 42) (t := 1) (by decide)
     (fun _ => WCT9.ftsPoint a.2.2.1.val a.2.2.2.val) (fun i j _ => Subsingleton.elim i j)
     (fun _ => Guess.Fam.ftsPoint_lt a.2.2.1 a.2.2.2) (fun _ => c)
   have hK0 := congrFun hK 0
-  have h := cell_mem (fun i => match i with | .inl _ => c | .inr k => K k.2.2) (.wctChain (a, p))
-    (fun N => presentEquiv N (ChainGraph.joinOutput c 0))
-  have hv : wctValueL (fun i => match i with | .inl _ => c | .inr k => K k.2.2)
-      (fun N => presentEquiv N (ChainGraph.joinOutput c 0)) a p.val = c := by
+  let q : Fin 4 := ⟨(p.val - 1) % 4, Nat.mod_lt _ (by decide)⟩
+  obtain ⟨labels', hself, hupd⟩ : ∃ labels' : Labels,
+      labels' (.wctChain (a, q)) = presentEquiv (.wctChain (a, q)) (ChainGraph.joinOutput c 0) ∧
+        ∀ node : Node, node ≠ .wctChain (a, q) → labels' node = labels node :=
+    ⟨Function.update labels (.wctChain (a, q)) (presentEquiv (.wctChain (a, q)) (ChainGraph.joinOutput c 0)),
+      Function.update_self _ _ _, fun node hn => Function.update_of_ne hn _ _⟩
+  have h := cell_mem (fun i => match i with | .inl _ => c | .inr k => K k.2.2) (.wctChain (a, p)) labels'
+  have hv : wctValueL (fun i => match i with | .inl _ => c | .inr k => K k.2.2) labels' a p.val = c := by
     unfold wctValueL
     split_ifs
     · exact hK0
-    · exact projHalf_presentEquiv_wctChain (a, ⟨(p.val - 1) % 4, Nat.mod_lt _ (by decide)⟩) c 0
+    · show projHalf _ (labels' (.wctChain (a, q))) = c
+      rw [hself]
+      exact projHalf_presentEquiv_wctChain (a, q) c 0
+  have hpd : chainPdL labels' a = chainPdL labels a := by
+    have hq : q.val < 3 := by have := p.isLt; show (p.val - 1) % 4 < 3; omega
+    have hE1 : (Node.wctChain ((a.1, a.2.1, a.2.2.1, 1), 3) : Node) ≠ .wctChain (a, q) := by
+      intro he
+      simp only [Node.wctChain.injEq, Prod.mk.injEq] at he
+      have h3 : q.val = 3 := by rw [← he.2]; rfl
+      omega
+    unfold chainPdL wctEndLabel
+    rw [pairedPads_ext labels' labels (fun node hn => hupd node (hn _)), hupd _ hE1]
   rw [cell_wctChain, hv] at h
+  simp only [Guess.probeInput] at h ⊢
+  rw [hpd] at h
   exact h
 theorem cell_ne_probe (secrets : Secrets) (labels : Labels) (node : Node) (hnode : ∀ q, node ≠ .wctChain q)
-    (a : WctAddr) (p : Fin 4) (c : Digest) : cell secrets node labels ≠ Guess.probeInput a p c := by
+    (pd : Digest × Digest) (a : WctAddr) (p : Fin 4) (c : Digest) : cell secrets node labels ≠ Guess.probeInputP pd a p c := by
   intro he
   by_cases hp : PhantomAt node labels
   · have hl := congrArg List.length he
-    rw [cell_of_phantomAt (secrets := secrets) hp, phantomOf_length hp, Guess.probeInput_length] at hl
+    rw [cell_of_phantomAt (secrets := secrets) hp, phantomOf_length hp, Guess.probeInputP_length] at hl
     exact absurd hl (by decide)
   have h1 := hdrBlock_cell secrets node labels hp
   have hl : node.toPos.len = (Node.wctChain (a, p)).toPos.len := by
-    rw [← cell_length secrets node labels hp, he, Guess.probeInput_length]; rfl
+    rw [← cell_length secrets node labels hp, he, Guess.probeInputP_length]; rfl
   rw [he, probeInput_hdr] at h1
   have hb := toPos_injective_base (Extract.Pos.hdr_injective (toPos_bounded _) (toPos_bounded _) hl
     (bytesLE_injective h1).symm)
@@ -10140,19 +10524,22 @@ theorem cell_outer (secrets secrets' : Secrets) (labels labels' : Labels)
   | wctChain p => exact absurd rfl (hnode p)
   | wctLeaf L =>
       have hends : (List.ofFn fun t : Fin 6 => wctEndLabel labels (L.index, L.coord, L.child, t)) =
-          (List.ofFn fun t : Fin 6 => wctEndLabel labels' (L.index, L.coord, L.child, t)) := by
-        congr 1
-        funext t
-        unfold wctEndLabel
-        rw [hl _ (fun ⟨a, q, hq, he⟩ => by
-          simp only [Node.wctChain.injEq, Prod.mk.injEq] at he
-          obtain ⟨-, rfl⟩ := he
-          exact absurd hq (by decide))]
-      simp only [cell, hends, ftsPrevLabel_outer labels labels' hl]
+          (List.ofFn fun t : Fin 6 => wctEndLabel labels' (L.index, L.coord, L.child, t)) :=
+        congrArg List.ofFn (funext fun t => by
+          unfold wctEndLabel
+          rw [hl _ (fun ⟨a, q, hq, he⟩ => by
+            simp only [Node.wctChain.injEq, Prod.mk.injEq] at he
+            obtain ⟨-, rfl⟩ := he
+            exact absurd hq (by decide))])
+      have hpads : ∀ node : Node, (∀ q, node ≠ .wctChain q) → labels node = labels' node :=
+        fun node hn => hl node (fun ⟨a, q, _, he⟩ => hn (a, q) he)
+      simp only [cell, hends, pairedPads_ext labels labels' hpads]
   | wctNode n =>
       have ha : WActive labels n ↔ WActive labels' n :=
         wActiveCongr labels labels' n (fun j _ => hl _ (fun ⟨a, q, _, he⟩ => Node.noConfusion he))
-      simp only [cell, ftsLabel_outer labels labels' hl, ftsPrevLabel_outer labels labels' hl, ha]
+      have hpads : ∀ node : Node, (∀ q, node ≠ .wctChain q) → labels node = labels' node :=
+        fun node hn => hl node (fun ⟨a, q, _, he⟩ => hn (a, q) he)
+      simp only [cell, pairedFtsLabel_ext labels labels' hpads, pairedPads_ext labels labels' hpads, ha]
   | forest index =>
       simp only [cell, ftsLabel_outer labels labels' hl]
 def stepNode (c : WctAddr × Fin 3) : Node := .wctChain (c.1, ⟨c.2.val, by omega⟩)
@@ -10214,6 +10601,13 @@ theorem not_hidden_top (a : WctAddr) : ¬Hidden (.wctChain (a, 3)) := by
   simp only [Node.wctChain.injEq, Prod.mk.injEq] at he
   obtain ⟨-, rfl⟩ := he
   exact absurd hq (by decide)
+/-- C52: the chain-0 pads read no hidden node (FTS nodes and chain 1's last step). -/
+theorem chainPdL_outer (left right : Labels) (h : ∀ node, ¬Hidden node → left node = right node) :
+    chainPdL left = chainPdL right := by
+  funext a
+  unfold chainPdL wctEndLabel
+  rw [pairedPads_ext left right (fun node hn => h node (fun ⟨b, q, _, he⟩ => hn (b, q) he)),
+    h _ (not_hidden_top _)]
 /-- The world's chain values are the family table `phi`. -/
 theorem worldValueL (ω : Omega U) (h : HiddenF) (p : WctPoint) :
     wctValueL (worldSecrets ω.secrets h.1) (worldLabels ω h.2) p.1 p.2.val = Guess.Fam.phi h.1 h.2 p := by
@@ -10244,7 +10638,7 @@ theorem programmed_outer (ω : Omega U) (h : HiddenF) (x : HashInput) (hx : x �
     programmed U hU (worldSecrets ω.secrets h.1) (worldLabels ω h.2) ω.residual ⟨x, hx⟩ =
       programmed U hU ω.secrets (joinLabels ω.low ω.high) ω.residual ⟨x, hx⟩ := by
   have hnot : ∀ (secrets : Secrets) (labels : Labels) (q : WctPoint), x ≠ cell secrets (.wctChain q) labels :=
-    fun secrets labels q he => decodeProbe_none hprobe q.1 q.2 _ (he.trans (cell_wctChain secrets labels q))
+    fun secrets labels q he => decodeProbe_none hprobe q.1 q.2 _ _ (he.trans (cell_wctChain secrets labels q))
   have hs : ∀ a, worldSecrets ω.secrets h.1 (.inl a) = ω.secrets (.inl a) := worldSecrets_inl ω.secrets h.1
   have hl : ∀ node, ¬Hidden node → worldLabels ω h.2 node = joinLabels ω.low ω.high node :=
     worldLabels_outer ω h.2
@@ -10268,6 +10662,27 @@ theorem programmed_outer (ω : Omega U) (h : HiddenF) (x : HashInput) (hx : x �
     · push Not at hq
       obtain ⟨q, rfl⟩ := hq
       exact hnot _ _ q he
+/-- C52: a chain probe with pads other than the world's pads is no cell in either world. -/
+theorem programmed_offpad (ω : Omega U) (h : HiddenF) (pd : Digest × Digest) (a : WctAddr) (p : Fin 4) (c : Digest)
+    (hx : Guess.probeInputP pd a p c ∈ U)
+    (hoff : Guess.probeInputP pd a p c ≠ Guess.probeInput (chainPdL (joinLabels ω.low ω.high)) a p c) :
+    programmed U hU (worldSecrets ω.secrets h.1) (worldLabels ω h.2) ω.residual ⟨_, hx⟩ =
+      programmed U hU ω.secrets (joinLabels ω.low ω.high) ω.residual ⟨_, hx⟩ := by
+  have hw : chainPdL (worldLabels ω h.2) = chainPdL (joinLabels ω.low ω.high) :=
+    chainPdL_outer _ _ (worldLabels_outer ω h.2)
+  have hnot : ∀ (secrets : Secrets) (labels : Labels), chainPdL labels = chainPdL (joinLabels ω.low ω.high) →
+      ∀ node, Guess.probeInputP pd a p c ≠ cell secrets node labels := by
+    intro secrets labels hl node he
+    by_cases hq : ∀ q, node ≠ .wctChain q
+    · exact cell_ne_probe secrets labels node hq pd a p c he.symm
+    · push Not at hq
+      obtain ⟨q, rfl⟩ := hq
+      rw [cell_wctChain] at he
+      obtain ⟨h1, h2, h3⟩ := probeInput_inj he
+      subst h1 h2 h3
+      exact hoff (he.trans (by rw [hl]))
+  rw [programmed_other U hU _ _ _ _ (fun node he => hnot _ _ hw node he),
+    programmed_other U hU _ _ _ _ (fun node he => hnot _ _ rfl node he)]
 theorem seedOf_worldAnswers (ω : Omega U) (h : HiddenF) (a : WctAddr) :
     Guess.seedOf (worldAnswers hU ω h) a = Guess.Fam.phi h.1 h.2 (a, 0) := by
   have hc : WCT9.ftsCoef (worldAnswers hU ω h) a.1.val a.2.1.val = h.1 (a.1, a.2.1) := by
@@ -10283,21 +10698,22 @@ noncomputable def chainTable (ω : Omega U) : Guess.ChainTable HiddenF where
   answers := worldAnswers hU ω
   view h := Guess.Fam.phi h.1 h.2
   base := 0
+  pads := chainPdL (joinLabels ω.low ω.high)
   step a p v := presentEquiv (.wctChain (a, p)) (ChainGraph.joinOutput v (ω.high (.wctChain (a, p))))
   top a := joinLabels ω.low ω.high (.wctChain (a, 3))
   miss x := SphincsSecurity.Concrete.finiteHashAnswer ∅ U ω.residual x
   answers_probe := by
     intro h a p c
-    have hmem : Guess.probeInput a p c ∈ U := hU (probeInput_mem a p c)
+    have hmem : Guess.probeInput (chainPdL (joinLabels ω.low ω.high)) a p c ∈ U := hU (probeInput_mem _ a p c)
     rw [worldAnswers_public hU ω h _ hmem]
     unfold Guess.probeAnswer
     by_cases hc : Guess.Fam.phi h.1 h.2 (a, p) = c
     · rw [if_pos hc]
-      have hx : (⟨Guess.probeInput a p c, hmem⟩ : U) =
+      have hx : (⟨Guess.probeInput (chainPdL (joinLabels ω.low ω.high)) a p c, hmem⟩ : U) =
           cellIn U hU (worldSecrets ω.secrets h.1) (.wctChain (a, p)) (worldLabels ω h.2) := by
         apply Subtype.ext
-        change Guess.probeInput a p c = cell _ (.wctChain (a, p)) _
-        rw [cell_wctChain]
+        change Guess.probeInput _ a p c = cell _ (.wctChain (a, p)) _
+        rw [cell_wctChain, chainPdL_outer _ _ (worldLabels_outer ω h.2)]
         exact congrArg _ ((worldValueL ω h (a, p)).trans hc).symm
       rw [hx, programmed_at]
       unfold Guess.succPos
@@ -10315,10 +10731,10 @@ noncomputable def chainTable (ω : Omega U) : Guess.ChainTable HiddenF where
       rw [programmed_other U hU _ _ _ _ (fun node he => ?_)]
       · exact (SphincsSecurity.Concrete.finiteHashAnswer_none ∅ U ω.residual _ hmem rfl).symm
       · by_cases hq : ∀ q, node ≠ .wctChain q
-        · exact cell_ne_probe _ _ node hq a p c he.symm
+        · exact cell_ne_probe _ _ node hq _ a p c he.symm
         · push Not at hq
           obtain ⟨q, rfl⟩ := hq
-          change Guess.probeInput a p c = cell _ (.wctChain q) _ at he
+          change Guess.probeInput _ a p c = cell _ (.wctChain q) _ at he
           rw [cell_wctChain, worldValueL] at he
           obtain ⟨h1, h2, h3⟩ := probeInput_inj he
           subst h1 h2
@@ -10331,11 +10747,46 @@ noncomputable def chainTable (ω : Omega U) : Guess.ChainTable HiddenF where
     · change SphincsSecurity.Concrete.finiteHashAnswer ∅ U _ x = SphincsSecurity.Concrete.finiteHashAnswer ∅ U _ x
       unfold SphincsSecurity.Concrete.finiteHashAnswer
       rw [dif_neg hU', dif_neg hU']
+  answers_offpad := by
+    intro h h' a p c pd hoff
+    by_cases hU' : Guess.probeInputP pd a p c ∈ U
+    · rw [worldAnswers_public hU ω h _ hU', worldAnswers_public hU ω h' _ hU',
+        programmed_offpad hU ω h pd a p c hU' hoff, programmed_offpad hU ω h' pd a p c hU' hoff]
+    · change SphincsSecurity.Concrete.finiteHashAnswer ∅ U _ _ = SphincsSecurity.Concrete.finiteHashAnswer ∅ U _ _
+      unfold SphincsSecurity.Concrete.finiteHashAnswer
+      rw [dif_neg hU', dif_neg hU']
   step_low a p v := projHalf_presentEquiv_wctChain (a, p) v _
   seed := seedOf_worldAnswers hU ω
 theorem worldAnswers_agrees (ω : Omega U) (h : HiddenF) :
     Agrees (worldAnswers hU ω h) (worldLabels ω h.2) :=
   eager_programmed_agrees U hU _ _ _ _
+/-- C52 (D86): the world agrees with its labels on the paired cells too. -/
+theorem worldAnswers_pairedAgrees (ω : Omega U) (h : HiddenF) :
+    Paired.Agrees (worldAnswers hU ω h) (worldLabels ω h.2) :=
+  Paired.agrees_of_base (worldAnswers_agrees hU ω h)
+/-- C52: the world's labels outside the hidden chain steps are the base labels. -/
+theorem worldLabels_notChain (ω : Omega U) (g12 : Guess.Fam.LabelIdx → Digest) :
+    ∀ node : Node, (∀ q, node ≠ .wctChain q) → worldLabels ω g12 node = joinLabels ω.low ω.high node :=
+  fun node hn => worldLabels_outer ω g12 node (fun ⟨a, q, _, he⟩ => hn (a, q) he)
+/-- C52: the paired pads (the pad sources of chain 0 and of the leaves) do not depend on the hidden part. -/
+theorem pads_world (ω : Omega U) (g12 : Guess.Fam.LabelIdx → Digest) (index : Fin (2^31)) (coord : Fin 9)
+    (branch : Nat) :
+    Paired.pads (worldLabels ω g12) index coord branch = Paired.pads (joinLabels ω.low ω.high) index coord branch :=
+  pairedPads_ext _ _ (worldLabels_notChain ω g12) index coord branch
+theorem ftsLabel_world (ω : Omega U) (g12 : Guess.Fam.LabelIdx → Digest) (index : Fin (2^31)) (coord : Fin 9)
+    (level c : Nat) :
+    Paired.ftsLabel (worldLabels ω g12) index coord level c =
+      Paired.ftsLabel (joinLabels ω.low ω.high) index coord level c :=
+  pairedFtsLabel_ext _ _ (worldLabels_notChain ω g12) index coord level c
+theorem pairLabel_world (ω : Omega U) (g12 : Guess.Fam.LabelIdx → Digest) (index : Fin (2^31)) (pair : Fin 5) :
+    Paired.pairLabel (worldLabels ω g12) index pair = Paired.pairLabel (joinLabels ω.low ω.high) index pair := by
+  unfold Paired.pairLabel
+  split_ifs
+  · rfl
+  · simp only [ftsLabel_world]
+theorem chainPdL_world (ω : Omega U) (g12 : Guess.Fam.LabelIdx → Digest) :
+    chainPdL (worldLabels ω g12) = chainPdL (joinLabels ω.low ω.high) :=
+  chainPdL_outer _ _ (worldLabels_outer ω g12)
 /-- The hidden values carried by `ω` itself. -/
 def trueHidden (ω : Omega U) : HiddenF :=
   (fun f j => ω.secrets (.inr (f.1, f.2, j)), fun l => ω.low (stepNode l))
@@ -13528,7 +13979,8 @@ open SigGolfCandidate.T3 SigGolfCandidate.T3.Security
 open SigGolfCandidate.T3.Security.Wots (LeafAddr ChainAddr Entry low entriesOf)
 open ClaudeWCT.W9.T3M ClaudeWCT.W9.T3.Security.Wots
 open ClaudeWCT.W9.T3M.WctExtract (wctChainP_eq_hashPathW queried_hashPathW pad64_wctChainInputPW wctChainInputPW_length
-  hdrBlock_wctChainInputPW wctChainInputP_block4 queried_hashPath queried_mapM
+  hdrBlock_wctChainInputPW wctChainPF_eq_hashPathW pad64_wctChainInputPF wctChainInputPF_length hdrBlock_wctChainInputPF
+  wctChainInputP_block4 queried_hashPath queried_mapM
   hdrBlock_block4W leafHash_eq_shortHash hdrBlock_merkleInput recoverCoordinateP_dec wctTopInput_block4)
 open SigGolfCandidate.T3M.SecurityInputs SigGolfCandidate.T3M.SecurityExtraction
 open ClaudeWCT.W9.T3M (wrho wdc layerP)
@@ -13630,17 +14082,17 @@ theorem ftsQueryPos_of_hdr {actual : HashInput} {pos : Extract.Pos} (hb : pos.Bo
   ⟨pos, hb, hsrc, hfts, hlen, by rw [hdr, Extract.Pos.canonicalHeader_eq hb]⟩
 theorem chain_queries_pos (answers : Answers) (index coord child t d : Nat) (hd : d ≤ 4) (p0 : Digest)
     (pb : BitVec 64) (p1 v : Digest) (hb : index < 2 ^ 31 ∧ coord < 9 ∧ child < 128 ∧ t < 6) :
-    ∀ q ∈ queried answers (wctChainP index coord child t (4 - d) d p0 pb p1 v),
+    ∀ q ∈ queried answers (wctChainPF index coord child t (4 - d) d p0 pb p1 v),
       ∃ actual, q = .inl (.inr actual) ∧ FtsQueryPos actual := by
   intro q hq
-  rw [wctChainP_eq_hashPathW, queried_hashPathW] at hq
+  rw [wctChainPF_eq_hashPathW, queried_hashPathW] at hq
   obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hq
   have hs := List.mem_range.mp hs
   obtain ⟨hi, hc, hj, ht⟩ := hb
   have hbd : (Extract.Pos.wctChain index coord child t (4 - d + s)).Bounded := ⟨hi, hc, hj, ht, by omega⟩
   refine ⟨_, rfl, .wctChain index coord child t (4 - d + s), hbd, ⟨hi, hc, hj, ht, by omega⟩, trivial, ?_, ?_⟩
-  · simp only [Extract.pathInputW, pad64_wctChainInputPW, wctChainInputPW_length, Extract.Pos.len]
-  simp only [Extract.pathInputW, pad64_wctChainInputPW, hdrBlock_wctChainInputPW, Extract.Pos.hdr]
+  · simp only [Extract.pathInputW, pad64_wctChainInputPF, wctChainInputPF_length, Extract.Pos.len]
+  simp only [Extract.pathInputW, pad64_wctChainInputPF, hdrBlock_wctChainInputPF, Extract.Pos.hdr]
   rw [WctExtract.canonicalHeader_ftsChainHeaderP _ _ _ _ _ _ ht]
   have hk := Extract.Pos.canonicalHeader_eq hbd
   simp only [Extract.Pos.hdr] at hk
@@ -13885,7 +14337,18 @@ theorem structuralHitSrc_of_fts_hitIn (answers : Answers) (N : HashOutput) (w : 
       · omega
       · omega
     have hkey' : Extract.hdrKey actual = bytesLE 16 pos'.hdr := by
-      rw [Extract.hdrKey_of_not_leafLen hl hT, hdr']
+      by_cases h128 : actual.length = 128
+      · -- C52+Z: FTS leaves are keyed by their low header word; the honest high word is 0.
+        obtain ⟨i', c', j', hp'⟩ := Extract.Pos.len_wctLeafLen.mp (hlenQ.symm.trans h128)
+        rw [Extract.hdrKey_of_leafLen (Or.inr (Or.inr h128)), ← canonicalHeader_take8 h16, hdr', hp']
+        simp only [Extract.Pos.hdr, WCT9.ftsLeafHeader]
+        rw [SigGolfCandidate.T3M.Extract.bytesLE_header_words, List.take_left' (SphincsSecurity.bytesLE_length 8 _)]
+        congr 1
+      · rw [Extract.hdrKey_of_not_leafLen (fun h => by
+          rcases h with h | h | h
+          · exact hl (Or.inl h)
+          · exact hl (Or.inr h)
+          · exact h128 h) hT, hdr']
     have hhdr : pos.hdr = pos'.hdr := bytesLE_injective (hkey.symm.trans hkey')
     have hpos : pos = pos' := Extract.Pos.hdr_injective hb hb' (hlen.symm.trans hlenQ) hhdr
     subst hpos
@@ -13936,7 +14399,8 @@ open ClaudeWCT.W9.T3M ClaudeWCT.W9.T3.Security.Wots
 open SigGolfCandidate.T3.Security.WotsExtract (routeLeaf)
 open ClaudeWCT.W9.T3.Security.Wots.CanonicalRef
 open ClaudeWCT.W9.T3M.WctExtract (wctChainP_eq_hashPathW queried_hashPathW pad64_wctChainInputPW wctChainInputPW_length
-  hdrBlock_wctChainInputPW wctChainInputP_block4 queried_hashPath queried_mapM
+  hdrBlock_wctChainInputPW wctChainPF_eq_hashPathW pad64_wctChainInputPF wctChainInputPF_length hdrBlock_wctChainInputPF
+  wctChainInputP_block4 queried_hashPath queried_mapM
   hdrBlock_block4W leafHash_eq_shortHash hdrBlock_merkleInput recoverCoordinateP_dec wctTopInput_block4)
 open SigGolfCandidate.T3M.SecurityInputs SigGolfCandidate.T3M.SecurityExtraction
 open ClaudeWCT.W9.T3M (wrho wdc layerP)
@@ -14387,24 +14851,25 @@ open OracleComp OracleSpec OracleComp.EvalDist ENNReal
 open SigGolfCandidate.T3 SigGolfCandidate.T3.Security
 open ClaudeWCT.W9.T3M (wrho wdc)
 open SigGolfCandidate.T3M.SecurityExtraction (queried queried_bind queried_shortHash)
-open ClaudeWCT.W9.T3M (WBytes Shaped verifyP wctChainP wctChainInputP wctChainInputPW recoverFtsP witDecP padDecP wreveal wcpads
-  wcHeaderPad)
+open ClaudeWCT.W9.T3M (WBytes Shaped verifyP wctChainP wctChainInputP wctChainInputPW wctChainPF wctChainInputPF recoverFtsP
+  witDecP padDecP wreveal wcpads wcHeaderPad)
 open ClaudeWCT.W9.T3M.Final (AdversaryP ForgeryP checkForgeryP)
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 10000
 set_option backward.isDefEq.respectTransparency false
 attribute [local instance] Classical.propDecidable
+/-- Legacy track A (`wctChainPF`): a nonempty chain emits its first query. -/
 theorem wctChainP_first_queried (answers : Correctness.Answers) (index coord child t start count : Nat)
     (p0 : Digest) (pb : BitVec 64) (p1 v : Digest) (hc : 1 ≤ count) :
-    (.inl (.inr (pad64 (wctChainInputPW index coord child t start p0 pb p1 v))) : Spec.Domain) ∈
-      queried answers (wctChainP index coord child t start count p0 pb p1 v) := by
+    (.inl (.inr (pad64 (wctChainInputPF index coord child t start p0 pb p1 v))) : Spec.Domain) ∈
+      queried answers (wctChainPF index coord child t start count p0 pb p1 v) := by
   obtain ⟨n, rfl⟩ : ∃ n, count = n + 1 := ⟨count - 1, by omega⟩
-  unfold wctChainP
+  unfold wctChainPF
   rw [List.range'_succ, List.foldlM_cons, queried_bind]
   exact List.mem_append_left _ (by rw [SigGolfCandidate.T3M.SecurityExtraction.queried_projHash]; exact List.mem_singleton_self _)
 theorem recoverFtsP_chain_queried (answers : Correctness.Answers) (N : HashOutput) (w : WBytes) (k : WCT9.Coord)
     (t : Fin 6) (hu : 1 ≤ WCT9.wordDigit (WCT9.rank N k) t) :
-    (.inl (.inr (pad64 (wctChainInputPW (WCT9.digestIndex N) k.val (WCT9.child N k).val t.val
+    (.inl (.inr (pad64 (wctChainInputPF (WCT9.digestIndex N) k.val (WCT9.child N k).val t.val
         (4 - WCT9.wordDigit (WCT9.rank N k) t) (wcpads w k.val t.val).1 (wcHeaderPad w k.val t.val)
         (wcpads w k.val t.val).2 (wreveal w k.val t.val (WCT9.wordDigit (WCT9.rank N k) t))))) : Spec.Domain) ∈
       queried answers (recoverFtsP (witDecP N w).signature (padDecP N w) (WCT9.digestIndex N) N) := by
@@ -14455,56 +14920,9 @@ theorem verdict_accepting (pk : Digest) (interaction : Option ForgeryP × QueryL
   rw [hand.2] at hw
   obtain ⟨-, message, witness, hof, hv, hsub⟩ := PaddedExtraction.check_accepting answers pk interaction.2 forgery hw
   exact ⟨check, hcheck, hevents.symm, hstate.symm, message, witness, hof, hv, hsub⟩
-theorem honestProbe_slot (answers : Correctness.Answers) (N : HashOutput) (k : WCT9.Coord) (t : Fin 6)
-    (p : Fin 4) :
-    Guess.honestProbe answers (Guess.chainOf N k t, p) =
-      pad64 (wctChainInputPW (WCT9.digestIndex N) k.val (WCT9.child N k).val t.val p.val 0 0 0
-        (ClaudeWCT.W9.T3M.Extract.wctValue answers (WCT9.digestIndex N) k.val (WCT9.child N k).val t.val p.val)) := by
-  rw [ClaudeWCT.W9.T3M.wctChainInputPW_zero, ClaudeWCT.WCT9.ftsChainInputW_padded]
-  rfl
-theorem verdict_chain_entries (pk : Digest) (interaction : Option ForgeryP × QueryLog Requests)
-    (before : LazyPrivate.State) (checked : FirstHit.Recorded Bool)
-    (hr : checked ∈ support (FirstHit.record (GameWith.verdict PaddedGame.checker pk interaction) before))
-    (answers : Correctness.Answers)
-    (ha : ∀ input answer, SourceReplay.known checked.state input = some answer → answers input = answer)
-    (hwin : checked.value = true) (forgery : ForgeryP) (hf : interaction.1 = some forgery)
-    (m : Message) (w : WBytes) (hof : PaddedExtraction.WitnessOf answers pk forgery m w)
-    (hH : ClaudeWCT.W9.T3M.WctExtract.WctHonest answers (evalWithAnswerFn answers (digest (wrho w) m (wdc w))) w) :
-    ∀ (k : WCT9.Coord) (t : Fin 6) (c : Guess.GCoord),
-      c.1 = Guess.chainOf (evalWithAnswerFn answers (digest (wrho w) m (wdc w))) k t →
-      c.2.val = 4 - Guess.deficit (evalWithAnswerFn answers (digest (wrho w) m (wdc w))) k t →
-      ∃ answer, (Guess.honestProbe answers c, answer) ∈ BPair.publicEntries checked.events := by
-  obtain ⟨check, hcheck, hev, hst, m', w', hof', hv, hsub⟩ :=
-    verdict_accepting pk interaction before checked hr answers ha hwin forgery hf
-  obtain ⟨rfl, rfl⟩ := witnessOf_unique hof hof'
-  set N := evalWithAnswerFn answers (digest (wrho w) m (wdc w)) with hN
-  obtain ⟨N', -, hN', -, -, -, hqF, -⟩ := ClaudeWCT.W9.T3M.WctExtract.verifyP_walk_wct answers m pk w hv
-  rw [← hN] at hN'
-  subst hN'
-  intro k t c hc1 hc2
-  obtain ⟨a, p⟩ := c
-  simp only at hc1 hc2
-  subst hc1
-  have hu : 1 ≤ WCT9.wordDigit (WCT9.rank N k) t := by
-    have := p.isLt
-    unfold Guess.deficit at hc2
-    omega
-  have hq := recoverFtsP_chain_queried answers N w k t hu
-  obtain ⟨hval, hpad⟩ := (hH.2.1 k).1 t
-  rw [hval, (hpad hu).1, (hpad hu).2] at hq
-  have hp : 4 - WCT9.wordDigit (WCT9.rank N k) t = p.val := by
-    unfold Guess.deficit at hc2
-    omega
-  rw [hp] at hq
-  have hq' : (.inl (.inr (Guess.honestProbe answers (Guess.chainOf N k t, p))) : Spec.Domain) ∈
-      queried answers (checkForgeryP pk interaction.2 forgery) := by
-    rw [honestProbe_slot]
-    exact hsub _ (hqF _ hq)
-  obtain ⟨prior, hevent⟩ := SigGolfCandidate.T3.Security.PaddedExtraction.public_occurrence _
-    (PaddedExtraction.check_hashOnly pk interaction.2 forgery) before check hcheck answers
-    (by rw [hst]; exact ha) _ hq'
-  rw [hev] at hevent
-  exact ⟨_, SigGolfCandidate.T3.Security.CaseC.mem_publicEntries hevent⟩
+/-! C52: the legacy track-A case-C slot lemmas `honestProbe_slot` and `verdict_chain_entries` are removed (not reached
+by the certificate; the case-C probes are the current scheme's `chainC` inputs with chain-0 pads, which track A's
+F-format chain 0 does not issue). -/
 end ClaudeWCT.W9.T3.Security.CaseC
 end
 -- ==== merged from T3_Secc_WotsEncodingResample ====

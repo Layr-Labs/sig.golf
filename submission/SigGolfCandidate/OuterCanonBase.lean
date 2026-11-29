@@ -77,8 +77,8 @@ def Node.depth : Node → Nat
   | .chain p => p.2.val
   | .leaf _ => 7
   | .node n => 8 + n.1.level.val * 2 ^ 18 + n.1.nonce.val
-  | .wctChain p => p.2.val
-  | .wctLeaf L => 4096 * (4 + 7 * L.coord.val)
+  | .wctChain p => if p.1.2.2.2.val = 0 then 4096 * (4 + 7 * p.1.2.1.val) + p.2.val else p.2.val
+  | .wctLeaf L => 4096 * (4 + 7 * L.coord.val) + 4
   | .wctNode n => 4096 * (5 + 7 * n.1.coord.val + n.1.level.val) + n.1.nonce.val
   | .forest _ => 4096 * 70
 /-- Coefficient index of the FTS seed families (campaign X1, stage A): `(index, coord, j)`, `j < 54`. -/
@@ -208,18 +208,19 @@ def endPt (L : LeafPos) (i : Nat) : Point :=
 0 of a lower layer). -/
 def endLabel (_secrets : Secrets) (labels : Labels) (L : LeafPos) (i : Nat) : Digest :=
   (Node.chain (endPt L i)).toPos.proj (labels (.chain (endPt L i)))
+/-- C52: a chain value read from labels; chain 0 (H) keeps the HIGH half on every step (`ftsChainHighC`). -/
 def wctValueL (secrets : Secrets) (labels : Labels) (a : WctAddr) (s : Nat) : Digest :=
   if s = 0 then wctSeedsOf secrets a
-  else projHalf (WCT9.ftsChainHigh a.2.2.2.val ((s - 1) % 4))
+  else projHalf (WCT9.ftsChainHighC a.2.2.2.val ((s - 1) % 4))
     (labels (.wctChain (a, ⟨(s - 1) % 4, Nat.mod_lt _ (by decide)⟩)))
-def wctEndLabel (labels : Labels) (a : WctAddr) : Digest := (labels (.wctChain (a, 3))).extractLsb' 0 128
+/-- C52: the chain end the FTS leaf reads (the high half for chain 0, the low half for chains 1..5). -/
+def wctEndLabel (labels : Labels) (a : WctAddr) : Digest :=
+  projHalf (WCT9.ftsChainHighC a.2.2.2.val 3) (labels (.wctChain (a, 3)))
 /-- The chain end (campaign T8: position 4; the name is kept from the 3-step code). -/
 theorem wctValueL_three (secrets : Secrets) (labels : Labels) (a : WctAddr) :
     wctValueL secrets labels a 4 = wctEndLabel labels a := by
   unfold wctValueL wctEndLabel
   rw [if_neg (by decide)]
-  show projHalf (WCT9.ftsChainHigh a.2.2.2.val 3) (labels (.wctChain (a, 3))) = _
-  rw [WCT9.ftsChainHigh_three]
   rfl
 def treeNodeAt (lay : Layer) (tree : Fin (2^31)) (level c : Nat) : Option TreeNode :=
   if h : level < height lay ∧ c < 2 ^ (height lay - level - 1) ∧ tree.val < 2 ^ treeBits lay ∧
@@ -1125,7 +1126,7 @@ theorem ftsLabel_congr (left right : Labels) (index : Fin (2^31)) (coord : Fin 9
   unfold ftsLabel
   split_ifs with hzero hc
   · have hd : (Node.wctLeaf ⟨index, coord, ⟨c, hc⟩⟩).depth < 4096 * (5 + 7 * coord.val + level) := by
-      show 4096 * (4 + 7 * coord.val) < _; omega
+      show 4096 * (4 + 7 * coord.val) + 4 < _; omega
     rw [h _ hd]
   · rfl
   all_goals
@@ -1190,17 +1191,16 @@ theorem cell_congr (secrets : Secrets) (node : Node) (left right : Labels)
         unfold wctValueL
         split_ifs with hz
         · rfl
-        · rw [h _ (by simp only [Node.depth]; have := p.2.isLt; omega)]
+        · rw [h _ (by simp only [Node.depth]; have := p.2.isLt; split_ifs <;> omega)]
       simp only [cell, hv]
   | wctLeaf L =>
       have hends : (List.ofFn fun t : Fin 6 => wctEndLabel left (L.index, L.coord, L.child, t)) =
-          (List.ofFn fun t : Fin 6 => wctEndLabel right (L.index, L.coord, L.child, t)) := by
-        congr 1
-        funext t
-        unfold wctEndLabel
-        rw [h _ (by show 3 < 4096 * (4 + 7 * L.coord.val); omega)]
+          (List.ofFn fun t : Fin 6 => wctEndLabel right (L.index, L.coord, L.child, t)) :=
+        congrArg List.ofFn (funext fun t => by
+          unfold wctEndLabel
+          rw [h _ (by show _ < 4096 * (4 + 7 * L.coord.val) + 4; simp only [Node.depth]; split_ifs <;> omega)])
       have hpad := ftsPrevLabel_congr left right L.index L.coord
-        (fun other ho => h other (by show other.depth < 4096 * (4 + 7 * L.coord.val); omega))
+        (fun other ho => h other (by show other.depth < 4096 * (4 + 7 * L.coord.val) + 4; omega))
       simp only [cell, hends, hpad]
   | wctNode n =>
       have hl := ftsLabel_congr left right n.1.index n.1.coord n.1.level.val (2 * n.1.idx.val)
@@ -1677,10 +1677,20 @@ abbrev LowLabels := Node → Digest
 FTS positions the top FTS nodes (`wctNode` level 5, nested FTS r1-1; the paired forest's own halves are
 `CanonGraph.Paired.highNode`), the left children of the lower trees (C2) and the last step of lower chain 0 (C3).
 The name is historical. -/
-def Node.isTop (N : Node) : Bool := N.toPos.high
-theorem proj_toPos (N : Node) (y : HashOutput) :
+def Node.isTop : Node → Bool
+  | .wctChain p => WCT9.ftsChainHighC p.1.2.2.2.val p.2.val
+  | N => N.toPos.high
+/-- C52: the half of a node's output that its parents read. It is `Pos.proj` except on FTS chain nodes, where
+chain 0 (H) keeps the HIGH half on every step (`ftsChainHighC`; the legacy `Pos.high` describes the F chain 0). -/
+def Node.proj (N : Node) (y : HashOutput) : Digest := if N.isTop then y.extractLsb' 128 128 else y.extractLsb' 0 128
+theorem isTop_wctChain (p : WctPoint) : (Node.wctChain p).isTop = WCT9.ftsChainHighC p.1.2.2.2.val p.2.val := rfl
+theorem isTop_of_not_chain {N : Node} (h : ∀ p, N ≠ .wctChain p) : N.isTop = N.toPos.high := by
+  cases N <;> first | rfl | exact absurd rfl (h _)
+theorem proj_toPos {N : Node} (hN : ∀ p, N ≠ .wctChain p) (y : HashOutput) :
     N.toPos.proj y = if N.isTop then y.extractLsb' 128 128 else y.extractLsb' 0 128 := by
-  rw [Extract.Pos.proj_eq]; rfl
+  rw [Extract.Pos.proj_eq, isTop_of_not_chain hN]
+theorem Node.proj_eq_toPos {N : Node} (hN : ∀ p, N ≠ .wctChain p) : N.proj = N.toPos.proj := by
+  funext y; rw [proj_toPos hN]; rfl
 theorem high_chain (q : Point) : (Node.chain q).toPos.high = WCT9.chainHigh q.1.layer q.1.chain.val q.2.val := rfl
 /-- C3: a point of an F chain (`isG = false`) below the last step uses the low half. -/
 theorem proj_chain_of_lt {q : Point} (hG : WCT9.isG q.1.layer q.1.chain.val = false) (h : q.2.val < 6)
@@ -1689,14 +1699,14 @@ theorem proj_chain_of_lt {q : Point} (hG : WCT9.isG q.1.layer q.1.chain.val = fa
 theorem isTop_wctNode (n : WctNodePos) : (Node.wctNode n).isTop = decide (n.1.level.val = 5) := rfl
 theorem isTop_wctLeaf (L : WctLeafPos) : (Node.wctLeaf L).isTop = false := rfl
 theorem proj_toPos_of_not_top {N : Node} (h : N.isTop = false) (y : HashOutput) :
-    N.toPos.proj y = y.extractLsb' 0 128 := by
-  rw [proj_toPos, h]; rfl
+    N.proj y = y.extractLsb' 0 128 := by
+  unfold Node.proj; rw [h]; rfl
 /-- The two halves of an output, swapped. -/
 noncomputable def swapOut : HashOutput ≃ HashOutput :=
   (ChainGraph.outputEquiv.trans (Equiv.prodComm _ _)).trans ChainGraph.outputEquiv.symm
 theorem proj_top (index : Fin (2^31)) (coord : Fin 9) (b : Fin 2) (y : HashOutput) :
     (Node.wctNode (ftsTopNode index coord b)).toPos.proj y = y.extractLsb' 128 128 := by
-  rw [proj_toPos]; rfl
+  rw [proj_toPos (fun _ => Node.noConfusion)]; rfl
 theorem swapOut_low (y : HashOutput) : (swapOut y).extractLsb' 0 128 = y.extractLsb' 128 128 :=
   ChainGraph.joinOutput_low _ _
 theorem swapOut_high (y : HashOutput) : (swapOut y).extractLsb' 128 128 = y.extractLsb' 0 128 :=
@@ -1704,20 +1714,21 @@ theorem swapOut_high (y : HashOutput) : (swapOut y).extractLsb' 128 128 = y.extr
 /-- How node `N` stores its value: an output whose low half is the value, presented with the halves swapped for the
 top FTS nodes, so that the value always sits in the half that `N.toPos.proj` reads. -/
 noncomputable def presentEquiv (N : Node) : HashOutput ≃ HashOutput := if N.isTop then swapOut else Equiv.refl _
-theorem proj_presentEquiv (N : Node) (y : HashOutput) : N.toPos.proj (presentEquiv N y) = y.extractLsb' 0 128 := by
-  rw [proj_toPos]
-  unfold presentEquiv
+theorem proj_presentEquiv (N : Node) (y : HashOutput) : N.proj (presentEquiv N y) = y.extractLsb' 0 128 := by
+  unfold Node.proj presentEquiv
   cases N.isTop
   · rfl
   · exact swapOut_high y
-/-- Witness stack: an FTS chain node reads the half `ftsChainHigh t step` (HIGH for G chains 1, 3 on steps < 3). -/
+/-- C52: an FTS chain node reads the half `ftsChainHighC t step` (HIGH for chain 0 on every step and for the G chains
+1, 3 on steps < 3). -/
 theorem proj_wctChain (p : WctPoint) (y : HashOutput) :
-    (Node.wctChain p).toPos.proj y = projHalf (WCT9.ftsChainHigh p.1.2.2.2.val p.2.val) y := by
-  simp only [Node.toPos, Extract.Pos.proj, Extract.Pos.high]
-  cases WCT9.ftsChainHigh p.1.2.2.2.val p.2.val <;> rfl
+    (Node.wctChain p).proj y = projHalf (WCT9.ftsChainHighC p.1.2.2.2.val p.2.val) y := by
+  unfold Node.proj
+  rw [isTop_wctChain]
+  cases WCT9.ftsChainHighC p.1.2.2.2.val p.2.val <;> rfl
 /-- The used half of a presented FTS chain label is its stored low half. -/
 theorem projHalf_presentEquiv_wctChain (p : WctPoint) (low high : Digest) :
-    projHalf (WCT9.ftsChainHigh p.1.2.2.2.val p.2.val)
+    projHalf (WCT9.ftsChainHighC p.1.2.2.2.val p.2.val)
       (presentEquiv (Node.wctChain p) (ChainGraph.joinOutput low high)) = low := by
   rw [← proj_wctChain, proj_presentEquiv, ChainGraph.joinOutput_low]
 noncomputable def labelPairEquiv : Labels ≃ LowLabels × LowLabels :=
@@ -1730,7 +1741,7 @@ noncomputable def joinLabels (low high : LowLabels) : Labels :=
   fun node => presentEquiv node (ChainGraph.joinOutput (low node) (high node))
 theorem labelPairEquiv_symm (low high : LowLabels) : labelPairEquiv.symm (low, high) = joinLabels low high := rfl
 theorem joinLabels_val (low high : LowLabels) (node : Node) :
-    node.toPos.proj (joinLabels low high node) = low node :=
+    node.proj (joinLabels low high node) = low node :=
   (proj_presentEquiv node _).trans (ChainGraph.joinOutput_low _ _)
 theorem joinLabels_low {low high : LowLabels} {node : Node} (h : node.isTop = false) :
     (joinLabels low high node).extractLsb' 0 128 = low node := by

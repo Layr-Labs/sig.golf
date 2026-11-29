@@ -884,9 +884,12 @@ theorem known_wct_aux {D : Coord → Prop} {c : Coord} (h : LargeResidual.Paired
       intro a s hN
       simp only [Sum.inl.injEq] at hN
       subst hN
-      have hmem : (wctItem a s.val, if WCT9.ftsIsG a.2.2.2.val then 0 else 3) ∈
-          LargeResidual.Paired.childSlots (.wctChain (a, s)) := by
-        simp [LargeResidual.Paired.childSlots,LargeResidual.childSlots]
+      -- C52: chain 0 reads its value at block 0 (with `P` and `E1`); chains 1..5 as before.
+      obtain ⟨b, hmem⟩ : ∃ b, (wctItem a s.val, b) ∈ LargeResidual.Paired.childSlots (.wctChain (a, s)) := by
+        by_cases h0 : a.2.2.2.val = 0
+        · exact ⟨0, by simp [LargeResidual.Paired.childSlots, LargeResidual.Paired.chainSlots, h0]⟩
+        · exact ⟨if WCT9.ftsIsG a.2.2.2.val = true then 0 else 3,
+            by simp [LargeResidual.Paired.childSlots, LargeResidual.childSlots, h0]⟩
       have hk := hall _ hmem
       have hih := ih _ hmem
       by_cases h0 : s.val = 0
@@ -1148,8 +1151,12 @@ theorem contactAt_false (A : Answers) (published : SigGolfCandidate.T3.Cache) (q
   have hcv : LargeResidual.Paired.honestValue A (chainChild p) = Wots.honestChainValueW A a.key.lay a.key.tree a.key.leaf a.chain
       (WCT9.wotsSeed A a.key.lay a.key.tree a.key.leaf a.chain) s := honestValue_chainChild A p
   by_cases hv : value = LargeResidual.Paired.honestValue A (chainChild p)
-  · have hk := hsingle (.chain p) hb hpos (chainChild p) (vslot p.1.layer p.1.chain.val) (childSlots_chain p)
-      (by rw [show vslot p.1.layer p.1.chain.val = vslot a.key.lay a.chain from rfl, slotValue_chainRowW]; exact hv)
+  · have hk := hsingle (.chain p) hb hpos (fun cs hcs => by
+        rw [childSlots_chain, List.mem_singleton] at hcs
+        subst hcs
+        show slotValue _ (vslot p.1.layer p.1.chain.val) = LargeResidual.Paired.honestValue A (chainChild p)
+        rw [show vslot p.1.layer p.1.chain.val = vslot a.key.lay a.chain from rfl, slotValue_chainRowW]; exact hv)
+      (chainChild p, vslot p.1.layer p.1.chain.val) (by rw [childSlots_chain]; exact List.mem_singleton_self _)
     exact frontier_child_unknown A published (gAddr a ha.source) ⟨s, hs7⟩ (by
       change s + 1 = Wots.CanonicalRef.depth A (Wots.CanonicalRef.sourceMessages A) (wotsAddr (gAddr a ha.source))
       rw [wotsAddr_gAddr]; omega) hk
@@ -1330,43 +1337,114 @@ theorem posOf_honest_wctChain (A : Answers) (a : CanonGraph.WctAddr) (s : Fin 4)
       some (CanonGraph.Node.wctChain (a, s)).toPos :=
   Extract.posOf_eq (CanonGraph.toPos_bounded _) (Extract.Paired.honestInput_length A _)
     (Extract.Paired.hdrBlock_honestInput A _)
+/-- C52: the paired honest value of a chain item is the current scheme's chain value (`wctValueC`; chain 0 with its
+pads `P`, `E1`). -/
 theorem honestValue_wctItem (A : Answers) (a : CanonGraph.WctAddr) (p : Nat) (hp : p ≤ 4) :
-    LargeResidual.Paired.honestValue A (wctItem a p) = Extract.wctValue A a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p := by
+    LargeResidual.Paired.honestValue A (wctItem a p) =
+      Extract.Paired.wctValueC A a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p := by
   by_cases h0 : p = 0
   · subst h0
     rw [wctItem_zero]
     change CanonGraph.wctSeedsOf (CanonGraph.secretsOf A) a = _
     rw [← CanonGraph.wctSeed_secrets]
-    simp [Extract.wctValue, WCT9.chain]
+    unfold Extract.Paired.wctValueC
+    rw [WctExtract.eval_chainC_zero]
   · rw [wctItem_pos a p h0 hp]
     obtain ⟨s, rfl⟩ : ∃ s, p = s + 1 := ⟨p - 1, by omega⟩
-    rw [← WctExtract.wctValue_succ]
+    rw [← Extract.Paired.wctValueC_succ]
     simp only [LargeResidual.Paired.honestValue, CanonGraph.Node.toPos, Nat.add_sub_cancel]
-    cases hh : WCT9.ftsChainHigh a.2.2.2.val s <;>
-      simp [Extract.Pos.proj, Extract.Paired.proj, Extract.Pos.high, hh, Extract.eval_halfHash,
-        WCT9.ftsChainInputW_padded, WCT9.halfOf, Extract.Paired.honestInput, Extract.honestInput] <;> rfl
+    rw [Extract.Paired.proj_wctChain, Extract.Paired.honestInputC_wctChain]
+    cases hh : WCT9.ftsChainHighC a.2.2.2.val s <;>
+      simp [hh, Extract.eval_halfHash, WctExtract.pad64_chainInputC, WCT9.halfOf] <;>
+      first
+        | rfl
+        | (rw [ClaudeWCT.Guess.eval_shortHash, ClaudeWCT.Guess.ftsChainInputC_padded])
+        | (show _ = (A (.inl (.inr (pad64 _)))).extractLsb' 128 128; rw [ClaudeWCT.Guess.ftsChainInputC_padded])
+/-- C52: the honest pad value `P` of chain 0 (block 2) is the paired honest value of its pad source. -/
+theorem honestValue_padCoord (A : Answers) (index : Fin (2^31)) (coord : Fin 9) (raw : Fin 128) {c : Coord}
+    (hc : LargeResidual.Paired.padCoord index coord (raw.val % 2) 0 = some c) :
+    LargeResidual.Paired.honestValue A c =
+      (Extract.Paired.pads A index.val coord.val (Extract.Paired.physical coord.val raw.val / 64)).1 := by
+  have hz : coord.val ≠ 0 := by
+    intro hz; unfold LargeResidual.Paired.padCoord at hc; rw [dif_pos hz] at hc; cases hc
+  rw [Extract.Paired.pad_reference A index.val coord.val raw.val coord.isLt hz raw.isLt]
+  unfold LargeResidual.Paired.padCoord at hc
+  rw [dif_neg hz] at hc
+  dsimp only at hc
+  split_ifs at hc with hodd
+  · rw [if_pos hodd]
+    unfold LargeResidual.Paired.ftsChild at hc
+    rw [if_neg (by decide)] at hc
+    obtain ⟨n, hn, rfl⟩ := Option.map_eq_some_iff.mp hc
+    obtain ⟨m, hm, hmi, hmc, hml, hmx⟩ := CanonGraph.ftsNodeAt_some index ⟨coord.val - 1, by omega⟩ (5 - 1)
+      (2 * (raw.val % 2) + (0 : Fin 2).val) (by decide) (by have := Nat.mod_lt raw.val (show 0 < 2 by decide); simp; omega)
+    rw [hm] at hn
+    cases hn
+    have hb : Extract.Paired.Bounded (.wctNode index.val (coord.val - 1) 4 (2 * (raw.val % 2))) := by
+      refine ⟨⟨index.isLt, by omega, by decide, by have := Nat.mod_lt raw.val (show 0 < 2 by decide); simp; omega⟩, ?_⟩
+      intro _; decide
+    have hb' : Extract.Paired.Bounded (.wctNode n.1.index.val n.1.coord.val n.1.level.val n.1.idx.val) := by
+      rw [hmi, hmc, hml, hmx]; simpa using hb
+    have href := Extract.Paired.node_reference A _ _ _ _ hb'
+    simp only [LargeResidual.Paired.honestValue, CanonGraph.Node.toPos]
+    rw [href, hmi, hmc, hml, hmx]
+    first | rfl | simp | norm_num
+  · rw [if_neg hodd]
+    unfold LargeResidual.Paired.ftsChild at hc
+    rw [if_neg (by decide)] at hc
+    obtain ⟨n, hn, rfl⟩ := Option.map_eq_some_iff.mp hc
+    obtain ⟨m, hm, hmi, hmc, hml, hmx⟩ := CanonGraph.ftsNodeAt_some index ⟨coord.val - 1, by omega⟩ (6 - 1)
+      (0 : Fin 2).val (by decide) (by decide)
+    rw [hm] at hn
+    cases hn
+    have hb : Extract.Paired.Bounded (.wctNode index.val (coord.val - 1) 5 0) := by
+      refine ⟨⟨index.isLt, by omega, by decide, by decide⟩, ?_⟩
+      intro hf
+      simp only [Extract.Paired.first, decide_eq_true_eq] at hf
+      omega
+    have hb' : Extract.Paired.Bounded (.wctNode n.1.index.val n.1.coord.val n.1.level.val n.1.idx.val) := by
+      rw [hmi, hmc, hml, hmx]; simpa using hb
+    have href := Extract.Paired.node_reference A _ _ _ _ hb'
+    simp only [LargeResidual.Paired.honestValue, CanonGraph.Node.toPos]
+    rw [href, hmi, hmc, hml, hmx]
+    first | rfl | simp | norm_num
+/-- C52: the paired honest input of an FTS chain node reads the honest value of every child slot (chain 0: its value,
+`P` and `E1`; chains 1..5: their value). -/
 theorem slotValue_honest_wctChain (A : Answers) (a : CanonGraph.WctAddr) (s : Fin 4) :
-    slotValue (Extract.Paired.honestInput A (CanonGraph.Node.wctChain (a, s)).toPos)
-      (if WCT9.ftsIsG a.2.2.2.val then 0 else 3) = LargeResidual.Paired.honestValue A (wctItem a s.val) := by
-  rw [honestValue_wctItem A a s.val (by omega)]
-  have hb : ∀ (x : Digest) (h : BitVec 128),
-      SphincsSecurity.bytesLE 16 x ++ SphincsSecurity.bytesLE 16 h ++ zero16 ++ zero16 = block4 x h 0 0 := by
-    intro x h; simp only [block4, show zero16 = SphincsSecurity.bytesLE 16 (0 : Digest) by decide]
-  cases hG : WCT9.ftsIsG a.2.2.2.val
-  · simp only [Bool.false_eq_true, if_false]
-    change slotValue (Extract.honestInput A (.wctChain a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val s.val)) 3 = _
-    rw [WctExtract.honestInput_wctChain, WCT9.ftsChainInputW_F hG, WctExtract.wctChainInput_block4']
-    exact slotValue_block4_three _ _ _ _
-  · simp only [if_true]
-    change slotValue (Extract.honestInput A (.wctChain a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val s.val)) 0 = _
-    rw [WctExtract.honestInput_wctChain, WCT9.ftsChainInputW_G hG, hb]
-    unfold block4
-    rw [List.append_assoc, List.append_assoc]
-    unfold slotValue
-    simp only [Nat.mul_zero, List.drop_zero]
-    rw [List.take_append_of_le_length (by rw [SphincsSecurity.bytesLE_length])]
-    rw [List.take_of_length_le (by rw [SphincsSecurity.bytesLE_length])]
-    exact Correctness.readDigest_bytesLE _
+    ∀ cs ∈ LargeResidual.Paired.childSlots (.wctChain (a, s)),
+      slotValue (Extract.Paired.honestInput A (CanonGraph.Node.wctChain (a, s)).toPos) cs.2 =
+        LargeResidual.Paired.honestValue A cs.1 := by
+  intro cs hcs
+  have hin : Extract.Paired.honestInput A (CanonGraph.Node.wctChain (a, s)).toPos =
+      WCT9.ftsChainInputC a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val s.val
+        (Extract.Paired.chainPd A a.1.val a.2.1.val a.2.2.1.val)
+        (Extract.Paired.wctValueC A a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val s.val) :=
+    Extract.Paired.honestInputC_wctChain A _ _ _ _ _
+  rw [hin]
+  by_cases h0 : a.2.2.2.val = 0
+  · simp only [LargeResidual.Paired.childSlots, if_pos h0, LargeResidual.Paired.chainSlots, List.mem_append,
+      List.mem_singleton, Option.mem_toList, Option.map_eq_some_iff] at hcs
+    rw [WctExtract.chainInputC_block4, if_pos h0]
+    rcases hcs with (rfl | ⟨c, hc, rfl⟩) | rfl
+    · rw [(SigGolfCandidate.T3.Security.LargeResidual.slotValue_block4 _ _ _ _).1, honestValue_wctItem A a s.val (by omega)]
+    · rw [(SigGolfCandidate.T3.Security.LargeResidual.slotValue_block4 _ _ _ _).2.1, honestValue_padCoord A a.1 a.2.1 a.2.2.1 hc]
+      rfl
+    · rw [(SigGolfCandidate.T3.Security.LargeResidual.slotValue_block4 _ _ _ _).2.2, honestValue_wctItem A _ 4 le_rfl,
+        Extract.Paired.wctValueC_of_ne _ _ _ _ (by exact Nat.one_ne_zero)]
+      rfl
+  · simp only [LargeResidual.Paired.childSlots, if_neg h0, LargeResidual.childSlots, List.mem_singleton] at hcs
+    subst hcs
+    rw [honestValue_wctItem A a s.val (by omega), WCT9.ftsChainInputC_of_ne h0, Extract.Paired.wctValueC_of_ne _ _ _ _ h0]
+    have hb : ∀ (x : Digest) (h : BitVec 128),
+        SphincsSecurity.bytesLE 16 x ++ SphincsSecurity.bytesLE 16 h ++ zero16 ++ zero16 = block4 x h 0 0 := by
+      intro x h; simp only [block4, show zero16 = SphincsSecurity.bytesLE 16 (0 : Digest) by decide]
+    cases hG : WCT9.ftsIsG a.2.2.2.val
+    · simp only [Bool.false_eq_true, if_false]
+      rw [WCT9.ftsChainInputW_F hG, WctExtract.wctChainInput_block4']
+      exact slotValue_block4_three _ _ _ _
+    · simp only [if_true]
+      rw [WCT9.ftsChainInputW_G hG, hb]
+      exact (SigGolfCandidate.T3.Security.LargeResidual.slotValue_block4 _ _ _ _).1
 end ClaudeWCT.W9.T3.Security.LargeCoupling.Paired
 
 namespace ClaudeWCT.W9.T3.Security.LargeCoupling.Paired
@@ -1407,8 +1485,14 @@ theorem clear_active_start_covered (A : Answers) (outputs : List HashOutput)
   have hb : Extract.Paired.Bounded (CanonGraph.Node.wctChain (a,step)).toPos := by
     change (CanonGraph.Node.wctChain (a,step)).toPos.Bounded
     exact CanonGraph.toPos_bounded _
+  -- C52: the honest chain input reads the honest values of all its child slots, so its value child is known.
+  obtain ⟨b, hmem⟩ : ∃ b, (wctItem a step.val, b) ∈ LargeResidual.Paired.childSlots (.wctChain (a, step)) := by
+    by_cases h0 : a.2.2.2.val = 0
+    · exact ⟨0, by simp [LargeResidual.Paired.childSlots, LargeResidual.Paired.chainSlots, h0]⟩
+    · exact ⟨if WCT9.ftsIsG a.2.2.2.val = true then 0 else 3,
+          by simp [LargeResidual.Paired.childSlots, LargeResidual.childSlots, h0]⟩
   have hk := (hclear _ hq).2.1 (.wctChain (a,step)) hb (posOf_honest_wctChain A a step)
-    (wctItem a step.val) (if WCT9.ftsIsG a.2.2.2.val then 0 else 3) rfl (slotValue_honest_wctChain A a step)
+    (slotValue_honest_wctChain A a step) _ hmem
   exact known_wct_covered A outputs a step.val (by omega) hk
 
 theorem exists_pos_digit (r : WCT9.Rank) : ∃ t : Fin 6, 1 ≤ WCT9.wordDigit r t := by
@@ -2178,9 +2262,13 @@ theorem router_covered_of_clear (U : Finset HashInput) (A : Answers) (q : Nat)
     have hb : Extract.Paired.Bounded (CanonGraph.Node.wctChain (a,s)).toPos := by
       change (CanonGraph.Node.wctChain (a,s)).toPos.Bounded
       exact CanonGraph.toPos_bounded _
+    obtain ⟨bk, hmem⟩ : ∃ bk, (LargeResidual.wctItem a s.val, bk) ∈ LargeResidual.Paired.childSlots (.wctChain (a, s)) := by
+      by_cases h0 : a.2.2.2.val = 0
+      · exact ⟨0, by simp [LargeResidual.Paired.childSlots, LargeResidual.Paired.chainSlots, h0]⟩
+      · exact ⟨if WCT9.ftsIsG a.2.2.2.val = true then 0 else 3,
+          by simp [LargeResidual.Paired.childSlots, LargeResidual.childSlots, h0]⟩
     have hk := hcl.2.1 (CanonGraph.Node.wctChain (a,s)) hb (posOf_honest_wctChain A a s)
-      (LargeResidual.wctItem a s.val) (if WCT9.ftsIsG a.2.2.2.val then 0 else 3) rfl
-      (slotValue_honest_wctChain A a s)
+      (slotValue_honest_wctChain A a s) _ hmem
     obtain ⟨p',hpp',hd⟩ := known_wctItem (by omega : s.val≤4) hk
     rcases hd with hkg | hkd
     · exact (keygen_not_wct a p' hkg).elim

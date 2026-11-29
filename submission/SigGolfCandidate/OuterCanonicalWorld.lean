@@ -20,43 +20,49 @@ theorem heap_free (first : Bool) (index coord : Nat) (pads : Nat→PairRoot) (le
 
 variable {U : Finset HashInput} (hU : ClaudeWCT.W9.T3.Security.CanonGraph.canonInputs ⊆ U) (ω : ClaudeWCT.W9.CanonTable.Omega U)
 theorem nodes_world (hidden hidden' : ClaudeWCT.W9.CanonTable.HiddenF) (first : Bool)
-    (index : Nat) (hindex : index < 2 ^ 31) (coord : Fin 9) (pads : Nat → PairRoot) :
+    (index : Nat) (hindex : index < 2 ^ 31) (coord : Fin 9) (pads : Nat → PairRoot)
+    (hfirst : first = decide (ClaudeWCT.W9.T3.Security.CanonGraph.Paired.first coord.val))
+    (hpads : ∀ b, b < 2 → pads b = ClaudeWCT.W9.T3.Security.CanonGraph.Paired.pads
+      (ClaudeWCT.W9.T3.Security.CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩ coord b) :
     OuterCanonicalModel.nodes (wA hU ω hidden) first index coord.val pads =
       OuterCanonicalModel.nodes (wA hU ω hidden') first index coord.val pads := by
   unfold OuterCanonicalModel.nodes
-  rw [sharedLeaves_world hU ω hidden hidden' first index hindex coord]
+  rw [sharedLeaves_world hU ω hidden hidden' first index hindex coord pads hfirst hpads]
   exact eval_free hU ω hidden hidden' (heap_free _ _ _ _ _)
 
 theorem firstNodes_world (hidden hidden' : ClaudeWCT.W9.CanonTable.HiddenF) (index : Nat)
-    (hindex : index < 2 ^ 31) (pair : Fin 4) (prev : PairRoot) :
+    (hindex : index < 2 ^ 31) (pair : Fin 4) (prev : PairRoot)
+    (hprev : prev = ClaudeWCT.W9.T3.Security.CanonGraph.Paired.pairLabel
+      (ClaudeWCT.W9.T3.Security.CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩
+      ⟨pair.val, by have := pair.isLt; omega⟩) :
     OuterCanonicalModel.firstNodes (wA hU ω hidden) index pair.val prev = OuterCanonicalModel.firstNodes (wA hU ω hidden') index pair.val prev := by
   exact nodes_world hU ω hidden hidden' true index hindex
-    ⟨2 * pair.val, by have := pair.isLt; omega⟩ (fun _ => prev)
+    ⟨2 * pair.val, by have := pair.isLt; omega⟩ (fun _ => prev) (first_even pair).symm
+    (fun b _ => hprev.trans (ClaudeWCT.W9.T3.Security.CanonGraph.Paired.pads_even _ _
+      ⟨pair.val, by have := pair.isLt; omega⟩ b).symm)
 
 theorem secondNodes_world (hidden hidden' : ClaudeWCT.W9.CanonTable.HiddenF) (index : Nat)
-    (hindex : index < 2 ^ 31) (pair : Fin 4) (prev : PairRoot) :
+    (hindex : index < 2 ^ 31) (pair : Fin 4) (prev : PairRoot)
+    (hprev : prev = ClaudeWCT.W9.T3.Security.CanonGraph.Paired.pairLabel
+      (ClaudeWCT.W9.T3.Security.CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩
+      ⟨pair.val, by have := pair.isLt; omega⟩) :
     OuterCanonicalModel.secondNodes (wA hU ω hidden) index pair.val prev = OuterCanonicalModel.secondNodes (wA hU ω hidden') index pair.val prev := by
   unfold OuterCanonicalModel.secondNodes
-  rw [firstNodes_world hU ω hidden hidden' index hindex pair]
+  rw [firstNodes_world hU ω hidden hidden' index hindex pair prev hprev]
   exact nodes_world hU ω hidden hidden' false index hindex
-    ⟨2 * pair.val + 1, by have := pair.isLt; omega⟩ _
+    ⟨2 * pair.val + 1, by have := pair.isLt; omega⟩ _ (first_odd pair).symm
+    (nodesPair_first_world hU ω hidden' index hindex pair prev hprev)
 
 theorem root_world (hidden hidden' : ClaudeWCT.W9.CanonTable.HiddenF) (index : Nat)
-    (hindex : index < 2 ^ 31) (pair : Fin 4) (prev : PairRoot) :
+    (hindex : index < 2 ^ 31) (pair : Fin 4) (prev : PairRoot)
+    (hprev : prev = ClaudeWCT.W9.T3.Security.CanonGraph.Paired.pairLabel
+      (ClaudeWCT.W9.T3.Security.CanonGraph.joinLabels ω.low ω.high) ⟨index, hindex⟩
+      ⟨pair.val, by have := pair.isLt; omega⟩) :
     OuterCanonicalModel.root (wA hU ω hidden) index pair.val prev =
       OuterCanonicalModel.root (wA hU ω hidden') index pair.val prev := by
   unfold OuterCanonicalModel.root
-  rw [secondNodes_world hU ω hidden hidden' index hindex pair]
+  rw [secondNodes_world hU ω hidden hidden' index hindex pair prev hprev]
 
+#print axioms root_world
 
-theorem commitment_world (hidden hidden' : ClaudeWCT.W9.CanonTable.HiddenF) (index : Nat)
-    (hindex : index < 2 ^ 31) :
-    OuterCanonicalModel.commitment (wA hU ω hidden) index = OuterCanonicalModel.commitment (wA hU ω hidden') index := by
-  have hpair (pair : Nat) (hp : pair < 4) (prev : PairRoot) :=
-    root_world hU ω hidden hidden' index hindex ⟨pair, hp⟩ prev
-  dsimp only [OuterCanonicalModel.commitment]
-  rw [hpair 0 (by decide), hpair 1 (by decide), hpair 2 (by decide), hpair 3 (by decide),
-    nodes_world hU ω hidden hidden' false index hindex ⟨8, by decide⟩]
-
-#print axioms commitment_world
 end OuterCanonicalWorld

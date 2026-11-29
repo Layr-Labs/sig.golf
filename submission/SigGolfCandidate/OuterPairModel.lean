@@ -15,10 +15,11 @@ def secondNodes (answers : Answers) (index pair : Nat) (prev : PairRoot) : Array
 def expectedPairOpening (answers : Answers) (index pair : Nat) (s : SigGolfCandidate.Research.SharedForest.Selection)
     (aWord bWord : Rank) (prev : PairRoot) : PairOpening where
   firstValues := fun i => (List.ofFn (fun j : Fin 6 =>
-    chainValue answers index (2 * pair) (rawChild true (firstChild s).val) aWord j)).getD i.val 0
+    chainValueH answers index (2 * pair) (rawChild true (firstChild s).val) prev.1 aWord j)).getD i.val 0
   firstPath := fun i => authAt (firstNodes answers index pair prev) (firstChild s).val i.val
   secondValues := fun i => (List.ofFn (fun j : Fin 6 =>
-    chainValue answers index (2 * pair + 1) (rawChild false (secondChild s).val) bWord j)).getD i.val 0
+    chainValueH answers index (2 * pair + 1) (rawChild false (secondChild s).val)
+      (nodesPair (firstNodes answers index pair prev) ((secondChild s).val / 64)).1 bWord j)).getD i.val 0
   secondPath := fun i => authAt (secondNodes answers index pair prev) (secondChild s).val i.val
 
 def expectedPairRoot (answers : Answers) (index pair : Nat) (prev : PairRoot) : PairRoot :=

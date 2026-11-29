@@ -16,7 +16,7 @@ theorem reuse : SharedReuse.Fetch OuterImages.signImage := by
 
 structure Code (c : Nat) : Prop where
   field : LookOK OuterImages.signImage (SharedField.look c)
-  leaf : LookOK OuterImages.signImage (SharedLeaf.look c)
+  leaf : LookOK OuterImages.signImage (SharedLeaf.lookZ c)
   hook : LookOK OuterImages.signImage (SharedLeaf.hookLook c)
   next : LookOK OuterImages.signImage (SharedNext.look c)
   node : LookOK OuterImages.signImage (SharedNode.look c)
@@ -30,8 +30,8 @@ theorem installed (c : Nat) (hc : c<9) : Code c := by
   constructor
   · have h : ∀c:Fin 9,SharedField.look c.val 1977=none ∧ SharedField.look c.val 25338=none ∧ SharedField.look c.val 25963=none := by decide +kernel
     exact OuterSignLook.transfer _ ho.field (OuterSignLook.gap9 SharedField.look (by decide +kernel) c hc) (h ⟨c,hc⟩).1 (h ⟨c,hc⟩).2.1 (h ⟨c,hc⟩).2.2
-  · have h : ∀c:Fin 9,SharedLeaf.look c.val 1977=none ∧ SharedLeaf.look c.val 25338=none ∧ SharedLeaf.look c.val 25963=none := by decide +kernel
-    exact OuterSignLook.transfer _ ho.leaf (OuterSignLook.gap9 SharedLeaf.look (by decide +kernel) c hc) (h ⟨c,hc⟩).1 (h ⟨c,hc⟩).2.1 (h ⟨c,hc⟩).2.2
+  · have h : ∀c:Fin 9,SharedLeaf.lookZ c.val 1977=none ∧ SharedLeaf.lookZ c.val 25338=none ∧ SharedLeaf.lookZ c.val 25963=none := by decide +kernel
+    exact OuterSignLook.transfer _ ho.leaf (OuterSignLook.gap9 SharedLeaf.lookZ (by decide +kernel) c hc) (h ⟨c,hc⟩).1 (h ⟨c,hc⟩).2.1 (h ⟨c,hc⟩).2.2
   · have h : ∀c:Fin 9,SharedLeaf.hookLook c.val 1977=none ∧ SharedLeaf.hookLook c.val 25338=none ∧ SharedLeaf.hookLook c.val 25963=none := by decide +kernel
     exact OuterSignLook.transfer _ ho.hook (OuterSignLook.gap9 SharedLeaf.hookLook (by decide +kernel) c hc) (h ⟨c,hc⟩).1 (h ⟨c,hc⟩).2.1 (h ⟨c,hc⟩).2.2
   · have h : ∀c:Fin 9,SharedNext.look c.val 1977=none ∧ SharedNext.look c.val 25338=none ∧ SharedNext.look c.val 25963=none := by decide +kernel

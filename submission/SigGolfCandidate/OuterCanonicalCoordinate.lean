@@ -13,8 +13,7 @@ open SigGolfCandidate.Research.SharedForest
 
 def canonical (index : Nat) (coord : Fin 9) (raw : Child) (word : Rank)
     (values : Fin 6→Digest) (path : Nat→Digest) (prev : PairRoot) : M (PairRoot×Nat×Nat×Nat) := do
-  let ends←(List.finRange 6).mapM fun i=>ClaudeWCT.WCT9.chain index coord.val raw.val i.val
-    (4-wordDigit word i) (wordDigit word i) (values i)
+  let ends←recoverEndsH index coord.val raw.val word values prev.1
   let j:=SharedV3.physical coord.val raw.val
   let leaf←leafHashH (128+j) index coord.val raw.val prev.1 ends
   let acc←(List.range 5).foldlM (canonicalStepG (SharedV3.first coord.val) index coord.val j path prev.2) (leaf,0,0)

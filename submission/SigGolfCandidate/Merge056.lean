@@ -547,33 +547,8 @@ open OracleComp SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.
 open SigGolfCandidate.Rv SigGolfCandidate.T3M SigGolfCandidate.T3M.Verify
 open SigGolfCandidate.T3 (Digest M)
 open W9Machine
-set_option maxHeartbeats 1600000 in
-theorem coord_core_good (chains : N600.AllGood (P := P) Frozen.layout)
-    (childs : ∀ j : Fin 128, Child.Good (P := P) Frozen.layout ⟨38, 95, 95 - ClaudeWCT.WCT9.childSave j.val⟩ j)
-    (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (rank : Fin 563)
-    (v u : MachineState) (padL padZ : Digest) (N C A : Nat) (Q : Prop)
-    (K : Digest → OracleComp HashSpec Obs)
-    (hu : N600.Pre Frozen.layout (V3.viewW w k.val v) index k j rank u)
-    (hL : DigAt v (0x10A0 + V3.regionOffset k.val + 672) padL)
-    (hZ : DigAt v (0x10A0 + V3.regionOffset k.val + 816) padZ)
-    (hnext : ∀ ends entry, Chain.Post Frozen.layout (V3.viewW w k.val v) index k j u ends entry →
-      ∀ computed t, Child.Post Frozen.layout k j entry computed t →
-        GoodQFor (P := P) Frozen.image t N C Q A (K computed)) :
-    GoodQFor (P := P) Frozen.image u (N + 127) (C + 184) Q
-      (A + (N600.rankCost rank + (95 - ClaudeWCT.WCT9.childSave j.val)))
-      (ccM (N600.program w index k j rank >>= fun ends => V3.childN w index k j ends padL padZ) K) := by
-  have hspec : (N600.program w index k j rank >>= fun ends => V3.childN w index k j ends padL padZ) =
-      (N600.program (V3.viewW w k.val v) index k j rank >>= fun ends =>
-        V3.childProgram (V3.viewW w k.val v) index k j ends) := by
-    unfold N600.program
-    rw [V3.chainProgram_view]
-    simp only [V3.childProgram_view w index k v j _ padL padZ hL hZ]
-  rw [hspec, ccM_bind]
-  have hc := chains rank (V3.viewW w k.val v) index k j u (N+38) (C+95) (A+(95 - ClaudeWCT.WCT9.childSave j.val)) Q
-    (fun ends => ccM (V3.childProgram (V3.viewW w k.val v) index k j ends) K) hu
-    (fun ends entry hp => childs j (V3.viewW w k.val v) index k ends entry N C A Q K hp.child
-      (hnext ends entry hp))
-  convert hc using 1 <;> first | rfl | omega
+/- C52: the legacy Frozen-layout `coord_core_good` (track-A child contract `Child.Good`) was removed: it had no users,
+and the live route is `SharedCoord.core_good`. -/
 end W9Drv
 end
 section
@@ -587,7 +562,7 @@ open W9Machine
 def coordN (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (rank : Fin 563)
     (prev : Digest × Digest) : M (Digest × Digest) := do
   let ends ← N600.program w index k j rank
-  let top ← V3.childN w index k j ends prev.1 prev.2
+  let top ← V3.childN w index k j ends (V3.leafHigh w k.val) prev.1 prev.2
   let other := V3.topOther w k.val j.val
   pure (if j.val / 64 % 2 = 0 then (top, other) else (other, top))
 def stepN (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput) (state : Option (List (Digest × Digest)))
@@ -727,14 +702,15 @@ theorem chainLow_canonical (index coord child chain step : Nat)
   rw [Nat.mul_comm child (WCT9.ftsSelMul coord)]
   generalize WCT9.ftsSelMul coord * child = X
   omega
-/-- Witness stack: the V3 step input is the padded verifier's input in either chain format. -/
+/-- Witness stack: the V3 step input is the padded verifier's input in either chain format (C52: value-first for the
+G chains and the H chain 0). -/
 theorem chainInput_canonical (index coord child chain step : Nat) (a c value : Digest)
     (b : V3.HeaderPad) (hi : index < 2 ^ 31) (hk : coord < 9) (hj : child < 128)
     (ht : chain < 6) (hs : step < 4) :
     V3.chainInput index coord child chain step a b c value =
       ClaudeWCT.W9.T3M.wctChainInputPW index coord child chain step a b c value := by
   unfold ClaudeWCT.W9.T3M.wctChainInputPW
-  by_cases hG : WCT9.ftsIsG chain = true
+  by_cases hG : (WCT9.ftsIsG chain || WCT9.ftsIsH chain) = true
   · rw [if_pos hG]
     change _ = blk4 value (WCT9.ftsChainHeaderP index coord child chain step b) a c
     rw [← wordBytes_wordsOf (V3.chainInput _ _ _ _ _ _ _ _ _) 8
@@ -764,31 +740,8 @@ theorem chainP_canonical (index coord child chain start count : Nat) (a c value 
     apply bind_congr
     intro v
     exact ih (start + 1) v (by omega)
-def canonicalChains (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (rank : Fin 666) :
-    M (List Digest) :=
-  (List.finRange 6).mapM fun t =>
-    let d := WCT9.digit rank t
-    ClaudeWCT.W9.T3M.wctChainP index k.val j.val t.val (4 - d) d
-      (ClaudeWCT.W9.T3M.wcpads w k.val t.val).1
-      (ClaudeWCT.W9.T3M.wcHeaderPad w k.val t.val)
-      (ClaudeWCT.W9.T3M.wcpads w k.val t.val).2
-      (ClaudeWCT.W9.T3M.wreveal w k.val t.val d)
-theorem chainProgram_canonical (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128)
-    (rank : Fin 666) (hi : index < 2 ^ 31) :
-    V3.chainProgram w index k j rank = canonicalChains w index k j rank := by
-  unfold V3.chainProgram canonicalChains
-  apply congrArg (fun f : Fin 6 → M Digest => (List.finRange 6).mapM f)
-  funext t
-  have hd := WCT9.digit_le_four rank t
-  rw [chainP_canonical _ _ _ _ _ _ _ _ _ _ hi k.isLt j.isLt t.isLt (by omega)]
-  have hb : V3.chainPadB w k.val t.val = ClaudeWCT.W9.T3M.wcHeaderPad w k.val t.val := by
-    simp only [V3.chainPadB, ClaudeWCT.W9.T3M.wcHeaderPad,
-      V3.chainOffset, V3.regionOffset, ClaudeWCT.W9.T3M.wctChainBlock,
-      ClaudeWCT.W9.T3M.regionBase, Nat.add_assoc]
-    rw [show ClaudeWCT.W9.T3M.wdig w = W9Machine.wdig w from rfl, W9Machine.wdig_hi]
-    congr 2 <;> omega
-  rw [hb]
-  rfl
+/- C52: `canonicalChains`/`chainProgram_canonical` (the live `V3.chainProgram` against the legacy track-A chains) no
+longer hold (chain 0 is H on the live path, F on track A) and had no users outside the removed `coordN_canonical`. -/
 end W9Machine
 end
 section
@@ -898,14 +851,6 @@ theorem nodeInput_canonical (k : Fin 9) (index heap : Nat) (left : Digest) (hp :
   unfold V3.nodeInput ClaudeWCT.W9.T3M.wctNodeHashP SigGolfCandidate.T3M.SecurityInputs.nodeInputPH
     SigGolfCandidate.T3M.SecurityInputs.block4
   rw [nodeHdr_canonical]
-theorem leafInput_canonical (k index j : Nat) (pad : Digest) (ends : List Digest) (h : ends.length = 6) :
-    shortHash (V3.leafInput k index j pad ends) = ClaudeWCT.WCT9.leafHashP index k j pad ends := by
-  match ends, h with
-  | [e0, e1, e2, e3, e4, e5], _ =>
-    simp only [V3.leafInput, show List.range 8 = [0, 1, 2, 3, 4, 5, 6, 7] from rfl,
-      List.flatMap_cons, List.flatMap_nil, V3.leafFields, ClaudeWCT.WCT9.leafHashP, ClaudeWCT.WCT9.leafInputP,
-      List.drop_succ_cons, List.drop_zero, List.append_nil, List.append_assoc]
-    rfl
 theorem heap_eq (j l : Nat) (hj : j < 128) (hl : l < 6) :
     (128 + j) / 2 ^ (l + 1) = 2 ^ (6 - l) + j / 2 ^ (l + 1) := by
   interval_cases l <;> norm_num [Nat.add_div] <;> omega
@@ -967,49 +912,8 @@ theorem mapM_bind_len {α γ β : Type} (f : γ → M α) :
     funext a
     exact mapM_bind_len f xs (fun l => g (a :: l)) (fun l => h (a :: l))
       (fun l hl => H (a :: l) (by simp [hl]))
-theorem fold5_canonical (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (leaf : Digest) :
-    (List.range 5).foldlM (fun value level =>
-        shortHash (V3.nodeInput k.val index ((128 + j.val) / 2 ^ (level + 1))
-          (if j.val / 2 ^ level % 2 = 0 then value else V3.sibling w k.val j.val level)
-          (V3.nodeHPad w k.val j.val level) (V3.nodePad w k.val j.val level)
-          (if j.val / 2 ^ level % 2 = 0 then V3.sibling w k.val j.val level else value))) leaf =
-      (List.finRange 5).foldlM (fun value level => do
-        let other := ClaudeWCT.W9.T3M.wsib w k.val j.val level.val
-        let pair := if j.val / 2 ^ level.val % 2 = 0 then (value, other) else (other, value)
-        ClaudeWCT.W9.T3M.wctNodeHashP k.val index (2 ^ (6 - level.val) + j.val / 2 ^ (level.val + 1))
-          pair.1 (ClaudeWCT.W9.T3M.wmhpad w k.val j.val level.val) (ClaudeWCT.W9.T3M.wmpad w k.val j.val level.val)
-          pair.2) leaf := by
-  rw [← finRange_map_val (n := 5), List.foldlM_map]
-  congr 1
-  funext value level
-  have hl := level.isLt
-  rw [heap_eq j.val level.val j.isLt (by omega), nodeInput_canonical k index _ _ _ _ _,
-    sibling_eq w k.val j.val level.val (by omega) (Or.inr (by omega)), nodeHPad_eq w k.val j.val level.val hl,
-    nodePad_eq w k.val j.val level.val (by omega) (Or.inr (by omega))]
-  by_cases hb : j.val / 2 ^ level.val % 2 = 0 <;> simp [hb]
-theorem coordN_canonical (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128)
-    (rank : Fin 563) (prev : Digest × Digest) (hi : index < 2 ^ 31) (hk0 : k.val ≠ 0) :
-    coordN w index k j rank prev = ClaudeWCT.W9.T3M.wctCoordP w index k j rank prev := by
-  unfold coordN ClaudeWCT.W9.T3M.wctCoordP N600.program
-  rw [chainProgram_canonical w index k j (N600.embed rank) hi,
-    (show N600.embed = ClaudeWCT.WCT9.embed from N600.embed_eq_c1)]
-  unfold canonicalChains
-  apply mapM_bind_len
-  intro ends hends
-  simp only [List.length_finRange] at hends
-  unfold V3.childN
-  rw [leafInput_canonical _ _ _ _ _ hends]
-  simp only [bind_assoc, pure_bind]
-  congr 1
-  funext leaf
-  rw [fold5_canonical]
-  congr 1
-  funext value
-  rw [hashHi_top, sibling_eq w k.val j.val 5 (by decide) (Or.inl hk0), topOther_eq]
-  have hb5 : j.val / 32 % 2 = 0 ∨ j.val / 32 % 2 = 1 := by omega
-  have hb6 : j.val / 64 % 2 = 0 ∨ j.val / 64 % 2 = 1 := by omega
-  rcases hb5 with hb5 | hb5 <;> rcases hb6 with hb6 | hb6 <;>
-    simp [hb5, hb6, show (2 : Nat) ^ 5 = 32 by rfl, show (2 : Nat) ^ 6 = 64 by rfl]
+/- C52: `fold5_canonical`/`coordN_canonical` (legacy machine coordinate = track-A `wctCoordP`) were removed: no users
+outside this file, and track A keeps chain 0 F while the machine's chain 0 is H. -/
 /- Pairing stage 1: `ftsStartW_eq` / `prevOf_eq` / `stepN_eq` / `ftsN_eq` (legacy Frozen-layout machine FTS = legacy
 padded verifier FTS) were removed: the legacy machine reads coordinate 0's level-5 window at `regionAddr 0 + 832`,
 which the paired witness no longer carries (legacy `wsib`/`wmpad` read `legacySib0`/`legacyPad0` instead). They had
@@ -1668,46 +1572,47 @@ set_option maxRecDepth 100000
 set_option maxHeartbeats 0
 
 theorem core_good (chains : ∀ k : Fin 9, N600.AllGood (P := P) (SharedLayout.layout k))
-    (childs : ∀ (k : Fin 9) (raw : Fin 128), SharedChild.Good (P := P) (SharedLayout.layout k) k raw)
+    (childs : ∀ (k : Fin 9) (raw : Fin 128), SharedChild.GoodV (P := P) (SharedLayout.layout k) k raw)
     (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9) (raw : Fin 128) (rank : Fin 563)
-    (v u : MachineState) (padL padR : Digest) (N C A : Nat) (Q : Prop)
+    (v u : MachineState) (padL padR : Digest) (hp : V3.HeaderPad) (N C A : Nat) (Q : Prop)
     (K : Digest → OracleComp HashSpec Obs)
     (hu : N600.Pre (SharedLayout.layout k) (SharedV3.viewW w k.val v) index k raw rank u)
     (hL : DigAt v (0x10A0 + V3.regionOffset k.val + 672) padL)
     (hR : DigAt v (0x10A0 + V3.regionOffset k.val + 160) padR)
+    (hH : v.getMem (BitVec.ofNat 64 (0x10A0 + V3.regionOffset k.val + 664)) = hp)
     (hnext : ∀ ends entry, Chain.Post (SharedLayout.layout k) (SharedV3.viewW w k.val v)
         index k raw u ends entry →
-      ∀ computed t, SharedChild.Post (SharedLayout.layout k) k raw entry computed t →
+      ∀ computed t, SharedChild.PostV (SharedLayout.layout k) k raw entry computed t →
         GoodQFor (P := P) Frozen.image t N C Q A (K computed)) :
     GoodQFor (P := P) Frozen.image u (N + 128) (C + 185) Q
-      (A + (N600.rankCost rank + SharedChild.cost k raw))
-      (ccM (N600.program w index k raw rank >>= fun ends =>
-        SharedV3.childN w index k raw ends padL padR) K) := by
-  have hspec : (N600.program w index k raw rank >>= fun ends =>
-      SharedV3.childN w index k raw ends padL padR) =
+      (A + (N600.rankCost rank + SharedChild.costV k raw))
+      (ccM (V3.chainProgramP w index k raw (N600.embed rank) padL hp >>= fun ends =>
+        SharedV3.childN w index k raw ends hp padL padR) K) := by
+  have hspec : (V3.chainProgramP w index k raw (N600.embed rank) padL hp >>= fun ends =>
+      SharedV3.childN w index k raw ends hp padL padR) =
       (N600.program (SharedV3.viewW w k.val v) index k raw rank >>= fun ends =>
         SharedV3.childProgram (SharedV3.viewW w k.val v) index k raw ends) := by
     unfold N600.program
-    rw [SharedV3.chainProgram_view]
-    simp only [fun ends => SharedV3.childProgram_view w index k v raw ends padL padR hL hR]
+    rw [SharedV3.chainProgram_view w index k v raw (N600.embed rank) padL hp hL hH]
+    simp only [fun ends => SharedV3.childProgram_view w index k v raw ends hp padL padR hH hL hR]
   rw [hspec, ccM_bind]
   have hc := chains k rank (SharedV3.viewW w k.val v) index k raw u (N+39) (C+96)
-    (A+SharedChild.cost k raw) Q
+    (A+SharedChild.costV k raw) Q
     (fun ends => ccM (SharedV3.childProgram (SharedV3.viewW w k.val v) index k raw ends) K) hu
     (fun ends entry hp => childs k raw (SharedV3.viewW w k.val v) index ends entry N C A Q K
       (hp.sharedChild hu) (hnext ends entry hp))
   convert hc using 1 <;> first | rfl | omega
 
 def coordN (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9) (raw : Fin 128)
-    (rank : Fin 563) (prev : Digest × Digest) : M (Digest × Digest) :=
-  SharedV3.coordinate w index k raw (N600.embed rank) prev
+    (rank : Fin 563) (hp : V3.HeaderPad) (prev : Digest × Digest) : M (Digest × Digest) :=
+  SharedV3.coordinate w index k raw (N600.embed rank) hp prev
 
 def stepN (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput)
     (state : Option (List (Digest × Digest))) (k : Fin 9) : M (Option (List (Digest × Digest))) := do
   let some pairs := state | pure none
   if ¬ SharedForest.rawForestRank a k.val < 563 then return none
   let pair ← coordN w (idxOf a) k (SharedForest.rawChildFromOutput a k)
-    (SharedForest.forestRank a k.val) (prevOf w pairs)
+    (SharedForest.forestRank a k.val) (SharedV3.entryHigh w (SharedForest.rawChildFromOutput a) k) (prevOf w pairs)
   pure (some (pairs ++ [pair]))
 
 def ftsN (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput) : M (Option (Digest × Digest)) := do
@@ -1728,7 +1633,7 @@ theorem chainWrites_childWrites (k : Fin 9) (raw : Fin 128) (addr : Nat)
 theorem core_frame (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9) (raw : Fin 128)
     (v u entry t : MachineState) (ends : List Digest) (computed : Digest)
     (hp : Chain.Post (SharedLayout.layout k) (SharedV3.viewW w k.val v) index k raw u ends entry)
-    (ht : SharedChild.Post (SharedLayout.layout k) k raw entry computed t) :
+    (ht : SharedChild.PostV (SharedLayout.layout k) k raw entry computed t) :
     Frame u t (SharedChild.writes (SharedLayout.layout k) k raw) := by
   intro addr ha hn
   rw [ht.frame addr ha hn]
@@ -1763,7 +1668,7 @@ theorem frame_after_dispatch (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput) (k :
     (rank : Fin 563) (u entry t : MachineState) (ends : List Digest) (computed : Digest)
     (hp : Chain.Post (SharedLayout.layout k) (SharedV3.viewW w k.val u) (idxOf a) k
       (SharedForest.rawChildFromOutput a k) (SharedDispatch.chainEntryState k rank u) ends entry)
-    (ht : SharedChild.Post (SharedLayout.layout k) k (SharedForest.rawChildFromOutput a k)
+    (ht : SharedChild.PostV (SharedLayout.layout k) k (SharedForest.rawChildFromOutput a k)
       entry computed t) : Frame u t (SharedChild.writes (SharedLayout.layout k) k (SharedForest.rawChildFromOutput a k)) := by
   have hf := core_frame w (idxOf a) k (SharedForest.rawChildFromOutput a k) u
     (SharedDispatch.chainEntryState k rank u) entry t ends computed hp ht
@@ -1821,7 +1726,7 @@ theorem next (pk : Digest) (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput) (k : F
     (hu : Pre pk w a k.val pairs u)
     (hp : Chain.Post (SharedLayout.layout k) (SharedV3.viewW w k.val u) (idxOf a) k (SharedForest.rawChildFromOutput a k)
       (SharedDispatch.chainEntryState k rank u) ends entry)
-    (ht : SharedChild.Post (SharedLayout.layout k) k (SharedForest.rawChildFromOutput a k) entry computed t) :
+    (ht : SharedChild.PostV (SharedLayout.layout k) k (SharedForest.rawChildFromOutput a k) entry computed t) :
     Pre pk w a (k.val+1) (pairs ++ [if SharedV3.direction k.val (SharedV3.physical k.val (SharedForest.rawChildFromOutput a k).val) = 0
       then (computed, SharedV3.topOther w k.val (SharedV3.physical k.val (SharedForest.rawChildFromOutput a k).val))
       else (SharedV3.topOther w k.val (SharedV3.physical k.val (SharedForest.rawChildFromOutput a k).val), computed)]) t := by
@@ -1923,6 +1828,7 @@ theorem next (pk : Digest) (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput) (k : F
     pairPtr := ?_
     prevL := ?_
     prevR := ?_
+    prevH := ?_
     a2 := ?_
     coords := ?_
     layer := ?_ }
@@ -1978,6 +1884,33 @@ theorem next (pk : Digest) (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput) (k : F
       have e : SharedChild.handAddr (SharedLayout.layout k) k (SharedForest.rawChildFromOutput a k) = regionAddr (k.val + 1) + SharedV3.handR (k.val + 1) := by
         rw [hand_address, if_neg (by omega)]
       rw [← e]; exact htop
+  · intro hk9
+    have he : SharedV3.entryHigh w (SharedForest.rawChildFromOutput a) ⟨k.val + 1, hk9⟩ =
+        if SharedV3.direction k.val (SharedV3.physical k.val (SharedForest.rawChildFromOutput a k).val) = 0
+        then 0 else V3.leafHigh w (k.val + 1) := by
+      unfold SharedV3.entryHigh
+      simp only [ne_eq, Nat.add_one_ne_zero, not_false_eq_true, true_and, Nat.add_sub_cancel, Fin.eta]
+    have hlh : regionAddr (k.val + 1) + 664 - 4256 = V3.regionOffset (k.val + 1) + 664 := by
+      unfold regionAddr V3.regionOffset; omega
+    rw [he]
+    rcases hb6 with h0 | h1
+    · rw [if_pos h0]
+      have hz := ht.zero ⟨by omega, h0⟩
+      have e : SharedChild.zeroAddr (SharedLayout.layout k) k (SharedForest.rawChildFromOutput a k) =
+          regionAddr (k.val + 1) + 664 := by
+        unfold SharedChild.zeroAddr; rw [hand_address, if_pos h0]
+        unfold SharedV3.handL; split_ifs <;> omega
+      rw [← e]; exact hz
+    · rw [if_neg (by omega)]
+      have h0 := hu.coords (k.val + 1) (by omega) (by omega) 664 (by omega) (by decide) (fun h => by omega)
+        (fun h => by omega)
+      unfold W9Machine.OrigW at h0
+      rw [hf _ (by unfold regionAddr; omega) ?_, h0, hlh]
+      · rfl
+      · intro hw
+        unfold SharedChild.writes SharedChild.outputAddr SharedChild.handAddr at hw
+        rw [W9Machine.SharedLayout.base_eq] at hw; unfold coordinateBase regionAddr at *
+        split_ifs at hw <;> omega
   · intro _
     have h12 := ht.a2
     unfold SharedChild.outputAddr SharedChild.handAddr at h12
@@ -2051,7 +1984,7 @@ set_option maxHeartbeats 0
 
 theorem good (links : ∀ k : Fin 9, sliceChecked (SharedDispatch.start k.val) (SharedDispatch.words k.val) = true)
     (chains : ∀ k : Fin 9, N600.AllGood (P := P) (SharedLayout.layout k))
-    (childs : ∀ (k : Fin 9) (raw : Fin 128), SharedChild.Good (P := P) (SharedLayout.layout k) k raw)
+    (childs : ∀ (k : Fin 9) (raw : Fin 128), SharedChild.GoodV (P := P) (SharedLayout.layout k) k raw)
     (pk : Digest) (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput)
     (k : Fin 9) (pairs : List (Digest × Digest)) (u : MachineState) (N C A : Nat) (Q : Prop)
     (K : Option (List (Digest × Digest)) → OracleComp HashSpec Obs)
@@ -2061,7 +1994,7 @@ theorem good (links : ∀ k : Fin 9, sliceChecked (SharedDispatch.start k.val) (
     GoodQFor (P := P) Frozen.image u (N + (SharedDispatch.length k.val + 185))
       (C + (SharedDispatch.length k.val + 185)) Q
       (A + (SharedDispatch.length k.val + (N600.rankCost (SharedForest.forestRank a k.val) +
-        SharedChild.cost k (SharedForest.rawChildFromOutput a k))))
+        SharedChild.costV k (SharedForest.rawChildFromOutput a k))))
       (ccM (stepN w a (some pairs) k) K) := by
   have ds := SharedDispatch.steps links pk w a k pairs u hu
   have hpc : ((SharedDispatch.result k.val).toState u).pc =
@@ -2080,20 +2013,21 @@ theorem good (links : ∀ k : Fin 9, sliceChecked (SharedDispatch.start k.val) (
       unfold V3.regionOffset regionAddr; omega
     have core := core_good chains childs w (idxOf a) k (SharedForest.rawChildFromOutput a k)
       (SharedForest.forestRank a k.val) u (SharedDispatch.chainEntryState k (SharedForest.forestRank a k.val) u)
-      (prevOf w pairs).1 (prevOf w pairs).2 N C A Q
+      (prevOf w pairs).1 (prevOf w pairs).2 (SharedV3.entryHigh w (SharedForest.rawChildFromOutput a) k) N C A Q
       (fun top => K (some (pairs ++ [SharedV3.orderPair k.val
         (SharedV3.physical k.val (SharedForest.rawChildFromOutput a k).val)
         top (SharedV3.topOther w k.val (SharedV3.physical k.val (SharedForest.rawChildFromOutput a k).val))])))
       (SharedDispatch.chain_pre pk w a k (SharedForest.forestRank a k.val) pairs u hu)
       (by rw [hreg]; simpa only [SharedV3.handL, if_neg (by omega : k.val ≠ 9)] using hu.prevL)
       (by rw [hreg]; simpa only [SharedV3.handR, if_neg (by omega : k.val ≠ 9)] using hu.prevR)
+      (by rw [hreg]; exact hu.prevH k.isLt)
       (fun ends entry hp computed t ht => hnext _ _
         (next pk w a k (SharedForest.forestRank a k.val) pairs u entry t ends computed hu hp ht))
     rw [hst] at core
     have full := core.steps ds
     simp only [stepN, coordN, hok, not_true_eq_false, ↓reduceIte, SharedV3.coordinate,
       ccM_bind, ccM_pure, bind_assoc, pure_bind]
-    simp only [N600.program, ccM_bind] at full
+    simp only [ccM_bind] at full
     exact full.mono (by omega) (by omega) (fun hq => ⟨hq, by omega⟩)
   · have hpast := fetch_invalid_slot _ _ hpc (by omega) hfb
     have rr : GoodQFor (P := P) Frozen.image ((SharedDispatch.result k.val).toState u) 1 0 Q 0
@@ -2123,7 +2057,7 @@ def coordsCost (ks : List (Fin 9)) : Nat :=
   (ks.map (fun k => SharedDispatch.length k.val + 185)).sum
 def coordsAccept (a : HashOutput) (ks : List (Fin 9)) : Nat :=
   (ks.map (fun k => SharedDispatch.length k.val +
-    (N600.rankCost (SharedForest.forestRank a k.val) + SharedChild.cost k (SharedForest.rawChildFromOutput a k)))).sum
+    (N600.rankCost (SharedForest.forestRank a k.val) + SharedChild.costV k (SharedForest.rawChildFromOutput a k)))).sum
 
 theorem fold_none (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput) (ks : List (Fin 9)) :
     ks.foldlM (stepN w a) none = pure none := by
@@ -2134,7 +2068,7 @@ theorem fold_none (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput) (ks : List (Fin
 theorem all_good
     (links : ∀ k : Fin 9, sliceChecked (SharedDispatch.start k.val) (SharedDispatch.words k.val) = true)
     (chains : ∀ k : Fin 9, N600.AllGood (P := P) (SharedLayout.layout k))
-    (childs : ∀ (k : Fin 9) (raw : Fin 128), SharedChild.Good (P := P) (SharedLayout.layout k) k raw)
+    (childs : ∀ (k : Fin 9) (raw : Fin 128), SharedChild.GoodV (P := P) (SharedLayout.layout k) k raw)
     (pk : Digest) (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput)
     (ks : List (Fin 9)) (n : Nat) (pairs : List (Digest × Digest)) (u : MachineState)
     (N C A : Nat) (Q : Prop) (K : Option (Digest × Digest) → OracleComp HashSpec Obs)
@@ -2180,14 +2114,15 @@ set_option maxHeartbeats 0
 
 set_option maxRecDepth 100000 in
 /-- C1: the machine routine cost equals the fixed part (A 77, B and C 89) plus the source's per-child accounting
-correction `2 - skips′`, for every coordinate and raw child (checked over all 9 x 128 cases). -/
+correction `2 - skips′` (C52+Z: `+ 1` for a direction-0 child of coordinates 0..7, the zero store), for every
+coordinate and raw child (checked over all 9 x 128 cases). -/
 theorem child_cost_all : ∀ k : Fin 9, ∀ raw : Fin 128,
-    SharedChild.cost k raw = (if SharedV3.first k.val then 77 else 89) +
+    SharedChild.costV k raw = (if SharedV3.first k.val then 77 else 89) +
       SharedForest.accountingCorrection k.val raw := by
   decide +kernel
 
 theorem child_cost_eq (k : Fin 9) (raw : Fin 128) :
-    SharedChild.cost k raw = (if SharedV3.first k.val then 77 else 89) +
+    SharedChild.costV k raw = (if SharedV3.first k.val then 77 else 89) +
       SharedForest.accountingCorrection k.val raw :=
   child_cost_all k raw
 
@@ -2252,8 +2187,8 @@ def FtsGoodByCost (acceptCost : HashOutput → Nat) (P : Hash → Prop := HashOk
 Y6 R-odd: the four B coordinates mask their child in place, −4; C46: the odd blocks drop `addi a5,a5,-2048`, −4;
 C47: coordinate 8 keeps pair 3's base and reads `K` from `s3`, −2; C48g: the even blocks form the path address with
 one `srliw`, −4; C51: the odd blocks drop `add s7,s7,a3`, −4, coordinate 8 reads its child from `t2`, +1) + 4 x 77 +
-5 x 89 (child fixed parts) = 837 (C51; C48g 840, C47 844), plus the joint accounting cost (`≤ 776` on accepted
-digests). -/
+5 x 89 (child fixed parts) = 837 (C51; C48g 840, C47 844), plus the joint accounting cost (C52+Z: `≤ 767` on
+accepted digests; the routine costs 73..87 and the direction-0 zero store are inside it). -/
 def ftsAcceptCost (a : HashOutput) : Nat := 837 + SharedForest.jointAccountingCost a
 
 theorem fts_good_of
@@ -2261,7 +2196,7 @@ theorem fts_good_of
     (setupLink : sliceChecked 285 SharedGate.gSetupWords = true)
     (links : ∀ k : Fin 9, sliceChecked (SharedDispatch.start k.val) (SharedDispatch.words k.val) = true)
     (chains : ∀ k : Fin 9, N600.AllGood (P := P) (SharedLayout.layout k))
-    (childs : ∀ (k : Fin 9) (raw : Fin 128), SharedChild.Good (P := P) (SharedLayout.layout k) k raw) :
+    (childs : ∀ (k : Fin 9) (raw : Fin 128), SharedChild.GoodV (P := P) (SharedLayout.layout k) k raw) :
     FtsGoodByCost ftsAcceptCost (P := P) := by
   intro pk w a u N C A Q K hu hnone hnext
   let KG : Bool → OracleComp HashSpec Obs := fun b =>
@@ -2317,8 +2252,8 @@ def childStepG (w : WBytes) (index coord j : Nat) (padR : Digest) (acc : Digest 
 
 /-- E8: `childN` with the level-3 ground node; also returns its nonce (Y5 #1: and the level-2 one). -/
 def childNG (w : WBytes) (index : Nat) (k : Fin 9) (raw : Fin 128) (ends : List Digest)
-    (padL padR : Digest) : M (Digest × Nat × Nat) := do
-  let leaf ← hashSel (hiOut (physical k.val raw.val) 0) (V3.leafInput k.val index raw.val padL ends)
+    (hp : V3.HeaderPad) (padL padR : Digest) : M (Digest × Nat × Nat) := do
+  let leaf ← hashSel (hiOut (physical k.val raw.val) 0) (V3.leafInput k.val index raw.val hp padL ends)
   let j := physical k.val raw.val
   let n := lastLevel k.val
   let acc ← (List.range n).foldlM (childStepG w index k.val j padR) (leaf, 0, 0)
@@ -2326,10 +2261,12 @@ def childNG (w : WBytes) (index : Nat) (k : Fin 9) (raw : Fin 128) (ends : List 
     else V3.hashHi (childInput w index k.val j padR acc.1 n)
   pure (top, acc.2)
 
+/-- C52+Z: the expand coordinate: chain 0's pads are the hand-off value `prev.1` and the header-high word 0 (expand's
+register stub zeroes it at every coordinate), and the leaf header-high word is 0. -/
 def coordinateG (w : WBytes) (index : Nat) (k : Fin 9) (raw : Fin 128) (rank : Fin 666)
     (prev : PairRoot) : M (PairRoot × Nat × Nat) := do
-  let ends ← V3.chainProgram w index k raw rank
-  let computed ← childNG w index k raw ends prev.1 prev.2
+  let ends ← V3.chainProgramP w index k raw rank prev.1 0
+  let computed ← childNG w index k raw ends 0 prev.1 prev.2
   pure (orderPair k.val (physical k.val raw.val) computed.1 (topOther w k.val (physical k.val raw.val)),
     computed.2)
 
@@ -2350,11 +2287,13 @@ set_option maxHeartbeats 1000000
 set_option maxRecDepth 10000
 set_option backward.isDefEq.respectTransparency false
 
+/-- C52: chain 0's pads are not witness reads (P is the hand-off value, its fifth pad chain 1's end), so only the
+chains `1..5` read zero pads; every header-high word (chain 0's is the leaf header-high pad) reads 0. -/
 structure ChainReadout (w : SharedV3.WBytes) (coord : Fin 9) (word : Rank)
     (values : Fin 6 → Digest) : Prop where
-  padA : ∀ i : Fin 6, V3.chainPadA w coord.val i.val = 0
+  padA : ∀ i : Fin 6, i.val ≠ 0 → V3.chainPadA w coord.val i.val = 0
   padB : ∀ i : Fin 6, V3.chainPadB w coord.val i.val = 0
-  padC : ∀ i : Fin 6, V3.chainPadC w coord.val i.val = 0
+  padC : ∀ i : Fin 6, i.val ≠ 0 → V3.chainPadC w coord.val i.val = 0
   reveal : ∀ i : Fin 6, V3.reveal w coord.val i.val (wordDigit word i) = values i
 
 /-- E8: `p3` is the level-3 pad (the FTS ground nonce in the honest witness `witEncF`; 0 in `witEnc`); Y5 #1: `p2`
@@ -2372,23 +2311,39 @@ structure PathReadout (w : SharedV3.WBytes) (coord : Fin 9) (raw : Child)
   topOther : SharedV3.topOther w coord.val (SharedV3.physical coord.val raw.val) =
     path (SharedV3.lastLevel coord.val + 1)
 
+/-- C52: the verifier's chains on a zero-pad readout are the source's recovered ends: chains `1..5` with zero pads,
+then chain 0 (H) with pads `(pa, e1)` and the header-high word 0. -/
 theorem chainProgram_zero (w : SharedV3.WBytes) (index : Nat) (coord : Fin 9)
-    (raw : Child) (word : Rank) (values : Fin 6 → Digest)
+    (raw : Child) (word : Rank) (values : Fin 6 → Digest) (pa : Digest)
     (hi : index < 2 ^ 31) (h : ChainReadout w coord word values) :
-    V3.chainProgram w index coord raw (ClaudeWCT.WCT9.embed word) =
-      (List.finRange 6).mapM (fun i =>
-        ClaudeWCT.WCT9.chain index coord.val raw.val i.val (4 - wordDigit word i)
-          (wordDigit word i) (values i)) := by
-  unfold V3.chainProgram
-  apply congrArg (fun f : Fin 6 → M Digest => (List.finRange 6).mapM f)
-  funext i
-  change V3.chainP index coord.val raw.val i.val (4 - wordDigit word i) (wordDigit word i)
-    (V3.chainPadA w coord.val i.val) (V3.chainPadB w coord.val i.val)
-    (V3.chainPadC w coord.val i.val) (V3.reveal w coord.val i.val (wordDigit word i)) = _
-  rw [h.padA, h.padB, h.padC, h.reveal,
-    W9Machine.chainP_canonical _ _ _ _ _ _ _ _ _ _ hi coord.isLt raw.isLt i.isLt
-      (by have := wordDigit_le_four word i; omega),
-    ClaudeWCT.W9.T3M.wctChainP_zero]
+    V3.chainProgramP w index coord raw (ClaudeWCT.WCT9.embed word) pa 0 =
+      recoverEndsH index coord.val raw.val word values pa := by
+  have hrun : ∀ (t : Nat) (ht6 : t < 6), t ≠ 0 →
+      V3.chainRun w index coord raw (ClaudeWCT.WCT9.embed word) t =
+        ClaudeWCT.WCT9.chain index coord.val raw.val t (4 - wordDigit word ⟨t, ht6⟩) (wordDigit word ⟨t, ht6⟩)
+          (values ⟨t, ht6⟩) := by
+    intro t ht6 ht
+    change V3.chainP index coord.val raw.val t (4 - wordDigit word ⟨t, ht6⟩) (wordDigit word ⟨t, ht6⟩)
+      (V3.chainPadA w coord.val t) (V3.chainPadB w coord.val t)
+      (V3.chainPadC w coord.val t) (V3.reveal w coord.val t (wordDigit word ⟨t, ht6⟩)) = _
+    rw [h.padA ⟨t, ht6⟩ ht, h.padB ⟨t, ht6⟩, h.padC ⟨t, ht6⟩ ht, h.reveal ⟨t, ht6⟩,
+      W9Machine.chainP_canonical _ _ _ _ _ _ _ _ _ _ hi coord.isLt raw.isLt ht6
+        (by have := wordDigit_le_four word ⟨t, ht6⟩; omega),
+      ClaudeWCT.W9.T3M.wctChainP_zero_of_ne ht]
+  unfold V3.chainProgramP recoverEndsH
+  simp only [show List.range' 1 5 = [1, 2, 3, 4, 5] from rfl, List.mapM_cons, List.mapM_nil,
+    show List.finRange 5 = [0, 1, 2, 3, 4] from rfl, Fin.succ]
+  rw [hrun 1 (by decide) (by decide), hrun 2 (by decide) (by decide), hrun 3 (by decide) (by decide),
+    hrun 4 (by decide) (by decide), hrun 5 (by decide) (by decide)]
+  simp only [bind_assoc, pure_bind]
+  refine bind_congr fun e1 => bind_congr fun e2 => bind_congr fun e3 => bind_congr fun e4 =>
+    bind_congr fun e5 => ?_
+  change (V3.chainP index coord.val raw.val 0 (4 - wordDigit word 0) (wordDigit word 0) pa 0 e1
+      (V3.reveal w coord.val 0 (wordDigit word 0)) >>= _) = _
+  rw [show V3.reveal w coord.val 0 (wordDigit word 0) = values 0 from h.reveal 0,
+    W9Machine.chainP_canonical _ _ _ _ _ _ _ _ _ _ hi coord.isLt raw.isLt (by decide)
+      (by have := wordDigit_le_four word 0; omega), ClaudeWCT.W9.T3M.wctChainP_H]
+  rfl
 
 theorem nodeInput_zero_header (coord : Fin 9) (index heap : Nat)
     (left pad right : Digest) :
@@ -2430,9 +2385,9 @@ theorem hiOut_heap (child m : Nat) (hc : child < 128) (hm : m < 5) :
     SharedV3.hiOut child m = ftsHighHeap ((128 + child) / 2 ^ m) :=
   hiOut_heap_all ⟨child, hc⟩ ⟨m, hm⟩
 
-/-- The verifier's leaf input is the source's padded leaf input. -/
+/-- The verifier's leaf input with header-high word 0 is the source's padded leaf input. -/
 theorem leafInput_eq (k index j : Nat) (pad : Digest) (ends : List Digest) (h : ends.length = 6) :
-    V3.leafInput k index j pad ends = ClaudeWCT.WCT9.leafInputP index k j pad ends := by
+    V3.leafInput k index j 0 pad ends = ClaudeWCT.WCT9.leafInputP index k j pad ends := by
   match ends, h with
   | [e0, e1, e2, e3, e4, e5], _ =>
     simp only [V3.leafInput, show List.range 8 = [0, 1, 2, 3, 4, 5, 6, 7] from rfl,
@@ -2444,7 +2399,7 @@ theorem leafInput_eq (k index j : Nat) (pad : Digest) (ends : List Digest) (h : 
 `leafHashH` at heap `128 + child`. -/
 theorem leafSel_eq (k index raw child : Nat) (hc : child < 128) (pad : Digest) (ends : List Digest)
     (h : ends.length = 6) :
-    SharedV3.hashSel (SharedV3.hiOut child 0) (V3.leafInput k index raw pad ends) =
+    SharedV3.hashSel (SharedV3.hiOut child 0) (V3.leafInput k index raw 0 pad ends) =
       leafHashH (128 + child) index k raw pad ends := by
   rw [leafInput_eq _ _ _ _ _ h, leafHashH_eq]
   exact hashSel_eq_ftsHash (by rw [hiOut_heap child 0 hc (by decide), Nat.pow_zero, Nat.div_one]) _
@@ -2494,7 +2449,7 @@ def canonicalChildN (index : Nat) (coord : Fin 9) (raw : Child)
 theorem childN_canonical (w : SharedV3.WBytes) (index : Nat) (coord : Fin 9)
     (raw : Child) (path : Nat → Digest) (ends : List Digest) (hlen : ends.length = 6)
     (padL padR p3 p2 : Digest) (h : PathReadout w coord raw path p3 p2) :
-    SharedV3.childN w index coord raw ends padL padR =
+    SharedV3.childN w index coord raw ends 0 padL padR =
       canonicalChildN index coord raw ends padL padR p3 p2 path := by
   unfold SharedV3.childN canonicalChildN
   rw [leafSel_eq _ _ _ _ (SharedV3.physical_lt _ _ raw.isLt) _ _ hlen]
@@ -2529,12 +2484,22 @@ theorem length_of_support_mapM {α β : Type} (f : α → M β) :
     subst h
     simp [length_of_support_mapM f xs zs hzs]
 
+theorem recoverEndsH_length_of_support (index coord selected : Nat) (word : Rank) (values : Fin 6 → Digest)
+    (pad : Digest) (ends : List Digest) (h : ends ∈ support (recoverEndsH index coord selected word values pad)) :
+    ends.length = 6 := by
+  unfold recoverEndsH at h
+  rw [mem_support_bind_iff] at h
+  obtain ⟨rest, hrest, h⟩ := h
+  rw [mem_support_bind_iff] at h
+  obtain ⟨e0, -, h⟩ := h
+  simp only [support_pure, Set.mem_singleton_iff] at h
+  subst h
+  simp [length_of_support_mapM _ (List.finRange 5) rest hrest]
+
 def canonicalCoordinate (index : Nat) (coord : Fin 9) (raw : Child) (word : Rank)
     (values : Fin 6 → Digest) (path : Nat → Digest) (prev : PairRoot) (p3 : Digest := 0) (p2 : Digest := 0) :
     M PairRoot := do
-  let ends ← (List.finRange 6).mapM fun i =>
-    ClaudeWCT.WCT9.chain index coord.val raw.val i.val (4 - wordDigit word i)
-      (wordDigit word i) (values i)
+  let ends ← recoverEndsH index coord.val raw.val word values prev.1
   let computed ← canonicalChildN index coord raw ends prev.1 prev.2 p3 p2 path
   pure (SharedV3.orderPair coord.val (SharedV3.physical coord.val raw.val) computed
     (path (SharedV3.lastLevel coord.val + 1)))
@@ -2543,14 +2508,13 @@ theorem coordinate_canonical (w : SharedV3.WBytes) (index : Nat) (coord : Fin 9)
     (raw : Child) (word : Rank) (values : Fin 6 → Digest) (path : Nat → Digest)
     (prev : PairRoot) (p3 p2 : Digest) (hi : index < 2 ^ 31)
     (hc : ChainReadout w coord word values) (hp : PathReadout w coord raw path p3 p2) :
-    SharedV3.coordinate w index coord raw (ClaudeWCT.WCT9.embed word) prev =
+    SharedV3.coordinate w index coord raw (ClaudeWCT.WCT9.embed word) 0 prev =
       canonicalCoordinate index coord raw word values path prev p3 p2 := by
   unfold SharedV3.coordinate canonicalCoordinate
-  rw [chainProgram_zero _ _ _ _ _ _ hi hc]
+  rw [chainProgram_zero _ _ _ _ _ _ _ hi hc]
   apply OracleComp.bind_congr_of_forall_mem_support
   intro ends hends
-  have hlen : ends.length = 6 := by
-    simpa using length_of_support_mapM _ (List.finRange 6) ends hends
+  have hlen : ends.length = 6 := recoverEndsH_length_of_support _ _ _ _ _ _ ends hends
   rw [childN_canonical _ _ _ _ _ _ hlen _ _ _ _ hp, hp.topOther]
 
 /-- E8: the expand ground step is the source's ground node (the header pad zero). -/
@@ -2685,9 +2649,7 @@ def canonicalStepG (first : Bool) (index coord child : Nat) (path : Nat → Dige
 theorem recoverSharedInner_G (first : Bool) (index coord : Nat) (child : Child) (word : Rank)
     (values : Fin 6 → Digest) (path : Nat → Digest) (prev : PairRoot) :
     recoverSharedInner first index coord child word values path prev = (do
-      let ends ← (List.finRange 6).mapM fun i =>
-        ClaudeWCT.WCT9.chain index coord (rawChild first child.val) i.val (4 - wordDigit word i)
-          (wordDigit word i) (values i)
+      let ends ← recoverEndsH index coord (rawChild first child.val) word values prev.1
       let leaf ← leafHashH (128 + child.val) index coord (rawChild first child.val) prev.1 ends
       (List.range 5).foldlM (canonicalStepG first index coord child.val path prev.2) (leaf, 0, 0)) := by
   unfold recoverSharedInner
@@ -2765,9 +2727,7 @@ def canonicalTop (coord : Fin 9) (child : Nat) (input : HashInput) : M Digest :=
 /-- E8: the canonical coordinate with its level-3 ground node (Y5 #1: and level-2 one; the expand side's program). -/
 def canonicalCoordinateG (index : Nat) (coord : Fin 9) (raw : Child) (word : Rank)
     (values : Fin 6 → Digest) (path : Nat → Digest) (prev : PairRoot) : M (PairRoot × Nat × Nat) := do
-  let ends ← (List.finRange 6).mapM fun i =>
-    ClaudeWCT.WCT9.chain index coord.val raw.val i.val (4 - wordDigit word i)
-      (wordDigit word i) (values i)
+  let ends ← recoverEndsH index coord.val raw.val word values prev.1
   let leaf ← leafHashH (128 + SharedV3.physical coord.val raw.val) index coord.val raw.val prev.1 ends
   let acc ← (List.range (SharedV3.lastLevel coord.val)).foldlM
     (canonicalStepG (SharedV3.first coord.val) index coord.val (SharedV3.physical coord.val raw.val) path prev.2)
@@ -2964,12 +2924,11 @@ theorem coordinate_canonicalG (w : SharedV3.WBytes) (index : Nat) (coord : Fin 9
     SharedV3.coordinateG w index coord raw (ClaudeWCT.WCT9.embed word) prev =
       canonicalCoordinateG index coord raw word values path prev := by
   unfold SharedV3.coordinateG canonicalCoordinateG SharedV3.childNG
-  rw [chainProgram_zero _ _ _ _ _ _ hi hc]
+  rw [chainProgram_zero _ _ _ _ _ _ _ hi hc]
   simp only [bind_assoc]
   apply OracleComp.bind_congr_of_forall_mem_support
   intro ends hends
-  have hlen : ends.length = 6 := by
-    simpa using length_of_support_mapM _ (List.finRange 6) ends hends
+  have hlen : ends.length = 6 := recoverEndsH_length_of_support _ _ _ _ _ _ ends hends
   rw [leafSel_eq _ _ _ _ (SharedV3.physical_lt _ _ raw.isLt) _ _ hlen]
   apply bind_congr
   intro leaf
@@ -3087,13 +3046,13 @@ theorem ftsN_accepted (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput)
       pure (some p)) := by
   have hs : stepN w a = SharedAcceptedFold.step (SharedV3.initialPair w)
       (fun prev k => coordN w (idxOf a) k (SharedForest.rawChildFromOutput a k)
-        (SharedForest.forestRank a k.val) prev)
+        (SharedForest.forestRank a k.val) (SharedV3.entryHigh w (SharedForest.rawChildFromOutput a) k) prev)
       (fun k => decide (SharedForest.rawForestRank a k.val < 563)) := by
     funext state k
     cases state <;> simp [stepN, SharedAcceptedFold.step, hr k, prevOf]
   have h := SharedAcceptedFold.accepted (m := M) (SharedV3.initialPair w)
     (fun prev k => coordN w (idxOf a) k (SharedForest.rawChildFromOutput a k)
-      (SharedForest.forestRank a k.val) prev)
+      (SharedForest.forestRank a k.val) (SharedV3.entryHigh w (SharedForest.rawChildFromOutput a) k) prev)
     (fun k => decide (SharedForest.rawForestRank a k.val < 563))
     (List.finRange 9) (fun k _ => by simp [hr k]) []
   have he : ftsN w a =
@@ -3149,9 +3108,9 @@ set_option maxRecDepth 10000
 theorem chainReadout_witEnc (output : HashOutput) (witness : SigGolfCandidate.Research.SharedForest.Witness)
     (k : Fin 9) (word : Rank) :
     ChainReadout (Paired.witEnc output witness) k word (coordinateValues witness.signature.forest k) := by
-  refine ⟨PairedReadout.chainPadA_witEnc output witness k,
+  refine ⟨fun i hi => PairedReadout.chainPadA_witEnc output witness k i hi,
     PairedReadout.chainPadB_witEnc output witness k,
-    PairedReadout.chainPadC_witEnc output witness k,?_⟩
+    fun i hi => PairedReadout.chainPadC_witEnc output witness k i hi,?_⟩
   intro i
   unfold V3.reveal
   split_ifs

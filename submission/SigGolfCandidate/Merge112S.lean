@@ -10,7 +10,7 @@ at all (then it is a pre-marker two-edge). The split bound mixes the installed u
 MarkerFirst pays `pre·1{marked} + 2·post` (`markerFirst_split_leF`, with the pre part charged to encoding queries
 by `reference_pendingMarked_le`), ContactFirst and the pre-marker two-edge pay only pre-marker prefix queries
 (`reference_contactFirst_pre_le`, `preContact_cost_leF`, `preTwoEdge_cost_leF`), TwoContacts pays every prefix
-query. With `post ≤ 4488 y · EE` (`reference_marker_sum_le`) the class rate is θ = 397071/200000 on
+query. With `post ≤ 4488 y · EE` (`reference_marker_sum_le`) the class rate is θ = 9926997/5000000 on
 `y ≤ 2163/10^6` (`split_middle_real`). -/
 
 namespace ClaudeWCT.W9.T3.Security.Wots.Z5
@@ -342,7 +342,7 @@ theorem preM_total
     symm
     exact ENNReal.tsum_eq_zero.mpr fun s => by simp [hs]
 
-/-- The split's middle-window closing at cap 776 / gate 929 (y_b = 2163/10^6, v = 407137/500000). -/
+/-- The split's middle-window closing (C52+Z: cap 767, gate 929, admBound 28994/2500000; y_b = 2163/10^6, v = 407137/500000). -/
 theorem split_middle_real (y P E O pre post preM pc err pf pm ps pu ptc pmf pcf pte pr : ℝ)
     (hy0 : 0 ≤ y) (hy : y ≤ 2163 / 1000000)
     (hP : 0 ≤ P) (hE : 0 ≤ E) (hpre : 0 ≤ pre) (hpost : 0 ≤ post) (herr0 : 0 ≤ err) (hpc0 : 0 ≤ pc)
@@ -357,7 +357,7 @@ theorem split_middle_real (y P E O pre post preM pc err pf pm ps pu ptc pmf pcf 
     (hpcf : pcf ≤ 88 * y * pc)
     (hpte0 : (1 - y) * pte ≤ (3 / 2 + 4 * y + 2 * y ^ 2) * pre + (1 + (3 / 2 + 4 * y + 2 * y ^ 2) * y) * err)
     (hpr : pr ≤ pf + pm + ps + 407137 / 500000 * pu + 92863 / 500000 * (ptc + pmf + pcf + pte)) :
-    pr ≤ 397071 / 200000 * (P + E) + O + 37 / 20 * y ^ 2 + (1 / 2 ^ 139 + 1 / 2 ^ 142) := by
+    pr ≤ 9926997 / 5000000 * (P + E) + O + 37 / 20 * y ^ 2 + (1 / 2 ^ 139 + 1 / 2 ^ 142) := by
   set r := 1 / (1 - y) with hr
   have h1y : 0 < 1 - y := by linarith
   have hpu : pu ≤ (2 * P + (1 + 2 * y) * err) / (1 - y) := by rw [le_div_iff₀ h1y]; linarith

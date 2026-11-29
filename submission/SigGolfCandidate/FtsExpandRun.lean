@@ -21,7 +21,7 @@ open SigGolfCandidate.FtsGrind (slotA SCR WADJ FUEL ftsWidth)
 /-- E8: the canonical child program with the ground level-3 fold, from the witness pads. -/
 def childProgramG (w : WBytes) (index : Nat) (k : Fin 9) (raw : Fin 128) (ends : List Digest) :
     M (Digest × Nat × Nat) :=
-  SharedV3.childNG w index k raw ends (SharedV3.leafPad w k.val)
+  SharedV3.childNG w index k raw ends (V3.leafHigh w k.val) (SharedV3.leafPad w k.val)
     (SharedV3.nodePad w k.val (SharedV3.physical k.val raw.val) 4)
 
 /-- The nonce record of the coordinate with frame base `B` and physical child `j`: the absolute witness address
@@ -76,7 +76,7 @@ theorem programG_eq (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9)
     (hb : b = ftsWidth k.val) :
     SharedChild.childProgramG w index k raw ends =
       childProgramC k.val index (SharedV3.physical k.val raw.val) b (decide (k.val < 4))
-        (V3.leafFields k.val index raw.val (SharedV3.leafPad w k.val) ends)
+        (V3.leafFields k.val index raw.val (V3.leafHigh w k.val) (SharedV3.leafPad w k.val) ends)
         (SharedV3.nodePad w k.val (SharedV3.physical k.val raw.val))
         (SharedV3.sibling w k.val (SharedV3.physical k.val raw.val))
         (SharedV3.nodeTw w k.val (SharedV3.physical k.val raw.val)) >>= fun r => pure (r.2.2, r.1, r.2.1) := by
@@ -85,8 +85,8 @@ theorem programG_eq (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9)
     intro h; rw [h] at hf; contradiction
   unfold SharedChild.childProgramG SharedV3.childNG childProgramC level2C
   simp only [SharedV3.lastLevel, hf, ↓reduceIte, hc]
-  have he : V3.leafInput k.val index raw.val (SharedV3.leafPad w k.val) ends =
-      leafBytes (V3.leafFields k.val index raw.val (SharedV3.leafPad w k.val) ends) := rfl
+  have he : V3.leafInput k.val index raw.val (V3.leafHigh w k.val) (SharedV3.leafPad w k.val) ends =
+      leafBytes (V3.leafFields k.val index raw.val (V3.leafHigh w k.val) (SharedV3.leafPad w k.val) ends) := rfl
   rw [he]
   have h3 : ChildProof.heapOf 3 (SharedV3.physical k.val raw.val) =
       (128 + SharedV3.physical k.val raw.val) / 2 ^ (3 + 1) := ChildProof.heapOf_eq _ 3 (by decide)
@@ -221,15 +221,15 @@ theorem programG_eq (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9)
     (hb : b = ftsWidth k.val) :
     SharedChild.childProgramG w index k raw ends =
       childProgramC k.val index (SharedV3.physical k.val raw.val) b (decide (k.val < 4))
-        (V3.leafFields k.val index raw.val (SharedV3.leafPad w k.val) ends)
+        (V3.leafFields k.val index raw.val (V3.leafHigh w k.val) (SharedV3.leafPad w k.val) ends)
         (SharedV3.nodePad w k.val (SharedV3.physical k.val raw.val))
         (SharedV3.sibling w k.val (SharedV3.physical k.val raw.val))
         (SharedV3.nodeTw w k.val (SharedV3.physical k.val raw.val)) >>= fun r => pure (r.2.2, r.1, r.2.1) := by
   subst hb
   unfold SharedChild.childProgramG SharedV3.childNG childProgramC level2C
   simp only [SharedV3.lastLevel, hf, Bool.false_eq_true, ↓reduceIte, hc]
-  have he : V3.leafInput k.val index raw.val (SharedV3.leafPad w k.val) ends =
-      leafBytes (V3.leafFields k.val index raw.val (SharedV3.leafPad w k.val) ends) := rfl
+  have he : V3.leafInput k.val index raw.val (V3.leafHigh w k.val) (SharedV3.leafPad w k.val) ends =
+      leafBytes (V3.leafFields k.val index raw.val (V3.leafHigh w k.val) (SharedV3.leafPad w k.val) ends) := rfl
   rw [he]
   have h3 : ChildProof.heapOf 3 (SharedV3.physical k.val raw.val) =
       (128 + SharedV3.physical k.val raw.val) / 2 ^ (3 + 1) := ChildProof.heapOf_eq _ 3 (by decide)
@@ -363,7 +363,7 @@ theorem programG_eq (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9)
     (hb : b = ftsWidth k.val) :
     SharedChild.childProgramG w index k raw ends =
       childProgramC k.val index (SharedV3.physical k.val raw.val) b (decide (k.val < 4))
-        (V3.leafFields k.val index raw.val (SharedV3.leafPad w k.val) ends)
+        (V3.leafFields k.val index raw.val (V3.leafHigh w k.val) (SharedV3.leafPad w k.val) ends)
         (SharedV3.nodePad w k.val (SharedV3.physical k.val raw.val))
         (SharedV3.sibling w k.val (SharedV3.physical k.val raw.val))
         (SharedV3.nodeTw w k.val (SharedV3.physical k.val raw.val)) >>= fun r => pure (r.2.2, r.1, r.2.1) := by
@@ -377,8 +377,8 @@ theorem programG_eq (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9)
   unfold SharedChild.childProgramG SharedV3.childNG childProgramC level2C
   simp only [SharedV3.lastLevel, hf, Bool.false_eq_true, ↓reduceIte]
   simp only [if_pos hc]
-  have he : V3.leafInput k.val index raw.val (SharedV3.leafPad w k.val) ends =
-      leafBytes (V3.leafFields k.val index raw.val (SharedV3.leafPad w k.val) ends) := rfl
+  have he : V3.leafInput k.val index raw.val (V3.leafHigh w k.val) (SharedV3.leafPad w k.val) ends =
+      leafBytes (V3.leafFields k.val index raw.val (V3.leafHigh w k.val) (SharedV3.leafPad w k.val) ends) := rfl
   rw [he]
   have h3 : ChildProof.heapOf 3 (SharedV3.physical k.val raw.val) =
       (128 + SharedV3.physical k.val raw.val) / 2 ^ (3 + 1) := ChildProof.heapOf_eq _ 3 (by decide)
@@ -550,10 +550,13 @@ cycles moved into `W16`, so the routine's own words cost at most 102. -/
 def costG (k : Fin 9) : Nat := 102 + W_SEARCH (ftsWidth k.val) + SigGolfCandidate.FtsGrind.W16 (decide (k.val < 4))
 
 theorem childG_tbsim (L : W9Machine.Layout) (sk : BitVec 256) (k : Fin 9) (raw : Fin 128)
-    (hwindow : (Frozen.image.code.drop 195584).take 49408=(L.image.code.drop 195584).take 49408)
+    -- C52+Z: the even (A) and c8 (C) paths are taken as code facts (verify's even paths now differ from expand's in the
+    -- dir-0 return words, so they are no longer transferred from verify's image).
+    (hbankA : ∀ j, j < 128 → SharedAProof.ChildCodeAt L.image j)
     (hcodes : CopyCodes L.image)
     -- C51: the B (odd) paths are expand's own (the old table at 246464), outside the shared window.
     (hcodeB : ∀ j, j < 128 → SharedBProof.ChildCodeAt L.image j)
+    (hbankC : ∀ j, j < 128 → SharedCProof.ChildCodeAt L.image j)
     (hchild : L.childWord raw = copyWord k.val raw.val) (hret : k.val = 8 → L.returnWord k = 4398)
     (hbase : Chain.base L k = 9768 - 848 * k.val)
     (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (ends : List Digest) (x : MachineState)
@@ -575,7 +578,7 @@ theorem childG_tbsim (L : W9Machine.Layout) (sk : BitVec 256) (k : Fin 9) (raw :
     have he : L.childWord raw = SharedAProof.copyBase raw.val := by
       rw [hchild]; unfold copyWord SharedAProof.copyBase SharedAProof.cSlot; rw [if_pos hn]
     have H := SharedAProof.sharedC_tbsim (sk := sk) k raw hf he (hcodes.copyA _ raw.isLt)
-      (SharedAProof.childCodeAt_transfer raw.val raw.isLt hwindow (SharedAProof.shared_code raw.val raw.isLt))
+      (hbankA raw.val raw.isLt)
       hcodes.search (hcodes.trampA _ raw.isLt) hcodes.search16 (by rw [hphys]; exact hcodes.tramp16A _ raw.isLt)
       hlo hB hw hsel w index ends x hx
     exact H.mono (by have := copy_cost_A raw; unfold costG; omega) (fun _ _ h => h)
@@ -589,7 +592,7 @@ theorem childG_tbsim (L : W9Machine.Layout) (sk : BitVec 256) (k : Fin 9) (raw :
     · have he : L.childWord raw = SharedCProof.copyBase (SharedV3.physical k.val raw.val) := by
         rw [hchild]; unfold copyWord SharedCProof.copyBase SharedCProof.cSlot; rw [if_neg hn, if_pos hc, hraw]
       have H := SharedCProof.sharedC_tbsim (sk := sk) k raw hf hc he (hret hc) (hcodes.copyC _ hpj)
-        (SharedCProof.childCodeAt_transfer _ hpj hwindow (SharedCProof.shared_code _ hpj))
+        (hbankC _ hpj)
         hcodes.search (hcodes.trampC _ hpj) hcodes.search16 (hcodes.tramp16C _ hpj) hlo hB hw hsel w index ends x hx
       exact H.mono (by have := copy_cost_C ⟨_, hpj⟩; dsimp only at this; unfold costG; omega) (fun _ _ h => h)
     · have he : L.childWord raw = SharedBProof.copyBase (SharedV3.physical k.val raw.val) := by
@@ -605,16 +608,19 @@ open OracleComp SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.
 open SigGolfCandidate.T3 (Digest M)
 open W9Machine.V3 (regionOffset)
 
-/-- E8: the copy child program on the expander's witness view is `childNG` with the hand-off pads. -/
+/-- E8: the copy child program on the expander's witness view is `childNG` with the hand-off pads. C52+Z: and the
+leaf header-high pad `hp` (memory `+ 664`). -/
 theorem childNG_viewB (B : Nat) (w : WBytes) (index : Nat) (k : Fin 9) (u : MachineState)
-    (raw : Fin 128) (ends : List Digest) (padL padR : Digest)
+    (raw : Fin 128) (ends : List Digest) (hp : V3.HeaderPad) (padL padR : Digest)
+    (hH : u.getMem (BitVec.ofNat 64 (B + regionOffset k.val + 664)) = hp)
     (hL : DigAt u (B + regionOffset k.val + 672) padL)
     (hR : DigAt u (B + regionOffset k.val + 160) padR) :
-    SharedChild.childProgramG ((viewWB B) w k.val u) index k raw ends = childNG w index k raw ends padL padR := by
+    SharedChild.childProgramG ((viewWB B) w k.val u) index k raw ends = childNG w index k raw ends hp padL padR := by
   have hn : k.val ≤ 8 := by omega
   let j : Fin 128 := ⟨physical k.val raw.val, physical_lt _ _ raw.isLt⟩
+  have hh : V3.leafHigh ((viewWB B) w k.val u) k.val = hp := by rw [leafHigh_viewB]; exact hH
   unfold SharedChild.childProgramG
-  rw [(leafPad_viewB B) w k.val u hn padL hL, (nodePad4_viewB B) w k.val u hn j padR hR]
+  rw [(leafPad_viewB B) w k.val u hn padL hL, (nodePad4_viewB B) w k.val u hn j padR hR, hh]
   have hi (l : Nat) (hl : l < 6) (value : Digest) :
       childInput ((viewWB B) w k.val u) index k.val (physical k.val raw.val) padR value l =
         childInput w index k.val (physical k.val raw.val) padR value l :=

@@ -30,6 +30,15 @@ theorem forest (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest
       (chainReadout_witEncF output w coord _ _ (chainReadout_witEncG output w coord _ _
         (chainReadout_witEnc output w coord _))))
   have hp:=OuterWitnessReadout.path output w ns5 coord
+  -- C52+Z: on the honest expanded witness every leaf header-high word (chain 0's header high word) is 0
+  have hh : SharedV3.entryHigh (OuterExpand.witEncOuter output w ns5) (rawChildFromOutput output) coord = 0 := by
+    have hb : V3.chainPadB (OuterExpand.witEncOuter output w ns5) coord.val 0 = 0 := hc.padB ⟨0, by decide⟩
+    rw [V3.chainPadB_zero] at hb
+    unfold SharedV3.entryHigh
+    split_ifs
+    · rfl
+    · exact hb
+  rw [hh]
   cases hf : SharedV3.first coord.val with
   | true=>exact OuterVerifierCoordinate.first _ index coord _ _ _ _ _ _ _ prev hi hc hp hf
   | false=>

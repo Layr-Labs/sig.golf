@@ -9,22 +9,24 @@ open W9Machine W9Machine.SharedV3 W9Machine.V3
 open SigGolfCandidate.T3 (Digest M)
 
 theorem view (B : Nat) (w : SharedV3.WBytes) (index : Nat) (k : Fin 9) (u : MachineState)
-    (raw : Fin 128) (ends : List Digest) (padL padR : Digest)
+    (raw : Fin 128) (ends : List Digest) (hp : V3.HeaderPad) (padL padR : Digest)
+    (hH : u.getMem (BitVec.ofNat 64 (B+regionOffset k.val+664))=hp)
     (hL : DigAt u (B+regionOffset k.val+672) padL)
     (hR : DigAt u (B+regionOffset k.val+160) padR) :
     OuterChildModel.childProgram (viewWB B w k.val u) index k raw ends=
-      OuterChildModel.child w index k raw ends padL padR := by
+      OuterChildModel.child w index k raw ends hp padL padR := by
   have hn : k.val≤8 := by omega
   let j : Fin 128 := ⟨physical k.val raw.val,physical_lt _ _ raw.isLt⟩
+  have hh : V3.leafHigh (viewWB B w k.val u) k.val=hp := by rw [leafHigh_viewB]; exact hH
   unfold OuterChildModel.childProgram
-  rw [leafPad_viewB B w k.val u hn padL hL,nodePad4_viewB B w k.val u hn j padR hR]
+  rw [leafPad_viewB B w k.val u hn padL hL,nodePad4_viewB B w k.val u hn j padR hR,hh]
   unfold OuterChildModel.child
   cases hf : first k.val with
   | true=>
     simp only [hf,if_true]
-    have H:=childNG_viewB B w index k u raw ends padL padR hL hR
+    have H:=childNG_viewB B w index k u raw ends hp padL padR hH hL hR
     unfold SharedChild.childProgramG at H
-    rw [leafPad_viewB B w k.val u hn padL hL,nodePad4_viewB B w k.val u hn j padR hR] at H
+    rw [leafPad_viewB B w k.val u hn padL hL,nodePad4_viewB B w k.val u hn j padR hR,hh] at H
     rw [H]
   | false=>
     have hi (l : Nat) (hl : l<6) (value : Digest) :

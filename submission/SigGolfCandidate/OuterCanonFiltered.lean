@@ -147,17 +147,29 @@ theorem cell_congr_nonforest (secrets : Secrets) (node : Node)
         unfold wctValueL
         split_ifs with hz
         · rfl
-        · rw [h (.wctChain (p.1,⟨(p.2.val-1)%4,Nat.mod_lt _ (by decide)⟩)) trivial (by simp only [Node.depth]; have := p.2.isLt; omega)]
-      simp only [Paired.cell, OuterCanonBase.cell, hv]
+        · rw [h (.wctChain (p.1,⟨(p.2.val-1)%4,Nat.mod_lt _ (by decide)⟩)) trivial
+            (by simp only [Node.depth]; have := p.2.isLt; split_ifs <;> omega)]
+      by_cases h0 : p.1.2.2.2.val = 0
+      · -- C52: chain 0 also reads its leaf pad `P` and chain 1's end `E1`.
+        have hd : (Node.wctChain p).depth = 4096 * (4 + 7 * p.1.2.1.val) + p.2.val := by
+          simp only [Node.depth, h0, if_true]
+        have hpd : Paired.chainPdL left p.1 = Paired.chainPdL right p.1 := by
+          unfold Paired.chainPdL wctEndLabel
+          rw [pads_congr left right p.1.1 p.1.2.1 (p.1.2.2.1.val % 2)
+            (fun other hu ho => h other hu (by rw [hd]; omega))]
+          rw [h (.wctChain ((p.1.1, p.1.2.1, p.1.2.2.1, 1), 3)) trivial
+            (by rw [hd]; simp only [Node.depth]; split_ifs <;> omega)]
+        simp only [Paired.cell, hv, hpd]
+      · simp only [Paired.cell, WCT9.ftsChainInputC_of_ne h0, hv]
   | wctLeaf L =>
       have hends : (List.ofFn fun t : Fin 6 => wctEndLabel left (L.index,L.coord,L.child,t)) =
-          (List.ofFn fun t : Fin 6 => wctEndLabel right (L.index,L.coord,L.child,t)) := by
-        congr 1
-        funext t
-        unfold wctEndLabel
-        rw [h (.wctChain ((L.index,L.coord,L.child,t),3)) trivial (by show 3<4096*(4+7*L.coord.val); omega)]
+          (List.ofFn fun t : Fin 6 => wctEndLabel right (L.index,L.coord,L.child,t)) :=
+        congrArg List.ofFn (funext fun t => by
+          unfold wctEndLabel
+          rw [h (.wctChain ((L.index,L.coord,L.child,t),3)) trivial
+            (by show _<4096*(4+7*L.coord.val)+4; simp only [Node.depth]; split_ifs <;> omega)])
       have hpad := pads_congr left right L.index L.coord (L.child.val%2)
-        (fun other ho hd => h other ho hd)
+        (fun other ho hd => h other ho (by show other.depth<4096*(4+7*L.coord.val)+4; omega))
       simp only [Paired.cell,hends,hpad]
   | wctNode n =>
       have hh : first n.1.coord.val → n.1.level.val ≤ 5 := fun _ => Nat.le_of_lt_succ n.1.level.isLt

@@ -7655,7 +7655,14 @@ def padCoord (index : Fin (2^31)) (coord : Fin 9) (branch : Nat) (side : Fin 2) 
    if coord.val%2=1 then ftsChild index previous 5 (2*branch+side.val)
    else ftsChild index previous 6 side.val
 
+/-- C52: the children of chain-0 node `p` (`value | header | P | E1`): the previous chain-0 value at block 0, the
+leaf pad `P` at block 2 (the paired pad source, as for the leaf) and chain 1's end `E1` at block 3. -/
+def chainSlots (p : WctPoint) : List (Coord×Nat) :=
+ [(wctItem p.1 p.2.val,0)] ++ ((padCoord p.1.1 p.1.2.1 (p.1.2.2.1.val%2) 0).map (·,2)).toList ++
+   [(wctItem (p.1.1,p.1.2.1,p.1.2.2.1,1) 4,3)]
+
 def childSlots : CanonGraph.Node → List (Coord×Nat)
+ | .wctChain p => if p.1.2.2.2.val=0 then chainSlots p else LargeResidual.childSlots (.wctChain p)
  | .wctLeaf L => (List.ofFn fun t:Fin 6 => (wctItem (L.index,L.coord,L.child,t) 4,ftsLeafSlot t.val)) ++
    ((padCoord L.index L.coord (L.child.val%2) 0).map (·,2)).toList
  | .wctNode n => if wTrialCap n.1.coord.val n.1.level.val ≤ n.1.nonce.val then [] else
@@ -7703,23 +7710,33 @@ theorem firstUnknown_single (K:Coord→Prop) (n:CanonGraph.Node) (c:Coord) (b:Na
  rw [h]
  simp [hk]
 
+/-- C52: the second conjunct covers nodes with several children (chain-0 nodes): an input that reads the honest
+values on every child slot of its node has every child known. -/
 def Clear (A:Answers) (K:Coord→Prop) (X:HashInput) (y:HashOutput) : Prop :=
  (∀n:CanonGraph.Node,Extract.Paired.Bounded n.toPos→Extract.posOf X=some n.toPos→
    ¬(X≠Extract.Paired.honestInput A n.toPos ∧ Extract.Paired.proj n.toPos y=honestValue A (.inl n))) ∧
- (∀n:CanonGraph.Node,Extract.Paired.Bounded n.toPos→Extract.posOf X=some n.toPos→∀c b,
-   childSlots n=[(c,b)]→slotValue X b=honestValue A c→K c) ∧
+ (∀n:CanonGraph.Node,Extract.Paired.Bounded n.toPos→Extract.posOf X=some n.toPos→
+   (∀cs∈childSlots n,slotValue X cs.2=honestValue A cs.1)→∀cs∈childSlots n,K cs.1) ∧
  ¬EncodingContact A X y
 
 theorem clear_of_not_contact {A:Answers}{K:Coord→Prop}{X:HashInput}{y:HashOutput}
  (h:¬ContactTest A K X y) : Clear A K X y := by
  refine ⟨fun n hn hp hh=>h (Or.inl ⟨n,hn,hp,Or.inr hh⟩),?_,fun he=>h (Or.inr he)⟩
- intro n hn hp c b hc hv
+ intro n hn hp hall cs hcs
  by_contra hk
- exact h (Or.inl ⟨n,hn,hp,Or.inl ⟨(c,b),firstUnknown_single K n c b hc hk,hv⟩⟩)
+ cases hf : firstUnknown K n with
+ | none =>
+   unfold firstUnknown at hf
+   have := List.find?_eq_none.mp hf cs hcs
+   simp only [decide_eq_true_eq, not_not] at this
+   exact hk this
+ | some cs' =>
+   have hmem : cs'∈childSlots n := List.mem_of_find?_eq_some hf
+   exact h (Or.inl ⟨n,hn,hp,Or.inl ⟨cs',hf,hall cs' hmem⟩⟩)
 
 theorem Clear.mono {A:Answers}{K K':Coord→Prop}{X:HashInput}{y:HashOutput}
  (h:Clear A K X y) (hK:∀c,K c→K' c) : Clear A K' X y :=
- ⟨h.1,fun n hn hp c b hc hv=>hK c (h.2.1 n hn hp c b hc hv),h.2.2⟩
+ ⟨h.1,fun n hn hp hall cs hcs=>hK _ (h.2.1 n hn hp hall cs hcs),h.2.2⟩
 end ClaudeWCT.W9.T3.Security.LargeResidual.Paired
 
 namespace ClaudeWCT.W9.T3.Security.LargeResidual.Paired
@@ -11236,6 +11253,12 @@ def childWTrialDeps (index : Fin (2^31)) (coord : Fin 9) (level physical : Nat) 
   | _ => []
 
 noncomputable def cellValues : CanonGraph.Node → (Coord → Digest) → HashInput
+  | .wctChain p,v => if p.1.2.2.2.val=0 then
+      -- C52: chain 0 reads its value, the leaf pad `P` and chain 1's end `E1` from the coordinate values.
+      WCT9.ftsChainInputC p.1.1.val p.1.2.1.val p.1.2.2.1.val p.1.2.2.2.val p.2.val
+        ((padVals v p.1.1 p.1.2.1 (p.1.2.2.1.val%2)).1, v (wctItem (p.1.1,p.1.2.1,p.1.2.2.1,1) 4))
+        (v (wctItem p.1 p.2.val))
+    else LargeResidual.cellValues (.wctChain p) v
   | .wctLeaf L,v => pad64 (Extract.wctLeafInputP L.index.val L.coord.val L.child.val
       (padVals v L.index L.coord (L.child.val%2)).1
       (List.ofFn fun t : Fin 6 => v (wctItem (L.index,L.coord,L.child,t) 4)))

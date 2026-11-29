@@ -15,7 +15,8 @@ open OuterWitnessOverlay
 theorem chain (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) (nonces : List Nat)
     (k : Fin 9) (word : Rank) (values : Fin 6 → Digest) (h : ChainReadout (witEncF16 output w) k word values) :
     ChainReadout (OuterExpand.witEncOuter output w nonces) k word values := by
-  refine ⟨fun i=>Eq.trans ?_ (h.padA i),fun i=>Eq.trans ?_ (h.padB i),fun i=>Eq.trans ?_ (h.padC i),fun i=>Eq.trans ?_ (h.reveal i)⟩
+  refine ⟨fun i hi=>Eq.trans ?_ (h.padA i hi),fun i=>Eq.trans ?_ (h.padB i),fun i hi=>Eq.trans ?_ (h.padC i hi),
+    fun i=>Eq.trans ?_ (h.reveal i)⟩
   · unfold V3.chainPadA V3.chainOffset
     rw [Nat.add_assoc]
     exact wdig_region output w nonces k _ (OuterWitnessWindows.chain i).1

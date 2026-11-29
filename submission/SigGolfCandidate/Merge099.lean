@@ -516,8 +516,8 @@ theorem coordVal_wctItem (s : Secrets) (L : Labels) (a : WctAddr) (p : Nat) :
   split_ifs
   · rfl
   · simp only [coordVal]
-    cases hh : WCT9.ftsChainHigh a.2.2.2.val ((p - 1) % 4) <;>
-      simp [CanonGraph.Node.toPos, Extract.Pos.proj, Extract.Paired.proj, hh, projHalf_true, projHalf_false]
+    cases hh : WCT9.ftsChainHighC a.2.2.2.val ((p - 1) % 4) <;>
+      simp [CanonGraph.Node.toPos, Extract.Paired.proj, hh, projHalf_true, projHalf_false]
 
 theorem cell_eq_cellValues (s : Secrets) (L : Labels) (N : CanonGraph.Node)
     (hu : CanonGraph.Paired.Filtered.Used N) :
@@ -550,9 +550,17 @@ theorem cell_eq_cellValues (s : Secrets) (L : Labels) (N : CanonGraph.Node)
       · rw [if_pos ha, if_pos ((activeV_coordVal s L n).mpr ha)]
       · rw [if_neg ha, if_neg (fun h => ha ((activeV_coordVal s L n).mp h))]
   | wctChain p =>
-      change WCT9.ftsChainInputW _ _ _ _ _ (wctValueL s L p.1 p.2.val)=_
-      rw [←coordVal_wctItem]
-      rfl
+      show WCT9.ftsChainInputC _ _ _ _ _ (chainPdL L p.1) (wctValueL s L p.1 p.2.val) = cellValues (.wctChain p) _
+      by_cases h0 : p.1.2.2.2.val = 0
+      · -- C52: chain 0's pads are the coordinate values of `P` and `E1`.
+        have hpd : chainPdL L p.1 = ((padVals (coordVal s L) p.1.1 p.1.2.1 (p.1.2.2.1.val % 2)).1,
+            coordVal s L (wctItem (p.1.1, p.1.2.1, p.1.2.2.1, 1) 4)) := by
+          unfold chainPdL
+          rw [pads_eq s L, coordVal_wctItem, wctValueL_three]
+        simp only [cellValues, if_pos h0]
+        rw [hpd, ← coordVal_wctItem]
+      · simp only [cellValues, if_neg h0, LargeResidual.cellValues, WCT9.ftsChainInputC_of_ne h0]
+        rw [←coordVal_wctItem]
   | wctLeaf Lf =>
       change pad64 (Extract.wctLeafInputP _ _ _ (CanonGraph.Paired.pads L Lf.index Lf.coord (Lf.child.val%2)).1
         (List.ofFn fun t : Fin 6 => wctEndLabel L (Lf.index,Lf.coord,Lf.child,t)))=_
@@ -613,7 +621,24 @@ theorem cellValues_congr (N : CanonGraph.Node) (v v' : Coord → Digest)
 
   | node n => exact LargeResidual.cellValues_congr (.node n) v v' hdep
 
-  | wctChain p => exact LargeResidual.cellValues_congr (.wctChain p) v v' hdep
+  | wctChain p =>
+      by_cases h0 : p.1.2.2.2.val = 0
+      · -- C52: chain 0 reads its value, the leaf pad `P` and chain 1's end `E1`.
+        have h1 := h (wctItem p.1 p.2.val, 0) (by simp [childSlots, chainSlots, h0])
+        have h2 := h (wctItem (p.1.1, p.1.2.1, p.1.2.2.1, 1) 4, 3) (by simp [childSlots, chainSlots, h0])
+        have hp : (padVals v p.1.1 p.1.2.1 (p.1.2.2.1.val % 2)).1 = (padVals v' p.1.1 p.1.2.1 (p.1.2.2.1.val % 2)).1 := by
+          unfold padVals
+          cases hc : padCoord p.1.1 p.1.2.1 (p.1.2.2.1.val % 2) 0 with
+          | none => rfl
+          | some c =>
+              have := h (c, 2) (by simp [childSlots, chainSlots, h0, hc])
+              simp [this]
+        simp only [cellValues, if_pos h0, h1, h2, hp]
+      · have hd : ∀ c ∈ LargeResidual.cellDeps (.wctChain p), v c = v' c := fun c hc =>
+          hdep c (by simpa only [cellDepsP, childSlots, if_neg h0] using
+            (show c ∈ (LargeResidual.childSlots (.wctChain p)).map Prod.fst from hc))
+        simp only [cellValues, if_neg h0]
+        exact LargeResidual.cellValues_congr (.wctChain p) v v' hd
 
   | wctLeaf L =>
       have hfg : (fun t : Fin 6 => v (wctItem (L.index, L.coord, L.child, t) 4)) =
@@ -684,7 +709,20 @@ theorem slot_cellValues (N : CanonGraph.Node) (v : Coord → Digest)
 
   | node n => exact LargeResidual.slot_cellValues (.node n) v hN cs hcs
 
-  | wctChain p => exact LargeResidual.slot_cellValues (.wctChain p) v (fun _ h => by cases h) cs hcs
+  | wctChain p =>
+      by_cases h0 : p.1.2.2.2.val = 0
+      · -- C52: chain 0's slots: value (block 0), `P` (block 2), `E1` (block 3).
+        simp only [childSlots, if_pos h0, chainSlots, List.mem_append, List.mem_singleton, Option.mem_toList,
+          Option.map_eq_some_iff] at hcs
+        simp only [cellValues, if_pos h0, WctExtract.chainInputC_block4]
+        rcases hcs with (rfl | ⟨c, hc, rfl⟩) | rfl
+        · exact (slotValue_block4 _ _ _ _).1
+        · refine ((slotValue_block4 _ _ _ _).2.1).trans ?_
+          unfold padVals; rw [hc]; rfl
+        · exact (slotValue_block4 _ _ _ _).2.2
+      · have hcs' : cs ∈ LargeResidual.childSlots (.wctChain p) := by simpa only [childSlots, if_neg h0] using hcs
+        simp only [cellValues, if_neg h0]
+        exact LargeResidual.slot_cellValues (.wctChain p) v (fun _ h => by cases h) cs hcs'
 
   | wctLeaf L =>
       simp only [childSlots, List.mem_append] at hcs
@@ -1215,7 +1253,8 @@ theorem honestValue_used_eq_plain {T : Answers} {labels : CanonGraph.Labels} (h 
 
  theorem buildForest_singleton (T : Answers) (index : Nat) (selected : ForestSelection) (words : ForestWords) :
     (evalWithAnswerFn T (buildForest index selected words)).1.singleton=
-      ⟨fun t => WCT9.chainValue T index 8 (rawChild false selected.singleton.val) words.singleton t,
+      ⟨fun t => WCT9.chainValueH T index 8 (rawChild false selected.singleton.val)
+         (Extract.Paired.pairPrev T index 4).1 words.singleton t,
        fun l => authAt (Extract.Paired.nodes T index 8) selected.singleton.val l.val⟩ := by
   have hfour : List.finRange 4=[0,1,2,3] := by decide
   simp only [buildForest,hfour,List.foldlM_cons,List.foldlM_nil,evalWithAnswerFn_bind,
@@ -1223,6 +1262,7 @@ theorem honestValue_used_eq_plain {T : Answers} {labels : CanonGraph.Labels} (h 
   congr 1
   funext t
   rw [List.getD_eq_getElem _ _ (by simp),List.getElem_ofFn]
+  rfl
 
  theorem nodes_first (T : Answers) (index : Nat) (p : Fin 4) :
     Extract.Paired.nodes T index (firstCoordinate p).val=
@@ -1307,13 +1347,17 @@ theorem honestValue_used_eq_plain {T : Answers} {labels : CanonGraph.Labels} (h 
     simp only [Option.map_some,Option.getD_some]
     exact honestValue_used_eq h c (ftsChild_used _ _ _ _ hl c hc)
 
- theorem openingValues_chain {T : Answers} {labels : CanonGraph.Labels} (h : CanonGraph.Paired.Agrees T labels)
+ /-- C52: an honest opening value is the current scheme's chain value (`chainValueH` with the honest leaf pad). -/
+theorem openingValues_chain {T : Answers} {labels : CanonGraph.Labels} (h : CanonGraph.Paired.Agrees T labels)
     (N : HashOutput) (k : Fin 9) (t : Fin 6) :
     openingValues N (honestValue T) k t=
-      WCT9.chainValue T (WCT9.digestIndex N) k.val (rawChildFromOutput N k).val (forestRank N k.val) t := by
+      WCT9.chainValueH T (WCT9.digestIndex N) k.val (rawChildFromOutput N k).val
+        (Extract.Paired.pads T (WCT9.digestIndex N) k.val
+          (Extract.Paired.physical k.val (rawChildFromOutput N k).val / 64)).1 (forestRank N k.val) t := by
   unfold openingValues
   rw [honestValue_used_eq_plain h _ (wctItem_used _ _) (wctItem_not_node _ _) (wctItem_not_wct _ _),coordVal_wctItem]
-  rw [←CanonGraph.Paired.wctValue_eq h _ _ (Nat.sub_le _ _)]
+  have hP := congrArg Prod.fst (CanonGraph.Paired.actual_leaf_pad T labels h (digestIndex N) k (rawChildFromOutput N k))
+  rw [←CanonGraph.Paired.wctValueC_eq h (digestIndex N, k, rawChildFromOutput N k, t) hP _ (Nat.sub_le _ _)]
   rfl
 
 end ClaudeWCT.W9.T3.Security.LargeResidual.Paired
@@ -1366,7 +1410,8 @@ attribute [local irreducible] sharedNodes ClaudeWCT.WCT9.heapBuild
     congr 1
     · funext t
       rw [List.getD_eq_getElem _ _ (by simp),List.getElem_ofFn,openingValues_chain h,rawFromOutput_first]
-      rfl
+      -- C52: the first coordinate's leaf pad is the previous pair root
+      fin_cases p <;> rfl
     · funext l
       rw [openingPath_nodes h _ _ _ (by
         have hl := l.isLt
@@ -1376,7 +1421,12 @@ attribute [local irreducible] sharedNodes ClaudeWCT.WCT9.heapBuild
         (Extract.Paired.pairPrev T (WCT9.digestIndex N) p.val)) c.val l.val) (physicalFromOutput_first N p).symm
     · funext t
       rw [List.getD_eq_getElem _ _ (by simp),List.getElem_ofFn,openingValues_chain h,rawFromOutput_second]
-      rfl
+      -- C52: the second coordinate's leaf pad is the selected A branch's node
+      have hb : Extract.Paired.physical (secondCoordinate p).val (rawChildFromOutput N (secondCoordinate p)).val =
+          (secondChild ((forestSelectionFromOutput N).pairs p)).val := by
+        rw [← physicalFromOutput_second N p]; rfl
+      rw [hb]
+      fin_cases p <;> rfl
     · funext l
       rw [openingPath_nodes h _ _ _ (by
         have hl := l.isLt

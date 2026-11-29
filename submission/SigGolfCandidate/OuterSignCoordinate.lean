@@ -24,7 +24,7 @@ structure Post (sk : BitVec 256) (c index sel w : Nat) (s0 : MachineState) (rv :
   regs : RegsExcept s0 t (.x18::bodyRegs)
   frame : Frame s0 t (writes c)
 theorem rows_heap (hf:SharedReuse.Fetch OuterImages.signImage) {c index sel w : Nat} {word : WCT9.Rank} {coefs : List Digest}
-    (hl:LookOK OuterImages.signImage (SharedLeaf.look c)) (hh:LookOK OuterImages.signImage (SharedLeaf.hookLook c))
+    (hl:LookOK OuterImages.signImage (SharedLeaf.lookZ c)) (hh:LookOK OuterImages.signImage (SharedLeaf.hookLook c))
     (hn:LookOK OuterImages.signImage (SharedNext.look c)) (hnode:LookOK OuterImages.signImage (SharedNode.look c)) (ht:LookOK OuterImages.signImage (SharedTail.look c))
     (hc:c < 9) (hsel:sel < 128) (hi:index < 2^31) (hw:w < 2^64)
     (hword:∀i:Fin 6,w/8^i.val%8=WCT9.wordDigit word i) (hlen:coefs.length=42)
@@ -78,7 +78,7 @@ structure Out (c index : Nat) (s0 : MachineState) (rv : Array Digest×List Diges
   frame : Frame s0 t (allWrites c)
 
 theorem rows_finish (hf:SharedReuse.Fetch OuterImages.signImage) {c index sel w : Nat} {word : WCT9.Rank} {coefs : List Digest}
-    (hl:LookOK OuterImages.signImage (SharedLeaf.look c)) (hh:LookOK OuterImages.signImage (SharedLeaf.hookLook c))
+    (hl:LookOK OuterImages.signImage (SharedLeaf.lookZ c)) (hh:LookOK OuterImages.signImage (SharedLeaf.hookLook c))
     (hn:LookOK OuterImages.signImage (SharedNext.look c)) (hnode:LookOK OuterImages.signImage (SharedNode.look c)) (ht:LookOK OuterImages.signImage (SharedTail.look c))
     (hfinish:LookOK OuterImages.signImage (SharedFinish.look c)) (hpath:LookOK OuterImages.signImage (SharedPath.look c)) (hend:LookOK OuterImages.signImage (SharedEnd.look c))
     (hc:c < 9) (hsel:sel < 128) (hi:index < 2^31) (hw:w < 2^64)
@@ -116,7 +116,7 @@ structure FullOut (c index : Nat) (s0 : MachineState) (rv : Array Digest×List D
   frame : Frame s0 t (coordinateW c)
 
 theorem coefs_rows_finish (hf:SharedReuse.Fetch OuterImages.signImage) {c old index sel w : Nat} {word : WCT9.Rank}
-    (hl:LookOK OuterImages.signImage (SharedLeaf.look c)) (hh:LookOK OuterImages.signImage (SharedLeaf.hookLook c))
+    (hl:LookOK OuterImages.signImage (SharedLeaf.lookZ c)) (hh:LookOK OuterImages.signImage (SharedLeaf.hookLook c))
     (hn:LookOK OuterImages.signImage (SharedNext.look c)) (hnode:LookOK OuterImages.signImage (SharedNode.look c)) (ht:LookOK OuterImages.signImage (SharedTail.look c))
     (hfinish:LookOK OuterImages.signImage (SharedFinish.look c)) (hpath:LookOK OuterImages.signImage (SharedPath.look c)) (hend:LookOK OuterImages.signImage (SharedEnd.look c))
     (hc:c < 9) (hsel:sel < 128) (hi:index < 2^31) (hw:w < 2^64)

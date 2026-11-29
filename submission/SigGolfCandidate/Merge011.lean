@@ -118,6 +118,20 @@ def ftsChainInputW (index coord selected i step : Nat) (value : Digest) : HashIn
 def chain (index coord selected i start count : Nat) (value : Digest) : M Digest :=
   (List.range' start count).foldlM
     (fun value step => projHash (ftsChainHigh i step) (ftsChainInputW index coord selected i step value)) value
+/-- C52: the current scheme's FTS chain 0 ("H") is value-first in the leaf block with the leaf pad `P` and chain 1's
+end `E1` as its pads (`value | header | P | E1`); every step (interior and terminal) keeps the HIGH half. -/
+def ftsIsH (i : Nat) : Bool := decide (i = 0)
+/-- C52: the used half of the current scheme's FTS step: chain 0 always high; G chains high on interior steps. -/
+def ftsChainHighC (i step : Nat) : Bool := ftsIsH i || ftsChainHigh i step
+/-- C52: the current scheme's FTS step input. `pd = (P, E1)` is used by chain 0 only. -/
+def ftsChainInputC (index coord selected i step : Nat) (pd : Digest × Digest) (value : Digest) : HashInput :=
+  if ftsIsH i then
+    bytesLE 16 value ++ bytesLE 16 (ftsChainHeader index coord selected i step) ++ bytesLE 16 pd.1 ++ bytesLE 16 pd.2
+  else ftsChainInputW index coord selected i step value
+/-- C52: the current scheme's FTS chain. -/
+def chainC (index coord selected i start count : Nat) (pd : Digest × Digest) (value : Digest) : M Digest :=
+  (List.range' start count).foldlM
+    (fun value step => projHash (ftsChainHighC i step) (ftsChainInputC index coord selected i step pd value)) value
 /-- FTS leaf word. C4: coordinate nibble `coord + 1`. -/
 def ftsLeafLow (index coord selected : Nat) : Nat :=
   if coord = 8 then (selected % 128 * 2 ^ 20 + 1045961009583841280 + (2 ^ 64 - index % 2 ^ 31 * 2 ^ 33)) % 2 ^ 64
@@ -563,6 +577,34 @@ theorem chain_add (index coord selected i start a b : Nat) (value : Digest) :
       (chain index coord selected i start a value >>= chain index coord selected i (start + a) b) := by
   unfold chain
   rw [← List.range'_append_1, List.foldlM_append]
+/-! #### C52: the current scheme's chains (`chainC`): chain 0 is the H chain, chains 1..5 are the legacy ones -/
+theorem ftsIsH_eq_true {i : Nat} : ftsIsH i = true ↔ i = 0 := by simp [ftsIsH]
+theorem ftsIsH_of_ne {i : Nat} (h : i ≠ 0) : ftsIsH i = false := by simp [ftsIsH, h]
+theorem ftsChainHighC_zero (step : Nat) : ftsChainHighC 0 step = true := by simp [ftsChainHighC, ftsIsH]
+theorem ftsChainHighC_of_ne {i : Nat} (h : i ≠ 0) (step : Nat) : ftsChainHighC i step = ftsChainHigh i step := by
+  simp [ftsChainHighC, ftsIsH, h]
+theorem ftsChainInputC_zero (index coord selected step : Nat) (pd : Digest × Digest) (value : Digest) :
+    ftsChainInputC index coord selected 0 step pd value = bytesLE 16 value ++
+      bytesLE 16 (ftsChainHeader index coord selected 0 step) ++ bytesLE 16 pd.1 ++ bytesLE 16 pd.2 := by
+  simp [ftsChainInputC, ftsIsH]
+theorem ftsChainInputC_of_ne {i : Nat} (h : i ≠ 0) (index coord selected step : Nat) (pd : Digest × Digest)
+    (value : Digest) : ftsChainInputC index coord selected i step pd value = ftsChainInputW index coord selected i step value := by
+  simp [ftsChainInputC, ftsIsH, h]
+theorem ftsChainInputC_length (index coord selected i step : Nat) (pd : Digest × Digest) (value : Digest) :
+    (ftsChainInputC index coord selected i step pd value).length = 64 := by
+  unfold ftsChainInputC
+  split
+  · simp [SphincsSecurity.bytesLE_length]
+  · exact ftsChainInputW_length _ _ _ _ _ _
+theorem chainC_of_ne {i : Nat} (h : i ≠ 0) (index coord selected start count : Nat) (pd : Digest × Digest)
+    (value : Digest) : chainC index coord selected i start count pd value = chain index coord selected i start count value := by
+  unfold chainC chain
+  simp only [ftsChainHighC_of_ne h, ftsChainInputC_of_ne h]
+theorem chainC_add (index coord selected i start a b : Nat) (pd : Digest × Digest) (value : Digest) :
+    chainC index coord selected i start (a + b) pd value =
+      (chainC index coord selected i start a pd value >>= chainC index coord selected i (start + a) b pd) := by
+  unfold chainC
+  rw [← List.range'_append_1, List.foldlM_append]
 theorem leafInputW_zero (lay : Layer) (tree leaf : Nat) (ends : List Digest) :
     leafInputW lay tree leaf 0 0 ends = SigGolfCandidate.T3.leafInput lay tree leaf ends := by
   unfold leafInputW leafTweakW SigGolfCandidate.T3.leafInput leafTweak
@@ -730,15 +772,20 @@ def wctNodeHashH (coord index heap : Nat) (left right : Digest) : M Digest :=
 /-- C1: `buildChildF` with the leaf of heap `heap` (`leafHashH`). -/
 def buildChildH (heap index coord selected : Nat) (word : Rank) (coefs : List Digest) (padL : Digest) :
     M (Digest × List Digest) := do
-  let state ← (List.finRange 6).foldlM
+  -- C52: chains 1..5 first (chain 0's pads are the leaf pad and chain 1's end), then chain 0.
+  let state ← ((List.finRange 6).tail).foldlM
     (fun (state : List Digest × List Digest) i => do
       let secret := ftsFamilySeed coefs selected i.val
       let deficit := wordDigit word i
-      let value ← chain index coord selected i.val 0 (4 - deficit) secret
-      let last ← chain index coord selected i.val (4 - deficit) deficit value
+      let value ← chainC index coord selected i.val 0 (4 - deficit) (padL, 0) secret
+      let last ← chainC index coord selected i.val (4 - deficit) deficit (padL, 0) value
       pure (state.1 ++ [last], state.2 ++ [value])) ([], [])
-  let root ← leafHashH heap index coord selected padL state.1
-  pure (root, state.2)
+  let pd : Digest × Digest := (padL, state.1.getD 0 0)
+  let deficit0 := wordDigit word 0
+  let value0 ← chainC index coord selected 0 0 (4 - deficit0) pd (ftsFamilySeed coefs selected 0)
+  let last0 ← chainC index coord selected 0 (4 - deficit0) deficit0 pd value0
+  let root ← leafHashH heap index coord selected padL (last0 :: state.1)
+  pure (root, value0 :: state.2)
 theorem ftsHash_eq (heap : Nat) (input : HashInput) :
     ftsHash heap input = if ftsHighHeap heap then highHash input else shortHash input := rfl
 theorem ftsHash_of_high {heap : Nat} (h : ftsHighHeap heap = true) (input : HashInput) :

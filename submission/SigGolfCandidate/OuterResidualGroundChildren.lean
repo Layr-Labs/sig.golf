@@ -19,7 +19,15 @@ attribute [local reducible] OuterLifted.ClaudeWCT.W9.T3.Security.LargeResidual.C
 def topTrialsDisclosed : List Coord := trialsDisclosed++(groundChildren++OuterResidualDisclosure.wGroundDisclosed)
 def keygenDisclosed : List Coord := keygenCacheDisclosed++encodingDisclosed++topTrialsDisclosed
 
+/-- C52: the children of chain-0 node `p` (twin of `LargeResidual.Paired.chainSlots`): the previous chain-0 value at
+block 0, the leaf pad `P` at block 2 and chain 1's end `E1` at block 3. -/
+def chainSlots (p : WctPoint) : List (Coord×Nat) :=
+  [(wctItem p.1 p.2.val,0)] ++ ((padCoord p.1.1 p.1.2.1 (p.1.2.2.1.val%2) 0).map (·,2)).toList ++
+    [(wctItem (p.1.1,p.1.2.1,p.1.2.2.1,1) 4,3)]
+
 def childSlots : Node → List (Coord×Nat)
+  | .wctChain p=>if p.1.2.2.2.val=0 then chainSlots p else
+      OuterLifted.ClaudeWCT.W9.T3.Security.LargeResidual.childSlots (.wctChain p)
   | .wctLeaf L=>(List.ofFn fun t : Fin 6=>(wctItem (L.index,L.coord,L.child,t) 4,ClaudeWCT.W9.T3.Security.LargeResidual.ftsLeafSlot t.val))++
     ((padCoord L.index L.coord (L.child.val%2) 0).map (·,2)).toList
   | .wctNode n=>if Paired.wTrialCap n.1.coord.val n.1.level.val≤n.1.nonce.val then [] else

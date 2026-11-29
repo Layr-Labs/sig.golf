@@ -25,10 +25,13 @@ variable {U : Finset HashInput} (hU : ClaudeWCT.W9.T3.Security.CanonGraph.canonI
 
 theorem coordinate_world (hidden hidden' : ClaudeWCT.W9.CanonTable.HiddenF) (first : Bool)
     (index : Nat) (hindex : index < 2 ^ 31) (coord : Nat) (hcoord : coord < 9) (selected : Child) (word : Rank)
-    (pads : Nat → PairRoot) :
+    (pads : Nat → PairRoot)
+    (hfirst : first = decide (ClaudeWCT.W9.T3.Security.CanonGraph.Paired.first coord))
+    (hpads : ∀ b, b < 2 → pads b = ClaudeWCT.W9.T3.Security.CanonGraph.Paired.pads
+      (ClaudeWCT.W9.T3.Security.CanonGraph.joinLabels omega.low omega.high) ⟨index, hindex⟩ ⟨coord, hcoord⟩ b) :
     (SourceReplay.queried (wA hU omega hidden) (OuterCanonicalModel.coordinate first index coord selected word pads)).length =
       (SourceReplay.queried (wA hU omega hidden') (OuterCanonicalModel.coordinate first index coord selected word pads)).length := by
-  have hl := sharedLeaves_world hU omega hidden hidden' first index hindex ⟨coord, hcoord⟩ pads
+  have hl := sharedLeaves_world hU omega hidden hidden' first index hindex ⟨coord, hcoord⟩ pads hfirst hpads
   simp only at hl
   rw [coordinate_count, coordinate_count, hl,
     queried_length_free hU omega hidden hidden' (heap_free _ _ _ _ _)]

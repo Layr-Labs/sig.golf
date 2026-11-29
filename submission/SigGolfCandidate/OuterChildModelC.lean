@@ -14,15 +14,15 @@ theorem program_eq (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9)
     (raw : Fin 128) (ends : List Digest) (hf : SharedV3.first k.val=false) (hc : k.val=8) :
     OuterChildModel.childProgram w index k raw ends=
       (OuterCopyChildC.program k.val index (SharedV3.physical k.val raw.val)
-        (V3.leafFields k.val index raw.val (SharedV3.leafPad w k.val) ends)
+        (V3.leafFields k.val index raw.val (V3.leafHigh w k.val) (SharedV3.leafPad w k.val) ends)
         (SharedV3.nodePad w k.val (SharedV3.physical k.val raw.val))
         (SharedV3.sibling w k.val (SharedV3.physical k.val raw.val))
         (SharedV3.nodeTw w k.val (SharedV3.physical k.val raw.val)) >>=fun r=>pure (r.2.2.2,r.1,r.2.1,r.2.2.1)) := by
   unfold OuterChildModel.childProgram OuterChildModel.child OuterCopyChildC.program OuterCopyTailC.program OuterNodeBankTailC.program level2C
   rw [(OuterChildModel.widths k).1,(OuterChildModel.widths k).2]
   simp only [SharedV3.lastLevel, hf, Bool.false_eq_true, ↓reduceIte]
-  have he : V3.leafInput k.val index raw.val (SharedV3.leafPad w k.val) ends =
-      leafBytes (V3.leafFields k.val index raw.val (SharedV3.leafPad w k.val) ends) := rfl
+  have he : V3.leafInput k.val index raw.val (V3.leafHigh w k.val) (SharedV3.leafPad w k.val) ends =
+      leafBytes (V3.leafFields k.val index raw.val (V3.leafHigh w k.val) (SharedV3.leafPad w k.val) ends) := rfl
   rw [he]
   have h3 : W9Drv.ChildProof.heapOf 3 (SharedV3.physical k.val raw.val) =
       (128 + SharedV3.physical k.val raw.val) / 2 ^ (3 + 1) := W9Drv.ChildProof.heapOf_eq _ 3 (by decide)
