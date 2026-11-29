@@ -1183,13 +1183,15 @@ namespace W9Machine.V3
 open OracleComp SigGolfCandidate.T3 SigGolfCandidate.T3M
 open SphincsSecurity (bytesLE)
 /-- C31: the coordinate field is `2^16 - 2^11 · coordinate` (the verifier steps it with `addi a5,a5,-2048`). C46: pairs
-share it (`2^16 - 2^11 · (coordinate / 2)`); odd coordinates add `0xc0000` (= 786432). -/
+share it (`2^16 - 2^11 · (coordinate / 2)`); C51: odd coordinates add `0x80000` (= 524288) and translate the
+instance field by 30. -/
 def chainPrefix (index coord child : Nat) : Nat :=
-  index * 2 ^ 33 + (2 ^ 16 - 2 ^ 11 * (coord % 16 / 2)) + 786432 * (coord % 2) + child * ClaudeWCT.WCT9.ftsSelMul coord
+  (index + 30 * (coord % 2)) * 2 ^ 33 + (2 ^ 16 - 2 ^ 11 * (coord % 16 / 2)) + 524288 * (coord % 2) +
+    child * ClaudeWCT.WCT9.ftsSelMul coord
 /-- C47 (C): coordinate 8's chain word is reflected around pair 3's base (`sub t6,tp,a5`):
-`child * 2^20 + G + 6656 + 256 * chain + step - index * 2^33` modulo `2^64` (C48g, `G = GateG.gateG`). -/
+`child * 2^20 + G + 6656 + 256 * chain + step - index * 2^33` modulo `2^64` (C51, `G = GateG.gateG`). -/
 def chainLow (index coord child chain step : Nat) : Nat :=
-  if coord = 8 then (child * 2 ^ 20 + 1045961009576493568 + (256 * chain + step) + (2 ^ 64 - index * 2 ^ 33)) % 2 ^ 64
+  if coord = 8 then (child * 2 ^ 20 + 1045961009583841792 + (256 * chain + step) + (2 ^ 64 - index * 2 ^ 33)) % 2 ^ 64
   else SigGolfCandidate.T3.ftsBias (chainPrefix index coord child + (256 * chain + step) + 1)
 abbrev HeaderPad := BitVec 64
 /-- Witness stack: F chains (0, 2, 4, 5) hash `a | header | c | value`, G chains (1, 3) hash

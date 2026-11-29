@@ -9148,22 +9148,22 @@ theorem forest_header_plain (index : Nat) :
   (wctHeader_eq_header 15 0 index 0 0 (by decide)).symm
 theorem wct_tags_plain : ¬ packedNodeTag 6 ∧ ¬ packedNodeTag 15 ∧ packedNodeTag 3 := by decide
 /-- C47 (C): coordinate 8's chain word is reflected around pair 3's base (C48g: `child * 2^20 + G + 6656 +
-256 chain + step - index * 2^33`, `G = 1045961009576486912`); the other coordinates keep the C46 word. -/
+256 chain + step - index * 2^33`, `G = 1045961009583835136`); the other coordinates keep the C46 word. -/
 theorem ftsChainLow_eight (index selected chain step : Nat) :
     ftsChainLow index 8 selected chain step =
-      (selected % 128 * 2 ^ 20 + 1045961009576493568 + chain % 8 * 2 ^ 8 + step % 4 + (2 ^ 64 - index % 2 ^ 31 * 2 ^ 33)) % 2 ^ 64 := by
+      (selected % 128 * 2 ^ 20 + 1045961009583841792 + chain % 8 * 2 ^ 8 + step % 4 + (2 ^ 64 - index % 2 ^ 31 * 2 ^ 33)) % 2 ^ 64 := by
   unfold ftsChainLow; rw [if_pos rfl]
 theorem ftsChainLow_of_ne {coord : Nat} (h8 : coord ≠ 8) (index selected chain step : Nat) :
     ftsChainLow index coord selected chain step = SigGolfCandidate.T3.ftsBias (chain % 8 * 2 ^ 8 + step % 4 +
-      (2 ^ 16 - 2 ^ 11 * (coord % 16 / 2)) + 786432 * (coord % 2) + ftsSelMul coord * (selected % 128) +
-      index % 2 ^ 31 * 2 ^ 33 + 1) := by
+      (2 ^ 16 - 2 ^ 11 * (coord % 16 / 2)) + 524288 * (coord % 2) + ftsSelMul coord * (selected % 128) +
+      (index + 30 * (coord % 2)) % 2 ^ 31 * 2 ^ 33 + 1) := by
   unfold ftsChainLow; rw [if_neg h8]
 theorem ftsLeafLow_eight (index selected : Nat) :
-    ftsLeafLow index 8 selected = (selected % 128 * 2 ^ 20 + 1045961009576493056 + (2 ^ 64 - index % 2 ^ 31 * 2 ^ 33)) % 2 ^ 64 := by
+    ftsLeafLow index 8 selected = (selected % 128 * 2 ^ 20 + 1045961009583841280 + (2 ^ 64 - index % 2 ^ 31 * 2 ^ 33)) % 2 ^ 64 := by
   unfold ftsLeafLow; rw [if_pos rfl]
 theorem ftsLeafLow_of_ne {coord : Nat} (h8 : coord ≠ 8) (index selected : Nat) :
     ftsLeafLow index coord selected = SigGolfCandidate.T3.ftsBiasN (1 + 6 * 2 ^ 8 + (2 ^ 16 - 2 ^ 11 * (coord % 16 / 2)) +
-      786432 * (coord % 2) + ftsSelMul coord * (selected % 128) + index % 2 ^ 31 * 2 ^ 33) := by
+      524288 * (coord % 2) + ftsSelMul coord * (selected % 128) + (index + 30 * (coord % 2)) % 2 ^ 31 * 2 ^ 33) := by
   unfold ftsLeafLow; rw [if_neg h8]
 theorem ftsChainLow_lt (index coord selected chain step : Nat) :
     ftsChainLow index coord selected chain step < 2 ^ 64 := by
@@ -9183,10 +9183,10 @@ theorem ftsChainLow_byte0 (index coord selected chain step : Nat) :
     generalize ftsSelMul coord * (selected % 128) = X at *
     have := Nat.mod_lt chain (show 0 < 8 by decide)
     omega
-/-- C48g: chain tags `218 + chain - 8 p` off coordinate 8, `66 + chain` on coordinate 8 (the C47 tags minus / plus 32). -/
+/-- C51: chain tags `186 + chain - 8 p` off coordinate 8, `98 + chain` on coordinate 8 (the C48g tags minus / plus 32). -/
 theorem ftsChainLow_tag (index coord selected chain step : Nat) :
     ftsChainLow index coord selected chain step / 256 % 256 =
-      if coord = 8 then 66 + chain % 8 else 218 + chain % 8 - 8 * (coord % 16 / 2) := by
+      if coord = 8 then 98 + chain % 8 else 186 + chain % 8 - 8 * (coord % 16 / 2) := by
   by_cases h8 : coord = 8
   · subst h8; rw [ftsChainLow_eight, if_pos rfl]
     have := Nat.mod_lt index (show 0 < 2 ^ 31 by decide)
@@ -9201,11 +9201,13 @@ theorem ftsChainLow_tag (index coord selected chain step : Nat) :
     omega
 /-- C46 (F13): the field split of a chain word below the `ftsBias` translation, by parity cases (pure `Nat`; the
 old one-shot `norm_num; split_ifs; omega` over the translated word made the kernel recurse too deep). -/
-private theorem chainLow_core {i k t s j i' k' t' s' j' : Nat}
+private theorem chainLow_core {i k t s j i' k' t' s' j' : Nat} (hi : i < 2 ^ 31) (hi' : i' < 2 ^ 31)
     (hk : k < 16) (ht : t < 8) (hs : s < 4) (hj : j < 128)
     (hk' : k' < 16) (ht' : t' < 8) (hs' : s' < 4) (hj' : j' < 128)
-    (h : t * 2 ^ 8 + s + (2 ^ 16 - 2 ^ 11 * (k % 16 / 2)) + 786432 * (k % 2) + ftsSelMul k * j + i * 2 ^ 33 + 1 =
-      t' * 2 ^ 8 + s' + (2 ^ 16 - 2 ^ 11 * (k' % 16 / 2)) + 786432 * (k' % 2) + ftsSelMul k' * j' + i' * 2 ^ 33 + 1) :
+    (h : t * 2 ^ 8 + s + (2 ^ 16 - 2 ^ 11 * (k % 16 / 2)) + 524288 * (k % 2) + ftsSelMul k * j +
+        (i + 30 * (k % 2)) % 2 ^ 31 * 2 ^ 33 + 1 =
+      t' * 2 ^ 8 + s' + (2 ^ 16 - 2 ^ 11 * (k' % 16 / 2)) + 524288 * (k' % 2) + ftsSelMul k' * j' +
+        (i' + 30 * (k' % 2)) % 2 ^ 31 * 2 ^ 33 + 1) :
     i = i' ∧ k = k' ∧ t = t' ∧ s = s' ∧ j = j' := by
   unfold ftsSelMul at h
   rcases Nat.mod_two_eq_zero_or_one k with hp | hp <;> rcases Nat.mod_two_eq_zero_or_one k' with hp' | hp' <;>
@@ -9213,18 +9215,18 @@ private theorem chainLow_core {i k t s j i' k' t' s' j' : Nat}
 /-- C47 (C): the field split of coordinate 8's reflected chain word (pure `Nat`). -/
 private theorem chainLow8_core {i t s j i' t' s' j' : Nat} (hi : i < 2 ^ 31) (ht : t < 8) (hs : s < 4)
     (hj : j < 128) (hi' : i' < 2 ^ 31) (ht' : t' < 8) (hs' : s' < 4) (hj' : j' < 128)
-    (h : (j * 2 ^ 20 + 1045961009576493568 + t * 2 ^ 8 + s + (2 ^ 64 - i * 2 ^ 33)) % 2 ^ 64 =
-      (j' * 2 ^ 20 + 1045961009576493568 + t' * 2 ^ 8 + s' + (2 ^ 64 - i' * 2 ^ 33)) % 2 ^ 64) :
+    (h : (j * 2 ^ 20 + 1045961009583841792 + t * 2 ^ 8 + s + (2 ^ 64 - i * 2 ^ 33)) % 2 ^ 64 =
+      (j' * 2 ^ 20 + 1045961009583841792 + t' * 2 ^ 8 + s' + (2 ^ 64 - i' * 2 ^ 33)) % 2 ^ 64) :
     i = i' ∧ t = t' ∧ s = s' ∧ j = j' := by
   omega
-/-- C47 (C): a reflected coordinate-8 chain word (C48g: low 20 bits in `[0x74200, 0x74a04)`) is no other coordinate's
-chain word (low 20 bits in `[0x8a200, 0x8e104)` (even) or `[0x4a200, 0x4e104)` (odd)). -/
+/-- C47 (C): a reflected coordinate-8 chain word (C51: low 20 bits in `[0x76200, 0x76a04)`) is no other coordinate's
+chain word (low 20 bits in `[0x87e00, 0x8c204)` (even) or `[0x07e00, 0x0c204)` (odd)). -/
 private theorem chainLow8_ne {i t s j i' k' t' s' X' : Nat} (hi : i < 2 ^ 31) (ht : t < 8) (hs : s < 4)
     (hj : j < 128) (hi' : i' < 2 ^ 31) (hk' : k' < 16) (ht' : t' < 8) (hs' : s' < 4) (hX : X' % 2 ^ 20 = 0)
     (hX2 : X' < 2 ^ 33)
-    (h : (j * 2 ^ 20 + 1045961009576493568 + t * 2 ^ 8 + s + (2 ^ 64 - i * 2 ^ 33)) % 2 ^ 64 =
-      (t' * 2 ^ 8 + s' + (2 ^ 16 - 2 ^ 11 * (k' % 16 / 2)) + 786432 * (k' % 2) + X' + i' * 2 ^ 33 + 1 +
-        2 ^ 64 - 1045961009576551937) % 2 ^ 64) : False := by
+    (h : (j * 2 ^ 20 + 1045961009583841792 + t * 2 ^ 8 + s + (2 ^ 64 - i * 2 ^ 33)) % 2 ^ 64 =
+      (t' * 2 ^ 8 + s' + (2 ^ 16 - 2 ^ 11 * (k' % 16 / 2)) + 524288 * (k' % 2) + X' +
+        (i' + 30 * (k' % 2)) % 2 ^ 31 * 2 ^ 33 + 1 + 2 ^ 64 - 1045961009583900161) % 2 ^ 64) : False := by
   omega
 theorem ftsChainLow_injective {i k j t s i' k' j' t' s' : Nat}
     (hi : i < 2 ^ 31) (hk : k < 16) (hj : j < 128) (ht : t < 8) (hs : s < 4)
@@ -9240,29 +9242,29 @@ theorem ftsChainLow_injective {i k j t s i' k' j' t' s' : Nat}
     exact ⟨e1, rfl, e4, e2, e3⟩
   · exfalso; subst e
     rw [ftsChainLow_eight, ftsChainLow_of_ne e', Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt hj, Nat.mod_eq_of_lt ht,
-      Nat.mod_eq_of_lt hs, Nat.mod_eq_of_lt hi', Nat.mod_eq_of_lt hj', Nat.mod_eq_of_lt ht',
+      Nat.mod_eq_of_lt hs, Nat.mod_eq_of_lt hj', Nat.mod_eq_of_lt ht',
       Nat.mod_eq_of_lt hs'] at h
     unfold SigGolfCandidate.T3.ftsBias at h
     have hF' := ftsSelMul_mul_facts k' j'
     rw [Nat.mod_eq_of_lt hj'] at hF'
     exact chainLow8_ne hi ht hs hj hi' hk' ht' hs' hF'.1 hF'.2 h
   · exfalso; subst e'
-    rw [ftsChainLow_eight, ftsChainLow_of_ne e, Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt hj, Nat.mod_eq_of_lt ht,
+    rw [ftsChainLow_eight, ftsChainLow_of_ne e, Nat.mod_eq_of_lt hj, Nat.mod_eq_of_lt ht,
       Nat.mod_eq_of_lt hs, Nat.mod_eq_of_lt hi', Nat.mod_eq_of_lt hj', Nat.mod_eq_of_lt ht',
       Nat.mod_eq_of_lt hs'] at h
     unfold SigGolfCandidate.T3.ftsBias at h
     have hF := ftsSelMul_mul_facts k j
     rw [Nat.mod_eq_of_lt hj] at hF
     exact chainLow8_ne hi' ht' hs' hj' hi hk ht hs hF.1 hF.2 h.symm
-  · rw [ftsChainLow_of_ne e, ftsChainLow_of_ne e', Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt hj, Nat.mod_eq_of_lt ht,
-      Nat.mod_eq_of_lt hs, Nat.mod_eq_of_lt hi', Nat.mod_eq_of_lt hj', Nat.mod_eq_of_lt ht',
+  · rw [ftsChainLow_of_ne e, ftsChainLow_of_ne e', Nat.mod_eq_of_lt hj, Nat.mod_eq_of_lt ht,
+      Nat.mod_eq_of_lt hs, Nat.mod_eq_of_lt hj', Nat.mod_eq_of_lt ht',
       Nat.mod_eq_of_lt hs'] at h
     have hF := ftsSelMul_mul_facts k j
     have hF' := ftsSelMul_mul_facts k' j'
     rw [Nat.mod_eq_of_lt hj] at hF
     rw [Nat.mod_eq_of_lt hj'] at hF'
     have hA := SigGolfCandidate.T3.ftsBias_injective (by omega) (by omega) h
-    obtain ⟨e1, e2, e3, e4, e5⟩ := chainLow_core hk ht hs hj hk' ht' hs' hj' hA
+    obtain ⟨e1, e2, e3, e4, e5⟩ := chainLow_core hi hi' hk ht hs hj hk' ht' hs' hj' hA
     exact ⟨e1, e2, e5, e3, e4⟩
 theorem ftsChainHeaderP_toNat (index coord selected chain step : Nat) (high : BitVec 64) :
     (ftsChainHeaderP index coord selected chain step high).toNat =
@@ -9315,9 +9317,9 @@ theorem ftsLeafLow_byte0 (index coord selected : Nat) : ftsLeafLow index coord s
     have hX := ftsSelMul_mul_facts coord selected
     generalize ftsSelMul coord * (selected % 128) = X at *
     omega
-/-- C48g: leaf tags `216 - 8 p` off coordinate 8, `64` on coordinate 8. -/
+/-- C51: leaf tags `184 - 8 p` off coordinate 8, `96` on coordinate 8. -/
 theorem ftsLeafLow_byte1 (index coord selected : Nat) : ftsLeafLow index coord selected / 2 ^ 8 % 256 =
-    if coord = 8 then 64 else 216 - 8 * (coord % 16 / 2) := by
+    if coord = 8 then 96 else 184 - 8 * (coord % 16 / 2) := by
   by_cases h8 : coord = 8
   · subst h8; rw [ftsLeafLow_eight, if_pos rfl]
     have := Nat.mod_lt index (show 0 < 2 ^ 31 by decide)
@@ -9330,25 +9332,27 @@ theorem ftsLeafLow_byte1 (index coord selected : Nat) : ftsLeafLow index coord s
     generalize ftsSelMul coord * (selected % 128) = X at *
     omega
 /-- C46 (F13): the field split of a leaf word below the `ftsBiasN` translation. -/
-private theorem leafLow_core {i k j i' k' j' : Nat}
+private theorem leafLow_core {i k j i' k' j' : Nat} (hi : i < 2 ^ 31) (hi' : i' < 2 ^ 31)
     (hk : k < 16) (hj : j < 128) (hk' : k' < 16) (hj' : j' < 128)
-    (h : 1 + 6 * 2 ^ 8 + (2 ^ 16 - 2 ^ 11 * (k % 16 / 2)) + 786432 * (k % 2) + ftsSelMul k * j + i * 2 ^ 33 =
-      1 + 6 * 2 ^ 8 + (2 ^ 16 - 2 ^ 11 * (k' % 16 / 2)) + 786432 * (k' % 2) + ftsSelMul k' * j' + i' * 2 ^ 33) :
+    (h : 1 + 6 * 2 ^ 8 + (2 ^ 16 - 2 ^ 11 * (k % 16 / 2)) + 524288 * (k % 2) + ftsSelMul k * j +
+        (i + 30 * (k % 2)) % 2 ^ 31 * 2 ^ 33 =
+      1 + 6 * 2 ^ 8 + (2 ^ 16 - 2 ^ 11 * (k' % 16 / 2)) + 524288 * (k' % 2) + ftsSelMul k' * j' +
+        (i' + 30 * (k' % 2)) % 2 ^ 31 * 2 ^ 33) :
     i = i' ∧ k = k' ∧ j = j' := by
   unfold ftsSelMul at h
   rcases Nat.mod_two_eq_zero_or_one k with hp | hp <;> rcases Nat.mod_two_eq_zero_or_one k' with hp' | hp' <;>
     simp only [hp, hp', show (0 : Nat) ≠ 1 from by decide, if_true, if_false] at h <;> omega
 private theorem leafLow8_core {i j i' j' : Nat} (hi : i < 2 ^ 31) (hj : j < 128) (hi' : i' < 2 ^ 31) (hj' : j' < 128)
-    (h : (j * 2 ^ 20 + 1045961009576493056 + (2 ^ 64 - i * 2 ^ 33)) % 2 ^ 64 =
-      (j' * 2 ^ 20 + 1045961009576493056 + (2 ^ 64 - i' * 2 ^ 33)) % 2 ^ 64) :
+    (h : (j * 2 ^ 20 + 1045961009583841280 + (2 ^ 64 - i * 2 ^ 33)) % 2 ^ 64 =
+      (j' * 2 ^ 20 + 1045961009583841280 + (2 ^ 64 - i' * 2 ^ 33)) % 2 ^ 64) :
     i = i' ∧ j = j' := by
   omega
-/-- C47 (C): a reflected coordinate-8 leaf word (C48g: low 20 bits `0x74000`) is no other coordinate's leaf word. -/
+/-- C47 (C): a reflected coordinate-8 leaf word (C51: low 20 bits `0x76000`) is no other coordinate's leaf word. -/
 private theorem leafLow8_ne {i j i' k' X' : Nat} (hi : i < 2 ^ 31) (hj : j < 128) (hi' : i' < 2 ^ 31) (hk' : k' < 16)
     (hX : X' % 2 ^ 20 = 0) (hX2 : X' < 2 ^ 33)
-    (h : (j * 2 ^ 20 + 1045961009576493056 + (2 ^ 64 - i * 2 ^ 33)) % 2 ^ 64 =
-      (1 + 6 * 2 ^ 8 + (2 ^ 16 - 2 ^ 11 * (k' % 16 / 2)) + 786432 * (k' % 2) + X' + i' * 2 ^ 33 + 2 ^ 64 - 1045961009576553985) %
-        2 ^ 64) : False := by
+    (h : (j * 2 ^ 20 + 1045961009583841280 + (2 ^ 64 - i * 2 ^ 33)) % 2 ^ 64 =
+      (1 + 6 * 2 ^ 8 + (2 ^ 16 - 2 ^ 11 * (k' % 16 / 2)) + 524288 * (k' % 2) + X' +
+        (i' + 30 * (k' % 2)) % 2 ^ 31 * 2 ^ 33 + 2 ^ 64 - 1045961009583902209) % 2 ^ 64) : False := by
   omega
 theorem ftsLeafLow_injective {i k j i' k' j' : Nat}
     (hi : i < 2 ^ 31) (hk : k < 16) (hj : j < 128) (hi' : i' < 2 ^ 31) (hk' : k' < 16) (hj' : j' < 128)
@@ -9360,30 +9364,32 @@ theorem ftsLeafLow_injective {i k j i' k' j' : Nat}
     obtain ⟨e1, e2⟩ := leafLow8_core hi hj hi' hj' h
     exact ⟨e1, rfl, e2⟩
   · exfalso; subst e
-    rw [ftsLeafLow_eight, ftsLeafLow_of_ne e', Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt hj, Nat.mod_eq_of_lt hi',
+    rw [ftsLeafLow_eight, ftsLeafLow_of_ne e', Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt hj,
       Nat.mod_eq_of_lt hj'] at h
     unfold SigGolfCandidate.T3.ftsBiasN at h
     have hF' := ftsSelMul_mul_facts k' j'
     rw [Nat.mod_eq_of_lt hj'] at hF'
     exact leafLow8_ne hi hj hi' hk' hF'.1 hF'.2 h
   · exfalso; subst e'
-    rw [ftsLeafLow_eight, ftsLeafLow_of_ne e, Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt hj, Nat.mod_eq_of_lt hi',
+    rw [ftsLeafLow_eight, ftsLeafLow_of_ne e, Nat.mod_eq_of_lt hj, Nat.mod_eq_of_lt hi',
       Nat.mod_eq_of_lt hj'] at h
     unfold SigGolfCandidate.T3.ftsBiasN at h
     have hF := ftsSelMul_mul_facts k j
     rw [Nat.mod_eq_of_lt hj] at hF
     exact leafLow8_ne hi' hj' hi hk hF.1 hF.2 h.symm
-  · rw [ftsLeafLow_of_ne e, ftsLeafLow_of_ne e', Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt hj, Nat.mod_eq_of_lt hi',
+  · rw [ftsLeafLow_of_ne e, ftsLeafLow_of_ne e', Nat.mod_eq_of_lt hj,
       Nat.mod_eq_of_lt hj'] at h
     have hF := ftsSelMul_mul_facts k j
     have hF' := ftsSelMul_mul_facts k' j'
     rw [Nat.mod_eq_of_lt hj] at hF
     rw [Nat.mod_eq_of_lt hj'] at hF'
     have hA := SigGolfCandidate.T3.ftsBiasN_injective (by omega) (by omega) h
-    have hA2 : 1 + 6 * 2 ^ 8 + (2 ^ 16 - 2 ^ 11 * (k % 16 / 2)) + 786432 * (k % 2) + ftsSelMul k * j + i * 2 ^ 33 =
-        1 + 6 * 2 ^ 8 + (2 ^ 16 - 2 ^ 11 * (k' % 16 / 2)) + 786432 * (k' % 2) + ftsSelMul k' * j' + i' * 2 ^ 33 := by
+    have hA2 : 1 + 6 * 2 ^ 8 + (2 ^ 16 - 2 ^ 11 * (k % 16 / 2)) + 524288 * (k % 2) + ftsSelMul k * j +
+          (i + 30 * (k % 2)) % 2 ^ 31 * 2 ^ 33 =
+        1 + 6 * 2 ^ 8 + (2 ^ 16 - 2 ^ 11 * (k' % 16 / 2)) + 524288 * (k' % 2) + ftsSelMul k' * j' +
+          (i' + 30 * (k' % 2)) % 2 ^ 31 * 2 ^ 33 := by
       omega
-    exact leafLow_core hk hj hk' hj' hA2
+    exact leafLow_core hi hi' hk hj hk' hj' hA2
 theorem ftsLeafHeader_toNat (index coord selected : Nat) :
     (ftsLeafHeader index coord selected).toNat = ftsLeafLow index coord selected := by
   have hq := ftsLeafLow_lt index coord selected
@@ -9400,7 +9406,7 @@ theorem ftsLeafHeader_firstByte (index coord selected : Nat) :
     (ftsLeafHeader index coord selected).toNat % 256 = 0 := by
   rw [ftsLeafHeader_toNat, ftsLeafLow_byte0]
 theorem ftsLeafHeader_byte1 (index coord selected : Nat) :
-    (ftsLeafHeader index coord selected).toNat / 2 ^ 8 % 256 = if coord = 8 then 64 else 216 - 8 * (coord % 16 / 2) := by
+    (ftsLeafHeader index coord selected).toNat / 2 ^ 8 % 256 = if coord = 8 then 96 else 184 - 8 * (coord % 16 / 2) := by
   rw [ftsLeafHeader_toNat, ftsLeafLow_byte1]
 theorem ftsLeafHeader_injective {i k j i' k' j' : Nat}
     (hi : i < 2 ^ 31) (hk : k < 16) (hj : j < 128) (hi' : i' < 2 ^ 31) (hk' : k' < 16) (hj' : j' < 128)
@@ -9416,14 +9422,14 @@ def ftsNodeLow2 (index coord : Nat) : Nat :=
 theorem ftsNodeLow2_lt (index coord : Nat) : ftsNodeLow2 index coord < 2 ^ 64 := by
   unfold ftsNodeLow2; exact SigGolfCandidate.T3.ftsBiasN_lt _
 theorem ftsNodeLow2_byte1 (index coord : Nat) :
-    ftsNodeLow2 index coord / 2 ^ 8 % 256 = 216 - 8 * (coord % 16 / 2) + 8 * (coord % 16 / 8) := by
+    ftsNodeLow2 index coord / 2 ^ 8 % 256 = 184 - 8 * (coord % 16 / 2) + 8 * (coord % 16 / 8) := by
   have := Nat.mod_lt coord (show 0 < 16 by decide)
   unfold ftsNodeLow2 SigGolfCandidate.T3.ftsBiasN
   omega
-/-- C47: the low 16 bits of a two-word node low word are not 0 and not coordinate 8's ra label `21684` (C48g:
-`0xD800 - 0x800 p`; the swapped heap 3's label `G` has `0x2800`). -/
+/-- C47: the low 16 bits of a two-word node low word are not 0 and not coordinate 8's ra label `21688` (C48g:
+`0xB800 - 0x800 p`; the swapped heap 3's label `G` has `0x4800`). -/
 theorem ftsNodeLow2_low16 (index coord : Nat) :
-    ftsNodeLow2 index coord % 2 ^ 16 = 55296 - 2048 * (coord % 16 / 2) + 2048 * (coord % 16 / 8) := by
+    ftsNodeLow2 index coord % 2 ^ 16 = 47104 - 2048 * (coord % 16 / 2) + 2048 * (coord % 16 / 8) := by
   have := Nat.mod_lt coord (show 0 < 16 by decide)
   unfold ftsNodeLow2 SigGolfCandidate.T3.ftsBiasN
   omega
@@ -9520,10 +9526,10 @@ theorem wctNodeHeader_high {coord : Nat} (hk : coord < 9) (index heap : Nat) :
     · obtain ⟨rfl, h3, h6⟩ := hs
       rw [if_pos ⟨rfl, h3, h6⟩, wctNodeHeader_eqS h3 h6]; exact BitVec.extractLsb'_append_eq_left
     · rw [if_neg hs, wctNodeHeader_eq hk index hn hs]; exact BitVec.extractLsb'_append_eq_left
-/-- C47: node header first bytes: packed `256 - heap`, coordinate 8's swapped heap 6 `180`, other FTS `0`, else `1`. -/
+/-- C47: node header first bytes: packed `256 - heap`, coordinate 8's swapped heap 6 `184`, other FTS `0`, else `1`. -/
 theorem wctNodeHeader_firstByte (coord index heap : Nat) :
     (wctNodeHeader coord index heap).toNat % 256 =
-      if coord < 9 then (if FtsNew heap then 256 - heap else if coord = 8 ∧ heap = 6 then 180 else 0) else 1 := by
+      if coord < 9 then (if FtsNew heap then 256 - heap else if coord = 8 ∧ heap = 6 then 184 else 0) else 1 := by
   have h := nodeTweak_marker 3 (nodeLayer coord) index heap
   unfold tweakMarker at h
   unfold wctNodeHeader
@@ -9558,20 +9564,20 @@ theorem wctNodeHeader_firstByte_ne_digest (coord index heap : Nat) :
     omega
 
 theorem wctNodeHeader_firstByte_lt (coord index heap : Nat) (hn : ¬ FtsNew heap) :
-    (wctNodeHeader coord index heap).toNat % 256 = if coord < 9 then (if coord = 8 ∧ heap = 6 then 180 else 0) else 1 := by
+    (wctNodeHeader coord index heap).toNat % 256 = if coord < 9 then (if coord = 8 ∧ heap = 6 then 184 else 0) else 1 := by
   rw [wctNodeHeader_firstByte]; split_ifs <;> simp_all
 
 theorem wctNodeHeader_firstByteN {coord : Nat} (hk : coord < 9) (index : Nat) {heap : Nat} (hn : FtsNew heap) :
     (wctNodeHeader coord index heap).toNat % 256 = 256 - heap := by
   rw [wctNodeHeader_firstByte, if_pos hk, if_pos hn]
 
-/-- C48g: node header tags: packed `215 - 8 p - 4 (coord % 2)` (coordinate 8: `189`), two-word `216 - 8 p`
-(coordinate 8: `192`), coordinate 8's swapped heaps 3..6 `0` (heap 6: `84`, C48g heap 3: `40`). -/
+/-- C51: node header tags: packed `183 - 8 p - 4 (coord % 2)` (coordinate 8: `157`), two-word `184 - 8 p`
+(coordinate 8: `160`), coordinate 8's swapped heaps 3..6 `0` (heap 6: `84`, heap 3: `72`). -/
 theorem wctNodeHeader_byte1 {coord : Nat} (hk : coord < 9) (index heap : Nat) :
     (wctNodeHeader coord index heap).toNat / 2 ^ 8 % 256 =
-      if FtsNew heap then (if coord = 8 then 189 else (215 - 4 * (coord % 2)) - 8 * (coord / 2))
-      else if ftsSwap8 coord heap then (if heap = 6 then 84 else if heap = 3 then 40 else 0)
-      else if coord = 8 then 192 else 216 - 8 * (coord / 2) := by
+      if FtsNew heap then (if coord = 8 then 157 else (183 - 4 * (coord % 2)) - 8 * (coord / 2))
+      else if ftsSwap8 coord heap then (if heap = 6 then 84 else if heap = 3 then 72 else 0)
+      else if coord = 8 then 160 else 184 - 8 * (coord / 2) := by
   have h := nodeTweak_fts_tag (lay := 4 + coord) (by omega) (by omega) index heap
   unfold tweakTag at h
   unfold wctNodeHeader nodeLayer
@@ -9594,7 +9600,7 @@ theorem ftsTwoOk_of {coord heap : Nat} (h2 : 2 ≤ heap) (h128 : heap < 128) : F
 theorem ftsTwoOk_of_new {coord heap : Nat} (hn : FtsNew heap) : FtsTwoOk coord heap := by
   obtain ⟨h8, h128⟩ := hn
   exact ftsTwoOk_of (by omega) h128
-/-- C46: a packed and a two-word FTS node header never agree (marker byte; C47: coordinate 8's heap 6, marker 180,
+/-- C46: a packed and a two-word FTS node header never agree (marker byte; C47: coordinate 8's heap 6, marker 184,
 by its tag 84). -/
 theorem wctNodeHeader_ne_of_new {k i h k' i' h' : Nat} (hk : k < 9) (hk' : k' < 9) (hn : FtsNew h) (hn' : ¬ FtsNew h') :
     wctNodeHeader k i h ≠ wctNodeHeader k' i' h' := by
@@ -9706,7 +9712,7 @@ theorem wctNodeHeader_injective_of {k i h k' i' h' : Nat}
     · exact absurd hr hn'
 /-- C47: coordinate 8's labels are nonzero mod `2 ^ 64` off heap 2. -/
 theorem ftsHeapLabel8_mod_ne {heap : Nat} (hh : heap % 2 ^ 64 ≠ 0) (h2 : heap ≠ 2) : ftsHeapLabel8 heap % 2 ^ 64 ≠ 0 := by
-  by_cases h : heap = 2 ∨ heap = 0 ∨ heap = 7 ∨ heap = 21684
+  by_cases h : heap = 2 ∨ heap = 0 ∨ heap = 7 ∨ heap = 21688
   · rcases h with rfl | rfl | rfl | rfl
     all_goals first | exact absurd rfl h2 | exact absurd rfl hh | decide
   · simp only [not_or] at h

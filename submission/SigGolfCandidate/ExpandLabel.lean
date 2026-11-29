@@ -15,17 +15,21 @@ def jump : BitVec 32 := 0x644b806f
 def chain : List (BitVec 32) := [0xff830193,0x19863,0x337,0x30313,0x935aa06f,0xff730193,0x2019463,0x71c72337,0xc7130313,0xb31313,0x63830313,0xb31313,0x71c30313,0xa31313,0x1c730313,0x909aa06f,0xff630193,0x19863,0x3337,0xf2030313,0x8f5aa06f,0xff530193,0x19863,0x3337,0xfd030313,0x8e1aa06f,0xff430193,0x19863,0x3337,0xef030313,0x8cdaa06f,0xff330193,0x19863,0x3337,0xec030313,0x8b9aa06f,0xff230193,0x19863,0x3337,0xf8030313,0x8a5aa06f,0xff130193,0x19863,0x3337,0xf5030313,0x891aa06f,0x2680006f]
 /-- C42: the label chain of heaps 4/5/6 (expand words 88800..88817, entered from `88646: jal 88800`), C46: then heap 2
 (88818..88823), every `jal` back to 1129; C47: heap 5's label is `0xffbde0`. -/
-def chain2 : List (BitVec 32) := [0xffc30193,0x19863,0xe3337,0x30430313,0xe14aa06f,0xffb30193,0x19863,0xffc337,0xde030313,0xe00aa06f,0xffa30193,0x19e63,0x60060337,0x831313,0x330313,0x1231313,0x630313,0xde0aa06f,0xffe30193,0x19863,0xf2337,0xb0230313,0xdccaa06f,0x200006f]
+def chain2 : List (BitVec 32) := [0xffc30193,0x19863,0xd3337,0xc0430313,0xe14aa06f,0xffb30193,0x19863,0xffc337,0xde030313,0xe00aa06f,0xffa30193,0x19e63,0x2bc0006f,0x13,0x13,0x13,0x13,0xde0aa06f,0xffe30193,0x19863,0xf2337,0xb0230313,0xdccaa06f,0x200006f]
+/-- C51: heap 6's label `M'` (expand words 88987..88993, entered from `88812: jal 88987`): `t1 := M'` (6 words),
+`jal 1129`. -/
+def chain6 : List (BitVec 32) := [0xc00c337,0xf30313,0x1031313,0x330313,0x1231313,0x630313,0xb20aa06f]
 /-- C47: the heap-3 label (expand words 88831..88838, entered from `88823: jal 88831`): `addi gp,t1,-3;
-bne gp,zero,88838; t1 := 0xe7404003 (lui; addi; slli; addi); jal 1129`, then `jal 1129`. -/
-def chain3 : List (BitVec 32) := [0xffd30193,0x19c63,0x73a02337,0x130313,0x131313,0x130313,0xd90aa06f,0xd8caa06f]
+bne gp,zero,88838; t1 := 0xe7404003 (lui; addi; slli; addi; C51: `S3' = 0xe6d02003`); jal 1129`, then `jal 1129`. -/
+def chain3 : List (BitVec 32) := [0xffd30193,0x19c63,0x73337,0x68130313,0xd31313,0x330313,0xd90aa06f,0xd8caa06f]
 def look (n : Nat) : Option (BitVec 32) :=
   if 1125 ≤ n ∧ n < 1129 then window[n-1125]?
   else if 231593 ≤ n ∧ n < 231602 then remapCode[n-231593]?
   else if n=42776 then some jump
   else if 88600 ≤ n ∧ n < 88647 then chain[n-88600]?
   else if 88800 ≤ n ∧ n < 88824 then chain2[n-88800]?
-  else if 88831 ≤ n ∧ n < 88839 then chain3[n-88831]? else none
+  else if 88831 ≤ n ∧ n < 88839 then chain3[n-88831]?
+  else if 88987 ≤ n ∧ n < 88994 then chain6[n-88987]? else none
 /-- Path class of the heap word: `0` heap 7, `1 + k` heap `8 + k` (`k < 8`), (C42) `9`, `10`, `11` heaps 4, 5, 6,
 (C46) `12` heap 2, (C47) `13` heap 3, `14` every other word. -/
 def clsTbl : List Word := [7#64, 8#64, 9#64, 10#64, 11#64, 12#64, 13#64, 14#64, 15#64, 4#64, 5#64, 6#64, 2#64, 3#64]
@@ -114,7 +118,7 @@ theorem count_12 : frozen12.res.steps = frozen12.res.cycles ∧ frozen12.res.ste
 theorem count_13 : frozen13.res.steps = frozen13.res.cycles ∧ frozen13.res.steps ≤ 46 := by decide
 theorem count_14 : frozen14.res.steps = frozen14.res.cycles ∧ frozen14.res.steps ≤ 46 := by decide
 /-- Every class runs at most 46 steps (one cycle each): 13 (heap 7), 18..32 (heaps 8..15), (C42) 35, 37, 42 (heaps 4, 5,
-6), (C46) 41 (heap 2), (C47) 46 (heap 3), 42 (other words). -/
+6; C51: heap 6 44, its `M'` stub), (C46) 41 (heap 2), (C47) 46 (heap 3), 42 (other words). -/
 theorem result_count (c : Nat) : (result c).steps = (result c).cycles ∧ (result c).steps ≤ 46 := by
   rcases c with _|_|_|_|_|_|_|_|_|_|_|_|_|_|c
   · exact count_0
@@ -146,11 +150,11 @@ private theorem prefix_get {im : Image} {xs : List (BitVec 32)} {base n : Nat} {
  theorem look_ok {im : Image} (hw : window <+: im.code.drop 1125)
     (hj : [jump] <+: im.code.drop 42776) (hp : remapCode <+: im.code.drop 231593)
     (hc : chain <+: im.code.drop 88600) (hc2 : chain2 <+: im.code.drop 88800)
-    (hc3 : chain3 <+: im.code.drop 88831) :
+    (hc3 : chain3 <+: im.code.drop 88831) (hc6 : chain6 <+: im.code.drop 88987) :
     LookOK im look := by
   intro n w h
   unfold look at h
-  split_ifs at h with h1 h2 h3 h4 h5 h6
+  split_ifs at h with h1 h2 h3 h4 h5 h6 h7
   · exact prefix_get hw h1.1 h
   · exact prefix_get hp h2.1 h
   · subst n
@@ -160,6 +164,7 @@ private theorem prefix_get {im : Image} {xs : List (BitVec 32)} {base n : Nat} {
   · exact prefix_get hc h4.1 h
   · exact prefix_get hc2 h5.1 h
   · exact prefix_get hc3 h6.1 h
+  · exact prefix_get hc6 h7.1 h
  theorem post_pc (c : Nat) (s : MachineState) : ((result c).toState s).pc=pcOf 1129 := by
   rcases c with _|_|_|_|_|_|_|_|_|_|_|_|_|_|c <;> rfl
  theorem post_seven (c : Nat) (s : MachineState) : ((result c).toState s).getReg .x7=0#64 := by

@@ -807,9 +807,9 @@ theorem topTweak_ne_fts (heap' : Nat) {coord index heap : Nat} (hp : FP coord in
   have ht := congrArg tweakTag he
   rw [nodeTweak_top_tag, ClaudeWCT.WCT9.wctNodeHeader_tweakTag hp.1, if_pos hn] at ht
   have hc9 := hp.1
-  -- C40: the height-9 labels have tags 254, 113 (ra), 46 or 47; packed FTS node tags are (C48g) `215 - 8 coord`
-  -- (189 on coordinate 8). C42/C47: the TopStep labels have tags 51, 189, 0, 27 and 64. C48g: coordinate 8's packed
-  -- tag 189 is the sp label's (16760288); they differ in the low word (packed FTS words are `≥ 0xE7480000`).
+  -- C40: the height-9 labels have tags 254, 113 (ra), 46 or 47; packed FTS node tags are (C51) `183 - 8 coord`
+  -- (157 on coordinate 8). C42/C47: the TopStep labels have tags 44, 189, 0, 27 and 32 (C51). Packed FTS words are
+  -- `≥ 0xE6D80000` (C51), above K = `0xE6D02003` and every other top label except M (tag 0).
   have hl := congrArg tweakLow he
   rw [nodeTweak_top_low] at hl
   unfold tweakLow at hl

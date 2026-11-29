@@ -38,8 +38,9 @@ def recW16 (B : Nat) (A : Nat) : Prop :=
 /-- After a copy routine: `Post` with the record, the zeroed scratch and the widened frame. -/
 structure PostC (L : Layout) (k : Fin 9) (raw : Fin 128) (u : MachineState)
     (res : Digest × Nat × Nat) (t : MachineState) : Prop where
-  /-- C48g: even (A) children return with `jalr zero,2016(ra)` (`+ 504`). -/
-  pc : t.pc = pcOf (L.returnWord k + (if k.val = 8 then 508 else if SharedV3.first k.val then 504 else 503))
+  /-- C48g: even (A) children return with `jalr zero,2016(ra)` (`+ 504`); C51: `jalr zero,2020(ra)` (`+ 505`), the
+  coordinate-8 (C) children `jalr zero,2028(ra)` (`+ 507`). -/
+  pc : t.pc = pcOf (L.returnWord k + (if k.val = 8 then 507 else if SharedV3.first k.val then 505 else 503))
   hashLen : t.getReg .x11 = 64
   top : DigAt t (handAddr L k raw) res.1
   a2 : t.getReg .x12 = BitVec.ofNat 64 (outputAddr L k raw)
@@ -145,7 +146,7 @@ theorem postC_of {L : W9Machine.Layout} (w : ClaudeWCT.W9.T3M.WBytes) (index : N
     change (x.getReg .x1 + _) &&& _ = _
     rw [hx.returnPC]
     simp only [hc, hf, ↓reduceIte]
-    change (pcOf (L.returnWord k)+BitVec.ofNat 64 (4*504)) &&& ~~~1#64 = _
+    change (pcOf (L.returnWord k)+BitVec.ofNat 64 (4*505)) &&& ~~~1#64 = _
     rw [W9Drv.SharedBank.pcOf_add_words,pcOf_and_not1]
   · rw [← hh]; exact ht.top
   · rw [ht.a2, ho]
@@ -434,7 +435,7 @@ theorem postC_of {L : W9Machine.Layout} (w : ClaudeWCT.W9.T3M.WBytes) (index : N
     change (x.getReg .x1 + _) &&& _ = _
     rw [hx.returnPC]
     simp only [if_pos hc, ↓reduceIte]
-    change (pcOf (L.returnWord k)+BitVec.ofNat 64 (4*508)) &&& ~~~1#64 = _
+    change (pcOf (L.returnWord k)+BitVec.ofNat 64 (4*507)) &&& ~~~1#64 = _
     rw [W9Drv.SharedBank.pcOf_add_words,pcOf_and_not1]
   · rw [← hh]; exact ht.top
   · rw [ht.a2, ho]
@@ -466,7 +467,7 @@ theorem postC_of {L : W9Machine.Layout} (w : ClaudeWCT.W9.T3M.WBytes) (index : N
 
 theorem sharedC_tbsim {L : W9Machine.Layout} {sk : BitVec 256} (k : Fin 9) (raw : Fin 128)
     (hf : SharedV3.first k.val = false) (hc : k.val = 8)
-    (hchild : L.childWord raw = copyBase (SharedV3.physical k.val raw.val)) (hret : L.returnWord k = 4397)
+    (hchild : L.childWord raw = copyBase (SharedV3.physical k.val raw.val)) (hret : L.returnWord k = 4398)
     (hcode : CopyCodeAt L.image (SharedV3.physical k.val raw.val))
     (hbank : ChildCodeAt L.image (SharedV3.physical k.val raw.val))
     (hS : CodeAt L.image (pcOf SEARCH) searchWords)
@@ -549,9 +550,11 @@ cycles moved into `W16`, so the routine's own words cost at most 102. -/
 def costG (k : Fin 9) : Nat := 102 + W_SEARCH (ftsWidth k.val) + SigGolfCandidate.FtsGrind.W16 (decide (k.val < 4))
 
 theorem childG_tbsim (L : W9Machine.Layout) (sk : BitVec 256) (k : Fin 9) (raw : Fin 128)
-    (hwindow : (Frozen.image.code.drop 195584).take 59072=(L.image.code.drop 195584).take 59072)
+    (hwindow : (Frozen.image.code.drop 195584).take 49408=(L.image.code.drop 195584).take 49408)
     (hcodes : CopyCodes L.image)
-    (hchild : L.childWord raw = copyWord k.val raw.val) (hret : k.val = 8 → L.returnWord k = 4397)
+    -- C51: the B (odd) paths are expand's own (the old table at 246464), outside the shared window.
+    (hcodeB : ∀ j, j < 128 → SharedBProof.ChildCodeAt L.image j)
+    (hchild : L.childWord raw = copyWord k.val raw.val) (hret : k.val = 8 → L.returnWord k = 4398)
     (hbase : Chain.base L k = 9768 - 848 * k.val)
     (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (ends : List Digest) (x : MachineState)
     (hx : SharedChild.Pre L w index k raw ends x) :
@@ -592,7 +595,7 @@ theorem childG_tbsim (L : W9Machine.Layout) (sk : BitVec 256) (k : Fin 9) (raw :
     · have he : L.childWord raw = SharedBProof.copyBase (SharedV3.physical k.val raw.val) := by
         rw [hchild]; unfold copyWord SharedBProof.copyBase SharedBProof.cSlot; rw [if_neg hn, if_neg hc, hraw]
       have H := SharedBProof.sharedC_tbsim (sk := sk) k raw hf hc he (hcodes.copyB _ hpj)
-        (SharedBProof.childCodeAt_transfer _ hpj hwindow (SharedBProof.shared_code _ hpj))
+        (hcodeB _ hpj)
         hcodes.search (hcodes.trampB _ hpj) hcodes.search16 (hcodes.tramp16B _ hpj) hlo hB hw hsel w index ends x hx
       exact H.mono (by have := copy_cost_B ⟨_, hpj⟩; dsimp only at this; unfold costG; omega) (fun _ _ h => h)
 end W9Drv.SharedBank

@@ -51,10 +51,10 @@ theorem tweakLow_top {heap : Nat} (h1 : 1 ≤ heap) (h2 : heap < 4096) : tweakLo
   rw [nodeTweak_top_low]
 
 /-- C40: every top word is below `1015808` (C42: the heap-4/5/6 labels `930564`/`989957` included) except heap 9's
-register label ra and (C42) heap 6's label `0x01801800000c0006`. -/
+register label ra and (C42) heap 6's label `0x3003003C000C0006`. -/
 theorem ne_top_of_low {hdr : BitVec 128} {heap : Nat} (h1 : 1 ≤ heap) (h2 : heap < 4096)
     (hl : 1015808 ≤ tweakLow hdr) (hra : tweakLow hdr ≠ 8198552921648689607)
-    (hM : tweakLow hdr ≠ 108112779336744966) (h5 : tweakLow hdr ≠ 16760288) (hK : tweakLow hdr ≠ 3879747587) :
+    (hM : tweakLow hdr ≠ 3459609196449497094) (h5 : tweakLow hdr ≠ 16760288) (hK : tweakLow hdr ≠ 3872399363) :
     hdr ≠ nodeTweak 3 0 0 heap := by
   rintro rfl
   rw [tweakLow_top h1 h2] at hl hra hM h5 hK
@@ -129,16 +129,16 @@ theorem chainHeader_low_ne_sp (lay : Layer) (tree leaf i step : Nat) :
   rw [hl, hf]
   split_ifs <;> omega
 
-/-- C47: a chain word's low byte is at least 128, so it is never top heap 3's label `K = 0xe7404003`. -/
+/-- C47: a chain word's low byte is at least 128, so it is never top heap 3's label `K = 0xe6d02003`. -/
 theorem chainHeader_low_ne_K (lay : Layer) (tree leaf i step : Nat) :
-    tweakLow (chainHeader lay tree leaf i step) ≠ 3879747587 := by
+    tweakLow (chainHeader lay tree leaf i step) ≠ 3872399363 := by
   have hb := chainHeader_firstByte lay tree leaf i step
   unfold tweakLow
   omega
 
-/-- C42: a chain word (in `[2 ^ 28, 2 ^ 48)` or the legacy band) is never heap 6's label `0x01801800000c0006`. -/
+/-- C42: a chain word (in `[2 ^ 28, 2 ^ 48)` or the legacy band) is never heap 6's label `0x3003003C000C0006`. -/
 theorem chainHeader_low_ne_M (lay : Layer) (tree leaf i step : Nat) :
-    tweakLow (chainHeader lay tree leaf i step) ≠ 108112779336744966 := by
+    tweakLow (chainHeader lay tree leaf i step) ≠ 3459609196449497094 := by
   have hb := chainHeaderLow_band lay tree leaf i step
   have hf := chainHeaderFlaggedLow_toNat lay tree leaf i step
   have hl : tweakLow (chainHeader lay tree leaf i step) = (chainHeaderFlaggedLow lay tree leaf i step).toNat := by
@@ -166,9 +166,9 @@ theorem leafTweak_low_ne_ra (lay : Layer) (tree leaf : Nat) :
   have := hyperWord_mod_or_ge lay.val (tree * 2 ^ height lay + leaf)
   omega
 
-/-- C42: a leaf tweak's low word is never heap 6's label `0x01801800000c0006` (not a multiple of `2 ^ 16`). -/
+/-- C42: a leaf tweak's low word is never heap 6's label `0x3003003C000C0006` (not a multiple of `2 ^ 16`). -/
 theorem leafTweak_low_ne_M (lay : Layer) (tree leaf : Nat) :
-    tweakLow (leafTweak lay tree leaf) ≠ 108112779336744966 := by
+    tweakLow (leafTweak lay tree leaf) ≠ 3459609196449497094 := by
   unfold leafTweak tweakLow
   rw [BitVec.toNat_append]
   simp only [BitVec.toNat_ofNat, Nat.zero_mod, Nat.zero_shiftLeft, Nat.zero_or]
@@ -177,9 +177,9 @@ theorem leafTweak_low_ne_M (lay : Layer) (tree leaf : Nat) :
   omega
 
 /-- C47: a leaf tweak's low word (a multiple of `2 ^ 16` or in the legacy band) is never top heap 5's label
-`0xffbde0` or top heap 3's label `K = 0xe7404003`. -/
+`0xffbde0` or top heap 3's label `K = 0xe6d02003`. -/
 theorem leafTweak_low_ne_new (lay : Layer) (tree leaf : Nat) :
-    tweakLow (leafTweak lay tree leaf) ≠ 16760288 ∧ tweakLow (leafTweak lay tree leaf) ≠ 3879747587 := by
+    tweakLow (leafTweak lay tree leaf) ≠ 16760288 ∧ tweakLow (leafTweak lay tree leaf) ≠ 3872399363 := by
   unfold leafTweak tweakLow
   rw [BitVec.toNat_append]
   simp only [BitVec.toNat_ofNat, Nat.zero_mod, Nat.zero_shiftLeft, Nat.zero_or]
@@ -1018,16 +1018,16 @@ def keygenCode_1 : List (BitVec 32) := bv_list% 32 [0x1c7e93,0x4e9e93,0x20537,0x
 
 def keygenCode_2 : List (BitVec 32) := bv_list% 32 [16255027,64509715,19429427,17237811,4646787,15173555,58177587,58165171,3676179,64477331,18352179,19396531,16255027,64509715,19429427,17237811,8816275,0xf9369ee3,64444307,19363635,16189235,19351475,1554323,0xfff78793,16217907,25626419,15514659,1049235,1299,115]++List.replicate 45 19++bv_list% 32 [12583827,264803,1049491,7603299,915,6521747,7639859,19071795,134711,437128723,33772435,8272931,33755923,16995091,0x2f80006f,0x13,0x13,0x13,0x13,605028463,8622995,7562035,134865811,7562035,0x885ff06f,0x650006f,0x600f13,65603379,34019091,1533715,3731,132407,15022115,343075,67110291,67438099,115,67449347,4993059,75837955,4994083,84226563,4995107,92615171,4996131,34343955,1052435,34545427,31917875,2002579,0x1000f13,0xfbee98e3,2451,32871,19,0x3d0006f,1939,136503,0xc050513,136631,0xff050513,2067,3091,531,1555,429715,2031379,985187,15222835,16534579,12730931,66576147,1447443,31876659,66543379,1546131,31975347,1513235,2023059,0xfc0e96e3,1187603,32000051,2236179,32000051,7479059,32000051,4737075,343811,31999795,8732419,32262067,0xf8b512e3,134967,485439523,486489123,32871,19,5245587,28315411,0x85e9c6e3,4197011,0x1480006f]++bv_list% 32 [0x6041263,0x19f313,0x393,0x4731c63,0x3400393,0x533c863,0x10e3303,0x46e3023,0x18e3303,0x46e3423,0x40e3823,0x40e3c23,0x60e3023,0x60e3423,0x30e0513,0x4000593,0x20e0613,0xfffa8313,0x3300393,0x99463,0xa8313,0x6a1463,0x30e0613,0x73,0xf10ff06f,0x20e3023,0x20e3423,0xe0513,0x4000593,0x30e0613,0x73,0xef4ff06f] ++ bv_list% 32 [0x100a13,0x100693,0x851ff06f,0x1a5a13,0x168693,0x84dff06f,0xc00e13,0x9c68063,0xffd68713,0x300e13,0x7c6ca63,0x71663,0x100713,0x80006f,0x170713,0x4000e13,0x40ee0e33,0xfff00813,0x1c81833,0xb00e13,0x1c69663,0x1ff00813,0x4840006f,0x6800893,0xe898b3,0x41d60f33,0x18f3f03,0x10f7f33,0x20f0663,0x20e37,0x220e3f03,0x1f0f13,0x11f7e63,0x23ee3023,0x20537,0x20050513,0x4000593,0x73,0xfcdff06f,0x20e37,0x220e3023,0x4c1e13,0x2e0e33,0x41d60eb3,0x10eb303,0x18eb383,0x6e3023]
 def keygenCode_3 : List (BitVec 32) := bv_list% 32 [0x7e3423,0x83dff06f] ++ bv_list% 32 [0x3000f13,0xefe9cc63,0x600a93,0x3200f13,0xefe9c663,0x500a93,0xee4ff06f] ++ List.replicate 3 19 ++ bv_list% 32 [0x141f13,0x1e40433,0x840433,0x803f33,0x1f0f13,0x1cf1f13,0x8f1f33,0x1e36333,0x640413,0x345413,0xe08ff06f,0x141f13,0x1e40433,0x840433,0x803f33,0x1f0f13,0x1cf1f13,0x8f1f33,0x1e36333,0x640413,0x345413,0xcf5ff06f] ++ List.replicate 222 19
-def keygenCode_4 : List (BitVec 32) := bv_list% 32 [0xb1c63,0x63023,0x63423,0x63823,0x63c23,0xcc4ff06f,0x73,0xcbcff06f] ++ bv_list% 32 [0x900713,0x2381813,0xb79ff06f] ++ List.replicate 82 19 ++ bv_list% 32 [3148435,2579093091,4197011,2555375727,787347,267645715,8590099,8639379,6546355,7735,4043181587,29618995,4395795,4445075,29619123,6546355,15927,859704851,29618995,2298643,2347923,29619123,6546355,24119,1432227347,29618995,1250067,1299347,29619123,6546355,50566035,2706370671] ++ bv_list% 32 [0x397f13,0x40f1263,0x21c37,0x295f13,0x1f7e93,0x1f00713,0x2ef0733,0x1d70733,0x175713,0x2071713,0x176713,0xe8c63,0x1f0c3203,0x4c3023,0x1f8c3203,0x4c3423,0x10c0c13,0xf70ff06f,0x993,0x8067,0x397f13,0x6f1f13,0x1e686b3,0x713,0x793,0x215b7,0x1f058513,0xfbcff06f]
+def keygenCode_4 : List (BitVec 32) := bv_list% 32 [0xb1c63,0x63023,0x63423,0x63823,0x63c23,0xcc4ff06f,0x73,0xcbcff06f] ++ bv_list% 32 [0x900713,0x2381813,0xb79ff06f] ++ bv_list% 32 [0xc00c337,0xf30313,0x1031313,0x330313,0x1231313,0x630313,0xbb4ff06f] ++ List.replicate 75 19 ++ bv_list% 32 [3148435,2579093091,4197011,2555375727,787347,267645715,8590099,8639379,6546355,7735,4043181587,29618995,4395795,4445075,29619123,6546355,15927,859704851,29618995,2298643,2347923,29619123,6546355,24119,1432227347,29618995,1250067,1299347,29619123,6546355,50566035,2706370671] ++ bv_list% 32 [0x397f13,0x40f1263,0x21c37,0x295f13,0x1f7e93,0x1f00713,0x2ef0733,0x1d70733,0x175713,0x2071713,0x176713,0xe8c63,0x1f0c3203,0x4c3023,0x1f8c3203,0x4c3423,0x10c0c13,0xf70ff06f,0x993,0x8067,0x397f13,0x6f1f13,0x1e686b3,0x713,0x793,0x215b7,0x1f058513,0xfbcff06f]
 def keygenCode : List (BitVec 32) :=
   [keygenCode_0, keygenCode_1, keygenCode_2, keygenCode_3, keygenCode_4].foldl (· ++ ·) [] ++ bv_list% 32 [0x1830333,0xfff30193,0x11b193,0x33b7,0x7ff38393,0x403001b3,0x71f1b3,0x330333,0xff930193,0x19663,0x7f337,0x968ff06f,0x80006f,0x960ff06f]
     ++ bv_list% 32 [0xff830193,0x19863,0x337,0x30313,0x94cff06f,0xff730193,0x2019463,0x71c72337,0xc7130313,0xb31313,0x63830313,0xb31313,0x71c30313,0xa31313,0x1c730313,0x920ff06f,0xff630193,0x19863,0x3337,0xf2030313,0x90cff06f,0xff530193,0x19863,0x3337,0xfd030313,0x8f8ff06f,0xff430193,0x19863,0x3337,0xef030313,0x8e4ff06f,0xff330193,0x19863,0x3337,0xec030313,0x8d0ff06f,0xff230193,0x19863,0x3337,0xf8030313,0x8bcff06f,0xff130193,0x19863,0x3337,0xf5030313,0x8a8ff06f,0x40006f]  -- C40: label remap of heaps 8..15 (1191..1237)
     -- C42: label remap of heaps 4/5/6 (1238..1255); C46: heap 2 (1256..1261)
-    ++ bv_list% 32 [0xffc30193,0x19863,0xe3337,0x30430313,0x890ff06f,0xffb30193,0x19863,0xffc337,0xde030313,0x87cff06f,0xffa30193,0x19e63,0x60060337,0x831313,0x330313,0x1231313,0x630313,0x85cff06f,0xffe30193]
+    ++ bv_list% 32 [0xffc30193,0x19863,0xd3337,0xc0430313,0x890ff06f,0xffb30193,0x19863,0xffc337,0xde030313,0x87cff06f,0xffa30193,0x19e63,0xca5ff06f,0x13,0x13,0x13,0x13,0x85cff06f,0xffe30193]
     -- C46: top-tree heap 2 -> 0xf1b02 (1257..1261)
     ++ bv_list% 32 [0x19863,0xf2337,0xb0230313,0x848ff06f,0x300006f]
     -- C47: chain header step code 0<->5 stub (1262..1272); top-tree heap 3 -> K = 0xe7404003 (1273..1280)
-    ++ bv_list% 32 [0xffa7393,0xffb38393,0x38863,0x538393,0x39463,0x500393,0x839393,0x736333,0x809e393,0x736333,0xe31fe06f,0xffd30193,0x19c63,0x73a02337,0x130313,0x131313,0x130313,0xffdfe06f,0xff9fe06f]
+    ++ bv_list% 32 [0xffa7393,0xffb38393,0x38863,0x538393,0x39463,0x500393,0x839393,0x736333,0x809e393,0x736333,0xe31fe06f,0xffd30193,0x19c63,0x73337,0x68130313,0xd31313,0x330313,0xffdfe06f,0xff9fe06f]
 def keygenData : List (BitVec 8) := [
 ]
 def keygenImage : Riscv.Image := ⟨keygenCode, keygenData⟩
@@ -1688,11 +1688,13 @@ set_option linter.unusedSimpArgs false
 theorem ftsChain_not_search (index coord selected t step : Nat) :
     ¬ SearchHdr (ClaudeWCT.WCT9.ftsChainHeader index coord selected t step) := by
   have := ClaudeWCT.WCT9.ftsChainHeaderP_byte1 index coord selected t step 0
+  -- C51: coordinate 8's chain tag `98 + t` can be the digest's 101; byte 0 (the step `< 4`) separates them.
+  have h0 := ClaudeWCT.WCT9.ftsChainHeaderP_firstByte index coord selected t step 0
   have hlt := ClaudeWCT.WCT9.ftsChainLow_lt index coord selected t step
   have hn := ClaudeWCT.WCT9.ftsChainHeader_toNat index coord selected t step
   unfold ClaudeWCT.WCT9.ftsChainHeader at hn
   unfold SearchHdr RowHdr tweakMarker tweakLow tweakTag tweakHigh ClaudeWCT.WCT9.ftsChainHeader
-  rw [hn] at this ⊢
+  rw [hn] at this h0 ⊢
   split_ifs at this <;> omega
 theorem ftsLeaf_not_search (index coord selected : Nat) :
     ¬ SearchHdr (ClaudeWCT.WCT9.ftsLeafHeader index coord selected) := by
@@ -5641,7 +5643,7 @@ theorem merkleInputW_sameHeader {lay tree h leaf step : Nat} (hh : 2 ^ (h - step
     have hpos : 0 < 2 ^ (h - step - 1) + leaf / 2 ^ (step + 1) :=
       lt_of_lt_of_le (by decide : 0 < 1) (le_trans hp (Nat.le_add_right _ _))
     exact (ne_of_gt hpos) hzero
-  · -- C47: a lower node word is at least `2 ^ 28`, never the c8 label `21684`.
+  · -- C47: a lower node word is at least `2 ^ 28`, never the c8 label `21688`.
     intro he
     rw [WCT9.merkleWord_lower h0] at he
     have hb := (WCT9.lowerNodeWord_band hh (lay - 1) tree hP).2.2.1
@@ -5664,7 +5666,7 @@ theorem hdrBlock_chainInputP (lay : Layer) (tree leaf i step : Nat) (pad0 pad1 :
       bytesLE 16 (chainHeaderP lay tree leaf i step headerPad) := by
   rw [pad64_chainInputP, chainInputP_eq_block4, hdrBlock_block4]
 private theorem canonicalHeader_replace_high (x : Digest) (pad : BitVec 64)
-    (hb : 128 ≤ x.toNat % 256) (hd : x.extractLsb' 0 64 ≠ 25984#64) (hd' : x.extractLsb' 0 64 ≠ 21684#64) :
+    (hb : 128 ≤ x.toNat % 256) (hd : x.extractLsb' 0 64 ≠ 25984#64) (hd' : x.extractLsb' 0 64 ≠ 21688#64) :
     canonicalHeader (bytesLE 16 (pad ++ x.extractLsb' 0 64)) =
       canonicalHeader (bytesLE 16 x) := by
   have hl : 128 ≤ (x.extractLsb' 0 64).toNat % 256 := by
@@ -5683,7 +5685,7 @@ theorem canonicalHeader_chainHeaderP (lay : Layer) (tree leaf i step : Nat)
     apply SigGolfCandidate.T3.Security.BPB.chainHeader_low_ne_digest lay tree leaf i step
     rw [tweakLow_eq_low, he]
     rfl
-  · -- C47: a chain word is at least `1015808`, never the c8 label `21684`.
+  · -- C47: a chain word is at least `1015808`, never the c8 label `21688`.
     intro he
     have hg := ClaudeWCT.W9.T3.TopMoment.chainHeader_low_ge lay tree leaf i step
     rw [tweakLow_eq_low, he] at hg
@@ -6530,8 +6532,10 @@ structure Post (L : Layout) (k : Fin 9) (raw : Fin 128) (u : MachineState)
     (computed : Digest) (t : MachineState) : Prop where
   /-- A/B return with `jalr zero,300(ra)`; the singleton (Cm, stage 2) with `jalr zero,316(ra)`, i.e. to word 854 for
   `returnWord 8 = 775`, the L3 entry. C48g: the even (A) paths return with `jalr zero,2016(ra)` (`+ 504` words; their
-  dispatch link is one word earlier), the odd (B) ones with `2012` (`+ 503`), coordinate 8 with `2032` (`+ 508`). -/
-  pc : t.pc = pcOf (L.returnWord k + (if k.val = 8 then 508 else if k.val % 2 = 0 then 504 else 503))
+  dispatch link is one word earlier), the odd (B) ones with `2012` (`+ 503`), coordinate 8 with `2032` (`+ 508`).
+  C51: the odd dispatch blocks start one word later, so the even paths return with `2020` (`+ 505`); coordinate 8's
+  block is one word longer (link `4398`), so its paths return with `2028` (`+ 507`). -/
+  pc : t.pc = pcOf (L.returnWord k + (if k.val = 8 then 507 else if k.val % 2 = 0 then 505 else 503))
   hashLen : t.getReg .x11 = 64
   top : DigAt t (handAddr L k raw) computed
   a2 : t.getReg .x12 = BitVec.ofNat 64 (outputAddr L k raw)
@@ -6587,8 +6591,9 @@ structure Pre (L : Layout) (w : WBytes) (index : Nat) (k : Fin 9) (j : Fin 128)
   stepOne : (u.getReg .x9).truncate 8 = 1#8
   stepTwo : (u.getReg .x13).truncate 8 = 2#8
   hashLen : u.getReg .x11 = 64
-  /-- C42: `s7` is the child word plus a bias (4 or 5); the routine exit `jalr zero,0(s7)` lands on the next word. -/
-  childPC : u.getReg .x23 &&& ~~~1#64 = pcOf (L.childWord j + 1)
+  /-- C42: `s7` is the child word plus a bias (4 or 5); C51: the routine exit `jalr zero,1794(s7)` lands on the
+  next word (`s7 + 1794`, bit 0 cleared). -/
+  childPC : (u.getReg .x23 + 1794#64) &&& ~~~1#64 = pcOf (L.childWord j + 1)
   returnPC : u.getReg .x1 = pcOf (L.returnWord k)
   heaps : ∀ h, 2 ≤ h → h ≤ 6 → u.getReg (Child.heapReg h) = BitVec.ofNat 64 (Child.heapLab h)
   heapsO : ∀ h, 4 ≤ h → h ≤ 7 → u.getReg (Child.heapRegO h) = BitVec.ofNat 64 (SigGolfCandidate.T3.ftsHeapLabelO h)
@@ -8259,7 +8264,7 @@ def x28v (c : LCtx) : Nat := 2 ^ 16 * packedHi c.lay c.tree c.leaf + c.koff
 theorem x28v_eq (c : LCtx) (h0 : c.koff = 0) : c.x28v = 2 ^ 16 * packedHi c.lay c.tree c.leaf := by
   unfold x28v; omega
 def known (c : LCtx) : List (Reg × Word) :=
-  [(.x5, 0), (.x11, 64), (.x13, 989954), (.x19, 3879747587), (.x20, 930564), (.x26, 108112779336744966),
+  [(.x5, 0), (.x11, 64), (.x13, 989954), (.x19, 3872399363), (.x20, 863236), (.x26, 3459609196449497094),
    (.x28, BitVec.ofNat 64 c.x28v), (.x9, 0x7fc01), (.x27, 0x3fe00), (.x5, 0),
    (.x16, c.d0), (.x17, c.d1), (.x29, 201#64 - BitVec.ofNat 64 c.ck),
    (.x4, BitVec.ofNat 64 c.bufferOffset)]
@@ -8396,17 +8401,17 @@ theorem mergeByteBias (a p q : Nat) (ha : a % 256 = 0) (hp : p < 256) (hq : q < 
     StoreKind.merge .b (BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBias (a+p+1))) 0 (BitVec.ofNat 64 q) =
       BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBias (a+q+1)) := by
   have h (n : Nat) : BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBias (n+1)) =
-      BitVec.ofNat 64 (n+(2^64-1045961009576551936)) := by
+      BitVec.ofNat 64 (n+(2^64-1045961009583900160)) := by
     apply BitVec.eq_of_toNat_eq
     simp only [SigGolfCandidate.T3.ftsBias, BitVec.toNat_ofNat, Nat.mod_mod]
     exact congrArg (fun a : Nat => a % 2^64) (by omega :
-      n + 1 + 2^64 - 1045961009576551937 = n + (2^64 - 1045961009576551936))
+      n + 1 + 2^64 - 1045961009583900161 = n + (2^64 - 1045961009583900160))
   rw [h,h]
-  have ha' : (a+(2^64-1045961009576551936)) % 256 = 0 := by
+  have ha' : (a+(2^64-1045961009583900160)) % 256 = 0 := by
     rw [Nat.add_mod, ha]
     norm_num
   simpa only [Nat.add_assoc, Nat.add_left_comm, Nat.add_comm] using
-    mergeByteZero (a+(2^64-1045961009576551936)) p q ha' hp hq
+    mergeByteZero (a+(2^64-1045961009583900160)) p q ha' hp hq
 theorem stepByte (w : Word) (L J m : Nat) (hL : L < 256) (hm : m < 256) (hJ : J < 2 ^ 48)
     (h1 : w.toNat % 256 = L) (h2 : w.toNat / 2 ^ 16 = J) :
     StoreKind.merge .b w 1 (BitVec.ofNat 64 m) = BitVec.ofNat 64 (L + 256 * m + 2 ^ 16 * J) := by
@@ -8955,10 +8960,10 @@ theorem posE_eval (c : LCtx) {s0 s : MachineState} (hk : ∀ p ∈ c.known, s0.g
   · rw [show (posE 1).eval s=s.getReg .x9 from rfl, kr .x9 0x7fc01 (by simp [known]) (by decide)]
     rfl
   · exact (congrArg (fun v : Word => v.truncate 8) (kr .x13 989954 (by simp [known]) (by decide))).trans rfl
-  · exact (congrArg (fun v : Word => v.truncate 8) (kr .x19 3879747587 (by simp [known]) (by decide))).trans rfl
-  · exact (congrArg (fun v : Word => v.truncate 8) (kr .x20 930564 (by simp [known]) (by decide))).trans rfl
+  · exact (congrArg (fun v : Word => v.truncate 8) (kr .x19 3872399363 (by simp [known]) (by decide))).trans rfl
+  · exact (congrArg (fun v : Word => v.truncate 8) (kr .x20 863236 (by simp [known]) (by decide))).trans rfl
   · rfl
-  · exact (congrArg (fun v : Word => v.truncate 8) (kr .x26 108112779336744966 (by simp [known]) (by decide))).trans rfl
+  · exact (congrArg (fun v : Word => v.truncate 8) (kr .x26 3459609196449497094 (by simp [known]) (by decide))).trans rfl
 theorem w0_low (c : LCtx) (hc : c.ok) (i m : Nat) (hi : i ≤ 42) (hm : m < 256) :
     (BitVec.ofNat 64 (c.w0 i + 256 * m)).toNat % 256 = 128 + i + c.koff ∧
       (BitVec.ofNat 64 (c.w0 i + 256 * m)).toNat / 2 ^ 16 = packedHi c.lay c.tree c.leaf := by
@@ -9769,10 +9774,11 @@ section
 set_option autoImplicit false
 namespace W9Machine
 open SigGolfCandidate.T3M SigGolfCandidate.Rv RiscvZkvm.Rv64
-/-- C46: the prefix is `index · 2^33 + child · ftsSelMul coord + (2^16 - 2^11 · (coord / 2)) + 0xc0000 · (coord % 2)`. -/
+/-- C46: the prefix is `index · 2^33 + child · ftsSelMul coord + (2^16 - 2^11 · (coord / 2)) + 0xc0000 · (coord % 2)`.
+C51: odd coordinates add `2^19 + 30 · 2^33` (the instance field is `index + 30`). -/
 theorem chainPrefix_value (index coord child : Nat) (hk : coord < 9) (hj : child < 128) :
-    V3.chainPrefix index coord child = index * 2 ^ 33 + child * ClaudeWCT.WCT9.ftsSelMul coord +
-      (65536 - 2048 * (coord / 2)) + 786432 * (coord % 2) := by
+    V3.chainPrefix index coord child = (index + 30 * (coord % 2)) * 2 ^ 33 + child * ClaudeWCT.WCT9.ftsSelMul coord +
+      (65536 - 2048 * (coord / 2)) + 524288 * (coord % 2) := by
   unfold V3.chainPrefix
   rw [Nat.mod_eq_of_lt (by omega : coord < 16)]
   ring_nf
@@ -9785,15 +9791,16 @@ theorem leafLow_eq (index coord child : Nat) (hi : index < 2 ^ 31) (hk : coord <
     (hj : child < 128) :
     V3.leafLow index coord child = SigGolfCandidate.T3.ftsBiasN (1537 + V3.chainPrefix index coord child) := by
   rw [chainPrefix_value _ _ _ hk hj]
-  unfold V3.leafLow ClaudeWCT.WCT9.ftsLeafLow
-  rw [if_neg h8, Nat.mod_eq_of_lt (by omega : coord < 16), Nat.mod_eq_of_lt hj, Nat.mod_eq_of_lt hi]
-  apply congrArg SigGolfCandidate.T3.ftsBiasN
-  ring_nf
+  unfold V3.leafLow ClaudeWCT.WCT9.ftsLeafLow SigGolfCandidate.T3.ftsBiasN
+  rw [if_neg h8, Nat.mod_eq_of_lt (by omega : coord < 16), Nat.mod_eq_of_lt hj,
+    Nat.mul_comm (ClaudeWCT.WCT9.ftsSelMul coord) child]
+  generalize child * ClaudeWCT.WCT9.ftsSelMul coord = X
+  omega
 /-- C47: coordinate 8's reflected chain word (`child · 2^20 + 8704 + 256 chain + digit - index · 2^33`) as a word;
-C48g: the constant is `G + 6656 = 1045961009576493568`. -/
+C48g: the constant is `G + 6656` (C51: `G' + 6656 = 1045961009583841792`). -/
 theorem chainLow8_word (index child chain digit : Nat) (hi : index < 2 ^ 31) :
     BitVec.ofNat 64 (V3.chainLow index 8 child chain digit) =
-      BitVec.ofNat 64 (child * 2 ^ 20 + 1045961009576493568 + 256 * chain + (2 ^ 64 - index * 2 ^ 33) + digit) := by
+      BitVec.ofNat 64 (child * 2 ^ 20 + 1045961009583841792 + 256 * chain + (2 ^ 64 - index * 2 ^ 33) + digit) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat]
   unfold V3.chainLow
@@ -9813,21 +9820,21 @@ theorem chainLow8_eq (index child chain digit : Nat) (hi : index < 2 ^ 31) (hj :
   omega
 theorem wordBias (n : Nat) :
     BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBias n) =
-      BitVec.ofNat 64 n + BitVec.ofNat 64 (2^64-1045961009576551937) := by
+      BitVec.ofNat 64 n + BitVec.ofNat 64 (2^64-1045961009583900161) := by
   calc
-    BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBias n) = BitVec.ofNat 64 (n+(2^64-1045961009576551937)) := by
+    BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBias n) = BitVec.ofNat 64 (n+(2^64-1045961009583900161)) := by
       apply BitVec.eq_of_toNat_eq
       simp only [SigGolfCandidate.T3.ftsBias, BitVec.toNat_ofNat, Nat.mod_mod]
-      rw [Nat.add_sub_assoc (by norm_num : 1045961009576551937 ≤ 2^64)]
+      rw [Nat.add_sub_assoc (by norm_num : 1045961009583900161 ≤ 2^64)]
     _ = _ := BitVec.ofNat_add _ _
 theorem wordBiasN (n : Nat) :
     BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBiasN n) =
-      BitVec.ofNat 64 n + BitVec.ofNat 64 (2^64-1045961009576553985) := by
+      BitVec.ofNat 64 n + BitVec.ofNat 64 (2^64-1045961009583902209) := by
   calc
-    BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBiasN n) = BitVec.ofNat 64 (n+(2^64-1045961009576553985)) := by
+    BitVec.ofNat 64 (SigGolfCandidate.T3.ftsBiasN n) = BitVec.ofNat 64 (n+(2^64-1045961009583902209)) := by
       apply BitVec.eq_of_toNat_eq
       simp only [SigGolfCandidate.T3.ftsBiasN, BitVec.toNat_ofNat, Nat.mod_mod]
-      rw [Nat.add_sub_assoc (by norm_num : 1045961009576553985 ≤ 2^64)]
+      rw [Nat.add_sub_assoc (by norm_num : 1045961009583902209 ≤ 2^64)]
     _ = _ := BitVec.ofNat_add _ _
 set_option maxRecDepth 100000 in
 theorem packedHeader_eval (s : MachineState) (index coord child chain digit : Nat)
@@ -9842,8 +9849,8 @@ theorem packedHeader_eval (s : MachineState) (index coord child chain digit : Na
   rw [leafLow_eq _ _ _ hi hk h8 hj, chainLow_add _ _ _ _ _ h8 hc hd]
   rw [wordBiasN, wordBias]
   simp only [BitVec.ofNat_add]
-  rw [show (BitVec.ofNat 64 (2^64-1045961009576553985)) =
-      BitVec.ofNat 64 (2^64-1045961009576551937) + BitVec.ofNat 64 18446744073709551104 - 1536#64 by decide,
+  rw [show (BitVec.ofNat 64 (2^64-1045961009583902209)) =
+      BitVec.ofNat 64 (2^64-1045961009583900161) + BitVec.ofNat 64 18446744073709551104 - 1536#64 by decide,
     show (1537#64) = 1536#64 + 1#64 by decide]
   abel
 theorem packedPos_eval (s : MachineState) (digit : Nat) (hd : digit < 4)
@@ -9884,15 +9891,16 @@ end W9Machine.Frozen
 namespace W9Machine.SharedLayout
 /-- The chain proof uses raw child labels. B tables permute their physical
 authentication paths internally while retaining raw labels in leaf headers. C48g: the even (A) path of child `c`
-starts at word `235811 + 64 c` (offset 35 of the coordinate-8 slot `c`), entered at `childWord + 1`. -/
+starts at word `235811 + 64 c` (offset 35 of the coordinate-8 slot `c`), entered at `childWord + 1`. C51: the odd
+(B) path of child `c` starts at word `245185 + 64 c` (bank slot `791 + c`). -/
 def childWord (coordinate child : Nat) : Nat :=
   if coordinate < 8 ∧ coordinate % 2 = 0 then 235810 + 64 * child
   else if coordinate = 8 then 235776 + 64 * child
-  else 246464 + 64 * child
+  else 245184 + 64 * child
 /-- `start k + length k` of the shared dispatcher (`W9Drv.SharedDispatch`; C48g: the even blocks are one word
 shorter); coordinate 8's dispatcher is 9 words
 (765..773) after the dispatch hoist, so its children receive `ra = pcOf 774` and return with `320(ra)`. -/
-def returnWord (k : Fin 9) : Nat := [303,817,1327,1839,2351,2863,3374,3886,4397].getD k.val 0
+def returnWord (k : Fin 9) : Nat := [303,817,1327,1839,2351,2863,3374,3886,4398].getD k.val 0
 def layout (coordinate : Fin 9) : W9Machine.Layout :=
   ⟨Frozen.image, Frozen.layout.chainWord, fun j => childWord coordinate.val j.val, returnWord, 0⟩
 theorem image_eq (k : Fin 9) : (layout k).image = Frozen.image := rfl
@@ -9916,7 +9924,7 @@ def leafSetupRel : Result :=
     [(kAt .x8 881 24, .c 0),
       (kAt .x8 881 16, .reg .x31)],
     [.valid (kAt .x8 881 24) 8, .valid (kAt .x8 881 16) 8]⟩,
-    .bin .and (.reg .x23) (.c (~~~1#64)), .jump, 5, 5⟩
+    .bin .and (.bin .add (.reg .x23) (.c 1794#64)) (.c (~~~1#64)), .jump, 5, 5⟩
 inductive ChainPieceKind where
   | head (off dst chain digit : Nat)
   | rung (digit : Nat) (dst : Option Nat)
@@ -11115,7 +11123,7 @@ theorem leaf_trace_mem (value : ChainWord → Word) (tr : ChainTrace) (s : Machi
 theorem leafSetup_regs (s : MachineState) (B : Nat) (hbase : s.getReg .x8 = BitVec.ofNat 64 (B - 241)) (hl8 : 241 ≤ B) :
     (leafSetupRel.toState s).getReg .x10 = BitVec.ofNat 64 (B + 640) ∧
     (leafSetupRel.toState s).getReg .x11 = 128 ∧
-    (leafSetupRel.toState s).pc = s.getReg .x23 &&& ~~~1#64 := by
+    (leafSetupRel.toState s).pc = (s.getReg .x23 + 1794#64) &&& ~~~1#64 := by
   simp only [leafSetupRel, Result.toState_getReg, Result.toState_pc,
     RegFile.get, RegFile.set, addC_eval, E.eval, BinOp.eval, hbase]
   exact ⟨(ofNat_add_ofNat (B - 241) 881).trans (by congr 1; omega), trivial, trivial⟩
@@ -12208,7 +12216,7 @@ open SigGolfCandidate.Rv SigGolfCandidate.T3M SigGolfCandidate.T3M.Verify
 open SigGolfCandidate.T3 (Digest HashOutput)
 structure SetupMask (u : MachineState) : Prop where
   /-- C42: the FTS OR constant `M` (bits 1, 2 are dropped by every dispatch mask; also heap 6's label in `s10`). -/
-  rankPadAt : u.getMem (BitVec.ofNat 64 (stackBase7 + 48)) = BitVec.ofNat 64 0x1801800000c0006
+  rankPadAt : u.getMem (BitVec.ofNat 64 (stackBase7 + 48)) = BitVec.ofNat 64 0x3003003c000c0006
   /-- C46: the odd path-table base `+ 2` (heap 2's label in `a3`; `s5 = a3 + 3`). -/
   child : u.getMem (BitVec.ofNat 64 (dataBase7 + 368)) = BitVec.ofNat 64 0xf1b02
   jt : u.getMem (BitVec.ofNat 64 (dataBase7 + 376)) = BitVec.ofNat 64 0xfff01
@@ -12217,11 +12225,11 @@ structure SetupMask (u : MachineState) : Prop where
   gate : u.getMem (BitVec.ofNat 64 (dataBase7 + 352)) = BitVec.ofNat 64 SigGolfCandidate.T3.GateG.gateG
   d0 : u.getMem (BitVec.ofNat 64 dataBase7) = BitVec.ofNat 64 0xfff
   /-- C42: the even path-table base `+ 4` (heap 4's label in `s4`). -/
-  aTable : u.getMem (BitVec.ofNat 64 (dataBase7 + 56)) = BitVec.ofNat 64 0xe3304
+  aTable : u.getMem (BitVec.ofNat 64 (dataBase7 + 56)) = BitVec.ofNat 64 0xd2c04
   /-- C47: `K = 0xe7404003`: coordinate 8's path-table base `0xe7404` packed above the FTS step-3 code 3 (`s3`). -/
-  singleton : u.getMem (BitVec.ofNat 64 (dataBase7 + 64)) = BitVec.ofNat 64 0xe7404003
+  singleton : u.getMem (BitVec.ofNat 64 (dataBase7 + 64)) = BitVec.ofNat 64 0xe6d02003
   /-- C46: the odd coordinates' child mask `s2` (bits 26..32 and the forced bits 18, 19). -/
-  oddMask : u.getMem (BitVec.ofNat 64 (dataBase7 + 72)) = BitVec.ofNat 64 0x1fc0c0000
+  oddMask : u.getMem (BitVec.ofNat 64 (dataBase7 + 72)) = BitVec.ofNat 64 0x3dfc080000
 structure Pre (pk : Digest) (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput) (u : MachineState) : Prop where
   pc : u.pc = pcOf 4
   glob : Glob [(.x5, 0)] w pk u

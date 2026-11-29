@@ -15,15 +15,16 @@ open ClaudeWCT.W9.Machine.Expand.SharedForestRun (RecInv RecInv16 pcWord eRegion
 open OuterForestInv (Inv witness_view)
 
 /-- C42: the dispatch runs the step stub (`length k + 8 ≤ 47`); C46: `length k + 20 ≤ 59`; C47: `length k + 27 ≤ 66`;
-C48g: `length k + 27 + extra k ≤ 81` (the pair-base and `t4 = G` constant stubs). -/
-def stepW : Nat := 77831+81+89+102+SigGolfCandidate.FtsGrind.W_SEARCH 2+SigGolfCandidate.FtsGrind.W_SEARCH16
+C48g: `length k + 27 + extra k ≤ 81` (the pair-base and `t4 = G` constant stubs); C51: `≤ 88` (the `s10 = M'` stub
+and the odd tag-offset stub). -/
+def stepW : Nat := 77831+88+89+102+SigGolfCandidate.FtsGrind.W_SEARCH 2+SigGolfCandidate.FtsGrind.W_SEARCH16
 
 theorem step_tbsim (image : Image) (sk : BitVec 256)
     (hstub : CodeAt image (pcOf 88780) SharedDispatch.stub)
     (hcode : ∀k:Fin 9,CodeAt image (pcOf (SharedDispatch.start k.val)) (SharedDispatch.words k.val))
     (hslot : ∀rank:Fin 563,Frozen.layout.chainWord (N600.embed rank)=195584+64*rank.val)
     (hcore : ∀ (L:W9Machine.Layout) (k:Fin 9) (j:Fin 128) (rank:Fin 563),
-      L.image=image → L.childWord j=W9Drv.SharedBank.copyWord k.val j.val → (k.val = 8 → L.returnWord k = 4397) →
+      L.image=image → L.childWord j=W9Drv.SharedBank.copyWord k.val j.val → (k.val = 8 → L.returnWord k = 4398) →
       Chain.base L k=9768-848*k.val →
       (∀r,L.chainWord r=Frozen.layout.chainWord r) → 
       ∀w index,index<2^31 → ∀snapshot u padL padR,
@@ -57,8 +58,8 @@ theorem step_tbsim (image : Image) (sk : BitVec 256)
       have:=k.isLt <;> simp only [if_neg (by omega : k.val≠9)] <;> omega
   have hbase:Chain.base L k=9768-848*k.val := by
     rw [SharedDispatch.layout_base]; unfold coordinateBase; have:=k.isLt; omega
-  have hret8 : k.val = 8 → L.returnWord k = 4397 := fun h => by
-    show SharedDispatch.retWord k.val = 4397
+  have hret8 : k.val = 8 → L.returnWord k = 4398 := fun h => by
+    show SharedDispatch.retWord k.val = 4398
     unfold SharedDispatch.retWord; rw [if_pos h]
   have hb:=hcore L k (raw k) (ranks k) rfl rfl hret8 hbase (fun _=>rfl)
     w index hi u v prev.1.1 prev.1.2 hc hL hR
@@ -76,7 +77,7 @@ theorem step_tbsim (image : Image) (sk : BitVec 256)
     exact TBSim.pure ⟨OuterForestInv.next hu.1 hp ht,OuterForestRecords.rec_next hu.2.1 hp ht,OuterForestRecords.rec16_next hu.2.2.1 hp ht,OuterForestCompactRecords.next hu.2.2.2 hp ht⟩
   have hh:=TBSim.steps hs hj'
   have hlen:SharedDispatch.length k.val≤39:=by fin_cases k <;> decide
-  have hext:SharedDispatch.extra k.val≤15:=by fin_cases k <;> decide
+  have hext:SharedDispatch.extra k.val≤22:=by fin_cases k <;> decide
   have hcost:OuterSharedBank.cost k≤77831+102+SigGolfCandidate.FtsGrind.W_SEARCH 2+SigGolfCandidate.FtsGrind.W_SEARCH16:=by
     unfold OuterSharedBank.cost W9Drv.SharedBank.costG SigGolfCandidate.FtsGrind.W_SEARCH SigGolfCandidate.FtsGrind.FUEL
       SigGolfCandidate.FtsGrind.ftsWidth SigGolfCandidate.FtsGrind.W16 SigGolfCandidate.FtsGrind.W_SEARCH16

@@ -5754,15 +5754,16 @@ theorem decodeProbe_of_hdrBlock {x : HashInput} {h : BitVec 128} (hx : hdrBlock 
   have hb := ftsChainHeader_byte0 a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val
   rw [this] at hb
   omega
-/-- C47: coordinate 8's reflected chain words carry the tags (C48g) `66..71`. -/
+/-- C47: coordinate 8's reflected chain words carry the tags (C51) `98..103`. -/
 theorem ftsChainHeader_byte1 (index coord selected i step : Nat) (hi : i < 6) :
     (130 ≤ (ftsChainHeader index coord selected i step).toNat / 256 % 256 ∨
-      (66 ≤ (ftsChainHeader index coord selected i step).toNat / 256 % 256 ∧
-        (ftsChainHeader index coord selected i step).toNat / 256 % 256 < 72)) ∧
+      (98 ≤ (ftsChainHeader index coord selected i step).toNat / 256 % 256 ∧
+        (ftsChainHeader index coord selected i step).toNat / 256 % 256 < 104)) ∧
       2 ≤ (ftsChainHeader index coord selected i step).toNat / 256 % 256 % 8 := by
   rw [ftsChainHeader_toNat, ftsChainLow_tag, Nat.mod_eq_of_lt (by omega : i < 8)]
   split_ifs <;> omega
-/-- C31: tags below 130 (or with tag % 8 below 2) are outside the FTS chain domain. C48g: below 66. -/
+/-- C31: tags below 130 (or with tag % 8 below 2) are outside the FTS chain domain. C48g: below 66 (C51: still, the
+reflected coordinate-8 tags are `98..103`). -/
 theorem decodeProbe_of_hdrBlock_tag {x : HashInput} {h : BitVec 128} (hx : hdrBlock x = bytesLE 16 h)
     (ht : h.toNat / 256 % 256 < 66) : decodeProbe x = none := by
   rw [decodeProbe_eq_none]

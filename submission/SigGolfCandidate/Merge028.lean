@@ -11354,9 +11354,9 @@ theorem ftsLeafP_eq_shortHash (index coord leaf : Nat) (pad0 secret pad1 : Diges
     ftsLeafP index coord leaf pad0 secret pad1 = shortHash (ftsLeafInputP index coord leaf pad0 secret pad1) := rfl
 /-- Replace the high word of a marked (byte0 >= 128) tweak by `hp`; unmarked tweaks are kept. For marked tweaks the
 high word is ignored by `canonicalHeader`, so the verifier may leave it to the witness. C47: coordinate 8's swapped
-heap 6 (low word `21684`, byte 0 = 180) writes its high word (the node word) and is not marked. -/
+heap 6 (low word `21688`, byte 0 = 184) writes its high word (the node word) and is not marked. -/
 def withHigh (t : BitVec 128) (hp : BitVec 64) : BitVec 128 :=
-  if 128 ≤ t.toNat % 256 ∧ t.toNat % 2 ^ 64 ≠ 21684 then hp ++ t.extractLsb' 0 64 else t
+  if 128 ≤ t.toNat % 256 ∧ t.toNat % 2 ^ 64 ≠ 21688 then hp ++ t.extractLsb' 0 64 else t
 theorem withHigh_zero_of_high {t : BitVec 128} (h : t.extractLsb' 64 64 = 0) : withHigh t 0 = t := by
   unfold withHigh
   split
@@ -11379,7 +11379,7 @@ theorem withHigh_nodeTweak_zero (tag lay tree heap : Nat) :
     · obtain ⟨rfl, h4, h13, hn⟩ := hf
       rw [nodeTweak_ftsN h4 h13 tree hn, append64_low]
       rfl
-    · -- C47: coordinate 8's heap 6 has low word 21684 (not marked).
+    · -- C47: coordinate 8's heap 6 has low word 21688 (not marked).
       exfalso; obtain ⟨rfl, rfl, rfl⟩ := h6
       apply hr
       have hl := nodeTweak_fts_low (lay := 12) (by decide) (by decide) tree 6
@@ -11903,16 +11903,16 @@ section
 namespace SigGolfCandidate.T3M.Extract
 open SigGolfCandidate.T3
 /-- FTS chain words (byte 0 = step < 4, high word a witness pad): tag byte `≥ 130` (C47: or coordinate 8's reflected
-chain tags, C48g: `66..71`) and not `0` mod 8 (two-word FTS node words and leaf words have tags `0` mod 8). -/
+chain tags, C51: `98..103`) and not `0` mod 8 (two-word FTS node words and leaf words have tags `0` mod 8). -/
 def ftsChainMark (hdr : HashInput) : Prop :=
-  (hdr.getD 0 0).toNat < 4 ∧ (130 ≤ (hdr.getD 1 0).toNat ∨ (66 ≤ (hdr.getD 1 0).toNat ∧ (hdr.getD 1 0).toNat < 72)) ∧
+  (hdr.getD 0 0).toNat < 4 ∧ (130 ≤ (hdr.getD 1 0).toNat ∨ (98 ≤ (hdr.getD 1 0).toNat ∧ (hdr.getD 1 0).toNat < 104)) ∧
     2 ≤ (hdr.getD 1 0).toNat % 8
 instance (hdr : HashInput) : Decidable (ftsChainMark hdr) := inferInstanceAs (Decidable (_ ∧ _ ∧ _))
-/-- C47: the low word `21684` (coordinate 8's swapped heap 6, byte 0 = 180, whose high word the verifier writes) is
+/-- C47: the low word `21688` (coordinate 8's swapped heap 6, byte 0 = 184, whose high word the verifier writes) is
 not marked, like the digest's `25984`. -/
 def headerMarked (hdr : HashInput) : Prop :=
   (128 ≤ (hdr.getD 0 0).toNat ∨ ftsChainMark hdr) ∧
-    hdr.take 8 ≠ SphincsSecurity.bytesLE 8 (25984#64) ∧ hdr.take 8 ≠ SphincsSecurity.bytesLE 8 (21684#64)
+    hdr.take 8 ≠ SphincsSecurity.bytesLE 8 (25984#64) ∧ hdr.take 8 ≠ SphincsSecurity.bytesLE 8 (21688#64)
 instance (hdr : HashInput) : Decidable (headerMarked hdr) := inferInstanceAs (Decidable ((_ ∨ _) ∧ _ ∧ _))
 def canonicalHeader (hdr : HashInput) : HashInput :=
   if headerMarked hdr then hdr.take 8 ++ List.replicate 8 0 else hdr
@@ -11922,7 +11922,7 @@ def canonicalHeader (hdr : HashInput) : HashInput :=
   rw [if_neg (by simp only [headerMarked]; tauto)]
 theorem canonicalHeader_marked (low pad : HashInput) (hlen : low.length = 8)
     (hmark : 128 ≤ (low.getD 0 0).toNat)
-    (hne : low ≠ SphincsSecurity.bytesLE 8 (25984#64)) (hne' : low ≠ SphincsSecurity.bytesLE 8 (21684#64)) :
+    (hne : low ≠ SphincsSecurity.bytesLE 8 (25984#64)) (hne' : low ≠ SphincsSecurity.bytesLE 8 (21688#64)) :
     canonicalHeader (low ++ pad) = low ++ List.replicate 8 0 := by
   have hm : 128 ≤ ((low ++ pad).getD 0 0).toNat := by
     simpa only [List.getD_eq_getElem?_getD,
@@ -11945,11 +11945,11 @@ theorem canonicalHeader_fts_marked (low pad : HashInput) (hlen : low.length = 8)
     have hd : ((SphincsSecurity.bytesLE 8 (25984#64)).getD 0 0).toNat = 128 := by decide +kernel
     rw [hd] at hfirst
     omega
-  have hne' : low ≠ SphincsSecurity.bytesLE 8 (21684#64) := by
+  have hne' : low ≠ SphincsSecurity.bytesLE 8 (21688#64) := by
     intro he
     rw [he] at hmark
     have hfirst := hmark.1
-    have hd : ((SphincsSecurity.bytesLE 8 (21684#64)).getD 0 0).toNat = 180 := by decide +kernel
+    have hd : ((SphincsSecurity.bytesLE 8 (21688#64)).getD 0 0).toNat = 184 := by decide +kernel
     rw [hd] at hfirst
     omega
   unfold canonicalHeader
@@ -11958,7 +11958,7 @@ theorem canonicalHeader_fts_marked (low pad : HashInput) (hlen : low.length = 8)
   simp [List.take_append, hlen]
 theorem canonicalHeader_pad_irrelevant (low pad pad' : HashInput) (hlen : low.length = 8)
     (hmark : 128 ≤ (low.getD 0 0).toNat)
-    (hne : low ≠ SphincsSecurity.bytesLE 8 (25984#64)) (hne' : low ≠ SphincsSecurity.bytesLE 8 (21684#64)) :
+    (hne : low ≠ SphincsSecurity.bytesLE 8 (25984#64)) (hne' : low ≠ SphincsSecurity.bytesLE 8 (21688#64)) :
     canonicalHeader (low ++ pad) = canonicalHeader (low ++ pad') := by
   rw [canonicalHeader_marked low pad hlen hmark hne hne', canonicalHeader_marked low pad' hlen hmark hne hne']
 theorem canonicalHeader_zero_pad (low : HashInput) (hlen : low.length = 8) :

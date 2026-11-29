@@ -136,7 +136,7 @@ theorem leafHalfHigh_lower {lay : Layer} (h : lay ≠ 0) (leaf : Nat) : leafHalf
   simp only [leafHalfHigh, decide_eq_false_iff_not]
   exact fun h' => h (Fin.ext h'.1)
 /- C4 top fold word: the heap itself for the real heaps `1..4095` (`topNodeWord_eq`), except the special labels
-that the verifier stores straight from a register: heap 1 `14336` (tp), heap 7 `520192` (t1), (C42) heaps 4/5/6 `930564`/`989957`/`108112779336744966` (s4/s5/s10,
+that the verifier stores straight from a register: heap 1 `14336` (tp), heap 7 `520192` (t1), (C42) heaps 4/5/6 `863236`/`989957`/`3459609196449497094` (s4/s5/s10,
 which now hold the FTS path-table bases and the FTS OR constant) and (C40) the eight
 height-9 heaps 8..15: the constants 0 (heap 8, C41: the zero register, which frees s11's value `0x3fe00` for the
 layer-1 pair labels) and ra = 0x71c71c71c71c71c7 (heap 9), and for heaps 10..15 the fold's own window/answer pointer
@@ -144,16 +144,16 @@ layer-1 pair labels) and ra = 0x71c71c71c71c71c7 (heap 9), and for heaps 10..15 
 /-- C42: the top label as a function of the reduced heap `n = (heap - 1) % 4095 + 1`. -/
 def topWordN (n : Nat) : Nat :=
   if n = 1 then 14336 else if n = 7 then 520192
-  else if n = 4 then 930564 else if n = 5 then 16760288 else if n = 6 then 108112779336744966
-  else if n = 3 then 3879747587 else if n = 8 then 0 else if n = 9 then 8198552921648689607 else if n = 10 then 12064
+  else if n = 4 then 863236 else if n = 5 then 16760288 else if n = 6 then 3459609196449497094
+  else if n = 3 then 3872399363 else if n = 8 then 0 else if n = 9 then 8198552921648689607 else if n = 10 then 12064
   else if n = 11 then 12240 else if n = 12 then 12016 else if n = 13 then 11968 else if n = 14 then 12160
   else if n = 15 then 12112 else if n = 2 then 989954 else n
 def topNodeWord (heap : Nat) : Nat := topWordN ((heap - 1) % 4095 + 1)
 /-- Inverse of the special top-node label on the valid top-label image. -/
 def topNodeHeap (word : Nat) : Nat :=
   if word = 14336 then 1 else if word = 520192 then 7
-  else if word = 930564 then 4 else if word = 16760288 then 5 else if word = 108112779336744966 then 6
-  else if word = 3879747587 then 3 else if word = 0 then 8 else if word = 8198552921648689607 then 9 else if word = 12064 then 10
+  else if word = 863236 then 4 else if word = 16760288 then 5 else if word = 3459609196449497094 then 6
+  else if word = 3872399363 then 3 else if word = 0 then 8 else if word = 8198552921648689607 then 9 else if word = 12064 then 10
   else if word = 12240 then 11 else if word = 12016 then 12 else if word = 11968 then 13 else if word = 12160 then 14
   else if word = 12112 then 15 else if word = 989954 then 2 else word
 def privatePair (tag lay tree position index : Nat) : M (Digest × Digest) := do
@@ -256,10 +256,10 @@ def leafTweak (lay : Layer) (tree leaf : Nat) : BitVec 128 :=
 def rowTweak (lay : Layer) (tree leaf : Nat) : BitVec 128 :=
   1#64 ++ hyperWord lay.val (tree * 2 ^ height lay + leaf)
 /-- A bijective translation of the packed FTS word, modulo its 64-bit width. -/
-def ftsBias (n : Nat) : Nat := (n + 2^64 - 1045961009576551937) % 2^64
+def ftsBias (n : Nat) : Nat := (n + 2^64 - 1045961009583900161) % 2^64
  theorem ftsBias_lt (n : Nat) : ftsBias n < 2^64 := Nat.mod_lt _ (by decide)
 theorem ftsBias_eq (n : Nat) (hn : n < 2^64) :
-    ftsBias n = if n < 1045961009576551937 then n + 2^64 - 1045961009576551937 else n - 1045961009576551937 := by
+    ftsBias n = if n < 1045961009583900161 then n + 2^64 - 1045961009583900161 else n - 1045961009583900161 := by
   unfold ftsBias
   split_ifs <;> omega
 theorem ftsBias_injective {a b : Nat} (ha : a < 2^64) (hb : b < 2^64)
@@ -267,15 +267,15 @@ theorem ftsBias_injective {a b : Nat} (ha : a < 2^64) (hb : b < 2^64)
   rw [ftsBias_eq a ha, ftsBias_eq b hb] at h
   split_ifs at h <;> omega
 theorem ftsBias_range {n : Nat} (hn : n < 2^58) :
-    ftsBias n < 2^58 ∨ 2^64 - 1045961009576551937 ≤ ftsBias n := by
+    ftsBias n < 2^58 ∨ 2^64 - 1045961009583900161 ≤ ftsBias n := by
   rw [ftsBias_eq n (lt_trans hn (by decide))]
   split_ifs <;> omega
 /-- Z6 option F: the node/leaf translation, 2048 below the chain translation `ftsBias` (two-word FTS node words get low
 half `0xF800`, packed ones `0xF7xx`, leaves `0xF800`). -/
-def ftsBiasN (n : Nat) : Nat := (n + 2^64 - 1045961009576553985) % 2^64
+def ftsBiasN (n : Nat) : Nat := (n + 2^64 - 1045961009583902209) % 2^64
 theorem ftsBiasN_lt (n : Nat) : ftsBiasN n < 2^64 := Nat.mod_lt _ (by decide)
 theorem ftsBiasN_eq (n : Nat) (hn : n < 2^64) :
-    ftsBiasN n = if n < 1045961009576553985 then n + 2^64 - 1045961009576553985 else n - 1045961009576553985 := by
+    ftsBiasN n = if n < 1045961009583902209 then n + 2^64 - 1045961009583902209 else n - 1045961009583902209 := by
   unfold ftsBiasN
   split_ifs <;> omega
 theorem ftsBiasN_injective {a b : Nat} (ha : a < 2^64) (hb : b < 2^64)
@@ -283,7 +283,7 @@ theorem ftsBiasN_injective {a b : Nat} (ha : a < 2^64) (hb : b < 2^64)
   rw [ftsBiasN_eq a ha, ftsBiasN_eq b hb] at h
   split_ifs at h <;> omega
 theorem ftsBiasN_range {n : Nat} (hn : n < 2^58) :
-    ftsBiasN n < 2^58 ∨ 2^64 - 1045961009576553985 ≤ ftsBiasN n := by
+    ftsBiasN n < 2^58 ∨ 2^64 - 1045961009583902209 ≤ ftsBiasN n := by
   rw [ftsBiasN_eq n (lt_trans hn (by decide))]
   split_ifs <;> omega
 /-- C46: FTS pairs (0,1), (2,3), (4,5), (6,7) share the coordinate field `2 ^ 16 - 2 ^ 11 * (coord / 2)` (the
@@ -296,34 +296,34 @@ the instance field sits at bit 33 (bits 26..32 carry the odd coordinates' child 
 -- C42: heaps 4/5/6 take the verifier's step registers s4/s5/s10, which now hold the FTS path-table bases
 -- `0xe3304`/`0xf1b05` and the FTS OR constant `0x01801800000c0006` (low bytes 4/5/6 are the WOTS step bytes).
 def ftsHeapLabel (heap : Nat) : Nat := if heap = 1 then 1048321 else if heap = 1048321 then 1 else if heap = 7 then 64 else if heap = 64 then 7
-  else if heap = 4 then 930564 else if heap = 930564 then 4 else if heap = 5 then 16760288 else if heap = 16760288 then 5
-  else if heap = 6 then 108112779336744966 else if heap = 108112779336744966 then 6
+  else if heap = 4 then 863236 else if heap = 863236 then 4 else if heap = 5 then 16760288 else if heap = 16760288 then 5
+  else if heap = 6 then 3459609196449497094 else if heap = 3459609196449497094 then 6
   else if heap = 2 then 989954 else if heap = 989954 then 2 else heap
 /-- C46: the odd member of an FTS pair (odd coordinate) shares its partner's tag base; its two-word labels for heaps
 4..7 take the verifier's free FTS-phase constants t4 = 929 * 2^50, s2 = 0x1fc0c0000, s11 = 0x7f00000, s1 = 0xfff01
 as high words (heap 2: a3 = 0xf1b02, heap 3: s3 = 3, as for the even coordinates). An involution of Nat. -/
 def ftsHeapLabelO (heap : Nat) : Nat := if heap = 2 then 989954 else if heap = 989954 then 2
-  else if heap = 4 then 1045961009576486912 else if heap = 1045961009576486912 then 4
-  else if heap = 5 then 8523612160 else if heap = 8523612160 then 5
+  else if heap = 4 then 1045961009583835136 else if heap = 1045961009583835136 then 4
+  else if heap = 5 then 266221387776 else if heap = 266221387776 then 5
   else if heap = 6 then 133169152 else if heap = 133169152 then 6
   else if heap = 7 then 1048321 else if heap = 1048321 then 7
-  else if heap = 3 then 3879747587 else if heap = 3879747587 then 3 else heap
+  else if heap = 3 then 3872399363 else if heap = 3872399363 then 3 else heap
 /-- C46: the even member of a pair (coordinates 0, 2, 4, 6) never folds heaps 2/3 (its top node is a heap-4..7 node),
 so its labels there are moved off the odd member's (`2 ^ 62`, `2 ^ 62 + 1`): the pair-mates then differ on every heap
 in `[2, 128)`. An injection of Nat (`ftsHeapLabel` after a swap). -/
 def ftsHeapLabelE (heap : Nat) : Nat := ftsHeapLabel (if heap = 2 then 2 ^ 62 else if heap = 2 ^ 62 then 2
   else if heap = 3 then 2 ^ 62 + 1 else if heap = 2 ^ 62 + 1 then 3 else heap)
 /-- C47 (C): coordinate 8 shares pair 3's tag base and is reflected (`sub t6,tp,a5`). Its two-word labels in the
-usual orientation (label HIGH over the node word): heap 2 `0` (the zero register) and heap 7 `21684` (ra, coordinate
-8's dispatch link). An involution of Nat (`2 <-> 0`, `7 <-> 21684`). -/
+usual orientation (label HIGH over the node word): heap 2 `0` (the zero register) and heap 7 `21688` (ra, coordinate
+8's dispatch link). An involution of Nat (`2 <-> 0`, `7 <-> 21688`). -/
 def ftsHeapLabel8 (heap : Nat) : Nat := if heap = 2 then 0 else if heap = 0 then 2
-  else if heap = 7 then 21684 else if heap = 21684 then 7 else heap
+  else if heap = 7 then 21688 else if heap = 21688 then 7 else heap
 /-- C47 (C): coordinate 8's swapped heaps 3..6 (node word HIGH, label LOW): the verifier's FTS-phase constants
-t4 = 929 * 2^50, s2 = 0x1fc0c0000, s11 = 0x7f00000 and ra = 21684. An involution of Nat. -/
-def ftsSwapLabel8 (heap : Nat) : Nat := if heap = 3 then 1045961009576486912 else if heap = 1045961009576486912 then 3
-  else if heap = 4 then 8523612160 else if heap = 8523612160 then 4
+t4 = 929 * 2^50, s2 = 0x1fc0c0000, s11 = 0x7f00000 and ra = 21688. An involution of Nat. -/
+def ftsSwapLabel8 (heap : Nat) : Nat := if heap = 3 then 1045961009583835136 else if heap = 1045961009583835136 then 3
+  else if heap = 4 then 266221387776 else if heap = 266221387776 then 4
   else if heap = 5 then 133169152 else if heap = 133169152 then 5
-  else if heap = 6 then 21684 else if heap = 21684 then 6 else heap
+  else if heap = 6 then 21688 else if heap = 21688 then 6 else heap
 /-- C47 (C): coordinate 8's swapped two-word heaps. -/
 def ftsSwap8 (coord heap : Nat) : Prop := coord = 8 ∧ 3 ≤ heap ∧ heap ≤ 6
 instance (coord heap : Nat) : Decidable (ftsSwap8 coord heap) := inferInstanceAs (Decidable (_ ∧ _ ∧ _))

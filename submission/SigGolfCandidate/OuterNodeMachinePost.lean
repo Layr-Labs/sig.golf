@@ -6,8 +6,9 @@ namespace OuterNodeMachinePost
 open RiscvZkvm.Rv64 SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv SigGolfCandidate.Rv
 open SigGolfCandidate.T3M OuterNodeMachineBlocks
 
+/-- C51: the ground-pad slot `(bits 11..14 of the node word ||| 0x7f8) << 12` (C48g `0x7f4`; same slots). -/
 def recordAddr (s : MachineState) : Word :=
-  (((s.getMem (s.getReg .x10+16#64) >>> 11) &&& 15#64) ||| 2036#64) <<< 12
+  (((s.getMem (s.getReg .x10+16#64) >>> 11) &&& 15#64) ||| 2040#64) <<< 12
 
 theorem b_post_obligs (s : MachineState) (input record : Nat) (ha : s.getReg .x10=BitVec.ofNat 64 input)
     (hi : input < 2^20) (hl : 2048 ≤ input) (hm : input % 8 = 0)

@@ -3464,9 +3464,13 @@ def headRH (rb : Reg) (o : Word) (d : Nat) (sl : Option Nat) (p i : Nat) (g : Bo
 def emptyR (p : Nat) : Result := ⟨SymState.init,.c (pcOf p),.fuel,0,0⟩
 /-- T51 top target (the checksum digit is `topT - sum`). -/
 def topT : Nat := 152
-/-- Sparse checksum dispatch (q16 fold): group 0 initializes `s8 = s2 - 609 - kss = 3486 - kss` (main's `s2 = 0xFFF`),
-so `s8 = 3486 - dataSum` modulo 2^64. -/
+/-- Sparse checksum dispatch (q16 fold): the reverse checksum is `3486 - dataSum`. C48c: the counter is kept pre-shifted
+by 8: group 0's cell `addi s8,s4,256(3486-kss)-890464` (s4 = 863236) sets `s8 = 256 (3486 - kss) - 348 - 1792*15`,
+each counting cell adds `256 (7 - N)`, so before the checksum dispatch `s8 = 256 (3486 - dataSum) - 348`. -/
 def s8T : Nat := 3486
+/-- C48c: the constant part of the pre-shifted counter after group `q` (`1792` per counting cell still to come;
+q = 15, 16: none): `s8 = s8K q - 256 (digit sum so far)`. -/
+def s8K (q : Nat) : Nat := 256*s8T-348-1792*(15-q)
 /-- r6 group `g` dispatches through table B (`s2 - 256 raw`: g1, g2, g3, g8) or table A (`256 raw + s2`: g4..g7). -/
 def r6B (g : Nat) : Bool := decide (g<4 ∨ g=8)
 def r6Off (g : Nat) : Nat := 40+6*(g%4)
@@ -3545,11 +3549,12 @@ def headJDF (rb : Reg) (o : Word) (tgt i d : Nat) (g : Bool := false) : Result :
   {headJD rb o tgt i d g with stop:=.fuel,steps:=4,cycles:=4}
 def headJDTermF (rb : Reg) (o : Word) (tgt i d : Nat) : Result :=
   {headJDTerm rb o tgt i d with stop:=.fuel,steps:=3,cycles:=3}
+/-- C48c counting cell `addi s8,s8,256(7-n)`. -/
 def s8R (n p : Nat) : Result :=
-  ⟨⟨RegFile.init.set .x24 (addC (.reg .x24) (-BitVec.ofNat 64 n)),[],[]⟩,.c (pcOf (p+1)),.fuel,1,1⟩
-/-- T51 group 0's first cell word `addi s8,s2,-609-kss` (s2 = 0xFFF: s8 = T - kss). -/
+  ⟨⟨RegFile.init.set .x24 (addC (.reg .x24) (BitVec.ofNat 64 1792 - BitVec.ofNat 64 (256*n))),[],[]⟩,.c (pcOf (p+1)),.fuel,1,1⟩
+/-- C48c group 0's first cell word `addi s8,s4,256(3486-kss)-890464` (s4 = 863236: s8 = 256 (T - kss) - 348 - 1792*15). -/
 def guardR (k : Nat) : Result :=
-  ⟨⟨RegFile.init.set .x24 (addC (.reg .x8) (-BitVec.ofNat 64 (609+kss 0 k))),[],[]⟩,
+  ⟨⟨RegFile.init.set .x24 (addC (.reg .x20) (BitVec.ofNat 64 (256*(3486-kss 0 k)) - BitVec.ofNat 64 890464)),[],[]⟩,
     .c (pcOf (cellW 0 k+1)),.fuel,1,1⟩
 def bge9R (p : Nat) : Result :=
   ⟨SymState.init,.ite .ge (.reg .x16) (.c 0) (.c (BitVec.ofNat 64 (0x1000+4*p-4096))) (.c (pcOf (p+1))),.branch,1,1⟩
@@ -3591,12 +3596,11 @@ def g0A : E := r6A 1
 def g0DispR : Result := r6DispR 1
 /-! ### Sparse checksum chain 50
 q16 fold: the six checksum arms are 64 words apart at `212776 + 64 d`. The r7 pair's digits are not subtracted
-from s8 (no entry word); rank `k`'s dispatch `slli a4,s8,8; jalr (1696-256 m)(a4)` (m = kss 16 k) folds them in,
-so with `s8 = 3486 - (chains 0..47)` data sum `ds` in 147..152 reaches `212776 + 64 (152-ds)` and every other
-sum <= 231 reaches a zero word in 207720..222504. -/
-def ckE : E := .bin .sll (.reg .x24) (.c 8#64)
+from s8 (no entry word); rank `k`'s dispatch (C48c: one word `jalr zero,(2044-256 m)(s8)`, m = kss 16 k; the
+counter is pre-shifted, `s8 = 256 (3486 - (chains 0..47)) - 348`) folds them in, so data sum `ds` in 147..152
+reaches `212776 + 64 (152-ds)` and every other sum <= 231 reaches a zero word in 207720..222504. -/
 def ckDispR (m : Nat) : Result :=
-  ⟨⟨RegFile.init.set .x14 ckE,[],[]⟩,.bin .and (.bin .add ckE (.c (BitVec.ofNat 64 (2^64+1696-256*m)))) (.c (~~~1#64)),.jump,2,2⟩
+  ⟨⟨RegFile.init,[],[]⟩,.bin .and (.bin .add (.reg .x24) (.c (BitVec.ofNat 64 (2^64+2044-256*m)))) (.c (~~~1#64)),.jump,1,1⟩
 def ckArm (d : Nat) : Nat := 212776+64*d
 def ckTail (d : Nat) : Nat := ckArm d+partLen 17 d
 /-- Landing word of data sum `ds <= 231`. -/
@@ -3747,8 +3751,8 @@ def ok (c : NCtx) : Prop :=
   c.tree = 0 ∧ c.leaf < 4096 ∧ c.S3 % 8 = 0 ∧ Verify.WIT + 8208 + 1872 ≤ c.S3 ∧ c.S3 + 936 ≤ 15272 ∧
     c.ret < 209920
 def known (c : NCtx) : List (Reg × Word) :=
-  [(.x5, 0), (.x11, 64), (.x9, 0x7fc01), (.x13, 989954), (.x19, 3879747587), (.x20, 930564),
-   (.x26, 108112779336744966), (.x28, BitVec.ofNat 64 c.pre0), (.x4, BitVec.ofNat 64 c.S3), (.x2, BitVec.ofNat 64 0xffbde0), (.x4, 14336), (.x8, 0xFFF)]
+  [(.x5, 0), (.x11, 64), (.x9, 0x7fc01), (.x13, 989954), (.x19, 3872399363), (.x20, 863236),
+   (.x26, 3459609196449497094), (.x28, BitVec.ofNat 64 c.pre0), (.x4, BitVec.ofNat 64 c.S3), (.x2, BitVec.ofNat 64 0xffbde0), (.x4, 14336), (.x8, 0xFFF)]
 /-- Rank of top group `q`: the digit triple in radix `mx q + 1`; group 16 (the r7 pair, chains 48 and 49) has only two
 digits, `d48 + 7 d49`. -/
 def kOf (c : NCtx) (q : Nat) : Nat :=
@@ -4315,11 +4319,11 @@ theorem posE_eval (c : NCtx) {s0 s : MachineState} (hk : ∀ p ∈ c.known, s0.g
   · rw [show (posE 1).eval s=s.getReg .x9 from rfl, kr .x9 0x7fc01 (by simp [known]) (by decide)]
     rfl
   · exact (congrArg (fun v : Word => v.truncate 8) (kr .x13 989954 (by simp [known]) (by decide))).trans rfl
-  · exact (congrArg (fun v : Word => v.truncate 8) (kr .x19 3879747587 (by simp [known]) (by decide))).trans rfl
-  · rw [show (posE 4).eval s = s.getReg .x20 from rfl, kr .x20 930564 (by simp [known]) (by decide)]
+  · exact (congrArg (fun v : Word => v.truncate 8) (kr .x19 3872399363 (by simp [known]) (by decide))).trans rfl
+  · rw [show (posE 4).eval s = s.getReg .x20 from rfl, kr .x20 863236 (by simp [known]) (by decide)]
     rfl
   · rfl
-  · rw [show (posE 6).eval s = s.getReg .x26 from rfl, kr .x26 108112779336744966 (by simp [known]) (by decide)]
+  · rw [show (posE 6).eval s = s.getReg .x26 from rfl, kr .x26 3459609196449497094 (by simp [known]) (by decide)]
     rfl
 theorem w0_low (c : NCtx) (i m : Nat) (hi : i < 51) (hm : m < 256) :
     (BitVec.ofNat 64 (c.w0 i + 2 ^ 8 * m)).toNat % 2 ^ 8 = 128 + i ∧
@@ -4705,8 +4709,8 @@ theorem prologue_value (W : Word) :
 /-! ### T51 dispatch arithmetic (ported from R6)
 g0 (prologue): `slli a4,a6,56; srli a4,a4,45; jalr -744(a4)` lands on `cell6 0 raw` (raw = a6 % 256 >= 3), below the
 code start (raw = 1, 2) or far above it (raw = 0).  r6 groups 1..8: `a4 = field & 0xFF00 = 256 raw`, table B
-(g1..g3, g8) `s2 - a4`, table A `a4 + s2`, `jalr` to `cell6 h raw`.  Checksum (q16 fold): `(s8 << 8) + 1696 - 256 m` with
-`s8 = T - a` (T = 3486, a + m = ds <= 231, m <= 12) lands on `ckWord ds`. -/
+(g1..g3, g8) `s2 - a4`, table A `a4 + s2`, `jalr` to `cell6 h raw`.  Checksum (q16 fold, C48c): `s8 + 2044 - 256 m` with
+`s8 = 256 (T - a) - 348` (T = 3486, a + m = ds <= 231, m <= 12) lands on `ckWord ds` (= the old `(T - a) << 8 + 1696 - 256 m`). -/
 /-- The g0 dispatch shift pair `slli a4,a6,56; srli a4,a4,45`: `2048 * (a6 % 256)`. -/
 theorem g0_shift (W : Word) : (W <<< 56) >>> 45 = BitVec.ofNat 64 (2048 * (W.toNat % 256)) := by
   apply BitVec.eq_of_toNat_eq
@@ -4776,22 +4780,29 @@ theorem tabA_target (r o : Nat) (hr : r < 256) (ho : o < 64) :
       pcOf (64*(3328+r)+o) := by
   rw [ofNat_add_ofNat, ofNat_add_ofNat, even_andNot1' _ (by omega)]
   unfold pcOf; congr 1; omega
+/-- C48c group 0's cell `addi s8,s4,256(3486-n)-890464` with s4 = 863236: `s8 = s8K 0 - 256 n`. -/
 theorem guard_s8 (n : Nat) (hn : n ≤ 15) :
-    (0xFFF : Word) + -BitVec.ofNat 64 (609+n) = BitVec.ofNat 64 s8T - BitVec.ofNat 64 n := by
+    (863236 : Word) + (BitVec.ofNat 64 (256*(3486-n)) - BitVec.ofNat 64 890464) =
+      BitVec.ofNat 64 (s8K 0) - BitVec.ofNat 64 (256*n) := by
   interval_cases n <;> decide
-theorem ck_target (a m : Nat) (ha : a+m ≤ 231) (hm : m ≤ 12) :
-    (((BitVec.ofNat 64 s8T - BitVec.ofNat 64 a) <<< 8) + BitVec.ofNat 64 (2^64+1696-256*m)) &&& ~~~1#64 =
-      pcOf (ckWord (a+m)) := by
-  have h1 : BitVec.ofNat 64 s8T - BitVec.ofNat 64 a = BitVec.ofNat 64 (3486-a) := by
-    apply BitVec.eq_of_toNat_eq
-    first
-      | (simp only [s8T, BitVec.toNat_sub, BitVec.toNat_ofNat, Nat.reducePow]; omega)
-      | (simp [s8T]; omega)
-  rw [h1, ofNat_shl, ofNat_add_ofNat, even_andNot1' _ (by (try simp only [Nat.reducePow]); omega)]
-  unfold ckWord
+theorem bv_sub_add (x y z : Nat) (hy : y ≤ x) :
+    (BitVec.ofNat 64 x - BitVec.ofNat 64 y) + BitVec.ofNat 64 z = BitVec.ofNat 64 (x - y + z) := by
   apply BitVec.eq_of_toNat_eq
-  simp only [pcOf, BitVec.toNat_ofNat, Nat.reducePow]
+  simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
+theorem ofNat_add_pow64 (n : Nat) : BitVec.ofNat 64 (n + 2^64) = BitVec.ofNat 64 n := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_ofNat]
+  omega
+/-- C48c checksum dispatch `jalr zero,(2044-256 m)(s8)` with the pre-shifted `s8 = s8K 16 - 256 a`
+(= `256 (3486 - a) - 348`): the old target `((3486 - a) << 8) + 1696 - 256 m`, i.e. `ckWord (a+m)`. -/
+theorem ck_target (a m : Nat) (ha : a+m ≤ 231) (hm : m ≤ 12) :
+    ((BitVec.ofNat 64 (s8K 16) - BitVec.ofNat 64 (256*a)) + BitVec.ofNat 64 (2^64+2044-256*m)) &&& ~~~1#64 =
+      pcOf (ckWord (a+m)) := by
+  have hy : 256*a ≤ s8K 16 := by unfold s8K s8T; omega
+  have e : s8K 16 - 256*a + (2^64+2044-256*m) = (0x1000 + 4*ckWord (a+m)) + 2^64 := by
+    unfold s8K s8T ckWord; omega
+  rw [bv_sub_add _ _ _ hy, e, ofNat_add_pow64, even_andNot1' _ (by omega)]
 /-- The r6 field read by the dispatch into group `h` (1..8): bits `8h..8h+7` (h < 7), `112..119` (g7),
 `120..127` (g8) (`= T3.r6Shift h`). -/
 def r6Pos (h : Nat) : Nat := if h=8 then 120 else 8*h

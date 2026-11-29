@@ -113,7 +113,7 @@ theorem route {im : Image} {A D coord index heap : Nat} {left right : Digest} {s
       have e : routeSteps coord 2=19+10 := by unfold routeSteps;rw [if_neg h8,if_pos rfl]
       rw [e];exact hz.trans ht
     · simp only [show ¬ (3:Nat)=2 by decide,if_false] at hhi
-      obtain ⟨z,hz,hzv,hz6⟩:=front 3879747587#64 hhi (by decide)
+      obtain ⟨z,hz,hzv,hz6⟩:=front 3872399363#64 hhi (by decide)
       rw [if_neg (by decide)] at hzv
       obtain ⟨k,hk,hkv⟩:=clsK_step cls.k hzv hz6
       rw [if_pos rfl] at hkv

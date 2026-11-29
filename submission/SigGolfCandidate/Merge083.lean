@@ -816,7 +816,7 @@ theorem headerE_eval (s : MachineState) {c j index : Nat}
     unfold headerE leafLo7
     rw [if_pos rfl, if_pos rfl, mkAdd_eval, eval_bin, eval_sll_reg s h18 20 (by decide),
       eval_sll_reg s h22 33 (by decide), eval_cE]
-    change (BitVec.ofNat 64 (j*2^20)-BitVec.ofNat 64 (index*2^33))+BitVec.ofNat 64 1045961009576493056 = _
+    change (BitVec.ofNat 64 (j*2^20)-BitVec.ofNat 64 (index*2^33))+BitVec.ofNat 64 1045961009583841280 = _
     rw [BitVec.ofNat_sub_ofNat, ofNat_add_ofNat]
     congr 1
     omega
@@ -825,7 +825,7 @@ theorem headerE_eval (s : MachineState) {c j index : Nat}
   have hs : ClaudeWCT.WCT9.ftsSelShift c < 64 := by unfold ClaudeWCT.WCT9.ftsSelShift; split_ifs <;> decide
   rw [mkAdd_eval,eval_bin,eval_sll_reg s h22 33 (by decide),eval_sll_reg s h18 _ hs,eval_cE]
   change (BitVec.ofNat 64 (index*2^33)+BitVec.ofNat 64 (j*2^ClaudeWCT.WCT9.ftsSelShift c))+
-    BitVec.ofNat 64 (2^64-1045961009576486912-2048*(c/2)+786432*(c%2)) = _
+    BitVec.ofNat 64 (2^64-1045961009583835136-2048*(c/2)+257698562048*(c%2)) = _
   rw [ofNat_add_ofNat,ofNat_add_ofNat]
   apply congrArg (BitVec.ofNat 64)
   unfold leafLo7
@@ -882,7 +882,7 @@ theorem loE_eval (s : MachineState) {c index : Nat} (h22:s.getReg .x22=BitVec.of
   ring
 /-- C47: coordinate 8's two-word node word `a5' = index << 33 - 8192` (`loE + 512`). C48g: `index << 33 - G - 6144`. -/
 theorem a5E_eval (s : MachineState) {index : Nat} (h22:s.getReg .x22=BitVec.ofNat 64 index) :
-    (mkAdd (.bin .sll (.reg .x22) (cE 33)) (cE (2^64-1045961009576493056))).eval s=BitVec.ofNat 64 (nodeLo7 8 index) := by
+    (mkAdd (.bin .sll (.reg .x22) (cE 33)) (cE (2^64-1045961009583841280))).eval s=BitVec.ofNat 64 (nodeLo7 8 index) := by
   rw[mkAdd_eval,eval_sll_reg s h22 33 (by decide),eval_cE,ofNat_add_ofNat]
   apply congrArg (BitVec.ofNat 64)
   unfold nodeLo7

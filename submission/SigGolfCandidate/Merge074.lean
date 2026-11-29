@@ -3247,10 +3247,11 @@ def capCont : List (BitVec 32) := [0x3000f13,0xefe9cc63,0x600a93,0x3200f13,0xefe
 def kgMaskStub : List (BitVec 32) :=
   [0xb1c63,0x63023,0x63423,0x63823,0x63c23,0xcc4ff06f,0x73,0xcbcff06f]
 def kgAllocStub : List (BitVec 32) := [0x900713,0x2381813,0xb79ff06f]
+/-- C51: words 1035..1041 hold heap 6's `M'` label stub (`KeygenLabel.chain6`), formerly NOPs. -/
 def seg_542 : List (BitVec 32) :=
   List.replicate 45 0x00000013 ++ packedHelper ++ coefgenCode ++ [0x00000013] ++ hornCode ++ [0x00000013] ++
     capCode ++ kgStepCode ++ kchkCode ++ capCont ++ List.replicate 3 0x00000013 ++ kt147 ++ PackedBlocks.keygen_hdrT ++
-    List.replicate 222 0x00000013 ++ kgMaskStub ++ kgAllocStub ++ List.replicate 82 0x00000013
+    List.replicate 222 0x00000013 ++ kgMaskStub ++ kgAllocStub ++ KeygenLabel.chain6 ++ List.replicate 75 0x00000013
 /-- C47: plus the code-swap stub (1262..1272) and the heap-3 label (1273..1280); the image is 1,281 words. -/
 def mainL : Rv.Layout := [(0, seg_0), (26, seg_26), (28, seg_28), (34, seg_34), (36, seg_36), (39, seg_39), (48, seg_48), (50, seg_50), (51, seg_51), (52, seg_52), (64, seg_64), (65, seg_65), (81, seg_81), (84, seg_84), (113, seg_113), (114, seg_114), (116, seg_116), (117, layoutCode kSubL), (277, seg_277), (289, seg_289), (295, seg_295), (309, seg_309), (310, seg_310), (330, seg_330), (334, seg_334), (542, seg_542), (1117, maxDigitCode), (1121, revCode), (1149, ktopCode), (1177, KeygenLabel.stub), (1191, KeygenLabel.chain), (1238, KeygenLabel.chain2),
   (1262, KeygenLabel.hdrStub), (1273, KeygenLabel.chain3)]

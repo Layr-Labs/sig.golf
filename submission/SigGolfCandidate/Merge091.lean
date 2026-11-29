@@ -72,7 +72,7 @@ def encLoad (rd rs imm : Nat) : BitVec 32 :=
   BitVec.ofNat 32 (imm * 2 ^ 20 + rs * 2 ^ 15 + 3 * 2 ^ 12 + rd * 2 ^ 7 + 3)
 def childTmpl (j : Nat) : List (BitVec 32) :=
   [0, encI 12 8 (outO 0 j + 241), 0x00000073, encI 11 0 64] ++ (List.range 5).flatMap (lvlTmpl j) ++
-    [0x7e008067]
+    [0x7e408067]
 def childWords (j : Nat) : List (BitVec 32) := childTmpl j
 /-- C48g: the slot word (index 0) is not part of the A routine (the routine is entered at `childBase j + 1`). -/
 def childLook (j n : Nat) : Option (BitVec 32) :=
@@ -103,8 +103,9 @@ def lvlRes (j l : Nat) : PRes :=
   ⟨⟨lvlRegs j l, lvlMem j l, lvlObl j l⟩, pcOf (childBase j + ecIdx j (l + 1)), true, lvlSt j l, lvlSt j l, [], none⟩
 def otherDest (j : Nat) : Nat := 16 * (1 - bitAt j 6)
 def aX9 (off : Nat) : Addr := ⟨some (.reg .x9), BitVec.ofNat 64 off⟩
-/-- C48g: the A paths return with `jalr zero,2016(ra)` (`0x7e008067`). -/
-def retE : E := .bin .and (addC (.reg .x1) 2016) (.c (~~~1#64))
+/-- C48g: the A paths return with `jalr zero,2016(ra)` (`0x7e008067`). C51: `jalr zero,2020(ra)` (`0x7e408067`):
+the odd dispatch blocks start one word later. -/
+def retE : E := .bin .and (addC (.reg .x1) 2020) (.c (~~~1#64))
 def p7Res (_j : Nat) : PRes :=
   ⟨⟨RegFile.init, [], []⟩, 0, false, 1, 1, [], some retE⟩
 def childPiecesOK (j : Nat) : Bool :=
@@ -857,7 +858,7 @@ def childLevelHi (k index j : Nat) (pads : Nat → Digest) (hps : Nat → BitVec
     (value : Digest) : M Digest :=
   V3.hashHi (nodeIn k index j pads hps sibs value 4)
 structure HandPost (B j : Nat) (u : MachineState) (computed : Digest) (t : MachineState) : Prop where
-  pc : t.pc = (u.getReg .x1 + 2016) &&& ~~~1#64
+  pc : t.pc = (u.getReg .x1 + 2020) &&& ~~~1#64
   a1 : t.getReg .x11 = 64
   top : DigAt t (B - handO j + 16) computed
   a2 : t.getReg .x12 = BitVec.ofNat 64 (B - handO j)
@@ -895,7 +896,7 @@ theorem tail_good {im : Image} {j : Nat} (hj : j < 128) (hcode : ChildCodeAt im 
       simp only [p7Res, memEval_nil]
     have hp : HandPost B j u (ans.extractLsb' 128 128) z := by
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-      · have e : z.pc = ((writeHash t ans).getReg .x1 + 2016) &&& ~~~1#64 := rfl
+      · have e : z.pc = ((writeHash t ans).getReg .x1 + 2020) &&& ~~~1#64 := rfl
         rw [e, writeHash_getReg, hkeep .x1 (by decide) (by decide) (by decide) (by decide)]
       · rw [hzreg, writeHash_getReg, h11]
       · have hd := DigAt.writeHash_hi t ans _ h12 hdest
@@ -1939,7 +1940,7 @@ def aTail (j : Nat) : List (BitVec 32) :=
 slot), then (C48g) `aTail j`. -/
 def childTmpl (j : Nat) : List (BitVec 32) :=
   [0, encI 12 8 (outO 0 j + 241), 0x00000073, encI 11 0 64] ++ (List.range 6).flatMap (lvlTmpl j) ++
-    [0x7f008067] ++ List.replicate (childSaveC j) 0x00000013 ++ aTail j
+    [0x7ec08067] ++ List.replicate (childSaveC j) 0x00000013 ++ aTail j
 def childWords (j : Nat) : List (BitVec 32) := childTmpl j
 def childLook (j n : Nat) : Option (BitVec 32) :=
   if childBase j ≤ n then (childWords j)[n - childBase j]? else none
@@ -1969,8 +1970,9 @@ def lvlRes (j l : Nat) : PRes :=
   ⟨⟨lvlRegs j l, lvlMem j l, lvlObl j l⟩, pcOf (childBase j + ecIdx j (l + 1)), true, lvlSt j l, lvlSt j l, [], none⟩
 def otherDest (j : Nat) : Nat := 16 * (1 - bitAt j 6)
 def aX9 (off : Nat) : Addr := ⟨some (.reg .x9), BitVec.ofNat 64 off⟩
-/-- Cm (stage 2): C47 `jalr zero,2032(ra)` (`0x7f008067`), the L3 entry at word 4905 (`ra = pcOf 4397`). -/
-def retE : E := .bin .and (addC (.reg .x1) 2032) (.c (~~~1#64))
+/-- Cm (stage 2): C47 `jalr zero,2032(ra)` (`0x7f008067`), the L3 entry at word 4905 (`ra = pcOf 4397`). C51:
+`jalr zero,2028(ra)` (`0x7ec08067`) with `ra = pcOf 4398` (coordinate 8's block is one word longer). -/
+def retE : E := .bin .and (addC (.reg .x1) 2028) (.c (~~~1#64))
 def p7Res (_j : Nat) : PRes :=
   ⟨⟨RegFile.init, [], []⟩, 0, false, 1, 1, [], some retE⟩
 def childPiecesOK (j : Nat) : Bool :=
@@ -2755,7 +2757,7 @@ def childLevelTop (k index j : Nat) (pads : Nat → Digest) (hps : Nat → BitVe
     (value : Digest) : M Digest :=
   SharedV3.hashSel (topHi j) (nodeIn k index j pads hps sibs value 5)
 structure HandPost (B j : Nat) (u : MachineState) (computed : Digest) (t : MachineState) : Prop where
-  pc : t.pc = (u.getReg .x1 + 2032) &&& ~~~1#64
+  pc : t.pc = (u.getReg .x1 + 2028) &&& ~~~1#64
   a1 : t.getReg .x11 = 64
   top : DigAt t (B - valO j) computed
   a2 : t.getReg .x12 = BitVec.ofNat 64 (B - handO j)
@@ -2793,7 +2795,7 @@ theorem tail_good {im : Image} {j : Nat} (hj : j < 128) (hcode : ChildCodeAt im 
       simp only [p7Res, memEval_nil]
     have hp : HandPost B j u (if topHi j then ans.extractLsb' 128 128 else ans.extractLsb' 0 128) z := by
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-      · have e : z.pc = ((writeHash t ans).getReg .x1 + 2032) &&& ~~~1#64 := rfl
+      · have e : z.pc = ((writeHash t ans).getReg .x1 + 2028) &&& ~~~1#64 := rfl
         rw [e, writeHash_getReg, hkeep .x1 (by decide) (by decide) (by decide) (by decide)]
       · rw [hzreg, writeHash_getReg, h11]
       · have hd := DigAt_top t ans h12 hdest (by omega)
@@ -3072,7 +3074,7 @@ theorem pre_of_shared {L : W9Machine.Layout} (w : ClaudeWCT.W9.T3M.WBytes) (inde
     (hu : SharedChild.Pre L w index k raw ends u)
     (hr : ∀ r, t.getReg r = u.getReg r) (hm : ∀ a, t.getMem a = u.getMem a)
     (hpc : t.pc = pcOf (childBase (SharedV3.physical k.val raw.val) + 1))
-    (hret : L.returnWord k = 4397)
+    (hret : L.returnWord k = 4398)
     (hpar : k.val = 8 := by have := k.isLt; first | omega | (simp only [SharedV3.first, decide_eq_false_iff_not, decide_eq_true_eq, not_and] at *; omega)) :
     ChildPre (SharedV3.physical k.val raw.val) (Chain.base L k) k.val index
       (V3.leafFields k.val index raw.val (SharedV3.leafPad w k.val) ends)
@@ -3136,7 +3138,7 @@ theorem post_to_shared (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9)
   refine ⟨?_, ht.a1, ?_, ?_, ?_, ?_⟩
   · rw [ht.pc, hr, hu.returnPC]
     simp only [hc, ↓reduceIte]
-    -- C48g: A children return to `returnWord + 504` (`jalr zero,2016(ra)`; B children `+ 503`).
+    -- C51: A children return to `returnWord + 505` (`jalr zero,2020(ra)`; B children `+ 503`).
     fin_cases k <;> first | (exfalso; revert hf; decide) | decide +kernel
   · rw [← hh]; exact ht.top
   · rw [ht.a2, ho]
@@ -3179,7 +3181,7 @@ theorem post_to_shared (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9)
   refine ⟨?_, ht.a1, ?_, ?_, ?_, ?_⟩
   · rw [ht.pc, hr, hu.returnPC]
     simp only [hc, ↓reduceIte]
-    -- C48g: B children return to `returnWord + 503` (A children `+ 504`).
+    -- C48g: B children return to `returnWord + 503` (C51: A children `+ 505`).
     fin_cases k <;> first | (exfalso; revert hf; decide) | (exfalso; revert hc; decide) | decide +kernel
   · rw [← hh]; exact ht.top
   · rw [ht.a2, ho]
@@ -3242,40 +3244,6 @@ theorem post_to_shared (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (k : Fin 9)
 end W9Drv.SharedCProof
 
 
-namespace W9Drv.SharedBProof
-variable {P : SigGolfCandidate.Legacy.Hash → Prop}
-open OracleComp SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64
-open SigGolfCandidate.Rv SigGolfCandidate.T3M SigGolfCandidate.T3M.Verify W9Machine
-open SigGolfCandidate.T3 (Digest)
-
-theorem shared_good (k : Fin 9) (raw : Fin 128) (hf : SharedV3.first k.val = false) (hc : k.val ≠ 8)
-    (hcode : ChildCodeAt Frozen.image (SharedV3.physical k.val raw.val)) :
-    SharedChild.Good (P := P) (SharedLayout.layout k) k raw := by
-  intro w index ends u N C A Q K hu hK
-  have hpj := SharedV3.physical_lt k.val raw.val raw.isLt
-  have hn : ¬(k.val < 8 ∧ k.val % 2 = 0) := by simpa only [SharedV3.first, decide_eq_false_iff_not] using hf
-  have hraw : 2 * (SharedV3.physical k.val raw.val % 64) + SharedV3.physical k.val raw.val / 64 = raw.val := by
-    have h := SigGolfCandidate.Research.SharedForest.raw_physical_child false raw.val raw.isLt
-    simpa only [SigGolfCandidate.Research.SharedForest.rawChild,
-      SharedV3.physical, hf, Bool.false_eq_true, ↓reduceIte] using h
-  have he : (SharedLayout.layout k).childWord raw = childBase (SharedV3.physical k.val raw.val) := by
-    dsimp only [SharedLayout.layout, SharedLayout.childWord]
-    rw [if_neg hn]
-    rw [if_neg hc]
-    unfold childBase
-    rw [hraw]
-  have hp := pre_of_shared w index k raw ends u u hu (fun _ => rfl) (fun _ => rfl)
-    (hu.pc.trans (congrArg (fun n => pcOf (n + 1)) he))
-  have hlo : 768 ≤ Chain.base (SharedLayout.layout k) k := by unfold Chain.base coordinateBase Layout.shift; have := k.isLt; omega
-  have H := child_good hpj hcode hp hlo N C A Q K (fun computed t ht =>
-    hK computed t (post_to_shared w index k raw ends u u t hf hc hu
-      (fun _ => rfl) (fun _ => rfl) computed ht))
-  have hcost : SharedChild.cost k raw = 91 - childSaveC (SharedV3.physical k.val raw.val) := by
-    rw [childSaveC_eq _ hpj]
-    simp only [SharedChild.cost, SharedChild.spill, hf, Bool.false_eq_true, ↓reduceIte, Nat.add_zero]
-  rw [sharedProgram_eq w index k raw ends hf hc] at ⊢
-  exact H.mono (by omega) (by omega) (fun h => ⟨h, by rw [hcost] <;> omega⟩)
-end W9Drv.SharedBProof
 
 namespace W9Drv.SharedCProof
 variable {P : SigGolfCandidate.Legacy.Hash → Prop}
@@ -3287,8 +3255,8 @@ theorem shared_good (k : Fin 9) (raw : Fin 128) (hc : k.val = 8)
     (hcode : ChildCodeAt Frozen.image (SharedV3.physical k.val raw.val)) :
     SharedChild.Good (P := P) (SharedLayout.layout k) k raw := by
   have hf : SharedV3.first k.val = false := by simp [SharedV3.first, hc]
-  have hret : (SharedLayout.layout k).returnWord k = 4397 := by
-    show SharedLayout.returnWord k = 4397
+  have hret : (SharedLayout.layout k).returnWord k = 4398 := by
+    show SharedLayout.returnWord k = 4398
     unfold SharedLayout.returnWord
     rw [hc]
     rfl
@@ -3404,50 +3372,6 @@ theorem shared_code (j : Nat) (hj : j < 128) : ChildCodeAt Frozen.image j := by
   simpa only [List.getElem?_drop, hval] using h
 end W9Drv.SharedAProof
 
-namespace W9Drv.SharedBProof
-variable {P : SigGolfCandidate.Legacy.Hash → Prop}
-open OracleComp SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64
-open SigGolfCandidate.Rv SigGolfCandidate.T3M SigGolfCandidate.T3M.Verify W9Machine
-set_option maxRecDepth 100000
-set_option maxHeartbeats 0
-
-def sharedLinkedRange (lo n : Nat) : Bool :=
-  (List.range' lo n).all (fun j => sliceChecked (childBase j) (childWords j))
-theorem sharedLinked_0 : sharedLinkedRange 0 16 = true := by decide +kernel
-theorem sharedLinked_1 : sharedLinkedRange 16 16 = true := by decide +kernel
-theorem sharedLinked_2 : sharedLinkedRange 32 16 = true := by decide +kernel
-theorem sharedLinked_3 : sharedLinkedRange 48 16 = true := by decide +kernel
-theorem sharedLinked_4 : sharedLinkedRange 64 16 = true := by decide +kernel
-theorem sharedLinked_5 : sharedLinkedRange 80 16 = true := by decide +kernel
-theorem sharedLinked_6 : sharedLinkedRange 96 16 = true := by decide +kernel
-theorem sharedLinked_7 : sharedLinkedRange 112 16 = true := by decide +kernel
-theorem shared_linked (j : Nat) (hj : j < 128) : sliceChecked (childBase j) (childWords j) = true := by
-  have hall : ∀ lo n, sharedLinkedRange lo n = true → lo ≤ j → j < lo + n →
-      sliceChecked (childBase j) (childWords j) = true :=
-    fun lo n h h1 h2 => List.all_eq_true.mp h j (List.mem_range'_1.mpr ⟨h1, h2⟩)
-  by_cases h0 : j < 16; · exact hall 0 16 sharedLinked_0 (by omega) (by omega)
-  by_cases h1 : j < 32; · exact hall 16 16 sharedLinked_1 (by omega) (by omega)
-  by_cases h2 : j < 48; · exact hall 32 16 sharedLinked_2 (by omega) (by omega)
-  by_cases h3 : j < 64; · exact hall 48 16 sharedLinked_3 (by omega) (by omega)
-  by_cases h4 : j < 80; · exact hall 64 16 sharedLinked_4 (by omega) (by omega)
-  by_cases h5 : j < 96; · exact hall 80 16 sharedLinked_5 (by omega) (by omega)
-  by_cases h6 : j < 112; · exact hall 96 16 sharedLinked_6 (by omega) (by omega)
-  exact hall 112 16 sharedLinked_7 (by omega) (by omega)
-
-theorem shared_code (j : Nat) (hj : j < 128) : ChildCodeAt Frozen.image j := by
-  have hc := (slice_at _ _ (shared_linked j hj)).2.2.2
-  have hb : childBase j < 255000 := by
-    unfold childBase
-    omega
-  have hp : (pcOf (childBase j)).toNat = 4096 + 4 * childBase j := by
-    simp only [pcOf, BitVec.toNat_ofNat]
-    exact Nat.mod_eq_of_lt (by omega)
-  rw [hp, show (4096 + 4 * childBase j - 4096) / 4 = childBase j by omega] at hc
-  intro i word hi
-  obtain ⟨hbound, hval⟩ := List.getElem?_eq_some_iff.mp hi
-  have h := List.prefix_iff_getElem?.mp hc i hbound
-  simpa only [List.getElem?_drop, hval] using h
-end W9Drv.SharedBProof
 
 namespace W9Drv.SharedCProof
 variable {P : SigGolfCandidate.Legacy.Hash → Prop}
@@ -3495,6 +3419,624 @@ theorem shared_code (j : Nat) (hj : j < 128) : ChildCodeAt Frozen.image j := by
 end W9Drv.SharedCProof
 
 
+section
+/-! C51: the verifier's odd (B) path table moved to `245185 + 64 c` (bank slots 791..918); expand keeps its own copy at
+`246465 + 64 c` (`W9Drv.SharedBProof`). `W9Drv.SharedBVProof` re-checks the base-dependent part of the B path proof at
+the verifier's base; the base-independent definitions and lemmas are `W9Drv.SharedBProof`'s. -/
+namespace W9Drv.SharedBVProof
+variable {P : SigGolfCandidate.Legacy.Hash → Prop}
+open OracleComp SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGolfCandidate.Rv
+open SigGolfCandidate.T3M SigGolfCandidate.T3M.Verify W9Machine
+open SigGolfCandidate.T3 (Digest HashOutput M shortHash pad64)
+open SphincsSecurity (bytesLE bytesLE_length)
+open W9Drv.SharedBProof hiding childBase childLook childRun p0Res lvlRes childPiecesOK childPiecesRange childPieces_0 childPieces_1 childPieces_2 childPieces_3 childPieces_4 childPieces_5 childPieces_6 childPieces_7 childPiecesOK_at childRun_p0 childRun_lvl childRun_p7 ChildCodeAt ChildPre childLook_ok childRun_sound Mid lvl_core lvl_step child_rest child_prefix_good last_setup tail_good child_good pre_of_shared childWords
+set_option maxRecDepth 100000
+set_option maxHeartbeats 0
+def childBase (j : Nat) : Nat := 245184 + 64 * (2 * (j % 64) + j / 64)
+/-- C51: the verifier checks only the executed words `0 .. 34` of each odd slot (the path ends with
+`jalr zero,2012(ra)` at offset `≤ 34`); in slots 791..810 the offsets `35 .. 63` keep dead expand-only words. -/
+def childWords (j : Nat) : List (BitVec 32) := (W9Drv.SharedBProof.childWords j).take 35
+def childLook (j n : Nat) : Option (BitVec 32) :=
+  if childBase j ≤ n then (childWords j)[n - childBase j]? else none
+def childRun (j i : Nat) (dirs : List Dir) : Option PRes :=
+  pathAux cfg0 (childLook j) [] 64 (pcOf (childBase j + i)) dirs (σK []) []
+def p0Res (j : Nat) : PRes :=
+  ⟨⟨RegFile.init.set .x12 (eX8 (outO 0 j)), [], []⟩, pcOf (childBase j + 2), true, 1, 1, [], none⟩
+def lvlRes (j l : Nat) : PRes :=
+  ⟨⟨lvlRegs j l, lvlMem j l, lvlObl j l⟩, pcOf (childBase j + ecIdx j (l + 1)), true, lvlSt j l, lvlSt j l, [], none⟩
+def childPiecesOK (j : Nat) : Bool :=
+  optBeq (childRun j 1 []) (p0Res j) &&
+    (List.range 6).all (fun l => optBeq (childRun j (ecIdx j l + 1) []) (lvlRes j l)) &&
+    optBeq (childRun j (ecIdx j 6 + 1) [.jmp]) (p7Res j)
+def childPiecesRange (lo n : Nat) : Bool := (List.range' lo n).all childPiecesOK
+theorem childPieces_0 : childPiecesRange 0 16 = true := by decide +kernel
+theorem childPieces_1 : childPiecesRange 16 16 = true := by decide +kernel
+theorem childPieces_2 : childPiecesRange 32 16 = true := by decide +kernel
+theorem childPieces_3 : childPiecesRange 48 16 = true := by decide +kernel
+theorem childPieces_4 : childPiecesRange 64 16 = true := by decide +kernel
+theorem childPieces_5 : childPiecesRange 80 16 = true := by decide +kernel
+theorem childPieces_6 : childPiecesRange 96 16 = true := by decide +kernel
+theorem childPieces_7 : childPiecesRange 112 16 = true := by decide +kernel
+theorem childPiecesOK_at (j : Nat) (hj : j < 128) : childPiecesOK j = true := by
+  have hall : ∀ lo n, childPiecesRange lo n = true → lo ≤ j → j < lo + n → childPiecesOK j = true :=
+    fun lo n h h1 h2 => List.all_eq_true.mp h j (List.mem_range'_1.mpr ⟨h1, h2⟩)
+  by_cases h0 : j < 16; · exact hall 0 16 childPieces_0 (by omega) (by omega)
+  by_cases h1 : j < 32; · exact hall 16 16 childPieces_1 (by omega) (by omega)
+  by_cases h2 : j < 48; · exact hall 32 16 childPieces_2 (by omega) (by omega)
+  by_cases h3 : j < 64; · exact hall 48 16 childPieces_3 (by omega) (by omega)
+  by_cases h4 : j < 80; · exact hall 64 16 childPieces_4 (by omega) (by omega)
+  by_cases h5 : j < 96; · exact hall 80 16 childPieces_5 (by omega) (by omega)
+  by_cases h6 : j < 112; · exact hall 96 16 childPieces_6 (by omega) (by omega)
+  exact hall 112 16 childPieces_7 (by omega) (by omega)
+theorem childRun_p0 (j : Nat) (hj : j < 128) : childRun j 1 [] = some (p0Res j) := by
+  have h := childPiecesOK_at j hj
+  simp only [childPiecesOK, Bool.and_eq_true] at h
+  exact SigGolfCandidate.T3M.Verify.optBeq_eq h.1.1
+theorem childRun_lvl (j : Nat) (hj : j < 128) (l : Nat) (hl : l < 6) :
+    childRun j (ecIdx j l + 1) [] = some (lvlRes j l) := by
+  have h := childPiecesOK_at j hj
+  simp only [childPiecesOK, Bool.and_eq_true] at h
+  exact SigGolfCandidate.T3M.Verify.optBeq_eq (List.all_eq_true.mp h.1.2 l (List.mem_range.mpr hl))
+theorem childRun_p7 (j : Nat) (hj : j < 128) : childRun j (ecIdx j 6 + 1) [.jmp] = some (p7Res j) := by
+  have h := childPiecesOK_at j hj
+  simp only [childPiecesOK, Bool.and_eq_true] at h
+  exact SigGolfCandidate.T3M.Verify.optBeq_eq h.2
+def ChildCodeAt (im : Image) (j : Nat) : Prop :=
+  ∀ i w, (childWords j)[i]? = some w → im.code[childBase j + i]? = some w
+structure ChildPre (j B k index : Nat) (leaf pads sibs tws : Nat → Digest) (u : MachineState) : Prop where
+  pc : u.pc = pcOf (childBase j + 1)
+  base8 : B % 8 = 0
+  baseHi : B + 1024 ≤ MEMORY_BYTES
+  t0 : u.getReg .x5 = 0
+  s0 : 241 ≤ B ∧ u.getReg .x8 = BitVec.ofNat 64 (B - 241)
+  a0 : u.getReg .x10 = BitVec.ofNat 64 (B + leafO)
+  a1 : u.getReg .x11 = BitVec.ofNat 64 128
+  w0 : u.getReg .x15 = BitVec.ofNat 64 (w0n k index)
+  heaps : ∀ h, 2 ≤ h → h ≤ 7 → u.getReg (heapReg h) = BitVec.ofNat 64 (SigGolfCandidate.T3.ftsHeapLabelO h)
+  leafAt : ∀ i, i < 8 → DigAt u (B + leafO + 16 * i) (leaf i)
+  padAt : ∀ l, l < 6 → DigAt u (B + padO j l) (pads l)
+  sibAt : ∀ l, l < 6 → DigAt u (B + sibO l j) (sibs l)
+  twAt : ∀ l, l < 6 → DigAt u (B + blkO j l + 16) (tws l)
+  /-- C46: the coordinate's parity (the bank's label scheme). -/
+  par : k % 2 = 1
+theorem childLook_ok {im : Image} {j : Nat} (h : ChildCodeAt im j) : LookOK im (childLook j) := by
+  intro n w hw
+  unfold childLook at hw
+  split at hw
+  · rename_i hle
+    have := h (n - childBase j) w hw
+    rwa [Nat.add_sub_cancel' hle] at this
+  · cases hw
+theorem childRun_sound {im : Image} {j i : Nat} {dirs : List Dir} {r : PRes} (hcode : ChildCodeAt im j)
+    (h : childRun j i dirs = some r) (s : MachineState) (hpc : s.pc = pcOf (childBase j + i))
+    (hobl : ∀ o ∈ r.st.obl, o.holds s) (hbr : r.brs = []) :
+    Steps im s r.steps r.cycles (r.toState s) ∧
+      (r.ecall = true → fetch im (r.toState s) = some (.base .ECALL)) :=
+  pathRun_sound (known := []) h (childLook_ok hcode) s hpc (by intro p hp; cases hp) hobl
+    (by rw [hbr]; intro b hb; cases hb)
+structure Mid (j B k index : Nat) (u : MachineState) (l : Nat) (v : Digest) (s : MachineState) : Prop where
+  pc : s.pc = pcOf (childBase j + ecIdx j l + 1)
+  keep : ∀ r : Reg, r ≠ .x3 → r ≠ .x10 → r ≠ .x11 → r ≠ .x12 → s.getReg r = u.getReg r
+  a1 : l ≠ 0 → s.getReg .x11 = BitVec.ofNat 64 64
+  a2 : s.getReg .x12 = BitVec.ofNat 64 (B + outO l j)
+  node : DigAt s (B + curO l j) v
+  frame : Frame u s (fun A => ∃ off ∈ stagesW j (l + 1), A = B + off)
+theorem lvl_core {im : Image} {j : Nat} (hj : j < 128) (hcode : ChildCodeAt im j)
+    {B k index : Nat} {leaf pads sibs tws : Nat → Digest} {u : MachineState}
+    (hu : ChildPre j B k index leaf pads sibs tws u) (l : Nat) (hl : l < 6) (v : Digest) (s : MachineState)
+    (hs : Mid j B k index u l v s) :
+    ∃ t, Steps im s (lvlSt j l) (lvlSt j l) t ∧ fetch im t = some (.base .ECALL) ∧ t.getReg .x5 = 0 ∧
+      t.getReg .x10 = BitVec.ofNat 64 (B + blkO j l) ∧ t.getReg .x11 = BitVec.ofNat 64 64 ∧
+      t.getReg .x12 = ((lvlRegs j l).get .x12).eval s ∧
+      t.pc = pcOf (childBase j + ecIdx j (l + 1)) ∧
+      (∀ r : Reg, r ≠ .x3 → r ≠ .x10 → r ≠ .x11 → r ≠ .x12 → t.getReg r = u.getReg r) ∧
+      t.getReg .x3 = ((lvlRegs j l).get .x3).eval s ∧
+      hashInput t = toQ (pad64 (nodeIn k index j pads (hpOf j tws) sibs v l)) ∧
+      Frame s t (fun A => A = B + tw24 j l ∨ A = B + blkO j l + 16) := by
+  have h8 := hu.base8
+  have hhi := hu.baseHi
+  unfold MEMORY_BYTES at hhi
+  have hbl := blk_bounds j hj l hl
+  have hkeep : ∀ r : Reg, r ≠ .x3 → r ≠ .x10 → r ≠ .x11 → r ≠ .x12 → s.getReg r = u.getReg r := hs.keep
+  have hx8 : 241 ≤ B ∧ s.getReg .x8 = BitVec.ofNat 64 (B - 241) := ⟨hu.s0.1, (hkeep .x8 (by decide) (by decide) (by decide) (by decide)).trans hu.s0.2⟩
+  have hpc : s.pc = pcOf (childBase j + (ecIdx j l + 1)) := by rw [hs.pc, Nat.add_assoc]
+  obtain ⟨hst, hec⟩ := childRun_sound hcode (childRun_lvl j hj l hl) s hpc
+    (lvlObl_holds j hj l hl hx8 h8 (by unfold MEMORY_BYTES; omega)) rfl
+  have hreg : ∀ x, ((lvlRes j l).toState s).getReg x = ((lvlRegs j l).get x).eval s :=
+    fun x => PRes.toState_getReg _ _ _
+  have hmem : ∀ A, A < 2 ^ 64 → ((lvlRes j l).toState s).getMem (BitVec.ofNat 64 A) =
+      if A = B + blkO j l + 24 ∧ ¬ l ≤ 3 then s.getReg (heapReg (heapOf l j))
+      else if A = B + blkO j l + 16 then (if l ≤ 3 then (lowE j l).eval s else s.getReg .x15)
+      else s.getMem (BitVec.ofNat 64 A) :=
+    fun A hA => (PRes.toState_getMem _ _ _).trans (lvlMem_get hx8 (by omega) j hj l A hl hA)
+  have hpcT : ((lvlRes j l).toState s).pc = pcOf (childBase j + ecIdx j (l + 1)) := by
+    rw [PRes.toState_pc (lvlRes j l) s rfl]; rfl
+  generalize ht : (lvlRes j l).toState s = t at hst hec hreg hmem hpcT
+  have hb := bitAt_lt j l
+  have h10 : t.getReg .x10 = BitVec.ofNat 64 (B + blkO j l) := by rw [hreg, lvlRegs_x10, eX8_eval hx8]
+  have h11 : t.getReg .x11 = BitVec.ofNat 64 64 := by
+    rw [hreg, lvlRegs_x11]
+    split_ifs with h0
+    · rfl
+    · exact hs.a1 h0
+  have hother : ∀ r : Reg, r ≠ .x3 → r ≠ .x10 → r ≠ .x11 → r ≠ .x12 → t.getReg r = u.getReg r := by
+    intro r h3 h10' h11' h12'
+    rw [hreg, lvlRegs_other j l r h3 h10' h11' h12', RegFile.init_get_eval]
+    exact hkeep r h3 h10' h11' h12'
+  have h5 : t.getReg .x5 = 0 := (hother .x5 (by decide) (by decide) (by decide) (by decide)).trans hu.t0
+  have tS : ∀ o, o ≤ 1024 → o ≠ blkO j l + 16 → o ≠ blkO j l + 24 →
+      t.getMem (BitVec.ofNat 64 (B + o)) = s.getMem (BitVec.ofNat 64 (B + o)) := by
+    intro o ho h16 h24
+    rw [hmem _ (by omega), if_neg (fun h => h24 (by have := h.1; omega)), if_neg (by omega)]
+  have sU : ∀ o, o ≤ 1024 → o ∉ stagesW j (l + 1) →
+      s.getMem (BitVec.ofNat 64 (B + o)) = u.getMem (BitVec.ofNat 64 (B + o)) := by
+    intro o ho hn
+    refine hs.frame (B + o) (by omega) ?_
+    rintro ⟨off, hoff, he⟩
+    have : off = o := by omega
+    subst this; exact hn hoff
+  have hf := fun off (h : off ∈ stagesW j (l + 1)) => stagesW_free (off := off) hj (by omega) h
+  have hpad : DigAt t (B + blkO j l + 32) (pads l) := by
+    have hP := hu.padAt l hl
+    unfold padO at hP
+    rw [Nat.add_assoc]
+    refine DigAt.of_eq hP ?_ ?_
+    · rw [tS _ (by omega) (by omega) (by omega), sU _ (by omega) (fun h => (hf _ h).1 (by unfold padO; rfl))]
+    · rw [show B + (blkO j l + 32) + 8 = B + (blkO j l + 40) by omega, tS _ (by omega) (by omega) (by omega),
+        sU _ (by omega) (fun h => (hf _ h).2.1 (by unfold padO; omega))]
+  have hcs := sibO_cases j l hl
+  have hsib : DigAt t (B + sibO l j) (sibs l) := by
+    have hS := hu.sibAt l hl
+    have hsb : sibO l j = blkO j l ∨ sibO l j = blkO j l + 48 := by omega
+    refine DigAt.of_eq hS ?_ ?_
+    · rw [tS _ (by omega) (by omega) (by omega), sU _ (by omega) (fun h => (hf _ h).2.2.1 rfl)]
+    · rw [Nat.add_assoc, tS _ (by omega) (by omega) (by omega), sU _ (by omega) (fun h => (hf _ h).2.2.2 rfl)]
+  have hnode : DigAt t (B + curO l j) v := by
+    have hcb := curO_cases j l
+    refine DigAt.of_eq hs.node ?_ ?_
+    · rw [tS _ (by omega) (by omega) (by omega)]
+    · rw [Nat.add_assoc, tS _ (by omega) (by omega) (by omega)]
+  have hx15 : s.getReg .x15 = BitVec.ofNat 64 (w0n k index) :=
+    (hkeep .x15 (by decide) (by decide) (by decide) (by decide)).trans hu.w0
+  have hw0 : 0 ≤ w0n k index ∧ w0n k index < 2 ^ 64 := by
+    have := Nat.mod_lt index (show 0 < 2 ^ 31 by norm_num)
+    have := Nat.mod_lt k (show 0 < 16 by norm_num)
+    unfold w0n V3.nodeLow ClaudeWCT.WCT9.ftsNodeLow2 SigGolfCandidate.T3.ftsBiasN
+    omega
+  have hhdr : DigAt t (B + blkO j l + 16) (nodeHeader k index (heapOf l j) (hpOf j tws l)) := by
+    by_cases h3 : l ≤ 3
+    · have hpk := heapOf_packed j l hj h3
+      constructor
+      · rw [hmem _ (by omega), if_neg (fun h => by have := h.1; omega), if_pos rfl, if_pos h3, hdr11_lo hu.par,
+          if_pos hpk]
+        unfold lowE
+        rw [addC_eval]
+        simp only [E.eval]
+        rw [hx15]
+        exact ofNat_add_neg_wrap _ (1024 + heapOf l j) (by omega)
+      · rw [show B + blkO j l + 16 + 8 = B + blkO j l + 24 by omega, hdr11_hi hu.par, if_pos hpk]
+        rw [hmem _ (by omega), if_neg (fun h => h.2 h3), if_neg (by omega),
+          show B + blkO j l + 24 = B + (blkO j l + 24) by omega,
+          sU _ (by omega) (fun hm => tw_free hj (by omega) hm rfl)]
+        have hT := (hu.twAt l hl).2
+        rw [show B + blkO j l + 16 + 8 = B + (blkO j l + 24) by omega] at hT
+        rw [hT]
+        unfold hpOf; rw [if_pos (by omega)]
+    · have hlo := heapOf_low j l hj (by omega) (by omega)
+      have hnp : ¬ (8 ≤ heapOf l j ∧ heapOf l j < 128) := by omega
+      constructor
+      · rw [hmem _ (by omega), if_neg (fun h => by have := h.1; omega), if_pos rfl, if_neg h3, hdr11_lo hu.par,
+          if_neg hnp, hx15]
+      · rw [show B + blkO j l + 16 + 8 = B + blkO j l + 24 by omega, hmem _ (by omega),
+          if_pos ⟨rfl, h3⟩, hdr11_hi hu.par, if_neg hnp]
+        have hs64 : s.getReg .x11 = BitVec.ofNat 64 64 := hs.a1 (by omega)
+        have hr := heapReg_eval (s := s) (l := l) hj (by omega) (by omega) (fun h h1 h6 => by
+          obtain ⟨n3, n10, n11, n12⟩ := heapReg_ne h h6
+          rw [hkeep _ n3 n10 n11 n12]; exact hu.heaps h h1 h6)
+        exact hr
+  have hin : hashInput t = toQ (pad64 (nodeIn k index j pads (hpOf j tws) sibs v l)) := by
+    unfold nodeIn
+    rcases hcs with ⟨e0, ec, es⟩ | ⟨e1, ec, es⟩
+    · simp only [e0, if_true]
+      rw [ec] at hnode; rw [es, ← Nat.add_assoc] at hsib
+      exact SharedBProof.hashInput_blk4 t _ _ _ _ _ h10 h11 (by omega) (by omega) hnode hhdr hpad hsib
+    · simp only [e1, show (1 : Nat) ≠ 0 by decide, if_false]
+      rw [ec, ← Nat.add_assoc] at hnode; rw [es] at hsib
+      exact SharedBProof.hashInput_blk4 t _ _ _ _ _ h10 h11 (by omega) (by omega) hsib hhdr hpad hnode
+  refine ⟨t, hst, hec rfl, h5, h10, h11, hreg .x12, hpcT, hother, hreg .x3, hin, ?_⟩
+  intro A hA hn
+  simp only [not_or] at hn
+  rw [hmem A hA, if_neg ?_, if_neg hn.2]
+  rintro ⟨h24, hc⟩
+  apply hn.1
+  unfold tw24
+  rw [if_neg hc]
+  exact h24
+theorem lvl_step {im : Image} {j : Nat} (hj : j < 128) (hcode : ChildCodeAt im j)
+    {B k index : Nat} {leaf pads sibs tws : Nat → Digest} {u : MachineState}
+    (hu : ChildPre j B k index leaf pads sibs tws u) (l : Nat) (hl : l < 5) (v : Digest) (s : MachineState)
+    (hs : Mid j B k index u l v s) :
+    ∃ t, Steps im s (lvlSt j l) (lvlSt j l) t ∧ fetch im t = some (.base .ECALL) ∧ t.getReg .x5 = 0 ∧
+      hashArgumentsValid t = true ∧ hashInput t = toQ (pad64 (nodeIn k index j pads (hpOf j tws) sibs v l)) ∧
+      ∀ a : BitVec 256, Mid j B k index u (l + 1) (selD j (l + 1) a) (writeHash t a) := by
+  have h8 := hu.base8
+  have hhi := hu.baseHi
+  unfold MEMORY_BYTES at hhi
+  have hkeep : ∀ r : Reg, r ≠ .x3 → r ≠ .x10 → r ≠ .x11 → r ≠ .x12 → s.getReg r = u.getReg r := hs.keep
+  have hx8 : 241 ≤ B ∧ s.getReg .x8 = BitVec.ofNat 64 (B - 241) := ⟨hu.s0.1, (hkeep .x8 (by decide) (by decide) (by decide) (by decide)).trans hu.s0.2⟩
+  obtain ⟨t, hst, hec, h5, h10, h11, h12', hpcT, hother, h3', hin, hP⟩ := lvl_core hj hcode hu l (by omega) v s hs
+  have hbl := blk_bounds j hj l (by omega)
+  have hbl1 := blk_bounds j hj (l + 1) (by omega)
+  have hb1 := bitAt_lt j (l + 1)
+  have h12 : t.getReg .x12 = BitVec.ofNat 64 (B + outO (l + 1) j) := by
+    rw [h12', lvlRegs_x12 j l hl]
+    by_cases hsk : skipA2 j l = true
+    · rw [if_pos hsk, skipA2_out hsk]
+      simp only [E.eval]
+      exact (hs.a2)
+    · rw [if_neg hsk, eX8_eval hx8]
+  have hoa := outO_arith j (l + 1) hj (by omega)
+  have hcur : outO (l + 1) j % 8 = 0 ∧ outO (l + 1) j + 32 ≤ 864 := by
+    have := curO_cases j (l + 1); omega
+  have hv : hashArgumentsValid t = true :=
+    hashArgs_of t (B + blkO j l) 64 (B + outO (l + 1) j) h10 h11 h12 (by omega) (by decide)
+      (by omega) (by omega) (by omega)
+  refine ⟨t, hst, hec, h5, hv, hin, fun a => ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [writeHash_pc, hpcT, SigGolfCandidate.T3M.pcOf_add4]
+  · intro r h3 h10' h11' h12'; rw [writeHash_getReg]; exact hother r h3 h10' h11' h12'
+  · intro _; rw [writeHash_getReg]; exact h11
+  · rw [writeHash_getReg]; exact h12
+  · exact DigAt_selD t a hj (by omega) h12 (by omega)
+  · have hW := frame_writeHash4 t a (B + outO (l + 1) j) h12 (by omega)
+    refine ((hs.frame.trans hP).trans hW).mono ?_
+    intro A _ hA
+    rcases hA with (⟨off, hoff, rfl⟩ | (rfl | rfl)) | (rfl | rfl | rfl | rfl)
+    · exact ⟨off, stagesW_mono hoff (by omega), rfl⟩
+    · exact ⟨tw24 j l, mem_stagesW (m := l) (by omega) (by simp [stageW]), rfl⟩
+    · exact ⟨blkO j l + 16, mem_stagesW (m := l) (by omega) (by simp [stageW]), by omega⟩
+    · exact ⟨outO (l + 1) j, mem_stagesW (m := l + 1) (by omega) (by simp [stageW]), rfl⟩
+    · exact ⟨outO (l + 1) j + 8, mem_stagesW (m := l + 1) (by omega) (by simp [stageW]), by omega⟩
+    · exact ⟨outO (l + 1) j + 16, mem_stagesW (m := l + 1) (by omega) (by simp [stageW]), by omega⟩
+    · exact ⟨outO (l + 1) j + 24, mem_stagesW (m := l + 1) (by omega) (by simp [stageW]), by omega⟩
+theorem child_rest {im : Image} {j : Nat} (hj : j < 128) (hcode : ChildCodeAt im j)
+    {B k index : Nat} {leaf pads sibs tws : Nat → Digest} {u : MachineState}
+    (hu : ChildPre j B k index leaf pads sibs tws u) (K : Digest → OracleComp HashSpec Obs) (N C A : Nat) (Q : Prop)
+    (hK : ∀ v t, Mid j B k index u 5 v t → GoodQFor (P := P) im t N C Q A (K v)) :
+    ∀ n l v s, l + n = 5 → Mid j B k index u l v s →
+      GoodQFor (P := P) im s (N + fuelR j l n) (C + cycR j l n) Q (A + cycR j l n)
+        (ccM ((List.range' l n).foldlM (childLevelP k index j pads (hpOf j tws) sibs) v) K) := by
+  intro n
+  induction n with
+  | zero =>
+    intro l v s hln hs
+    have hl5 : l = 5 := by omega
+    subst l
+    simpa only [List.range'_zero, List.foldlM_nil, ccM_pure, fuelR, cycR, Nat.add_zero] using hK v s hs
+  | succ m ih =>
+    intro l v s hln hs
+    obtain ⟨t, hst, hf, h5, hv, hin, hpost⟩ := lvl_step hj hcode hu l (by omega) v s hs
+    rw [List.range'_succ, List.foldlM_cons, childLevelP_eq]
+    have H : ∀ a : BitVec 256, GoodQFor (P := P) im (writeHash t a) (N + fuelR j (l + 1) m) (C + cycR j (l + 1) m) Q
+        (A + cycR j (l + 1) m)
+        (ccM ((fun v' => (List.range' (l + 1) m).foldlM (childLevelP k index j pads (hpOf j tws) sibs) v')
+          (selD j (l + 1) a)) K) :=
+      fun a => ih (l + 1) _ _ (by omega) (hpost a)
+    have hg := hashSel_bind (P := P) (hi := hiSel j (l + 1))
+      (f := fun v' => (List.range' (l + 1) m).foldlM (childLevelP k index j pads (hpOf j tws) sibs) v') hf h5 hv hin H
+    rw [nodeIn_blocks] at hg
+    simp only [fuelR, cycR]
+    exact GoodQFor.steps' (P := P) hst hg (by omega) (by omega) (fun q => ⟨q, by omega⟩)
+theorem child_prefix_good (im : Image) (j : Nat) (hj : j < 128) (hcode : ChildCodeAt im j)
+    (B k index : Nat) (leaf pads sibs tws : Nat → Digest) (u : MachineState)
+    (N C A : Nat) (Q : Prop) (K : Digest → OracleComp HashSpec Obs)
+    (hu : ChildPre j B k index leaf pads sibs tws u)
+    (hK : ∀ v t, Mid j B k index u 5 v t → GoodQFor (P := P) im t N C Q A (K v)) :
+    GoodQFor (P := P) im u (N + (28 - childSaveC j)) (C + (78 - childSaveC j)) Q (A + (78 - childSaveC j))
+      (ccM (SharedV3.hashSel (hiSel j 0) (leafBytes leaf) >>= fun v =>
+        (List.range 5).foldlM (childLevelP k index j pads (hpOf j tws) sibs) v) K) := by
+  have h8 := hu.base8
+  have hhi := hu.baseHi
+  unfold MEMORY_BYTES at hhi
+  have hobl : ∀ o ∈ (p0Res j).st.obl, o.holds u := by
+    intro o ho
+    simp only [p0Res, List.not_mem_nil] at ho
+  obtain ⟨hst, hec⟩ := childRun_sound hcode (childRun_p0 j hj) u hu.pc hobl rfl
+  have hreg : ∀ x, ((p0Res j).toState u).getReg x =
+      ((RegFile.init.set .x12 (eX8 (outO 0 j))).get x).eval u := fun x => PRes.toState_getReg _ _ _
+  have hmem : ∀ A, A < 2 ^ 64 → ((p0Res j).toState u).getMem (BitVec.ofNat 64 A) = u.getMem (BitVec.ofNat 64 A) := by
+    intro A hA
+    rw [PRes.toState_getMem]
+    simp only [p0Res, memEval_nil]
+  have hpcT : ((p0Res j).toState u).pc = pcOf (childBase j + 2) := PRes.toState_pc (p0Res j) u rfl
+  generalize ht : (p0Res j).toState u = t at hst hec hreg hmem hpcT
+  have hother : ∀ r : Reg, r ≠ .x12 → t.getReg r = u.getReg r := by
+    intro r h12; rw [hreg, RegFile.get_set_ne _ _ h12, RegFile.init_get_eval]
+  have hb0 := blk_bounds j hj 0 (by decide)
+  have hoa0 := outO_arith j 0 hj (by decide)
+  have hc0 : outO 0 j % 8 = 0 ∧ outO 0 j + 32 ≤ 864 := by have := curO_cases j 0; omega
+  have h10 : t.getReg .x10 = BitVec.ofNat 64 (B + leafO) := (hother .x10 (by decide)).trans hu.a0
+  have h11 : t.getReg .x11 = BitVec.ofNat 64 (64 * (1 + 1)) := (hother .x11 (by decide)).trans hu.a1
+  have h12 : t.getReg .x12 = BitVec.ofNat 64 (B + outO 0 j) := by
+    rw [hreg, RegFile.get_set_self _ _ (by decide), eX8_eval hu.s0]
+  have h5 : t.getReg .x5 = 0 := (hother .x5 (by decide)).trans hu.t0
+  have hv : hashArgumentsValid t = true :=
+    hashArgs_of t (B + leafO) 128 (B + outO 0 j) h10 h11 h12 (by unfold leafO; omega) (by decide)
+      (by unfold leafO; omega) (by omega) (by omega)
+  have hslot : ∀ i, i < 8 → DigAt t (B + leafO + 16 * i) (leaf i) := by
+    intro i hi
+    refine DigAt.of_eq (hu.leafAt i hi) ?_ ?_
+    · rw [hmem _ (by unfold leafO; omega)]
+    · rw [hmem _ (by unfold leafO; omega)]
+  have hin : hashInput t = toQ (pad64 (leafBytes leaf)) := by
+    rw [pad64_of_aligned _ (by rw [SharedBProof.leafBytes_length])]
+    apply hashInput_toQ t _ 1 (B + leafO) (SharedBProof.leafBytes_length leaf) h10 (by unfold leafO; omega)
+      (by unfold leafO; omega) h11 (by norm_num)
+    have hD : DigsAt t (B + leafO) ((List.range 8).map leaf) := by
+      intro i hi
+      simp only [List.length_map, List.length_range] at hi
+      have e : ((List.range 8).map leaf).getD i 0 = leaf i := by
+        simp [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi]
+      rw [e]
+      exact hslot i hi
+    have hw := hD.words
+    simp only [List.length_map, List.length_range] at hw
+    rw [hw]
+    rfl
+  have H : ∀ a : BitVec 256, GoodQFor (P := P) im (writeHash t a) (N + fuelR j 0 5) (C + cycR j 0 5) Q (A + cycR j 0 5)
+      (ccM ((fun v => (List.range 5).foldlM (childLevelP k index j pads (hpOf j tws) sibs) v) (selD j 0 a)) K) := by
+    intro a
+    have hmid : Mid j B k index u 0 (selD j 0 a) (writeHash t a) := by
+      refine ⟨?_, ?_, fun h => absurd rfl h, ?_, ?_, ?_⟩
+      · rw [writeHash_pc, hpcT, SigGolfCandidate.T3M.pcOf_add4]; rfl
+      · intro r _ _ _ h12'; rw [writeHash_getReg]; exact hother r h12'
+      · rw [writeHash_getReg]; exact h12
+      · exact DigAt_selD t a hj (by decide) h12 (by omega)
+      · have hT : Frame u t (fun _ => False) := by
+          intro A hA _
+          rw [hmem A hA]
+        refine (hT.trans (frame_writeHash4 t a (B + outO 0 j) h12 (by omega))).mono ?_
+        intro A _ hA
+        rcases hA with hF | (rfl | rfl | rfl | rfl)
+        · exact hF.elim
+        · exact ⟨outO 0 j, mem_stagesW (m := 0) (by omega) (by simp [stageW]), rfl⟩
+        · exact ⟨outO 0 j + 8, mem_stagesW (m := 0) (by omega) (by simp [stageW]), by omega⟩
+        · exact ⟨outO 0 j + 16, mem_stagesW (m := 0) (by omega) (by simp [stageW]), by omega⟩
+        · exact ⟨outO 0 j + 24, mem_stagesW (m := 0) (by omega) (by simp [stageW]), by omega⟩
+    show GoodQFor (P := P) im (writeHash t a) (N + fuelR j 0 5) (C + cycR j 0 5) Q (A + cycR j 0 5)
+      (ccM ((List.range 5).foldlM (childLevelP k index j pads (hpOf j tws) sibs) (selD j 0 a)) K)
+    rw [List.range_eq_range']
+    exact child_rest hj hcode hu K N C A Q hK 5 0 _ _ rfl hmid
+  have hg := hashSel_bind (P := P) (hi := hiSel j 0)
+    (f := fun v => (List.range 5).foldlM (childLevelP k index j pads (hpOf j tws) sibs) v) (hec rfl) h5 hv hin H
+  rw [leaf_blocks] at hg
+  have hf5 := fuelR_05 j hj
+  have hc5 := cycR_05 j hj
+  exact GoodQFor.steps' (P := P) hst hg (by simp only [p0Res]; omega) (by simp only [p0Res]; omega)
+    (fun q => ⟨q, by simp only [p0Res]; omega⟩)
+theorem last_setup {im : Image} {j : Nat} (hj : j < 128) (hcode : ChildCodeAt im j)
+    {B k index : Nat} {leaf pads sibs tws : Nat → Digest} {u : MachineState}
+    (hu : ChildPre j B k index leaf pads sibs tws u) (hlo : 768 ≤ B)
+    (v : Digest) (s : MachineState) (hs : Mid j B k index u 5 v s) :
+    ∃ t, Steps im s 4 4 t ∧ fetch im t = some (.base .ECALL) ∧ t.getReg .x5 = 0 ∧
+      hashArgumentsValid t = true ∧ hashInput t = toQ (pad64 (nodeIn k index j pads (hpOf j tws) sibs v 5)) ∧
+      t.pc = pcOf (childBase j + ecIdx j 6) ∧ t.getReg .x11 = 64 ∧
+      t.getReg .x12 = BitVec.ofNat 64 (B - handO j) ∧
+      (∀ r : Reg, r ≠ .x3 → r ≠ .x10 → r ≠ .x11 → r ≠ .x12 → t.getReg r = u.getReg r) ∧
+      Frame u t (fun A => ∃ off ∈ stagesW j 6, A = B + off) := by
+  have hhi := hu.baseHi
+  unfold MEMORY_BYTES at hhi
+  have hkeep : ∀ r : Reg, r ≠ .x3 → r ≠ .x10 → r ≠ .x11 → r ≠ .x12 → s.getReg r = u.getReg r := hs.keep
+  have h8 := hu.base8
+  have hx8 : 241 ≤ B ∧ s.getReg .x8 = BitVec.ofNat 64 (B - 241) :=
+    ⟨hu.s0.1, (hkeep .x8 (by decide) (by decide) (by decide) (by decide)).trans hu.s0.2⟩
+  obtain ⟨t, hst, hec, h5, h10, h11, h12', hpcT, hother, -, hin, hP⟩ := lvl_core hj hcode hu 5 (by decide) v s hs
+  have hl5 : lvlSt j 5 = 4 := by
+    have h6 : ecIdx j 6 = ecIdx j 5 + lvlLen j 5 + (if 5 = 0 then 1 else 0) := rfl
+    have hlen : lvlLen j 5 = 5 := by simp [lvlLen, skipA2_five]
+    unfold lvlSt; rw [h6, hlen, if_neg (by decide)]; omega
+  rw [hl5] at hst
+  have hbl := blk_bounds j hj 5 (by decide)
+  have hho := handO_cases j
+  have h12 : t.getReg .x12 = BitVec.ofNat 64 (B - handO j) := by
+    rw [h12', show (lvlRegs j 5).get .x12 = addC (.reg .x8) (BitVec.ofNat 64 (2 ^ 64 - handO j + 241)) by
+      unfold lvlRegs; rw [skipA2_five]; rfl, addC_eval]
+    simp only [E.eval, hx8.2]
+    have := hx8.1
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
+    omega
+  have hv : hashArgumentsValid t = true :=
+    hashArgs_of t (B + blkO j 5) 64 (B - handO j) h10 h11 h12 (by omega) (by decide)
+      (by omega) (by omega) (by omega)
+  refine ⟨t, hst, hec, h5, hv, hin, hpcT, h11, h12, hother, ?_⟩
+  apply (hs.frame.trans hP).mono
+  intro A hA h
+  rcases h with h | rfl | rfl
+  · exact h
+  · exact ⟨tw24 j 5, mem_stagesW (m := 5) (by omega) (by simp [stageW]), rfl⟩
+  · exact ⟨blkO j 5 + 16, mem_stagesW (m := 5) (by omega) (by simp [stageW]), by omega⟩
+theorem tail_good {im : Image} {j : Nat} (hj : j < 128) (hcode : ChildCodeAt im j)
+    {B k index : Nat} {leaf pads sibs tws : Nat → Digest} {u : MachineState}
+    (hu : ChildPre j B k index leaf pads sibs tws u) (hlo : 768 ≤ B)
+    (v : Digest) (s : MachineState) (hs : Mid j B k index u 5 v s)
+    (N C A : Nat) (Q : Prop) (K : Digest → OracleComp HashSpec Obs)
+    (hK : ∀ computed t, HandPost B j u computed t → GoodQFor (P := P) im t N C Q A (K computed)) :
+    GoodQFor (P := P) im s (N + 6) (C + 13) Q (A + 13)
+      (ccM (childLevelHi k index j pads (hpOf j tws) sibs v) K) := by
+  have hBhi := hu.baseHi
+  unfold MEMORY_BYTES at hBhi
+  have hho := handO_cases j
+  obtain ⟨t, hst, hf, h5, hv, hin, hpc, h11, h12, hkeep, hframe⟩ :=
+    last_setup hj hcode hu hlo v s hs
+  have H : ∀ ans : BitVec 256, GoodQFor (P := P) im (writeHash t ans) (N + 1) (C + 1) Q (A + 1)
+      (ccM (pure (ans.extractLsb' 128 128)) K) := by
+    intro ans
+    have hdest : B - handO j + 32 < 2 ^ 64 := by omega
+    let z := (p7Res j).toState (writeHash t ans)
+    have hpcW : (writeHash t ans).pc = pcOf (childBase j + (ecIdx j 6 + 1)) := by
+      rw [writeHash_pc, hpc, SigGolfCandidate.T3M.pcOf_add4, Nat.add_assoc]
+    obtain ⟨hz, -⟩ := childRun_sound hcode (childRun_p7 j hj) (writeHash t ans) hpcW
+      (by intro o ho; simp [p7Res] at ho) rfl
+    have hzreg : ∀ x, z.getReg x = (writeHash t ans).getReg x := by
+      intro x
+      rw [PRes.toState_getReg]
+      simp only [p7Res, RegFile.init_get_eval]
+    have hzmem : ∀ A, z.getMem A = (writeHash t ans).getMem A := by
+      intro A
+      rw [PRes.toState_getMem]
+      simp only [p7Res, memEval_nil]
+    have hp : HandPost B j u (ans.extractLsb' 128 128) z := by
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+      · have e : z.pc = ((writeHash t ans).getReg .x1 + 2012) &&& ~~~1#64 := rfl
+        rw [e, writeHash_getReg, hkeep .x1 (by decide) (by decide) (by decide) (by decide)]
+      · rw [hzreg, writeHash_getReg, h11]
+      · have hd := DigAt.writeHash_hi t ans _ h12 hdest
+        exact ⟨(hzmem _).trans hd.1, (hzmem _).trans hd.2⟩
+      · rw [hzreg, writeHash_getReg]; exact h12
+      · intro r h3 h10 h11' h12'
+        rw [hzreg, writeHash_getReg]
+        exact hkeep r h3 h10 h11' h12'
+      · have hw := frame_writeHash4 t ans _ h12 hdest
+        have hF : Frame u (writeHash t ans)
+            (fun A => prefixWrites B A ∨ (B - handO j ≤ A ∧ A < B - handO j + 32)) := by
+          apply (hframe.trans hw).mono
+          intro addr _ hh
+          rcases hh with ⟨off, hoff, rfl⟩ | hw
+          · exact Or.inl (stagesW_prefix hj hoff)
+          · right
+            rcases hw with rfl | rfl | rfl | rfl <;> omega
+        intro A hA hn
+        rw [hzmem]
+        exact hF A hA hn
+    have hfin := GoodQFor.steps (P := P) hz (hK _ z hp)
+    simpa only [ccM_pure, p7Res] using hfin
+  have hh := GoodQFor.publicHash_bind (P := P) (f := fun a => (pure (a.extractLsb' 128 128) : M Digest)) (K := K) hf h5 hv hin H
+  rw [nodeIn_blocks] at hh
+  unfold childLevelHi V3.hashHi
+  exact GoodQFor.steps' (P := P) hst hh (by omega) (by omega) (fun q => ⟨q, by omega⟩)
+theorem child_good {im : Image} {j : Nat} (hj : j < 128) (hcode : ChildCodeAt im j)
+    {B k index : Nat} {leaf pads sibs tws : Nat → Digest} {u : MachineState}
+    (hu : ChildPre j B k index leaf pads sibs tws u) (hlo : 768 ≤ B)
+    (N C A : Nat) (Q : Prop) (K : Digest → OracleComp HashSpec Obs)
+    (hK : ∀ computed t, HandPost B j u computed t → GoodQFor (P := P) im t N C Q A (K computed)) :
+    GoodQFor (P := P) im u (N + 34) (C + (91 - childSaveC j)) Q (A + (91 - childSaveC j))
+      (ccM (childProgram k index j leaf pads sibs tws) K) := by
+  have H := child_prefix_good im j hj hcode B k index leaf pads sibs tws u
+    (N + 6) (C + 13) (A + 13) Q
+    (fun value => ccM (childLevelHi k index j pads (hpOf j tws) sibs value) K) hu
+    (fun value state hstate => tail_good hj hcode hu hlo value state hstate N C A Q K hK)
+  have hs := childSaveC_le j hj
+  have H' := H.mono (A' := A + (91 - childSaveC j)) (Q' := Q) (show N + 6 + (28 - childSaveC j) ≤ N + 34 by omega)
+    (show C + 13 + (78 - childSaveC j) ≤ C + (91 - childSaveC j) by omega)
+    (fun h => ⟨h, by omega⟩)
+  simpa only [childProgram, bind_assoc, ccM_bind] using H'
+theorem pre_of_shared {L : W9Machine.Layout} (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat)
+    (k : Fin 9) (raw : Fin 128) (ends : List Digest) (u t : MachineState)
+    (hu : SharedChild.Pre L w index k raw ends u)
+    (hr : ∀ r, t.getReg r = u.getReg r) (hm : ∀ a, t.getMem a = u.getMem a)
+    (hpc : t.pc = pcOf (childBase (SharedV3.physical k.val raw.val) + 1))
+    (hpar : k.val % 2 = 1 := by have := k.isLt; first | omega | (simp only [SharedV3.first, decide_eq_false_iff_not, decide_eq_true_eq, not_and] at *; omega)) :
+    ChildPre (SharedV3.physical k.val raw.val) (Chain.base L k) k.val index
+      (V3.leafFields k.val index raw.val (SharedV3.leafPad w k.val) ends)
+      (SharedV3.nodePad w k.val (SharedV3.physical k.val raw.val))
+      (SharedV3.sibling w k.val (SharedV3.physical k.val raw.val))
+      (SharedV3.nodeTw w k.val (SharedV3.physical k.val raw.val)) t := by
+  have hd : ∀ a d, DigAt u a d → DigAt t a d :=
+    fun a d h => ⟨(hm _).trans h.1, (hm _).trans h.2⟩
+  refine ⟨hpc, ?_, ?_, (hr _).trans hu.hashMode, ⟨hu.baseReg.1, (hr _).trans hu.baseReg.2⟩,
+    (hr _).trans hu.hashInput, (hr _).trans hu.hashLen, (hr _).trans hu.nodeWord,
+    ?_, ?_, ?_, ?_, ?_, hpar⟩
+  · unfold Chain.base coordinateBase Layout.shift; omega
+  · have hk := k.isLt
+    unfold Chain.base coordinateBase Layout.shift MEMORY_BYTES; omega
+  · intro h h2 h7
+    rw [hr]
+    interval_cases h
+    · exact hu.heaps 2 (by decide) (by decide)
+    · exact hu.heaps 3 (by decide) (by decide)
+    · exact hu.heapsO 4 (by decide) (by decide)
+    · exact hu.heapsO 5 (by decide) (by decide)
+    · exact hu.heapsO 6 (by decide) (by decide)
+    · exact hu.heapsO 7 (by decide) (by decide)
+  · intro i hi
+    exact hd _ _ (hu.leafAt i hi)
+  · intro l hl
+    have h := hd _ _ (hu.padAt l hl)
+    simpa only [padO, blkO, SharedV3.blkOff, Nat.add_assoc] using h
+  · intro l hl
+    have h := hd _ _ (hu.sibAt l hl)
+    simpa only [sibO, hl, ↓reduceIte, blkO,
+      SharedV3.sibOff, SharedV3.blkOff, bitAt] using h
+  · intro l hl
+    have h := hd _ _ (hu.twAt l hl)
+    simpa only [blkO, SharedV3.blkOff, Nat.add_assoc] using h
+theorem shared_good (k : Fin 9) (raw : Fin 128) (hf : SharedV3.first k.val = false) (hc : k.val ≠ 8)
+    (hcode : ChildCodeAt Frozen.image (SharedV3.physical k.val raw.val)) :
+    SharedChild.Good (P := P) (SharedLayout.layout k) k raw := by
+  intro w index ends u N C A Q K hu hK
+  have hpj := SharedV3.physical_lt k.val raw.val raw.isLt
+  have hn : ¬(k.val < 8 ∧ k.val % 2 = 0) := by simpa only [SharedV3.first, decide_eq_false_iff_not] using hf
+  have hraw : 2 * (SharedV3.physical k.val raw.val % 64) + SharedV3.physical k.val raw.val / 64 = raw.val := by
+    have h := SigGolfCandidate.Research.SharedForest.raw_physical_child false raw.val raw.isLt
+    simpa only [SigGolfCandidate.Research.SharedForest.rawChild,
+      SharedV3.physical, hf, Bool.false_eq_true, ↓reduceIte] using h
+  have he : (SharedLayout.layout k).childWord raw = childBase (SharedV3.physical k.val raw.val) := by
+    dsimp only [SharedLayout.layout, SharedLayout.childWord]
+    rw [if_neg hn]
+    rw [if_neg hc]
+    unfold childBase
+    rw [hraw]
+  have hp := pre_of_shared w index k raw ends u u hu (fun _ => rfl) (fun _ => rfl)
+    (hu.pc.trans (congrArg (fun n => pcOf (n + 1)) he))
+  have hlo : 768 ≤ Chain.base (SharedLayout.layout k) k := by unfold Chain.base coordinateBase Layout.shift; have := k.isLt; omega
+  have H := child_good hpj hcode hp hlo N C A Q K (fun computed t ht =>
+    hK computed t (post_to_shared w index k raw ends u u t hf hc hu
+      (fun _ => rfl) (fun _ => rfl) computed ht))
+  have hcost : SharedChild.cost k raw = 91 - childSaveC (SharedV3.physical k.val raw.val) := by
+    rw [childSaveC_eq _ hpj]
+    simp only [SharedChild.cost, SharedChild.spill, hf, Bool.false_eq_true, ↓reduceIte, Nat.add_zero]
+  rw [sharedProgram_eq w index k raw ends hf hc] at ⊢
+  exact H.mono (by omega) (by omega) (fun h => ⟨h, by rw [hcost] <;> omega⟩)
+def sharedLinkedRange (lo n : Nat) : Bool :=
+  (List.range' lo n).all (fun j => sliceChecked (childBase j) (childWords j))
+theorem sharedLinked_0 : sharedLinkedRange 0 16 = true := by decide +kernel
+theorem sharedLinked_1 : sharedLinkedRange 16 16 = true := by decide +kernel
+theorem sharedLinked_2 : sharedLinkedRange 32 16 = true := by decide +kernel
+theorem sharedLinked_3 : sharedLinkedRange 48 16 = true := by decide +kernel
+theorem sharedLinked_4 : sharedLinkedRange 64 16 = true := by decide +kernel
+theorem sharedLinked_5 : sharedLinkedRange 80 16 = true := by decide +kernel
+theorem sharedLinked_6 : sharedLinkedRange 96 16 = true := by decide +kernel
+theorem sharedLinked_7 : sharedLinkedRange 112 16 = true := by decide +kernel
+theorem shared_linked (j : Nat) (hj : j < 128) : sliceChecked (childBase j) (childWords j) = true := by
+  have hall : ∀ lo n, sharedLinkedRange lo n = true → lo ≤ j → j < lo + n →
+      sliceChecked (childBase j) (childWords j) = true :=
+    fun lo n h h1 h2 => List.all_eq_true.mp h j (List.mem_range'_1.mpr ⟨h1, h2⟩)
+  by_cases h0 : j < 16; · exact hall 0 16 sharedLinked_0 (by omega) (by omega)
+  by_cases h1 : j < 32; · exact hall 16 16 sharedLinked_1 (by omega) (by omega)
+  by_cases h2 : j < 48; · exact hall 32 16 sharedLinked_2 (by omega) (by omega)
+  by_cases h3 : j < 64; · exact hall 48 16 sharedLinked_3 (by omega) (by omega)
+  by_cases h4 : j < 80; · exact hall 64 16 sharedLinked_4 (by omega) (by omega)
+  by_cases h5 : j < 96; · exact hall 80 16 sharedLinked_5 (by omega) (by omega)
+  by_cases h6 : j < 112; · exact hall 96 16 sharedLinked_6 (by omega) (by omega)
+  exact hall 112 16 sharedLinked_7 (by omega) (by omega)
+theorem shared_code (j : Nat) (hj : j < 128) : ChildCodeAt Frozen.image j := by
+  have hc := (slice_at _ _ (shared_linked j hj)).2.2.2
+  have hb : childBase j < 255000 := by
+    unfold childBase
+    omega
+  have hp : (pcOf (childBase j)).toNat = 4096 + 4 * childBase j := by
+    simp only [pcOf, BitVec.toNat_ofNat]
+    exact Nat.mod_eq_of_lt (by omega)
+  rw [hp, show (4096 + 4 * childBase j - 4096) / 4 = childBase j by omega] at hc
+  intro i word hi
+  obtain ⟨hbound, hval⟩ := List.getElem?_eq_some_iff.mp hi
+  have h := List.prefix_iff_getElem?.mp hc i hbound
+  simpa only [List.getElem?_drop, hval] using h
+end W9Drv.SharedBVProof
+end
+
+
 namespace W9Drv
 variable {P : SigGolfCandidate.Legacy.Hash → Prop}
 open W9Machine
@@ -3509,7 +4051,7 @@ theorem sharedChildGood (k : Fin 9) (raw : Fin 128) :
       have hj := SharedV3.physical_lt k.val raw.val raw.isLt
       by_cases hc : k.val = 8
       · exact SharedCProof.shared_good k raw hc (SharedCProof.shared_code _ hj)
-      · exact SharedBProof.shared_good k raw hf hc (SharedBProof.shared_code _ hj)
+      · exact SharedBVProof.shared_good k raw hf hc (SharedBVProof.shared_code _ hj)
 end W9Drv
 
 namespace W9Drv.SharedBank
@@ -3517,9 +4059,11 @@ open SigGolfCandidate.Legacy.Riscv SigGolfCandidate.Rv SigGolfCandidate.T3M
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 100000
 
+/-- C51: the verifier's and expand's banks agree on words `195584 .. 244992` (routines, coordinate-8 and even
+paths); from slot 791 on (odd paths) they differ. -/
 theorem word_of_window {source target : Image} {base : Nat}
-    (hlo : 195584≤base) (hhi : base<254656)
-    (hw : (source.code.drop 195584).take 59072=(target.code.drop 195584).take 59072) :
+    (hlo : 195584≤base) (hhi : base<244992)
+    (hw : (source.code.drop 195584).take 49408=(target.code.drop 195584).take 49408) :
     target.code[base]?=source.code[base]? := by
   have h:=image_slice_of_window (base:=base) (len:=1) hlo (by omega) hw
   have h0:=congrArg (fun xs : List (BitVec 32)=>xs[0]?) h
@@ -3533,14 +4077,14 @@ set_option maxRecDepth 100000
 set_option maxHeartbeats 0
 
 theorem child_bank_bounds (j : Nat) (hj : j<128) :
-    195584≤childBase j ∧ childBase j+(childWords j).length≤254656 := by
+    195584≤childBase j ∧ childBase j+(childWords j).length≤244992 := by
   have hall : ∀ j : Fin 128, 195584≤childBase j.val ∧
-      childBase j.val+(childWords j.val).length≤254656 := by
+      childBase j.val+(childWords j.val).length≤244992 := by
     intro j;fin_cases j <;> decide +kernel
   exact hall ⟨j,hj⟩
 
 theorem childCodeAt_transfer {source target : Image} (j : Nat) (hj : j<128)
-    (hw : (source.code.drop 195584).take 59072=(target.code.drop 195584).take 59072)
+    (hw : (source.code.drop 195584).take 49408=(target.code.drop 195584).take 49408)
     (hc : ChildCodeAt source j) : ChildCodeAt target j := by
   intro i word hi0 hi
   have hb:=child_bank_bounds j hj
@@ -3549,27 +4093,6 @@ theorem childCodeAt_transfer {source target : Image} (j : Nat) (hj : j<128)
   exact hc i word hi0 hi
 end W9Drv.SharedAProof
 
-namespace W9Drv.SharedBProof
-open SigGolfCandidate.Legacy.Riscv
-set_option maxRecDepth 100000
-set_option maxHeartbeats 0
-
-theorem child_bank_bounds (j : Nat) (hj : j<128) :
-    195584≤childBase j ∧ childBase j+(childWords j).length≤254656 := by
-  have hall : ∀ j : Fin 128, 195584≤childBase j.val ∧
-      childBase j.val+(childWords j.val).length≤254656 := by
-    intro j;fin_cases j <;> decide +kernel
-  exact hall ⟨j,hj⟩
-
-theorem childCodeAt_transfer {source target : Image} (j : Nat) (hj : j<128)
-    (hw : (source.code.drop 195584).take 59072=(target.code.drop 195584).take 59072)
-    (hc : ChildCodeAt source j) : ChildCodeAt target j := by
-  intro i word hi
-  have hb:=child_bank_bounds j hj
-  obtain ⟨hil, hival⟩:=List.getElem?_eq_some_iff.mp hi
-  rw [W9Drv.SharedBank.word_of_window (by omega) (by omega) hw]
-  exact hc i word hi
-end W9Drv.SharedBProof
 
 namespace W9Drv.SharedCProof
 open SigGolfCandidate.Legacy.Riscv
@@ -3577,14 +4100,14 @@ set_option maxRecDepth 100000
 set_option maxHeartbeats 0
 
 theorem child_bank_bounds (j : Nat) (hj : j<128) :
-    195584≤childBase j ∧ childBase j+(childWords j).length≤254656 := by
+    195584≤childBase j ∧ childBase j+(childWords j).length≤244992 := by
   have hall : ∀ j : Fin 128, 195584≤childBase j.val ∧
-      childBase j.val+(childWords j.val).length≤254656 := by
+      childBase j.val+(childWords j.val).length≤244992 := by
     intro j;fin_cases j <;> decide +kernel
   exact hall ⟨j,hj⟩
 
 theorem childCodeAt_transfer {source target : Image} (j : Nat) (hj : j<128)
-    (hw : (source.code.drop 195584).take 59072=(target.code.drop 195584).take 59072)
+    (hw : (source.code.drop 195584).take 49408=(target.code.drop 195584).take 49408)
     (hc : ChildCodeAt source j) : ChildCodeAt target j := by
   intro i word hi
   have hb:=child_bank_bounds j hj
@@ -3786,7 +4309,7 @@ theorem tail_tbsim {im : Image} {j : Nat} (hj : j<128) (hcode : ChildCodeAt im j
       simp only [p7Res, memEval_nil]
     have hp : HandPost B j u (ans.extractLsb' 128 128) z := by
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-      · have e : z.pc = ((writeHash t ans).getReg .x1 + 2016) &&& ~~~1#64 := rfl
+      · have e : z.pc = ((writeHash t ans).getReg .x1 + 2020) &&& ~~~1#64 := rfl
         rw [e, writeHash_getReg, hkeep .x1 (by decide) (by decide) (by decide) (by decide)]
       · rw [hzreg, writeHash_getReg, h11]
       · have hd := DigAt.writeHash_hi t ans _ h12 hdest
@@ -4150,7 +4673,7 @@ theorem tail_tbsim {im : Image} {j : Nat} (hj : j<128) (hcode : ChildCodeAt im j
       simp only [p7Res, memEval_nil]
     have hp : HandPost B j u (if topHi j then ans.extractLsb' 128 128 else ans.extractLsb' 0 128) z := by
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-      · have e : z.pc = ((writeHash t ans).getReg .x1 + 2032) &&& ~~~1#64 := rfl
+      · have e : z.pc = ((writeHash t ans).getReg .x1 + 2028) &&& ~~~1#64 := rfl
         rw [e, writeHash_getReg, hkeep .x1 (by decide) (by decide) (by decide) (by decide)]
       · rw [hzreg, writeHash_getReg, h11]
       · have hd := DigAt_top t ans h12 hdest (by omega)
@@ -4232,8 +4755,8 @@ theorem post_to_shared_at {L : W9Machine.Layout} (w : ClaudeWCT.W9.T3M.WBytes) (
     have h2 : k.val % 2 = 0 := (show k.val < 8 ∧ k.val % 2 = 0 by
       simpa only [SharedV3.first, decide_eq_true_eq] using hf).2
     simp only [hc, h2, ↓reduceIte]
-    -- C48g: A children return with `jalr zero,2016(ra)`, to `returnWord + 504`.
-    change (pcOf (L.returnWord k)+BitVec.ofNat 64 (4*504)) &&& ~~~1#64 = _
+    -- C51: A children return with `jalr zero,2020(ra)`, to `returnWord + 505`.
+    change (pcOf (L.returnWord k)+BitVec.ofNat 64 (4*505)) &&& ~~~1#64 = _
     rw [W9Drv.SharedBank.pcOf_add_words,pcOf_and_not1]
   · rw [← hh]; exact ht.top
   · rw [ht.a2, ho]
@@ -4325,7 +4848,7 @@ theorem post_to_shared_at {L : W9Machine.Layout} (w : ClaudeWCT.W9.T3M.WBytes) (
   refine ⟨?_, ht.a1, ?_, ?_, ?_, ?_⟩
   · rw [ht.pc, hr, hu.returnPC]
     simp only [if_pos hc, ↓reduceIte]
-    change (pcOf (L.returnWord k)+BitVec.ofNat 64 (4*508)) &&& ~~~1#64 = _
+    change (pcOf (L.returnWord k)+BitVec.ofNat 64 (4*507)) &&& ~~~1#64 = _
     rw [W9Drv.SharedBank.pcOf_add_words,pcOf_and_not1]
   · rw [← hh]; exact ht.top
   · rw [ht.a2, ho]
@@ -4349,8 +4872,9 @@ open SigGolfCandidate.Rv SigGolfCandidate.T3M SigGolfCandidate.T3M.Verify W9Mach
 open SigGolfCandidate.T3 (Digest)
 set_option maxRecDepth 100000
 set_option maxHeartbeats 1000000
+/-- C51: expand's odd paths stay at `246465 + 64 c` (the verifier's moved to `245185 + 64 c`, `SharedBVProof`). -/
 theorem shared_tbsim {L : W9Machine.Layout} {sk : BitVec 256} (k : Fin 9) (raw : Fin 128) (hf : SharedV3.first k.val = false) (hc : k.val ≠ 8)
-    (hchild : ∀j,L.childWord j=(SharedLayout.layout k).childWord j)
+    (hchild : ∀ j : Fin 128, L.childWord j = 246464 + 64 * j.val)
     (hcode : ChildCodeAt L.image (SharedV3.physical k.val raw.val))
     (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (ends : List Digest) (u : MachineState)
     (hu : SharedChild.Pre L w index k raw ends u) :
@@ -4362,13 +4886,10 @@ theorem shared_tbsim {L : W9Machine.Layout} {sk : BitVec 256} (k : Fin 9) (raw :
     have h := SigGolfCandidate.Research.SharedForest.raw_physical_child false raw.val raw.isLt
     simpa only [SigGolfCandidate.Research.SharedForest.rawChild,
       SharedV3.physical, hf, Bool.false_eq_true, ↓reduceIte] using h
-  have he0 : (SharedLayout.layout k).childWord raw = childBase (SharedV3.physical k.val raw.val) := by
-    dsimp only [SharedLayout.layout, SharedLayout.childWord]
-    rw [if_neg hn]
-    rw [if_neg hc]
+  have he : L.childWord raw = childBase (SharedV3.physical k.val raw.val) := by
+    rw [hchild raw]
     unfold childBase
     rw [hraw]
-  have he : L.childWord raw = childBase (SharedV3.physical k.val raw.val) := (hchild raw).trans he0
   have hp := pre_of_shared w index k raw ends u u hu (fun _ => rfl) (fun _ => rfl)
     (hu.pc.trans (congrArg (fun n => pcOf (n + 1)) he))
   have hlo : 768 ≤ Chain.base L k := by unfold Chain.base coordinateBase Layout.shift; have := k.isLt; omega
@@ -4388,7 +4909,7 @@ set_option maxRecDepth 100000
 set_option maxHeartbeats 1000000
 theorem shared_tbsim {L : W9Machine.Layout} {sk : BitVec 256} (k : Fin 9) (raw : Fin 128) (hc : k.val = 8)
     (hchild : ∀j,L.childWord j=(SharedLayout.layout k).childWord j)
-    (hret : L.returnWord k = 4397)
+    (hret : L.returnWord k = 4398)
     (hcode : ChildCodeAt L.image (SharedV3.physical k.val raw.val))
     (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (ends : List Digest) (u : MachineState)
     (hu : SharedChild.Pre L w index k raw ends u) :
@@ -4462,26 +4983,29 @@ open SigGolfCandidate.T3 (Digest)
 set_option maxRecDepth 100000
 set_option maxHeartbeats 1000000
 
+/-- C51: the A/C paths transfer from the verifier's bank (words `195584 .. 244992`); the B paths are the layout
+image's own (`SharedBProof`, table `246465 + 64 c`). -/
 theorem child_tbsim (L : W9Machine.Layout) (sk : BitVec 256) (k : Fin 9) (raw : Fin 128)
-    (hwindow : (Frozen.image.code.drop 195584).take 59072=(L.image.code.drop 195584).take 59072)
-    (hchild : ∀j,L.childWord j=(SharedLayout.layout k).childWord j)
-    (hret : k.val = 8 → L.returnWord k = 4397)
+    (hwindow : (Frozen.image.code.drop 195584).take 49408=(L.image.code.drop 195584).take 49408)
+    (hchild : (SharedV3.first k.val = true ∨ k.val = 8) → ∀j,L.childWord j=(SharedLayout.layout k).childWord j)
+    (hchildB : SharedV3.first k.val = false → k.val ≠ 8 → ∀ j : Fin 128, L.childWord j = 246464 + 64 * j.val)
+    (hcodeB : ∀ j, j < 128 → SharedBProof.ChildCodeAt L.image j)
+    (hret : k.val = 8 → L.returnWord k = 4398)
     (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (ends : List Digest) (u : MachineState)
     (hu : SharedChild.Pre L w index k raw ends u) :
     TBSim L.image sk u (SharedChild.cost k raw) (SharedV3.childProgram w index k raw ends)
       (SharedChild.Post L k raw u) := by
   cases hf:SharedV3.first k.val with
   | true=>
-    exact SharedAProof.shared_tbsim k raw hf hchild
+    exact SharedAProof.shared_tbsim k raw hf (hchild (Or.inl hf))
       (SharedAProof.childCodeAt_transfer raw.val raw.isLt hwindow (SharedAProof.shared_code raw.val raw.isLt))
       w index ends u hu
   | false=>
     have hp:=SharedV3.physical_lt k.val raw.val raw.isLt
     by_cases hc:k.val=8
-    · exact SharedCProof.shared_tbsim k raw hc hchild (hret hc)
+    · exact SharedCProof.shared_tbsim k raw hc (hchild (Or.inr hc)) (hret hc)
         (SharedCProof.childCodeAt_transfer _ hp hwindow (SharedCProof.shared_code _ hp)) w index ends u hu
-    · exact SharedBProof.shared_tbsim k raw hf hc hchild
-        (SharedBProof.childCodeAt_transfer _ hp hwindow (SharedBProof.shared_code _ hp)) w index ends u hu
+    · exact SharedBProof.shared_tbsim k raw hf hc (hchildB hf hc) (hcodeB _ hp) w index ends u hu
 end W9Drv.SharedBank
 end
 -- ==== merged from W9Machine_WctImageIdentity ====

@@ -55,11 +55,12 @@ sym_block hook := symRun {noAlias:=true} hookCode (pcOf 26161) 40
 search (coordinate 8, heap 2: `(a5', 0)`), else plain. High word nonzero: low word `G` (built in seven words) takes the
 `c` search (coordinate 8, heap 3: `(G, a5')`); else the high word must be `0xf1b02` or `K = 0xe7404003` (odd
 coordinates' heaps 2 / 3), the low word must have zero low 11 bits and a pair field (bits 11..15) in `24..27` for the
-`b` search (26175); any reject jumps to the plain hash (26203). -/
+`b` search (26175); any reject jumps to the plain hash (26203). C51: `G'` for `G`, `S3' = 0xe6d02003` for `K`, the pair
+field in `20..23` (low halves `0xb800 - 2048 p`). -/
 def clsCode : List (BitVec 32) := [0x1853303,0x31c63,0x1053383,0x38393,0x3539393,0x6038c63,0xf54ff06f,0x1053383,
-  0x3a100313,0x1a31313,0xf1930313,0xc31313,0xb7330313,0xc31313,0x80030313,0x4638863,0x1853303,0xf23b7,0xb0238393,
-  0x730c63,0x73a023b7,0x138393,0x139393,0x138393,0x2731863,0x1053383,0x38393,0x3539313,0x2031063,0x3039393,0x3b3d393,
-  0xfe838393,0x43b393,0x38663,0xe74ff06f,0xe9cff06f,0xedcff06f]
+  0x3a100313,0x1a31313,0xf1930313,0xc31313,0x27530313,0xc31313,0x80030313,0x4638863,0x1853303,0xf23b7,0xb0238393,
+  0x730c63,0x733b7,0x68138393,0xd39393,0x338393,0x2731863,0x1053383,0x38393,0x3539313,0x2031063,0x3039393,0x3b3d393,
+  0xfec38393,0x43b393,0x38663,0xe74ff06f,0xe9cff06f,0xedcff06f]
 def clsACode : List (BitVec 32) := clsCode.take 2
 sym_block clsA := symRun {noAlias:=true} clsACode (pcOf 26752) 40
 def clsZCode : List (BitVec 32) := (clsCode.drop 2).take 4
