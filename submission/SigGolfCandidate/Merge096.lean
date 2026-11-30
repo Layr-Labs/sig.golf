@@ -5024,7 +5024,7 @@ theorem step_unit (hcode : Fetch im) {c i j index sel w : Nat} {word : WCT9.Rank
       nosel := fun _ _ _ _ _ => rfl }
   have hk3 : (if c = 0 then 24 else if c % 2 = 1 ∧ c ≠ 1 then 23 else 22) ≤ 24 := by split_ifs <;> omega
   refine (TBSim.steps ((s1.trans s2).trans s3) (TBSim.bind (W₂ := 0)
-    (chain_from hcode hc hi hj hsel hidx hw hd4 4 le_rfl _ t3 hst) (fun r t ht => ?_))).mono
+    (chain_from hcode hc hi1 hi hj hsel hidx hw hd4 4 le_rfl _ t3 hst) (fun r t ht => ?_))).mono
     (by unfold stepC; omega) (fun _ _ h => h)
   obtain ⟨tpc, tleaf, tsig, tregs, tframe, tnos, tx29⟩ := ht
   have fst : Frame s t (bodyW c) := (f13.trans tframe).mono (fun A _ hA => by
@@ -5441,16 +5441,17 @@ theorem ftsHighHeap_leaf (p : Nat) : WCT9.ftsHighHeap (128+p)=decide (p%2=0) := 
     · rfl
     · exact absurd ((WCT9.ftsHighHeap_iff (by omega)).mp hy).2 (by omega)
 
-theorem cyclesAB_le : ∀ c, c < 9 → cyclesA c ≤ 29 ∧ cyclesB c ≤ 30 := by decide
+theorem cyclesAB_le : ∀ c, c < 9 → cyclesA c ≤ 29 ∧ cyclesB c ≤ 33 := by decide
 /-- C52: from the leaf entry (chains 1..5 done; `RowsAt` with chain 0's seed and a junk opening in front): the leaf
 prologue, chain 0 at leaf time (`chainRest0` with pads `(P, E1)`, capture of the selected child's opening), the leaf
-epilogue and the leaf hash (the answer's half follows the heap `128 + p`, as before). -/
+epilogue and the leaf hash (the answer's half follows the heap `128 + p`, as before). C54: 187 (chain 0's step 3
+stores the full leaf word, `czCost c 4 ≤ 109`; the leaf-word stub, `cyclesB c ≤ 33`). -/
 theorem hash_unit {im : Image} {sk : BitVec 256} {c j index sel w : Nat} {pad seed junk : Digest}
     {acc : List Digest × List Digest}
     (hlook:LookOK im (lookZ c)) (hc:c<9) (hj:j<128) (hsel:sel<128) (hidx:index<2^31) (hw:w<2^64) (hd:w%8≤4)
     {s : MachineState} (hpc:s.pc=pcOf (entry c))
     (hb:BodySt sk j index sel w s) (hr:RowsAt c j sel 6 ([seed] ++ acc.1, [junk] ++ acc.2) s) (hp:PadAt c j pad s) :
-    TBSim im sk s 172 (chainRest0 index c j (w % 8) (pad, acc.1.getD 0 0) 4 [seed] >>= fun r0 =>
+    TBSim im sk s 187 (chainRest0 index c j (w % 8) (pad, acc.1.getD 0 0) 4 [seed] >>= fun r0 =>
         WCT9.leafHashH (128+physical c j) index c j pad (r0.2 :: acc.1) >>= fun root => pure (root, r0.1 :: acc.2))
       (fun rv t=> t.pc=pcOf (hashPc c)+4 ∧ BodySt sk j index sel w t ∧
         t.getReg .x12=BitVec.ofNat 64 (HEAPW+16*(128+physical c j)) ∧
@@ -5475,12 +5476,13 @@ theorem hash_unit {im : Image} {sk : BitVec 256} {c j index sel w : Nat} {pad se
     { pc := by rw [p1]
       x5 := by rw [r1.get (by simp)]; exact hb.x5
       x18 := by rw [r1.get (by simp)]; exact hb.x18
+      x22 := by rw [r1.get (by simp)]; exact hb.x22
       x24 := by rw [r1.get (by simp)]; exact hb.x24
       x28 := x28
       x29 := x29
       len := rfl
       val := hseed
-      h16 := m16
+      h16 := by unfold czHdr; rw [if_neg (by omega)]; exact m16
       h24 := m24
       pad := dpad
       e1 := he1
@@ -5488,6 +5490,7 @@ theorem hash_unit {im : Image} {sk : BitVec 256} {c j index sel w : Nat} {pad se
       regs := RegsExcept.refl _ _
       frame := Frame.refl _ _
       nosel := fun _ => Frame.refl _ _ }
+  have hcz := czCost_four_le c
   refine (TBSim.steps s1 (TBSim.bind (W₂ := cyclesB c + 16)
     (cz_from hlook hc hj hsel hidx (by omega) 4 le_rfl [seed] t1 hst) (fun r0 t2 h2 => ?_))).mono (by omega)
     (fun _ _ h => h)
@@ -5626,7 +5629,7 @@ theorem child_unit {im : Image} {sk : BitVec 256} (hfetch:SharedReuse.Fetch im)
     (hword:∀i:Fin 6,w/8^i.val%8=WCT9.wordDigit word i) (hlen:coefs.length=42)
     {s : MachineState} (hpc:s.pc=pcOf (leafI c)) (hb:BodySt sk j index sel w s)
     (hcoef:ClaudeWCT.W9.Machine.Sign.SharedReuse.CoefAt s coefs) (hpad:PadAt c j pad s) :
-    TBSim im sk s (6*stepC+173) (WCT9.buildChildH (128+physical c j) index c j word coefs pad) (fun rv t=>
+    TBSim im sk s (6*stepC+188) (WCT9.buildChildH (128+physical c j) index c j word coefs pad) (fun rv t=>
       t.pc=pcOf (hashPc c)+4 ∧ BodySt sk j index sel w t ∧
       t.getReg .x12=BitVec.ofNat 64 (HEAPW+16*(128+physical c j)) ∧
       (physical c j%2=1 → DigAt t (HEAPW+16*(128+physical c j)) rv.1) ∧
@@ -5640,7 +5643,7 @@ theorem child_unit {im : Image} {sk : BitVec 256} (hfetch:SharedReuse.Fetch im)
     simp only [pow_zero, Nat.div_one] at h
     exact h.symm
   have hd4 : w % 8 ≤ 4 := by rw [← hd0]; exact WCT9.wordDigit_le_four word 0
-  refine TBSim.bind (W₂:=173) (SharedReuse.rows_unit hfetch hc hj hsel hidx hw hword hlen hpc hb hcoef) (fun rows t4 h4=>?_)
+  refine TBSim.bind (W₂:=188) (SharedReuse.rows_unit hfetch hc hj hsel hidx hw hword hlen hpc hb hcoef) (fun rows t4 h4=>?_)
   obtain ⟨junk, h4⟩ := h4
   have p4:t4.pc=pcOf (lI c):=by rw[h4.pc,if_neg (by omega)]
   obtain ⟨t5,s5,p5,r5,f5⟩:=step_hook hhook hc t4 p4
@@ -5713,8 +5716,9 @@ structure Inv (sk : BitVec 256) (c index sel w : Nat) (s0 : MachineState) (j : N
 
 /-- One child (`6*stepC+56`; C48g: the leaf constant stub, +7) and its next-step block with the C1 leaf stub (at
 most 16). C51: `6*stepC+57` (coordinate 5's leaf stub is one word longer). C52: `6*stepC+173` (chain 0 at leaf time:
-prologue <= 29, four steps and five checks 97, epilogue <= 30, leaf hash 16, hook 1). -/
-def cost : Nat := 6*stepC+189
+prologue <= 29, four steps and five checks 97, epilogue <= 30, leaf hash 16, hook 1). C54: `6*stepC+188` (step 3
+stores the full leaf word: checks and steps <= 109; the leaf-word stub: epilogue <= 33). -/
+def cost : Nat := 6*stepC+204
 
 theorem pad_not_loopW {c j : Nat} (hc:c<9) (hj:j<128) (off : Nat) (ho:off=0∨off=8) :
     ¬loopW c (SharedLeaf.padBase c j+off) := by
@@ -11296,15 +11300,15 @@ theorem installed_look (c : Nat) (hc : c<9) : LookOK Images.signImage (look c) :
       have he := SharedReuse.codeAt_get_word (by decide : c4StubPc < 2^30) installed_c4Stub hw
       simpa [Nat.add_sub_cancel' hstub.2] using he
     · cases hw
-/-- C52: the CZ stubs (sign words 27400..28185). -/
-theorem installed_cz : CodeAt Images.signImage (pcOf 27400) czCode := by
+/-- C54: the sign words 28186..29120 (`signC54`: label `+ 4` stubs, leaf-word stubs, the rebuilt CZ stubs). -/
+theorem installed_cz : CodeAt Images.signImage (pcOf 28186) czCode := by
   sign_slice_fast
 theorem installed_lookZ (c : Nat) (hc : c<9) : LookOK Images.signImage (lookZ c) := by
   intro n w hw
   unfold lookZ at hw
   split at hw
   · rename_i hle
-    have he := SharedReuse.codeAt_get_word (by decide : 27400 < 2^30) installed_cz hw
+    have he := SharedReuse.codeAt_get_word (by decide : 28186 < 2^30) installed_cz hw
     simpa [Nat.add_sub_cancel' hle] using he
   · exact installed_look c hc n w hw
 end ClaudeWCT.W9.Machine.Sign.SharedLeaf
@@ -11353,6 +11357,10 @@ theorem installed_oddStub (c : Nat) (hc : c<9) (ho : c%2=1) :
 theorem installed_look (c : Nat) (hc : c<9) : LookOK Images.signImage (look c) := by
   intro n w hw
   unfold look at hw
+  split at hw
+  · rename_i hle
+    have he := SharedReuse.codeAt_get_word (by decide : 28186 < 2^30) SharedLeaf.installed_cz hw
+    simpa [Nat.add_sub_cancel' hle] using he
   split at hw
   · rename_i hle
     exact SharedReuse.cstub_word SharedReuse.installed_cstub hle hw

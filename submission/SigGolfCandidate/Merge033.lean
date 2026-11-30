@@ -7740,23 +7740,44 @@ theorem header_byte2 (tag lay tree position index : Nat) :
   have := Nat.mod_lt tag (show 0 < 256 by decide)
   have := Nat.mod_lt lay (show 0 < 256 by decide)
   split <;> omega
-theorem ftsChainHeaderP_firstByte (index coord selected chain step : Nat) (high : BitVec 64) :
+theorem ftsChainHeaderP_firstByte {chain step : Nat} (h03 : ¬ (chain % 8 = 0 ∧ step % 4 = 3))
+    (index coord selected : Nat) (high : BitVec 64) :
     (ftsChainHeaderP index coord selected chain step high).toNat % 256 = step % 4 := by
-  rw [ftsChainHeaderP_toNat, ← ftsChainLow_byte0 index coord selected chain step]
+  rw [ftsChainHeaderP_toNat, ← ftsChainLow_byte0 h03 index coord selected]
+  omega
+/-- C54 (V6): chain 0's terminal header has the leaf word's bytes (byte 0 = 4). -/
+theorem ftsChainHeaderP_firstByte_terminal {chain step : Nat} (h03 : chain % 8 = 0 ∧ step % 4 = 3)
+    (index coord selected : Nat) (high : BitVec 64) :
+    (ftsChainHeaderP index coord selected chain step high).toNat % 256 = 4 := by
+  rw [ftsChainHeaderP_toNat, ftsChainLow_terminal h03]
+  have := ftsLeafLow_byte0 index coord selected
+  omega
+theorem ftsChainHeaderP_byte1_terminal {chain step : Nat} (h03 : chain % 8 = 0 ∧ step % 4 = 3)
+    (index coord selected : Nat) (high : BitVec 64) :
+    (ftsChainHeaderP index coord selected chain step high).toNat / 2 ^ 8 % 256 =
+      if coord = 8 then 96 else 184 - 8 * (coord % 16 / 2) := by
+  rw [ftsChainHeaderP_toNat, ftsChainLow_terminal h03]
+  have := ftsLeafLow_byte1 index coord selected
+  generalize (if coord = 8 then 96 else 184 - 8 * (coord % 16 / 2)) = T at this ⊢
   omega
 /-- C51: chain tags `186 + chain - 8 p` (coordinate 8: `98 + chain`). -/
-theorem ftsChainHeaderP_byte1 (index coord selected chain step : Nat) (high : BitVec 64) :
+theorem ftsChainHeaderP_byte1 {chain step : Nat} (h03 : ¬ (chain % 8 = 0 ∧ step % 4 = 3))
+    (index coord selected : Nat) (high : BitVec 64) :
     (ftsChainHeaderP index coord selected chain step high).toNat / 2 ^ 8 % 256 =
       if coord = 8 then 98 + chain % 8 else 186 + chain % 8 - 8 * (coord % 16 / 2) := by
   rw [ftsChainHeaderP_toNat]
-  have := ftsChainLow_tag index coord selected chain step
+  have := ftsChainLow_tag h03 index coord selected
   generalize (if coord = 8 then 98 + chain % 8 else 186 + chain % 8 - 8 * (coord % 16 / 2)) = T at this ⊢
   omega
 theorem ftsChainHeaderP_ne_header (index coord selected chain step : Nat) (high : BitVec 64)
     (tag lay tree position idx : Nat) (ht : tag % 256 < 34) (hchain : chain < 6) :
     ftsChainHeaderP index coord selected chain step high ≠ header tag lay tree position idx := by
   intro h
-  have hc := ftsChainHeaderP_byte1 index coord selected chain step high
+  by_cases c : chain % 8 = 0 ∧ step % 4 = 3
+  · have hc := ftsChainHeaderP_byte1_terminal c index coord selected high
+    rw [h, header_byte1] at hc
+    split_ifs at hc <;> omega
+  have hc := ftsChainHeaderP_byte1 c index coord selected high
   rw [h, header_byte1] at hc
   rw [Nat.mod_eq_of_lt (by omega : chain < 8)] at hc
   split_ifs at hc <;> omega
@@ -7810,8 +7831,10 @@ theorem ftsChainHeaderP_low_ne_chainHeader (index coord selected chain step : Na
       (chainHeader lay tree leaf i st).extractLsb' 0 64 := by
   intro h
   have hw := (chainHeader_low_bytes lay tree leaf i st).1
-  rw [← h, ftsChainHeaderP_low, BitVec.toNat_ofNat,
-    Nat.mod_eq_of_lt (ftsChainLow_lt ..), ftsChainLow_byte0] at hw
+  rw [← h, ftsChainHeaderP_low, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (ftsChainLow_lt ..)] at hw
+  by_cases c : chain % 8 = 0 ∧ step % 4 = 3
+  · rw [ftsChainLow_terminal c, ftsLeafLow_byte0] at hw; omega
+  rw [ftsChainLow_byte0 c] at hw
   omega
 theorem ftsChainHeaderP_ne_chainHeader (index coord selected chain step : Nat) (high : BitVec 64)
     (lay : Layer) (tree leaf i st : Nat) :
@@ -7831,10 +7854,11 @@ theorem ftsLeafHeader_ne_chainHeader (index coord selected : Nat) (lay : Layer) 
   have hc := chainHeader_firstByte lay tree leaf i st
   rw [← h, ftsLeafHeader_firstByte] at hc
   omega
+/-- C54 (V6): off chain 0's terminal step (whose header IS the leaf header when its high word is 0). -/
 theorem ftsLeafHeader_ne_ftsChainHeaderP (index coord selected : Nat) (i k j t s : Nat) (high : BitVec 64)
-    (ht : t < 6) : ftsLeafHeader index coord selected ≠ ftsChainHeaderP i k j t s high := by
+    (ht : t < 6) (h03 : ¬ (t % 8 = 0 ∧ s % 4 = 3)) : ftsLeafHeader index coord selected ≠ ftsChainHeaderP i k j t s high := by
   intro h
-  have hc := ftsChainHeaderP_byte1 i k j t s high
+  have hc := ftsChainHeaderP_byte1 h03 i k j high
   rw [← h, ftsLeafHeader_byte1] at hc
   rw [Nat.mod_eq_of_lt (by omega : t < 8)] at hc
   have := Nat.mod_lt coord (show 0 < 16 by decide)
@@ -7863,12 +7887,12 @@ theorem wctNodeHeader_ne_chainHeader (coord index heap : Nat) (lay : Layer) (tre
     have := ftsNodeLowN_byte1_ge hn.1 index hn.2
     omega
   · by_cases h6 : coord = 8 ∧ heap = 6
-    · -- C47: coordinate 8's swapped heap 6 has low word 21688, below every chain word (`≥ 2 ^ 28`).
+    · -- C47: coordinate 8's swapped heap 6 has low word 21692 (C54), below every chain word (`≥ 2 ^ 28`).
       obtain ⟨rfl, rfl⟩ := h6
       have hl := congrArg (fun x : BitVec 128 => (x.extractLsb' 0 64).toNat) h
       rw [wctNodeHeader_low (by decide), if_neg (show ¬ FtsNew 6 by unfold FtsNew; decide),
         if_pos (show ftsSwap8 8 6 from ⟨rfl, by decide, by decide⟩),
-        show (BitVec.ofNat 64 (ftsSwapLabel8 6)).toNat = 21688 from rfl] at hl
+        show (BitVec.ofNat 64 (ftsSwapLabel8 6)).toNat = 21692 from rfl] at hl
       have hb := chainHeader_low_band lay tree leaf i st
       rw [← hl] at hb
       omega
@@ -7877,7 +7901,7 @@ theorem wctNodeHeader_ne_chainHeader (coord index heap : Nat) (lay : Layer) (tre
       by_cases hk : coord < 9
       · have hn' : ¬ FtsNew heap := fun hh => hn ⟨hk, hh⟩
         rw [if_pos hk, if_neg hn', if_neg h6] at hc
-        omega
+        split_ifs at hc <;> omega
       · rw [if_neg hk] at hc
         omega
 theorem wctNodeHeader_low_ne_chainHeader {coord : Nat} (hk : coord < 9) (index heap : Nat) (lay : Layer)
@@ -7906,7 +7930,7 @@ theorem wctNodeHeader_low_ne_chainHeader {coord : Nat} (hk : coord < 9) (index h
       have h16 := ftsSwapLabel8_low16 h3 h6
       rw [Nat.mod_eq_of_lt (lt_trans hlt (by decide))] at hw hb
       by_cases e6 : heap = 6
-      · subst e6; rw [show ftsSwapLabel8 6 = 21688 from rfl] at hb; omega
+      · subst e6; rw [show ftsSwapLabel8 6 = 21692 from rfl] at hb; omega
       · rw [if_neg e6] at h16; split_ifs at h16 <;> omega
     · rw [if_neg hs, Nat.mod_eq_of_lt h2lt] at hw
       omega
@@ -7925,25 +7949,47 @@ theorem wctNodeHeader_ne_header {coord : Nat} (hk : coord < 9) (index heap tag l
 theorem wctNodeHeader_ne_ftsChainHeaderP (coord index heap : Nat) (i k j t s : Nat) (high : BitVec 64)
     (ht : t < 6) : wctNodeHeader coord index heap ≠ ftsChainHeaderP i k j t s high := by
   intro h
+  by_cases c : t % 8 = 0 ∧ s % 4 = 3
+  · -- C54 (V6): chain 0's terminal header has byte 0 = 4 and the leaf tag; the only node headers with byte 0 = 4 are
+    -- coordinate 8's swapped heaps 4/5, whose tag is 0.
+    have h1 := ftsChainHeaderP_byte1_terminal c i k j high
+    have := Nat.mod_lt k (show 0 < 16 by decide)
+    by_cases hk : coord < 9
+    · have h0 := ftsChainHeaderP_firstByte_terminal c i k j high
+      rw [← h] at h0
+      by_cases hn : FtsNew heap
+      · rw [wctNodeHeader_firstByteN hk index hn] at h0; obtain ⟨-, hh⟩ := hn; omega
+      have hm := wctNodeHeader_firstByte_lt coord index heap hn
+      rw [if_pos hk] at hm
+      by_cases h45 : coord = 8 ∧ (heap = 4 ∨ heap = 5)
+      · have hs : ftsSwap8 coord heap := ⟨h45.1, by omega, by omega⟩
+        rw [← h, wctNodeHeader_byte1 hk index heap, if_neg hn, if_pos hs, if_neg (by omega), if_neg (by omega)] at h1
+        split_ifs at h1 <;> omega
+      · rw [h0] at hm; split_ifs at hm <;> omega
+    · have hn : ¬ (3 = 3 ∧ nodeLayer coord < 13) := by unfold nodeLayer; omega
+      rw [← h] at h1
+      unfold wctNodeHeader at h1
+      rw [nodeTweak_other hn, header_byte1] at h1
+      split_ifs at h1 <;> omega
   by_cases hk : coord < 9
   · by_cases hn : FtsNew heap
-    · have hc := ftsChainHeaderP_firstByte i k j t s high
+    · have hc := ftsChainHeaderP_firstByte c i k j high
       rw [← h, wctNodeHeader_firstByteN hk index hn] at hc
       obtain ⟨-,hh⟩ := hn
       omega
-    · have hc := ftsChainHeaderP_byte1 i k j t s high
+    · have hc := ftsChainHeaderP_byte1 c i k j high
       rw [← h, wctNodeHeader_byte1 hk index heap, if_neg hn,
         Nat.mod_eq_of_lt (by omega : t < 8)] at hc
       have := Nat.mod_lt k (show 0 < 16 by decide)
       split_ifs at hc <;> omega
-  · have hc := ftsChainHeaderP_byte1 i k j t s high
+  · have hc := ftsChainHeaderP_byte1 c i k j high
     have hn : ¬ (3 = 3 ∧ nodeLayer coord < 13) := by unfold nodeLayer; omega
     rw [← h] at hc
     unfold wctNodeHeader at hc
     rw [nodeTweak_other hn, header_byte1] at hc
     split_ifs at hc <;> omega
 
-theorem ftsLeafHeader_tweakMarker (index coord selected : Nat) : tweakMarker (ftsLeafHeader index coord selected) = 0 :=
+theorem ftsLeafHeader_tweakMarker (index coord selected : Nat) : tweakMarker (ftsLeafHeader index coord selected) = 4 :=
   ftsLeafHeader_firstByte index coord selected
 /-- C51: leaf tags `184 - 8 p` (coordinate 8: `96`). -/
 theorem ftsLeafHeader_tweakTag (index coord selected : Nat) :
@@ -7952,7 +7998,8 @@ theorem ftsLeafHeader_tweakTag (index coord selected : Nat) :
   rw [show (2 : Nat) ^ 8 = 256 from rfl] at this; exact this
 theorem wctNodeHeader_tweakMarker (coord index heap : Nat) :
     tweakMarker (wctNodeHeader coord index heap) =
-      if coord < 9 then (if FtsNew heap then 256 - heap else if coord = 8 ∧ heap = 6 then 184 else 0) else 1 :=
+      if coord < 9 then (if FtsNew heap then 256 - heap else if coord = 8 ∧ heap = 6 then 188
+        else if coord = 8 ∧ (heap = 4 ∨ heap = 5) then 4 else 0) else 1 :=
   wctNodeHeader_firstByte coord index heap
 theorem wctNodeHeader_tweakMarker_ne_digest (coord index heap : Nat) : tweakMarker (wctNodeHeader coord index heap) ≠ 128 :=
   wctNodeHeader_firstByte_ne_digest coord index heap
@@ -7965,9 +8012,13 @@ theorem wctNodeHeader_tweakTag {coord : Nat} (hk : coord < 9) (index heap : Nat)
       else if coord = 8 then 160 else 184 - 8 * (coord / 2) := by
   unfold tweakTag; have := wctNodeHeader_byte1 hk index heap
   rw [show (2 : Nat) ^ 8 = 256 from rfl] at this; exact this
+/-- C54 (V6): `≤ 4` (chain 0's terminal header has the leaf word's byte 0 = 4). -/
 theorem ftsChainHeaderP_tweakMarker (index coord selected chain step : Nat) (high : BitVec 64) :
-    tweakMarker (ftsChainHeaderP index coord selected chain step high) < 4 := by
-  unfold tweakMarker; rw [ftsChainHeaderP_firstByte]; omega
+    tweakMarker (ftsChainHeaderP index coord selected chain step high) ≤ 4 := by
+  unfold tweakMarker
+  by_cases c : chain % 8 = 0 ∧ step % 4 = 3
+  · rw [ftsChainHeaderP_firstByte_terminal c]
+  · rw [ftsChainHeaderP_firstByte c]; omega
 theorem ftsLeafHeader_ne_rowTweak (index coord selected : Nat) (lay : Layer) (tree leaf : Nat) :
     ftsLeafHeader index coord selected ≠ rowTweak lay tree leaf :=
   ne_of_tweakTag (by rw [ftsLeafHeader_tweakTag]; have := rowTweak_tag lay tree leaf; split_ifs <;> omega)
@@ -8010,7 +8061,12 @@ theorem wctNodeHeader_ne_digestHeader (coord index heap : Nat) (counter : BitVec
 theorem ftsChainHeaderP_ne_rowTweak (index coord selected chain step : Nat) (high : BitVec 64) (lay : Layer)
     (tree leaf : Nat) (hc : chain % 8 < 6) : ftsChainHeaderP index coord selected chain step high ≠ rowTweak lay tree leaf := by
   apply ne_of_tweakTag
-  have ht := ftsChainHeaderP_byte1 index coord selected chain step high
+  by_cases c : chain % 8 = 0 ∧ step % 4 = 3
+  · have ht := ftsChainHeaderP_byte1_terminal c index coord selected high
+    have ho := rowTweak_tag lay tree leaf
+    unfold tweakTag at *
+    split_ifs at ht <;> omega
+  have ht := ftsChainHeaderP_byte1 c index coord selected high
   have ho := rowTweak_tag lay tree leaf
   unfold tweakTag at *
   split_ifs at ht <;> omega
@@ -8018,7 +8074,12 @@ theorem ftsChainHeaderP_ne_rowTweak (index coord selected chain step : Nat) (hig
 theorem ftsChainHeaderP_ne_leafTweak (index coord selected chain step : Nat) (high : BitVec 64) (lay : Layer)
     (tree leaf : Nat) (hc : chain % 8 < 6) : ftsChainHeaderP index coord selected chain step high ≠ leafTweak lay tree leaf := by
   apply ne_of_tweakTag
-  have ht := ftsChainHeaderP_byte1 index coord selected chain step high
+  by_cases c : chain % 8 = 0 ∧ step % 4 = 3
+  · have ht := ftsChainHeaderP_byte1_terminal c index coord selected high
+    have ho := leafTweak_tag lay tree leaf
+    unfold tweakTag at *
+    split_ifs at ht <;> omega
+  have ht := ftsChainHeaderP_byte1 c index coord selected high
   have ho := leafTweak_tag lay tree leaf
   unfold tweakTag at *
   split_ifs at ht <;> omega
@@ -8027,7 +8088,11 @@ theorem ftsChainHeaderP_ne_digestHeader (index coord selected chain step : Nat) 
     (counter : BitVec 32) : ftsChainHeaderP index coord selected chain step high ≠ digestHeader counter := by
   -- C51: by byte 0 (step `< 4` against the digest's 128); coordinate 8's chain tag 101 equals the digest's.
   intro h
-  have ht := ftsChainHeaderP_firstByte index coord selected chain step high
+  by_cases c : chain % 8 = 0 ∧ step % 4 = 3
+  · have ht := ftsChainHeaderP_firstByte_terminal c index coord selected high
+    rw [h, digestHeader_toNat] at ht
+    omega
+  have ht := ftsChainHeaderP_firstByte c index coord selected high
   rw [h, digestHeader_toNat] at ht
   omega
 
@@ -8116,9 +8181,14 @@ theorem pairEncoding_separation (up : Layer) (tree leaf : Nat) :
     rw [← h] at hc
     norm_num only [Nat.reducePow] at hc
     omega
-  · have hc := ftsChainHeaderP_byte1 i k j t s high
-    have hm := rowTweak_tag up tree leaf
+  · have hm := rowTweak_tag up tree leaf
     unfold tweakTag at hm
+    by_cases c : t % 8 = 0 ∧ s % 4 = 3
+    · have hc := ftsChainHeaderP_byte1_terminal c i k j high
+      rw [← h] at hc
+      norm_num only [Nat.reducePow] at hc
+      split_ifs at hc <;> omega
+    have hc := ftsChainHeaderP_byte1 c i k j high
     rw [← h] at hc
     norm_num only [Nat.reducePow] at hc
     split_ifs at hc <;> omega
@@ -8506,6 +8576,20 @@ theorem lowerTweak_ne_of_tag {heap : Nat} (hh : heap < 128) (lay tree : Nat) {x 
     (hy : x.toNat % 2 ^ 64 < 4096 ∨ 2 ^ 18 ≤ x.toNat % 2 ^ 64 ∨ (8192 ≤ x.toNat % 2 ^ 64 ∧ x.toNat % 2 ^ 64 < 2 ^ 17)) :
     lowerTweak lay tree heap ≠ x :=
   lowerTweak_ne_of_low hh lay tree hx hy
+/-- C54 (V6): the leaf-word version (the low 20 bits of a leaf word are those of chain 0's step-0 word, minus 508). -/
+theorem ftsLeafLow_lt_or_ge (index coord selected : Nat) :
+    ftsLeafLow index coord selected < 4096 ∨ 2 ^ 18 ≤ ftsLeafLow index coord selected ∨
+      (8192 ≤ ftsLeafLow index coord selected ∧ ftsLeafLow index coord selected < 2 ^ 17) := by
+  have := Nat.mod_lt coord (show 0 < 16 by decide)
+  have := Nat.mod_lt index (show 0 < 2 ^ 31 by decide)
+  have := Nat.mod_lt selected (show 0 < 128 by decide)
+  by_cases h8 : coord = 8
+  · subst h8; rw [ftsLeafLow_eight]; omega
+  rw [ftsLeafLow_of_ne h8]
+  have hc2 : coord % 16 / 2 ≤ 7 := by omega
+  rcases Nat.mod_two_eq_zero_or_one coord with hp | hp <;> rw [hp] <;>
+  rcases ftsSelMul_cases coord with hm | hm <;> rw [hm] <;>
+  rw [SigGolfCandidate.T3.ftsBiasN_eq _ (by omega)] <;> split_ifs <;> omega
 /-- C41: an FTS chain word is below 4096 or at least `2 ^ 18` (any arguments): the child field is a multiple of
 `2 ^ 20`, the instance field of `2 ^ 33`. C48g: every FTS chain word has low 20 bits in `[0x4a200, 0x8e104)` (the
 translation by `G + 65025` shifts them, coordinate 8's by `-(G + 6656)`), so it is `≥ 2 ^ 18`. -/
@@ -8517,9 +8601,11 @@ theorem ftsChainLow_lt_or_ge (index coord selected chain step : Nat) :
   have := Nat.mod_lt step (show 0 < 4 by decide)
   have := Nat.mod_lt index (show 0 < 2 ^ 31 by decide)
   have := Nat.mod_lt selected (show 0 < 128 by decide)
+  by_cases c : chain % 8 = 0 ∧ step % 4 = 3
+  · rw [ftsChainLow_terminal c]; exact ftsLeafLow_lt_or_ge index coord selected
   by_cases h8 : coord = 8
-  · subst h8; rw [ftsChainLow_eight]; omega
-  rw [ftsChainLow_of_ne h8]
+  · subst h8; rw [ftsChainLow_eight c]; omega
+  rw [ftsChainLow_of_ne h8 c]
   unfold SigGolfCandidate.T3.ftsBias
   have hX := ftsSelMul_mul_facts coord selected
   generalize ftsSelMul coord * (selected % 128) = X at *
@@ -8532,14 +8618,18 @@ theorem lowerTweak_ne_ftsChainHeaderP {heap : Nat} (hh : heap < 128) (lay tree :
     rw [BitVec.extractLsb'_toNat]; simp
   have hlt := ftsChainLow_lt index coord selected chain step
   apply lowerTweak_ne_of_tag hh
-  · rw [e, ftsChainHeaderP_low, BitVec.toNat_ofNat]
-    rw [Nat.mod_eq_of_lt hlt, ftsChainLow_tag]; split_ifs <;> omega
+  · rw [e, ftsChainHeaderP_low, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
+    by_cases c : chain % 8 = 0 ∧ step % 4 = 3
+    · have hb := ftsLeafLow_byte1 index coord selected
+      rw [show (2 : Nat) ^ 8 = 256 from rfl] at hb
+      rw [ftsChainLow_terminal c, hb]; split_ifs <;> omega
+    rw [ftsChainLow_tag c]; split_ifs <;> omega
   · rw [e, ftsChainHeaderP_low, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
     exact ftsChainLow_lt_or_ge index coord selected chain step
 /-- C47 (C): coordinate 8's swapped labels (C48g: heap 3's is `G`). -/
 theorem _root_.SigGolfCandidate.T3.ftsSwapLabel8_cases {heap : Nat} (h3 : 3 ≤ heap) (h6 : heap ≤ 6) :
-    ftsSwapLabel8 heap = 1045961009583835136 ∨ ftsSwapLabel8 heap = 266221387776 ∨ ftsSwapLabel8 heap = 133169152 ∨
-      ftsSwapLabel8 heap = 21688 := by
+    ftsSwapLabel8 heap = 1045961009583835136 ∨ ftsSwapLabel8 heap = 266221387780 ∨ ftsSwapLabel8 heap = 133169156 ∨
+      ftsSwapLabel8 heap = 21692 := by
   interval_cases heap <;> decide
 theorem lowerTweak_ne_wctNodeHeader {heap : Nat} (hh : heap < 128) (lay tree : Nat) {coord : Nat} (hk : coord < 9)
     (index heap' : Nat) : lowerTweak lay tree heap ≠ wctNodeHeader coord index heap' := by
@@ -8562,7 +8652,7 @@ theorem lowerTweak_ne_wctNodeHeader {heap : Nat} (hh : heap < 128) (lay tree : N
     apply lowerTweak_ne_of_tag hh <;> rw [hv] <;> omega
   rw [if_neg hn] at hv
   by_cases hs : ftsSwap8 coord heap'
-  · -- C47: the swapped low word is a label (tag 0 or 84; `≥ 2 ^ 18`, or 21688 between the pair bands).
+  · -- C47: the swapped low word is a label (tag 0 or 84; `≥ 2 ^ 18`, or 21692 between the pair bands (C54)).
     rw [if_pos hs] at hv
     obtain ⟨-, h3, h6⟩ := hs
     have hl := ftsSwapLabel8_lt h3 h6
@@ -11140,13 +11230,54 @@ def buildPair (index pair : Nat) (s : Selection) (aWord bWord : Rank)
       fun i => b.2.getD i.val 0, fun i => authAt b.1 (secondChild s).val i.val⟩,
     (b.1.getD 2 0, b.1.getD 3 0))
 
-/-- C52: the verifier's FTS chain ends of child `selected` from the opened values: chains 1..5 in index order (legacy
-chains), then chain 0 (the H chain) with pads `(pad, E1)`, `E1` the recovered end of chain 1. The result is in chain
-order `0..5`. -/
+/-- C54 (C53): the order in which the routine of codeword rank `rank` (a `Fin 666` code rank, `(embed word).val`) runs
+chains 1..5 (a permutation of `[1, 2, 3, 4, 5]`, inactive chains appended; chain 0 always runs last). Only the 21
+routines whose C53 copy pairs need a non-increasing order differ from the index order (table: V's ordertable). -/
+def _root_.ClaudeWCT.WCT9.chainOrderTable : List (Nat × List Nat) := [(88, [3, 1, 4, 5, 2]), (90, [3, 4, 1, 5, 2]), (93, [3, 1, 4, 5, 2]), (94, [3, 4, 1, 5, 2]), (97, [3, 1, 4, 5, 2]), (102, [1, 4, 2, 5, 3]), (169, [1, 4, 2, 5, 3]), (217, [1, 4, 2, 5, 3]), (277, [4, 2, 5, 1, 3]), (326, [4, 1, 5, 2, 3]), (339, [1, 5, 3, 2, 4]), (373, [4, 1, 2, 3, 5]), (461, [4, 2, 5, 1, 3]), (495, [4, 1, 5, 2, 3]), (504, [1, 5, 3, 2, 4]), (524, [4, 1, 2, 3, 5]), (578, [4, 2, 5, 1, 3]), (598, [4, 1, 5, 2, 3]), (603, [1, 5, 3, 2, 4]), (613, [4, 1, 2, 3, 5]), (658, [4, 1, 2, 3, 5])]
+def _root_.ClaudeWCT.WCT9.chainOrder (rank : Nat) : List Nat :=
+  (ClaudeWCT.WCT9.chainOrderTable.lookup rank).getD [1, 2, 3, 4, 5]
+/-- C54: chain `t < 6` as a `Fin 6` (`t % 6`). -/
+def _root_.ClaudeWCT.WCT9.chainFin (t : Nat) : Fin 6 := ⟨t % 6, Nat.mod_lt _ (by decide)⟩
+/-- C54: `L` lists chains 1..5 exactly once each. -/
+def _root_.ClaudeWCT.WCT9.chainOrderGood (L : List Nat) : Bool :=
+  L.length == 5 && L.all (fun t => decide (1 ≤ t ∧ t ≤ 5)) &&
+    (List.range' 1 5).all fun t => decide (L.idxOf t < L.length ∧ L.getD (L.idxOf t) 0 = t)
+set_option maxRecDepth 100000 in
+theorem _root_.ClaudeWCT.WCT9.chainOrder_good :
+    ∀ r, r < 666 → ClaudeWCT.WCT9.chainOrderGood (ClaudeWCT.WCT9.chainOrder r) = true := by
+  decide +kernel
+theorem _root_.ClaudeWCT.WCT9.chainFin_succ (j : Fin 5) : ClaudeWCT.WCT9.chainFin j.succ.val = j.succ := by
+  apply Fin.ext; simp only [ClaudeWCT.WCT9.chainFin, Fin.val_succ]; omega
+theorem _root_.ClaudeWCT.WCT9.getD_map_nat {α : Type} (g : Nat → α) (d : α) :
+    ∀ (L : List Nat) (i : Nat), i < L.length → (L.map g).getD i d = g (L.getD i 0)
+  | [], i, h => by simp at h
+  | a :: L, 0, _ => by simp
+  | a :: L, i + 1, h => by
+      simp only [List.map_cons, List.getD_cons_succ]
+      exact ClaudeWCT.WCT9.getD_map_nat g d L i (by simp at h; omega)
+/-- C54: reading chains 1..5 back in index order from their ends in the order `L`. -/
+theorem _root_.ClaudeWCT.WCT9.chainOrder_rest {α : Type} (L : List Nat) (hL : ClaudeWCT.WCT9.chainOrderGood L = true)
+    (g : Nat → α) (d : α) :
+    (List.range' 1 5).map (fun t => (L.map g).getD (L.idxOf t) d) = (List.range' 1 5).map g := by
+  simp only [ClaudeWCT.WCT9.chainOrderGood, Bool.and_eq_true, beq_iff_eq, List.all_eq_true,
+    decide_eq_true_eq] at hL
+  apply List.map_congr_left
+  intro t ht
+  obtain ⟨hlt, heq⟩ := hL.2 t ht
+  rw [ClaudeWCT.WCT9.getD_map_nat g d L _ hlt, heq]
+theorem _root_.ClaudeWCT.WCT9.range'_one_five :
+    List.range' 1 5 = (List.finRange 5).map (fun j : Fin 5 => j.succ.val) := by
+  decide
+
+/-- C52: the verifier's FTS chain ends of child `selected` from the opened values: chains 1..5 (legacy chains; C54: in
+the routine's order `chainOrder (embed word).val`, read back in index order), then chain 0 (the H chain) with pads
+`(pad, E1)`, `E1` the recovered end of chain 1. The result is in chain order `0..5`. -/
 def recoverEndsH (index coord selected : Nat) (word : Rank) (values : Fin 6 → Digest) (pad : Digest) :
     M (List Digest) := do
-  let rest ← (List.finRange 5).mapM fun j =>
-    chain index coord selected j.succ.val (4 - wordDigit word j.succ) (wordDigit word j.succ) (values j.succ)
+  let ends ← (ClaudeWCT.WCT9.chainOrder (embed word).val).mapM fun t =>
+    chain index coord selected t (4 - wordDigit word (ClaudeWCT.WCT9.chainFin t))
+      (wordDigit word (ClaudeWCT.WCT9.chainFin t)) (values (ClaudeWCT.WCT9.chainFin t))
+  let rest := (List.range' 1 5).map fun t => ends.getD ((ClaudeWCT.WCT9.chainOrder (embed word).val).idxOf t) 0
   let e0 ← chainC index coord selected 0 (4 - wordDigit word 0) (wordDigit word 0) (pad, rest.getD 0 0) (values 0)
   pure (e0 :: rest)
 
@@ -11605,24 +11736,28 @@ theorem heap_path_pair (f : Nat → Digest) (selected level : Nat)
   rw [hd]
 
 /-- C52: on the honest values the verifier's chains 1..5 then chain 0 give the honest ends (chain 0 with pads
-`(pad, E1)`). -/
+`(pad, E1)`). C54: chains 1..5 run in the routine's order. -/
 theorem eval_recoverEndsH (answers : Answers) (index coord selected : Nat) (word : Rank) (values : Fin 6 → Digest)
     (pad : Digest) (hvalues : ∀ i, values i = chainValueH answers index coord selected pad word i) :
     evalWithAnswerFn answers (recoverEndsH index coord selected word values pad) =
       List.ofFn (fun i : Fin 6 => chainEndH answers index coord selected pad i) := by
-  have hrest : (List.finRange 5).map (fun j : Fin 5 => evalWithAnswerFn answers
-      (chain index coord selected j.succ.val (4 - wordDigit word j.succ) (wordDigit word j.succ) (values j.succ))) =
+  have hrest : (List.range' 1 5).map (fun t => ((ClaudeWCT.WCT9.chainOrder (embed word).val).map (fun t =>
+      evalWithAnswerFn answers (chain index coord selected t (4 - wordDigit word (ClaudeWCT.WCT9.chainFin t))
+        (wordDigit word (ClaudeWCT.WCT9.chainFin t)) (values (ClaudeWCT.WCT9.chainFin t))))).getD
+        ((ClaudeWCT.WCT9.chainOrder (embed word).val).idxOf t) 0) =
       List.ofFn (fun j : Fin 5 => chainEnd answers index coord selected j.succ) := by
-    rw [List.ofFn_eq_map]
+    rw [ClaudeWCT.WCT9.chainOrder_rest _ (ClaudeWCT.WCT9.chainOrder_good _ (embed word).isLt),
+      ClaudeWCT.WCT9.range'_one_five, List.map_map, List.ofFn_eq_map]
     apply List.map_congr_left
     intro j _
+    simp only [Function.comp_apply, ClaudeWCT.WCT9.chainFin_succ]
     rw [hvalues, chainValueH_succ, value_completes]
   have he1 : (List.ofFn (fun j : Fin 5 => chainEnd answers index coord selected j.succ)).getD 0 0 =
       chainEnd answers index coord selected 1 := by
     rw [List.ofFn_succ]; rfl
   unfold recoverEndsH
-  rw [evalWithAnswerFn_bind, eval_mapM, hrest]
-  simp only [evalWithAnswerFn_bind, evalWithAnswerFn_pure, he1]
+  rw [evalWithAnswerFn_bind, eval_mapM]
+  simp only [evalWithAnswerFn_bind, evalWithAnswerFn_pure, hrest, he1]
   rw [List.ofFn_succ (f := fun i : Fin 6 => chainEndH answers index coord selected pad i)]
   simp only [chainEndH_succ]
   refine congrArg (fun x => x :: List.ofFn (fun j : Fin 5 => chainEnd answers index coord selected j.succ)) ?_
@@ -12153,10 +12288,10 @@ def jointAccountingCost (output : HashOutput) : Nat :=
 def ranksAccepted (output : HashOutput) : Bool :=
   (List.finRange 9).all (fun coord => decide (rawForestRank output coord.val < 563))
 
-/-- C52+Z: joint cap 767 (`P(joint ≤ 767 | gate, ranks) = 0.99011`). -/
+/-- C54: joint cap 759 (`P(joint ≤ 759 | gate, ranks) = 0.98826`; C52+Z: cap 767, 0.99011). -/
 def digestAccepted (output : HashOutput) : Bool :=
   decide (output.toNat / 2 ^ 242 % 16384 < 929) && ranksAccepted output &&
-    decide (jointAccountingCost output ≤ 767)
+    decide (jointAccountingCost output ≤ 759)
 
 theorem firstCoord_eq_shared (coord : Nat) : firstCoord coord = decide (coord < 8 ∧ coord % 2 = 0) := rfl
 
@@ -12167,7 +12302,7 @@ theorem ranksAccepted_iff (output : HashOutput) : ranksAccepted output = true �
 theorem accepted_conditions (output : HashOutput) (h : digestAccepted output = true) :
     output.toNat / 2 ^ 242 % 16384 < 929 ∧
     (∀ coord : Fin 9, rawForestRank output coord.val < 563) ∧
-    jointAccountingCost output ≤ 767 := by
+    jointAccountingCost output ≤ 759 := by
   simpa only [digestAccepted, Bool.and_eq_true, decide_eq_true_eq, ranksAccepted_iff,
     and_assoc] using h
 end SigGolfCandidate.Research.SharedForest
@@ -14710,7 +14845,7 @@ def coordinateCost (f : Fields) (k : Fin 9) : Nat :=
 def cost (f : Fields) : Nat := ((List.finRange 9).map (coordinateCost f)).sum
 def accepted (f : Fields) : Bool :=
   decide (f.2.2.2.toNat < 929) &&
-    (List.finRange 9).all (fun k => decide ((f.2.1 k).toNat < 563)) && decide (cost f ≤ 767)
+    (List.finRange 9).all (fun k => decide ((f.2.1 k).toNat < 563)) && decide (cost f ≤ 759)
 
 theorem decodedRank_fields (a : HashOutput) (k : Fin 9) :
     decodedRank (fields a) k = SharedForest.forestRank a k.val := by
@@ -15005,12 +15140,19 @@ theorem ftsBound_recoverEndsH (index coord selected : Nat) (word : Rank) (values
       (recoverEndsH index coord selected word values pad) := by
   unfold recoverEndsH
   have hd := wordDigit_le_four word 0
-  refine (Bound.mapM_list (P := FtsQuery index) (List.finRange 5) _ (fun _ => 4)
-    (fun j _ => (ftsBound_chain index coord selected j.succ.val (4 - wordDigit word j.succ) (wordDigit word j.succ)
-      (values j.succ) hcoord hsel j.succ.isLt (by have h := wordDigit_le_four word j.succ; omega)).mono_k
-      (wordDigit_le_four word j.succ))).bind' (l := 4) (fun rest hrest => ?_) (by simp)
+  have hgood := ClaudeWCT.WCT9.chainOrder_good (embed word).val (embed word).isLt
+  simp only [ClaudeWCT.WCT9.chainOrderGood, Bool.and_eq_true, beq_iff_eq, List.all_eq_true,
+    decide_eq_true_eq] at hgood
+  obtain ⟨⟨hlen, hmem⟩, -⟩ := hgood
+  refine (Bound.mapM_list (P := FtsQuery index) (ClaudeWCT.WCT9.chainOrder (embed word).val) _ (fun _ => 4)
+    (fun t ht => (ftsBound_chain index coord selected t (4 - wordDigit word (ClaudeWCT.WCT9.chainFin t))
+      (wordDigit word (ClaudeWCT.WCT9.chainFin t)) (values (ClaudeWCT.WCT9.chainFin t)) hcoord hsel
+      (by have := hmem t ht; omega)
+      (by have h := wordDigit_le_four word (ClaudeWCT.WCT9.chainFin t); omega)).mono_k
+      (wordDigit_le_four word (ClaudeWCT.WCT9.chainFin t)))).bind' (l := 4) (fun ends hends => ?_)
+      (by simp [hlen])
   refine (ftsBound_chainC index coord selected 0 _ _ _ (values 0) hcoord hsel (by decide) (by omega)).bind'
-    (l := 0) (fun e0 _ => .pure _ 0 (by simp [hrest])) (by omega)
+    (l := 0) (fun e0 _ => .pure _ 0 (by simp)) (by omega)
 
 theorem bound_recoverSharedInner (first : Bool) (index coord : Nat) (hc : coord<9)
     (selected : Child) (word : Rank) (values : Fin 6 → Digest) (path : Nat → Digest) (prev : PairRoot) :
@@ -16201,8 +16343,8 @@ def lowField (s : Selectors) (k : Fin 9) : Nat :=
 def coordinateCost (a : Alphabet) (k : Fin 9) : Nat :=
   ClaudeWCT.WCT9.routineCost (a.2 k) + SharedForest.correction6 k.val (lowField a.1 k)
 def cost (a : Alphabet) : Nat := ((List.finRange 9).map (coordinateCost a)).sum
-/-- The producer's joint cap 767 (C52+Z, `SharedForest.digestAccepted`). -/
-def capOk (a : Alphabet) : Bool := decide (cost a ≤ 767)
+/-- The producer's joint cap 759 (C54, `SharedForest.digestAccepted`). -/
+def capOk (a : Alphabet) : Bool := decide (cost a ≤ 759)
 def producer (a : HashOutput) : Bool := admissible a && capOk (proposal a).2
 
 theorem proposal_index (a : HashOutput) : (proposal a).1.val = ClaudeWCT.WCT9.digestIndex a := by
@@ -16282,8 +16424,8 @@ open Finset Polynomial
 set_option maxRecDepth 100000
 open ClaudeWCT.WCT9 (routineCost routineCosts routineCosts_length jointCap Coord Child Rank childExtra childSave maxChildSave)
 def pairCost (c : Fin 9 → Child × Rank) : ℕ := ∑ k, (routineCost (c k).2 + childExtra (c k).1)
--- C52 (routine costs `costs52`, 73..87): the legacy cap-789 count.
-def J : ℕ := 52415267994962275606430659702134113697041408
+-- C54 (routine costs k2b `costs.json`, 72..86): the legacy cap-789 count (C52: 52415267994962275606430659702134113697041408).
+def J : ℕ := 52416164146189352652936828663546845188694528
 noncomputable def costPoly : ℕ[X] := ∑ r : Fin 563, X ^ routineCost r
 noncomputable def pairPoly : ℕ[X] := ∑ p : Child × Rank, X ^ (routineCost p.2 + childExtra p.1)
 theorem sum_routineCost {M : Type*} [AddCommMonoid M] (f : ℕ → M) :

@@ -154,9 +154,9 @@ theorem bytesLE8_marker (low : BitVec 64) :
 theorem bytesLE16_marker (hdr : BitVec 128) :
     ((bytesLE 16 hdr).getD 0 0).toNat = hdr.toNat % 256 := by
   simp [bytesLE, List.getD_eq_getElem?_getD, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
-/-- C47: marked low words other than the digest's `25984` and coordinate 8's heap-6 `21688`. -/
+/-- C47: marked low words other than the digest's `25984` and coordinate 8's heap-6 `21692`. -/
 theorem canonicalHeader_words (high low : BitVec 64)
-    (hm : 128 ≤ low.toNat % 256) (hne : low ≠ 25984#64) (hne' : low ≠ 21688#64) :
+    (hm : 128 ≤ low.toNat % 256) (hne : low ≠ 25984#64) (hne' : low ≠ 21692#64) :
     canonicalHeader (bytesLE 16 (high ++ low)) = bytesLE 8 low ++ List.replicate 8 0 := by
   rw [bytesLE_header_words]
   apply canonicalHeader_marked _ _ (bytesLE_length _ _)
@@ -168,14 +168,14 @@ theorem canonicalHeader_words (high low : BitVec 64)
     apply hne'
     exact SphincsSecurity.bytesLE_injective he
 theorem canonicalHeader_high_irrelevant (high high' low : BitVec 64)
-    (hm : 128 ≤ low.toNat % 256) (hne : low ≠ 25984#64) (hne' : low ≠ 21688#64) :
+    (hm : 128 ≤ low.toNat % 256) (hne : low ≠ 25984#64) (hne' : low ≠ 21692#64) :
     canonicalHeader (bytesLE 16 (high ++ low)) =
       canonicalHeader (bytesLE 16 (high' ++ low)) := by
   rw [canonicalHeader_words high low hm hne hne', canonicalHeader_words high' low hm hne hne']
-/-- C47: a header with coordinate 8's heap-6 low word `21688` is its own canonical header (not marked). -/
+/-- C47: a header with coordinate 8's heap-6 low word `21692` is its own canonical header (not marked). -/
 theorem canonicalHeader_ra (high : BitVec 64) :
-    canonicalHeader (bytesLE 16 (high ++ 21688#64)) = bytesLE 16 (high ++ 21688#64) := by
-  have ht : (bytesLE 16 (high ++ 21688#64)).take 8 = bytesLE 8 (21688#64) := by
+    canonicalHeader (bytesLE 16 (high ++ 21692#64)) = bytesLE 16 (high ++ 21692#64) := by
+  have ht : (bytesLE 16 (high ++ 21692#64)).take 8 = bytesLE 8 (21692#64) := by
     rw [bytesLE_header_words, List.take_left' (bytesLE_length 8 _)]
   unfold canonicalHeader
   rw [if_neg (by simp [headerMarked, ht])]

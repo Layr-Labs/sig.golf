@@ -1960,7 +1960,8 @@ def handRegN (_j : Nat) : Nat := 8
 def heapOf (l j : Nat) : Nat := 2 ^ (6 - l) + j / 2 ^ (l + 1)
 def w0n (k index : Nat) : Nat := W9Machine.V3.nodeLow k index
 /-- C47 (reflected coordinate 8): the two-word label registers: heap 2 the zero register, 3 `t4` (`929 · 2^50`),
-4 `s2` (`0x1fc0c0000`), 5 `s11` (`0x7f00000`), 6 and 7 `ra` (`21684`, coordinate 8's dispatch link). -/
+4 `s2` (`0x1fc0c0000`; C54 `0x3dfc080004`), 5 `s11` (`0x7f00000`; C54 `0x7f00004`), 6 and 7 `ra` (`21684`; C54 `21692`,
+coordinate 8's dispatch link). -/
 def heapReg (h : Nat) : Reg :=
   match h with
   | 3 => .x29 | 4 => .x18 | 5 => .x27 | 6 => .x1 | 7 => .x1 | _ => .x0
@@ -2008,7 +2009,7 @@ def aTail (j : Nat) : List (BitVec 32) :=
 slot), then (C48g) `aTail j`. -/
 def childTmpl (j : Nat) : List (BitVec 32) :=
   [0, encI 12 8 (outO 0 j + 241), 0x00000073, encI 11 0 64] ++ (List.range 6).flatMap (lvlTmpl j) ++
-    [0x7ec08067] ++ List.replicate (childSaveC j) 0x00000013 ++ aTail j
+    [0x7e808067] ++ List.replicate (childSaveC j) 0x00000013 ++ aTail j
 def childWords (j : Nat) : List (BitVec 32) := childTmpl j
 def childLook (j n : Nat) : Option (BitVec 32) :=
   if childBase j ≤ n then (childWords j)[n - childBase j]? else none
@@ -2039,8 +2040,9 @@ def lvlRes (j l : Nat) : PRes :=
 def otherDest (j : Nat) : Nat := 16 * (1 - bitAt j 6)
 def aX9 (off : Nat) : Addr := ⟨some (.reg .x9), BitVec.ofNat 64 off⟩
 /-- Cm (stage 2): C47 `jalr zero,2032(ra)` (`0x7f008067`), the L3 entry at word 4905 (`ra = pcOf 4397`). C51:
-`jalr zero,2028(ra)` (`0x7ec08067`) with `ra = pcOf 4398` (coordinate 8's block is one word longer). -/
-def retE : E := .bin .and (addC (.reg .x1) 2028) (.c (~~~1#64))
+`jalr zero,2028(ra)` (`0x7ec08067`) with `ra = pcOf 4398` (coordinate 8's block is one word longer). C54 (V6):
+`jalr zero,2024(ra)` (`0x7e808067`) with `ra = pcOf 4399` (`addi t6,t6,4` in the block). -/
+def retE : E := .bin .and (addC (.reg .x1) 2024) (.c (~~~1#64))
 def p7Res (_j : Nat) : PRes :=
   ⟨⟨RegFile.init, [], []⟩, 0, false, 1, 1, [], some retE⟩
 def childPiecesOK (j : Nat) : Bool :=
@@ -2898,7 +2900,7 @@ def childLevelTop (k index j : Nat) (pads : Nat → Digest) (hps : Nat → BitVe
     (value : Digest) : M Digest :=
   SharedV3.hashSel (topHi j) (nodeIn k index j pads hps sibs value 5)
 structure HandPost (B j : Nat) (u : MachineState) (computed : Digest) (t : MachineState) : Prop where
-  pc : t.pc = (u.getReg .x1 + 2028) &&& ~~~1#64
+  pc : t.pc = (u.getReg .x1 + 2024) &&& ~~~1#64
   a1 : t.getReg .x11 = 64
   top : DigAt t (B - valO j) computed
   a2 : t.getReg .x12 = BitVec.ofNat 64 (B - handO j)
@@ -2936,7 +2938,7 @@ theorem tail_goodG {im : Image} {j : Nat} (hj : j < 128) (hcode : PiecesRun im j
       simp only [p7Res, memEval_nil]
     have hp : HandPost B j u (if topHi j then ans.extractLsb' 128 128 else ans.extractLsb' 0 128) z := by
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-      · have e : z.pc = ((writeHash t ans).getReg .x1 + 2028) &&& ~~~1#64 := rfl
+      · have e : z.pc = ((writeHash t ans).getReg .x1 + 2024) &&& ~~~1#64 := rfl
         rw [e, writeHash_getReg, hkeep .x1 (by decide) (by decide) (by decide) (by decide)]
       · rw [hzreg, writeHash_getReg, h11]
       · have hd := DigAt_top t ans h12 hdest (by omega)
@@ -3232,7 +3234,7 @@ theorem pre_of_shared {L : W9Machine.Layout} (w : ClaudeWCT.W9.T3M.WBytes) (inde
     (hu : SharedChild.Pre L w index k raw ends u)
     (hr : ∀ r, t.getReg r = u.getReg r) (hm : ∀ a, t.getMem a = u.getMem a)
     (hpc : t.pc = pcOf (childBase (SharedV3.physical k.val raw.val) + 1))
-    (hret : L.returnWord k = 4398)
+    (hret : L.returnWord k = 4399)
     (hpar : k.val = 8 := by have := k.isLt; first | omega | (simp only [SharedV3.first, decide_eq_false_iff_not, decide_eq_true_eq, not_and] at *; omega)) :
     ChildPre (SharedV3.physical k.val raw.val) (Chain.base L k) k.val index
       (V3.leafFields k.val index raw.val (V3.leafHigh w k.val) (SharedV3.leafPad w k.val) ends)
@@ -3413,8 +3415,8 @@ theorem shared_good (k : Fin 9) (raw : Fin 128) (hc : k.val = 8)
     (hcode : PiecesRun Frozen.image (SharedV3.physical k.val raw.val)) :
     SharedChild.Good (P := P) (SharedLayout.layout k) k raw := by
   have hf : SharedV3.first k.val = false := by simp [SharedV3.first, hc]
-  have hret : (SharedLayout.layout k).returnWord k = 4398 := by
-    show SharedLayout.returnWord k = 4398
+  have hret : (SharedLayout.layout k).returnWord k = 4399 := by
+    show SharedLayout.returnWord k = 4399
     unfold SharedLayout.returnWord
     rw [hc]
     rfl
@@ -4963,7 +4965,7 @@ theorem tail_tbsim {im : Image} {j : Nat} (hj : j<128) (hcode : ChildCodeAt im j
       simp only [p7Res, memEval_nil]
     have hp : HandPost B j u (if topHi j then ans.extractLsb' 128 128 else ans.extractLsb' 0 128) z := by
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-      · have e : z.pc = ((writeHash t ans).getReg .x1 + 2028) &&& ~~~1#64 := rfl
+      · have e : z.pc = ((writeHash t ans).getReg .x1 + 2024) &&& ~~~1#64 := rfl
         rw [e, writeHash_getReg, hkeep .x1 (by decide) (by decide) (by decide) (by decide)]
       · rw [hzreg, writeHash_getReg, h11]
       · have hd := DigAt_top t ans h12 hdest (by omega)
@@ -5138,7 +5140,7 @@ theorem post_to_shared_at {L : W9Machine.Layout} (w : ClaudeWCT.W9.T3M.WBytes) (
   refine ⟨?_, ht.a1, ?_, ?_, ?_, ?_⟩
   · rw [ht.pc, hr, hu.returnPC]
     simp only [if_pos hc, ↓reduceIte]
-    change (pcOf (L.returnWord k)+BitVec.ofNat 64 (4*507)) &&& ~~~1#64 = _
+    change (pcOf (L.returnWord k)+BitVec.ofNat 64 (4*506)) &&& ~~~1#64 = _
     rw [W9Drv.SharedBank.pcOf_add_words,pcOf_and_not1]
   · rw [← hh]; exact ht.top
   · rw [ht.a2, ho]
@@ -5199,7 +5201,7 @@ set_option maxRecDepth 100000
 set_option maxHeartbeats 1000000
 theorem shared_tbsim {L : W9Machine.Layout} {sk : BitVec 256} (k : Fin 9) (raw : Fin 128) (hc : k.val = 8)
     (hchild : ∀j,L.childWord j=(SharedLayout.layout k).childWord j)
-    (hret : L.returnWord k = 4398)
+    (hret : L.returnWord k = 4399)
     (hcode : ChildCodeAt L.image (SharedV3.physical k.val raw.val))
     (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (ends : List Digest) (u : MachineState)
     (hu : SharedChild.Pre L w index k raw ends u) :

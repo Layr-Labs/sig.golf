@@ -300,12 +300,12 @@ def ftsHeapLabel (heap : Nat) : Nat := if heap = 1 then 1048321 else if heap = 1
   else if heap = 6 then 3459609196449497094 else if heap = 3459609196449497094 then 6
   else if heap = 2 then 989954 else if heap = 989954 then 2 else heap
 /-- C46: the odd member of an FTS pair (odd coordinate) shares its partner's tag base; its two-word labels for heaps
-4..7 take the verifier's free FTS-phase constants t4 = 929 * 2^50, s2 = 0x1fc0c0000, s11 = 0x7f00000, s1 = 0xfff01
+4..7 take the verifier's free FTS-phase constants t4 = 929 * 2^50, s2 = 0x3dfc080004, s11 = 0x7f00004 (C54: +4, bit 2 of the digest OR constant), s1 = 0xfff01
 as high words (heap 2: a3 = 0xf1b02, heap 3: s3 = 3, as for the even coordinates). An involution of Nat. -/
 def ftsHeapLabelO (heap : Nat) : Nat := if heap = 2 then 989954 else if heap = 989954 then 2
   else if heap = 4 then 1045961009583835136 else if heap = 1045961009583835136 then 4
-  else if heap = 5 then 266221387776 else if heap = 266221387776 then 5
-  else if heap = 6 then 133169152 else if heap = 133169152 then 6
+  else if heap = 5 then 266221387780 else if heap = 266221387780 then 5
+  else if heap = 6 then 133169156 else if heap = 133169156 then 6
   else if heap = 7 then 1048321 else if heap = 1048321 then 7
   else if heap = 3 then 3872399363 else if heap = 3872399363 then 3 else heap
 /-- C46: the even member of a pair (coordinates 0, 2, 4, 6) never folds heaps 2/3 (its top node is a heap-4..7 node),
@@ -314,16 +314,16 @@ in `[2, 128)`. An injection of Nat (`ftsHeapLabel` after a swap). -/
 def ftsHeapLabelE (heap : Nat) : Nat := ftsHeapLabel (if heap = 2 then 2 ^ 62 else if heap = 2 ^ 62 then 2
   else if heap = 3 then 2 ^ 62 + 1 else if heap = 2 ^ 62 + 1 then 3 else heap)
 /-- C47 (C): coordinate 8 shares pair 3's tag base and is reflected (`sub t6,tp,a5`). Its two-word labels in the
-usual orientation (label HIGH over the node word): heap 2 `0` (the zero register) and heap 7 `21688` (ra, coordinate
-8's dispatch link). An involution of Nat (`2 <-> 0`, `7 <-> 21688`). -/
+usual orientation (label HIGH over the node word): heap 2 `0` (the zero register) and heap 7 `21692` (ra, coordinate
+8's dispatch link; C54: the c8 block is one word longer). An involution of Nat (`2 <-> 0`, `7 <-> 21692`). -/
 def ftsHeapLabel8 (heap : Nat) : Nat := if heap = 2 then 0 else if heap = 0 then 2
-  else if heap = 7 then 21688 else if heap = 21688 then 7 else heap
+  else if heap = 7 then 21692 else if heap = 21692 then 7 else heap
 /-- C47 (C): coordinate 8's swapped heaps 3..6 (node word HIGH, label LOW): the verifier's FTS-phase constants
-t4 = 929 * 2^50, s2 = 0x1fc0c0000, s11 = 0x7f00000 and ra = 21688. An involution of Nat. -/
+t4 = 929 * 2^50, s2 = 0x3dfc080004, s11 = 0x7f00004 and ra = 21692 (C54). An involution of Nat. -/
 def ftsSwapLabel8 (heap : Nat) : Nat := if heap = 3 then 1045961009583835136 else if heap = 1045961009583835136 then 3
-  else if heap = 4 then 266221387776 else if heap = 266221387776 then 4
-  else if heap = 5 then 133169152 else if heap = 133169152 then 5
-  else if heap = 6 then 21688 else if heap = 21688 then 6 else heap
+  else if heap = 4 then 266221387780 else if heap = 266221387780 then 4
+  else if heap = 5 then 133169156 else if heap = 133169156 then 5
+  else if heap = 6 then 21692 else if heap = 21692 then 6 else heap
 /-- C47 (C): coordinate 8's swapped two-word heaps. -/
 def ftsSwap8 (coord heap : Nat) : Prop := coord = 8 ∧ 3 ≤ heap ∧ heap ≤ 6
 instance (coord heap : Nat) : Decidable (ftsSwap8 coord heap) := inferInstanceAs (Decidable (_ ∧ _ ∧ _))

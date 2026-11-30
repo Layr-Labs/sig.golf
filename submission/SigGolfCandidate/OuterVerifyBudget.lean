@@ -41,10 +41,10 @@ theorem installed_good (floors : Layer→Nat) (hcredit : CreditFloors74 floors)
     (hstate : initialState submission .verify (message,pk,witness)=some state) :
     GoodQP
       (W9Fin.V7.Canonical.Pre (HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh witness))
-        SigGolfCandidate.Research.SharedForest.jointAccountingCost 767 message witness)
-      state 10083 15784 True 6827
+        SigGolfCandidate.Research.SharedForest.jointAccountingCost 759 message witness)
+      state 10083 15784 True 6820
       (ccM (ClaudeWCT.W9.T3M.Paired.verifyP message (decD pk) witness) Kb) := by
-  have H:=W9Fin.V7.Canonical.verify_good (cap:=767) (ovh:=837) (aG:=5212)
+  have H:=W9Fin.V7.Canonical.verify_good (cap:=759) (ovh:=838) (aG:=5212)
     (P:=fun w=>HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) (afterProgram:=fun p=>afterFts (decD p)) W9Fin.V7.prefixGood
     (fun _=>W9Fin.V7.Canonical.fts_installed)
     (fun pk w Q hQ answer top state hstate=>after_good floors hcredit pk w Q hQ answer top state hstate)

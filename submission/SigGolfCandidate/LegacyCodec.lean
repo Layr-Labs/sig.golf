@@ -2994,7 +2994,7 @@ theorem uniformCoordLaw_density (a : Alphabet) :
     uniformCoordLaw a ≤ 1 * (Fintype.card Alphabet : ENNReal)⁻¹ := by
   simp [uniformCoordLaw]
 
-/-- C52+Z (cap 767): `kappa = total/count` shrank with the larger count, but the thinned-window certificates
+/-- C52+Z (cap 767; C54: cap 759, count ratio 0.998131 to C52, still ≥ `countOld`): `kappa = total/count` shrank with the larger count, but the thinned-window certificates
 (`thin_window`, `rc_u_uncond`, `rc_u_cond`) need the thinning rate large. Thin at `kappaBar = total/countOld ≥ kappa`
 (`countOld` = the cap-776 count): `honestCoordLaw ≤ kappaBar/|A|` still holds, so every row certificate is unchanged. -/
 def countOld : Nat := 51697785130018558464839655637843407521710080

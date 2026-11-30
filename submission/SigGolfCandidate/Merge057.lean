@@ -19,31 +19,12 @@ theorem not_topLowWord_of_ge {w : Nat} (h : 2 ^ 28 ≤ w) (h' : w < 2 ^ 56 ∨ 1
     (hb : 128 ≤ w % 256) :
     ¬ ((1 ≤ w ∧ w < 4096) ∨ w = 520192 ∨ w = 14336 ∨
       (SigGolfCandidate.T3.TopNine w ∨ SigGolfCandidate.T3.TopStep w) ∨
-      (4096 ≤ w ∧ w < 8192) ∨ (131072 ≤ w ∧ w < 262144 ∧ w % 32 = 0)) := by
+      (4096 ≤ w ∧ w < 8192) ∨ (131072 ≤ w ∧ w < 262144 ∧ w % 32 = 0) ∨ FtsLeafBand w) := by
   -- C47: the heap-3 label (C51: `0xe6d02003`) lies in `[2 ^ 28, 2 ^ 56)`; it (and heap 6's) has marker byte `< 128`.
-  unfold SigGolfCandidate.T3.TopNine SigGolfCandidate.T3.TopStep; omega
-/-- C47 (C): coordinate 8's reflected chain words are (C51) `0x76200 + 256 chain + step` modulo `2 ^ 20` (child and
-instance fields are multiples of `2 ^ 20`). -/
-theorem ftsChainLow_eight_mod (index child t step : Nat) :
-    WCT9.ftsChainLow index 8 child t step % 2 ^ 20 = 483840 + t % 8 * 256 + step % 4 := by
-  rw [WCT9.ftsChainLow_eight]
-  have hi := Nat.mod_lt index (show 0 < 2 ^ 31 by decide)
-  have hc := Nat.mod_lt child (show 0 < 128 by decide)
-  have ht := Nat.mod_lt t (show 0 < 8 by decide)
-  have hs := Nat.mod_lt step (show 0 < 4 by decide)
-  generalize index % 2 ^ 31 = I at hi ⊢
-  generalize child % 128 = C at hc ⊢
-  generalize t % 8 = T at ht ⊢
-  generalize step % 4 = S at hs ⊢
-  omega
-/-- C47 (C): coordinate 8's reflected leaf words are (C51) `0x76000` modulo `2 ^ 20`. -/
-theorem ftsLeafLow_eight_mod (index child : Nat) : WCT9.ftsLeafLow index 8 child % 2 ^ 20 = 483328 := by
-  rw [WCT9.ftsLeafLow_eight]
-  have hi := Nat.mod_lt index (show 0 < 2 ^ 31 by decide)
-  have hc := Nat.mod_lt child (show 0 < 128 by decide)
-  generalize index % 2 ^ 31 = I at hi ⊢
-  generalize child % 128 = C at hc ⊢
-  omega
+  -- C54 (V6): the FTS leaf band has byte 0 = 4.
+  unfold SigGolfCandidate.T3.TopNine SigGolfCandidate.T3.TopStep FtsLeafBand; omega
+-- C54: `ftsChainLow_eight_mod` (now off chain 0's terminal step) and `ftsLeafLow_eight_mod` (`0x76004`) moved to the
+-- keying module (Merge053).
 /-- C47 (C): a word `≡ [0x76000, 0x76a00)` (C51) modulo `2 ^ 20` is no top label (their residues are `0`,
 `[11968, 12240]`, `8195`, `14336` and `≥ 520192`). -/
 theorem not_topLabel_of_low20 {w : Nat} (h1 : 483328 ≤ w % 2 ^ 20) (h2 : w % 2 ^ 20 < 485888) :
@@ -52,7 +33,8 @@ theorem not_topLabel_of_low20 {w : Nat} (h1 : 483328 ≤ w % 2 ^ 20) (h2 : w % 2
 /-- C31/C47: an FTS chain word (coordinates `< 9`, chains `< 6`) fails `TopLow`'s low-word test: `≥ 4096` with a tag
 that is no top label's (coordinates `< 8`), or coordinate 8's reflected word (C51: `≡ [0x76200, 0x76a00)` mod
 `2 ^ 20`). -/
-theorem not_topLow_ftsChainLow (index coord raw t step : Nat) (hc : coord < 9) (ht : t < 6) :
+theorem not_topLow_ftsChainLow (index coord raw t step : Nat) (hc : coord < 9) (ht : t < 6)
+    (h03 : ¬ (t % 8 = 0 ∧ step % 4 = 3)) :
     ¬ ((1 ≤ WCT9.ftsChainLow index coord raw t step ∧ WCT9.ftsChainLow index coord raw t step < 4096) ∨
       WCT9.ftsChainLow index coord raw t step = 520192 ∨ WCT9.ftsChainLow index coord raw t step = 14336 ∨
       (SigGolfCandidate.T3.TopNine (WCT9.ftsChainLow index coord raw t step) ∨
@@ -63,14 +45,14 @@ theorem not_topLow_ftsChainLow (index coord raw t step : Nat) (hc : coord < 9) (
   have hlt := WCT9.ftsChainLow_lt index coord raw t step
   by_cases h8 : coord = 8
   · subst h8
-    have hm := ftsChainLow_eight_mod index raw t step
+    have hm := ftsChainLow_eight_mod index raw h03
     have := Nat.mod_lt t (show 0 < 8 by decide)
     have := Nat.mod_lt step (show 0 < 4 by decide)
     generalize WCT9.ftsChainLow index 8 raw t step = L at *
     unfold SigGolfCandidate.T3.TopNine SigGolfCandidate.T3.TopStep
     omega
   · have hge := WCT9.ftsChainLow_ge (coord := coord) (by omega) index raw t step ht
-    have htag := WCT9.ftsChainLow_tag index coord raw t step
+    have htag := WCT9.ftsChainLow_tag h03 index coord raw
     rw [if_neg h8, Nat.mod_eq_of_lt (show coord < 16 by omega), Nat.mod_eq_of_lt (show t < 8 by omega)] at htag
     have hge20 := ftsChainLow_ge24 (coord := coord) (by omega) h8 index raw t step ht
     generalize WCT9.ftsChainLow index coord raw t step = L at *
@@ -223,18 +205,19 @@ theorem wctChainInput_block4' (step : Nat) (v : Digest) :
     WCT9.chainInput index coord child t step v = block4 0 (WCT9.ftsChainHeader index coord child t step) 0 v := by
   rw [← wctChainInputP_zero, wctChainInputP_block4]; rfl
 set_option debug.skipKernelTC true in
-theorem canonicalHeader_ftsChainHeaderP (step : Nat) (pb : BitVec 64) (ht : t < 6) :
+theorem canonicalHeader_ftsChainHeaderP (step : Nat) (pb : BitVec 64) (ht : t < 6)
+    (h03 : ¬ (t % 8 = 0 ∧ step % 4 = 3)) :
     Extract.canonicalHeader (bytesLE 16 (WCT9.ftsChainHeaderP index coord child t step pb)) =
       Extract.canonicalHeader (bytesLE 16 (WCT9.ftsChainHeader index coord child t step)) := by
   unfold WCT9.ftsChainHeader WCT9.ftsChainHeaderP
   have hm : (BitVec.ofNat 64 (WCT9.ftsChainLow index coord child t step)).toNat % 256 < 4 := by
-    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (WCT9.ftsChainLow_lt ..), WCT9.ftsChainLow_byte0]
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (WCT9.ftsChainLow_lt ..), WCT9.ftsChainLow_byte0 h03]
     omega
   have htag : (130 ≤ (BitVec.ofNat 64 (WCT9.ftsChainLow index coord child t step)).toNat / 256 % 256 ∨
       (98 ≤ (BitVec.ofNat 64 (WCT9.ftsChainLow index coord child t step)).toNat / 256 % 256 ∧
         (BitVec.ofNat 64 (WCT9.ftsChainLow index coord child t step)).toNat / 256 % 256 < 104)) ∧
       2 ≤ (BitVec.ofNat 64 (WCT9.ftsChainLow index coord child t step)).toNat / 256 % 256 % 8 := by
-    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (WCT9.ftsChainLow_lt ..), WCT9.ftsChainLow_tag,
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (WCT9.ftsChainLow_lt ..), WCT9.ftsChainLow_tag h03,
       Nat.mod_eq_of_lt (by omega : t < 8)]
     have := Nat.mod_lt coord (show 0 < 16 by decide)
     split_ifs <;> omega
@@ -431,23 +414,22 @@ theorem chain_walk (d : Nat) (hd : d ≤ 4) (pa : Digest) (pb : BitVec 64) (pc v
     rw [honestInput_wctChain, ← WCT9.ftsChainInputW_padded]
     exact hhit
 /-- The SameHeader side of a chain hit (either format: header in bytes 16..32). -/
-theorem chain_sameHeader (s : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) (ht : t < 6) :
+theorem chain_sameHeader (s : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) (hk : coord < 9) (ht : t < 6) :
     Extract.SameHeader (pad64 (wctChainInputPW index coord child t s pa pb pc v))
       (Extract.honestInput answers (.wctChain index coord child t s)) := by
-  refine Extract.SameHeader.of_canonical ?_ (by rw [Extract.honestInput_length]; simp [Extract.Pos.len]) ?_
-  · rw [Extract.honestInput_length, pad64_wctChainInputPW, wctChainInputPW_length]; rfl
-  rw [Extract.hdrBlock_honestInput, pad64_wctChainInputPW, hdrBlock_wctChainInputPW]
-  simp only [Extract.Pos.hdr]
-  exact canonicalHeader_ftsChainHeaderP index coord child t _ _ ht
+  -- C54 (V6): keyed by `hdrKey_ftsChainP` (chain 0's terminal step by the low word).
+  refine Extract.sameHeader_ftsChainP (pb := pb) (pb' := 0) hk ht ?_ (Extract.honestInput_length answers _) ?_
+    (Extract.hdrBlock_honestInput answers (.wctChain index coord child t s))
+  · rw [pad64_wctChainInputPW, wctChainInputPW_length]
+  · rw [pad64_wctChainInputPW, hdrBlock_wctChainInputPW]
 /-- Legacy track A: the SameHeader side of a chain hit (either format: header in bytes 16..32). -/
-theorem chain_sameHeaderF (s : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) (ht : t < 6) :
+theorem chain_sameHeaderF (s : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) (hk : coord < 9) (ht : t < 6) :
     Extract.SameHeader (pad64 (wctChainInputPF index coord child t s pa pb pc v))
       (Extract.honestInput answers (.wctChain index coord child t s)) := by
-  refine Extract.SameHeader.of_canonical ?_ (by rw [Extract.honestInput_length]; simp [Extract.Pos.len]) ?_
-  · rw [Extract.honestInput_length, pad64_wctChainInputPF, wctChainInputPF_length]; rfl
-  rw [Extract.hdrBlock_honestInput, pad64_wctChainInputPF, hdrBlock_wctChainInputPF]
-  simp only [Extract.Pos.hdr]
-  exact canonicalHeader_ftsChainHeaderP index coord child t _ _ ht
+  refine Extract.sameHeader_ftsChainP (pb := pb) (pb' := 0) hk ht ?_ (Extract.honestInput_length answers _) ?_
+    (Extract.hdrBlock_honestInput answers (.wctChain index coord child t s))
+  · rw [pad64_wctChainInputPF, wctChainInputPF_length]
+  · rw [pad64_wctChainInputPF, hdrBlock_wctChainInputPF]
 theorem chain_extract (d : Nat) (hd : d ≤ 4) (pa : Digest) (pb : BitVec 64) (pc v : Digest)
     (hb : index < 2 ^ 31 ∧ coord < 9 ∧ child < 128 ∧ t < 6)
     (reaches : evalWithAnswerFn answers (wctChainPF index coord child t (4 - d) d pa pb pc v) =
@@ -461,7 +443,7 @@ theorem chain_extract (d : Nat) (hd : d ≤ 4) (pa : Digest) (pb : BitVec 64) (p
   · right
     obtain ⟨hi, hc, hj, ht⟩ := hb
     exact ⟨.wctChain index coord child t (4 - d + step), _, ⟨hi, hc, hj, ht, by omega⟩, hq, hhit,
-      chain_sameHeaderF answers index coord child t _ pa pb pc _ ht⟩
+      chain_sameHeaderF answers index coord child t _ pa pb pc _ hc ht⟩
 end chain
 theorem leafHash_eq_shortHash (index coord child : Nat) (ends : List Digest) :
     WCT9.leafHash index coord child ends = shortHash (Extract.wctLeafInput index coord child ends) := by
@@ -1279,14 +1261,13 @@ theorem chain_walkC (d : Nat) (hd : d ≤ 4) (pa : Digest) (pb : BitVec 64) (pc 
     rw [honestInputC_wctChain, ← WctExtract.pad64_chainInputC]
     exact hhit
 /-- C52: the SameHeader side of a chain hit against the paired honest input. -/
-theorem chain_sameHeaderC (s : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) (ht : t < 6) :
+theorem chain_sameHeaderC (s : Nat) (pa : Digest) (pb : BitVec 64) (pc v : Digest) (hk : coord < 9) (ht : t < 6) :
     Extract.SameHeader (pad64 (wctChainInputPW index coord child t s pa pb pc v))
       (honestInput answers (.wctChain index coord child t s)) := by
-  refine Extract.SameHeader.of_canonical ?_ (by rw [honestInput_length]; simp [Extract.Pos.len]) ?_
-  · rw [honestInput_length, pad64_wctChainInputPW, wctChainInputPW_length]; rfl
-  rw [hdrBlock_honestInput, pad64_wctChainInputPW, hdrBlock_wctChainInputPW]
-  simp only [Extract.Pos.hdr]
-  exact canonicalHeader_ftsChainHeaderP index coord child t _ _ ht
+  refine Extract.sameHeader_ftsChainP (pb := pb) (pb' := 0) hk ht ?_ (honestInput_length answers _) ?_
+    (hdrBlock_honestInput answers (.wctChain index coord child t s))
+  · rw [pad64_wctChainInputPW, wctChainInputPW_length]
+  · rw [pad64_wctChainInputPW, hdrBlock_wctChainInputPW]
 theorem chain_extract (d : Nat) (hd : d ≤ 4) (pa : Digest) (pb : BitVec 64) (pc v : Digest)
     (hb : index < 2 ^ 31 ∧ coord < 9 ∧ child < 128 ∧ t < 6)
     (reaches : evalWithAnswerFn answers (wctChainP index coord child t (4 - d) d pa pb pc v) =
@@ -1302,7 +1283,7 @@ theorem chain_extract (d : Nat) (hd : d ≤ 4) (pa : Digest) (pb : BitVec 64) (p
   · right
     obtain ⟨hi, hc, hj, ht⟩ := hb
     refine ⟨.wctChain index coord child t (4 - d + step), _, ⟨hi, hc, hj, ht, by omega⟩, hq, ?_,
-      chain_sameHeaderC answers index coord child t _ pa pb pc _ ht⟩
+      chain_sameHeaderC answers index coord child t _ pa pb pc _ hc ht⟩
     refine ⟨hhit.1, ?_⟩
     rw [proj_wctChain]
     exact hhit.2
@@ -2272,11 +2253,13 @@ def CoordinateOpenings (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
     (nodes answers index coord.val).getD
       (((128+SharedV3.physical coord.val raw.val)/2^(SharedV3.lastLevel coord.val+1))^^^1) 0
 
-/-- C52: the verifier's chain program (chains 1..5, then chain 0 with pads `pa`, `pb` and chain 1's end). -/
+/-- C52: the verifier's chain program (chains 1..5, then chain 0 with pads `pa`, `pb` and chain 1's end). C54 (C53):
+chains 1..5 run in the routine's order and are read back in index order. -/
 theorem chainProgramP_split (w : SharedV3.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (rank : Fin 666)
     (pa : Digest) (pb : V3.HeaderPad) :
     V3.chainProgramP w index k j rank pa pb = (do
-      let rest ← (List.range' 1 5).mapM (V3.chainRun w index k j rank)
+      let ends ← (V3.chainOrd rank).mapM (V3.chainRun w index k j rank)
+      let rest := V3.restoreEnds rank ends
       let e0 ← V3.chainP index k.val j.val 0 (4 - WCT9.digit rank 0) (WCT9.digit rank 0) pa pb (rest.getD 0 0)
         (V3.reveal w k.val 0 (WCT9.digit rank 0))
       pure (e0 :: rest)) := rfl
@@ -2285,6 +2268,12 @@ theorem chainRun_eq (w : SharedV3.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128
       (V3.chainPadA w k.val t.val) (V3.chainPadB w k.val t.val) (V3.chainPadC w k.val t.val)
       (V3.reveal w k.val t.val (WCT9.digit rank t)) := rfl
 theorem range'_one_five : List.range' 1 5 = [1, 2, 3, 4, 5] := rfl
+/-- C54 (C53): the run-order ends read back by chain index are the index-order ends. -/
+theorem restoreEnds_eval (answers : Answers) (w : SharedV3.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128)
+    (rank : Fin 666) :
+    V3.restoreEnds rank (evalWithAnswerFn answers ((V3.chainOrd rank).mapM (V3.chainRun w index k j rank))) =
+      evalWithAnswerFn answers ((List.range' 1 5).mapM (V3.chainRun w index k j rank)) := by
+  rw [Correctness.eval_mapM, Correctness.eval_mapM, V3.restoreEnds_map]
 /-- C52: the queries of chain `t ≠ 0` and of chain 0 lie in the chain program's queries. -/
 theorem chainRun_queried_sub (answers : Answers) (w : SharedV3.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128)
     (rank : Fin 666) (pa : Digest) (pb : V3.HeaderPad) (t : Fin 6) (ht : t.val ≠ 0) :
@@ -2294,7 +2283,8 @@ theorem chainRun_queried_sub (answers : Answers) (w : SharedV3.WBytes) (index : 
   rw [chainProgramP_split, queried_bind]
   apply List.mem_append_left
   rw [queried_mapM]
-  exact List.mem_flatMap.mpr ⟨t.val, by rw [range'_one_five]; have := t.isLt; simp; omega, hq⟩
+  exact List.mem_flatMap.mpr ⟨t.val,
+    V3.mem_chainOrd rank (by rw [range'_one_five]; have := t.isLt; simp; omega), hq⟩
 theorem chain0_queried_sub (answers : Answers) (w : SharedV3.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128)
     (rank : Fin 666) (pa : Digest) (pb : V3.HeaderPad) :
     ∀ q ∈ queried answers (V3.chainP index k.val j.val 0 (4 - WCT9.digit rank 0) (WCT9.digit rank 0) pa pb
@@ -2302,10 +2292,9 @@ theorem chain0_queried_sub (answers : Answers) (w : SharedV3.WBytes) (index : Na
         (V3.reveal w k.val 0 (WCT9.digit rank 0))),
       q ∈ queried answers (V3.chainProgramP w index k j rank pa pb) := by
   intro q hq
-  rw [chainProgramP_split, queried_bind]
-  apply List.mem_append_right
-  rw [queried_bind]
-  exact List.mem_append_left _ hq
+  rw [chainProgramP_split]
+  simp only [queried_bind, restoreEnds_eval]
+  exact List.mem_append_right _ (List.mem_append_left _ hq)
 /-- C52: the chain program's ends: chain 0's end first, then chains 1..5. -/
 theorem eval_chainProgramP (answers : Answers) (w : SharedV3.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128)
     (rank : Fin 666) (pa : Digest) (pb : V3.HeaderPad) :
@@ -2314,8 +2303,9 @@ theorem eval_chainProgramP (answers : Answers) (w : SharedV3.WBytes) (index : Na
         ((evalWithAnswerFn answers ((List.range' 1 5).mapM (V3.chainRun w index k j rank))).getD 0 0)
         (V3.reveal w k.val 0 (WCT9.digit rank 0))) ::
       [1, 2, 3, 4, 5].map (fun t => evalWithAnswerFn answers (V3.chainRun w index k j rank t)) := by
-  rw [chainProgramP_split, evalWithAnswerFn_bind, evalWithAnswerFn_bind, evalWithAnswerFn_pure,
-    Correctness.eval_mapM, range'_one_five]
+  rw [chainProgramP_split]
+  simp only [evalWithAnswerFn_bind, evalWithAnswerFn_pure, restoreEnds_eval]
+  rw [Correctness.eval_mapM, range'_one_five]
 
 theorem coordinate_extract (answers : Answers) (w : SharedV3.WBytes)
     (index : Nat) (coord : Fin 9) (raw : Fin 128) (rank : Fin 666)
@@ -3077,18 +3067,9 @@ theorem posOf_padded_chain (index coord raw t step : Nat)
   have hlen : (pad64 (wctChainInputP index coord raw t step pa pb pc value)).length = 64 := by
     rw [wctChainInputP_block4,pad64_block4,block4_length]
   apply posOf_key_eq hb hlen
-  -- C31: an FTS chain word is at least 4096 and its tag byte is no top label's, so it is no top label.
-  have hT : ¬ TopLow (hdrBlock (pad64 (wctChainInputP index coord raw t step pa pb pc value))) := by
-    rw [wctChainInputP_block4, pad64_block4, hdrBlock_block4W, topLow_bytesLE_iff]
-    unfold SigGolfCandidate.T3.tweakLow
-    rw [ClaudeWCT.WCT9.ftsChainHeaderP_toNat]
-    have hlt := ClaudeWCT.WCT9.ftsChainLow_lt index coord raw t step
-    rw [Nat.mul_add_mod_self_right, Nat.mod_eq_of_lt hlt]
-    -- C31/C47: tags and (coordinate 8) residues mod `2 ^ 20` separate the chain words from the top labels.
-    exact not_topLow_ftsChainLow index coord raw t step (by have := hb.2.1; omega) hb.2.2.2.1
-  rw [hdrKey_of_len64 hlen hT,wctChainInputP_block4,pad64_block4,hdrBlock_block4W,
-    canonicalHeader_ftsChainHeaderP _ _ _ _ _ _ hb.2.2.2.1]
-  simpa only [Pos.hdr] using (Pos.canonicalHeader_eq hb)
+  -- C54 (V6): `hdrKey_ftsChainP` (chain 0's terminal step keyed by the low word, the others by the chain mark).
+  exact hdrKey_ftsChainP hb.2.1 hb.2.2.2.1 hlen
+    (by rw [wctChainInputP_block4, pad64_block4, hdrBlock_block4W])
 
 /- Witness stack: the same position for the G/F FTS chain input (header in bytes `16..32` either way). -/
 set_option debug.skipKernelTC true in
@@ -3100,17 +3081,7 @@ theorem posOf_padded_chainW (index coord raw t step : Nat)
   have hlen : (pad64 (wctChainInputPW index coord raw t step pa pb pc value)).length = 64 := by
     rw [pad64_wctChainInputPW, wctChainInputPW_length]
   apply posOf_key_eq hb hlen
-  have hT : ¬ TopLow (hdrBlock (pad64 (wctChainInputPW index coord raw t step pa pb pc value))) := by
-    rw [pad64_wctChainInputPW, hdrBlock_wctChainInputPW, topLow_bytesLE_iff]
-    unfold SigGolfCandidate.T3.tweakLow
-    rw [ClaudeWCT.WCT9.ftsChainHeaderP_toNat]
-    have hlt := ClaudeWCT.WCT9.ftsChainLow_lt index coord raw t step
-    rw [Nat.mul_add_mod_self_right, Nat.mod_eq_of_lt hlt]
-    -- C31/C47: tags and (coordinate 8) residues mod `2 ^ 20` separate the chain words from the top labels.
-    exact not_topLow_ftsChainLow index coord raw t step (by have := hb.2.1; omega) hb.2.2.2.1
-  rw [hdrKey_of_len64 hlen hT, pad64_wctChainInputPW, hdrBlock_wctChainInputPW,
-    canonicalHeader_ftsChainHeaderP _ _ _ _ _ _ hb.2.2.2.1]
-  simpa only [Pos.hdr] using (Pos.canonicalHeader_eq hb)
+  exact hdrKey_ftsChainP hb.2.1 hb.2.2.2.1 hlen (by rw [pad64_wctChainInputPW, hdrBlock_wctChainInputPW])
 
 theorem chainV3_ftsQueries (answers : Answers) (index coord raw t start count : Nat)
     (pa : Digest) (pb : BitVec 64) (pc value : Digest)
@@ -3131,12 +3102,12 @@ theorem chainProgram_ftsQueries (answers : Answers) (w : SharedV3.WBytes) (index
     (coord : Fin 9) (raw : Fin 128) (rank : Fin 666) (pa : Digest) (pb : V3.HeaderPad) (hi:index<2^31) :
     FtsQueries answers (V3.chainProgramP w index coord raw rank pa pb) := by
   intro q hq
-  rw [chainProgramP_split, queried_bind, queried_bind, queried_pure, List.append_nil] at hq
+  rw [chainProgramP_split] at hq
+  simp only [queried_bind, queried_pure, List.append_nil] at hq
   rcases List.mem_append.mp hq with hq | hq
   · rw [queried_mapM] at hq
     obtain ⟨t,ht,hq⟩:=List.mem_flatMap.mp hq
-    rw [range'_one_five] at ht
-    have ht6 : t < 6 := by simp at ht; omega
+    have ht6 : t < 6 := V3.chainOrd_lt rank ht
     have hd : (ClaudeWCT.WCT9.codeword rank).getD t 0 ≤ 4 := ClaudeWCT.WCT9.digit_le_four rank ⟨t,ht6⟩
     exact chainV3_ftsQueries answers _ _ _ _ _ _ _ _ _ _ hi coord.isLt raw.isLt ht6 (by omega) q hq
   · exact chainV3_ftsQueries answers _ _ _ _ _ _ _ _ _ _ hi coord.isLt raw.isLt (by decide)
@@ -14075,11 +14046,12 @@ def FtsPos : Extract.Pos → Prop
 /-- C4: the query also has the position's length (`Pos.hdr_injective` needs it). -/
 def FtsQueryPos (actual : HashInput) : Prop :=
   ∃ pos : Extract.Pos, pos.Bounded ∧ PosSource pos ∧ FtsPos pos ∧ actual.length = pos.len ∧
-    Extract.canonicalHeader (Extract.hdrBlock actual) = bytesLE 16 pos.hdr
+    (Extract.canonicalHeader (Extract.hdrBlock actual) = bytesLE 16 pos.hdr ∨
+      Extract.hdrKey actual = bytesLE 16 pos.hdr)
 theorem ftsQueryPos_of_hdr {actual : HashInput} {pos : Extract.Pos} (hb : pos.Bounded) (hsrc : PosSource pos)
     (hfts : FtsPos pos) (hlen : actual.length = pos.len) (hdr : Extract.hdrBlock actual = bytesLE 16 pos.hdr) :
     FtsQueryPos actual :=
-  ⟨pos, hb, hsrc, hfts, hlen, by rw [hdr, Extract.Pos.canonicalHeader_eq hb]⟩
+  ⟨pos, hb, hsrc, hfts, hlen, Or.inl (by rw [hdr, Extract.Pos.canonicalHeader_eq hb])⟩
 theorem chain_queries_pos (answers : Answers) (index coord child t d : Nat) (hd : d ≤ 4) (p0 : Digest)
     (pb : BitVec 64) (p1 v : Digest) (hb : index < 2 ^ 31 ∧ coord < 9 ∧ child < 128 ∧ t < 6) :
     ∀ q ∈ queried answers (wctChainPF index coord child t (4 - d) d p0 pb p1 v),
@@ -14092,11 +14064,10 @@ theorem chain_queries_pos (answers : Answers) (index coord child t d : Nat) (hd 
   have hbd : (Extract.Pos.wctChain index coord child t (4 - d + s)).Bounded := ⟨hi, hc, hj, ht, by omega⟩
   refine ⟨_, rfl, .wctChain index coord child t (4 - d + s), hbd, ⟨hi, hc, hj, ht, by omega⟩, trivial, ?_, ?_⟩
   · simp only [Extract.pathInputW, pad64_wctChainInputPF, wctChainInputPF_length, Extract.Pos.len]
-  simp only [Extract.pathInputW, pad64_wctChainInputPF, hdrBlock_wctChainInputPF, Extract.Pos.hdr]
-  rw [WctExtract.canonicalHeader_ftsChainHeaderP _ _ _ _ _ _ ht]
-  have hk := Extract.Pos.canonicalHeader_eq hbd
-  simp only [Extract.Pos.hdr] at hk
-  exact hk
+  -- C54 (V6): chain 0's terminal step (unmarked leaf word) is keyed by its low word: use the key form.
+  right
+  exact Extract.hdrKey_ftsChainP (pb := pb) hc ht (by simp only [Extract.pathInputW, pad64_wctChainInputPF,
+    wctChainInputPF_length]) (by simp only [Extract.pathInputW, pad64_wctChainInputPF, hdrBlock_wctChainInputPF])
 theorem leaf_queries_pos (answers : Answers) (index coord child : Nat) (pad : Digest) (ends : List Digest)
     (hb : index < 2 ^ 31 ∧ coord < 9 ∧ child < 128) (hends : ends.length = 6) :
     ∀ q ∈ queried answers (WCT9.leafHashP index coord child pad ends),
@@ -14125,7 +14096,7 @@ theorem merkle_queries_pos (answers : Answers) (index : Nat) (c : WCT9.Coord) (j
       (by norm_num; omega)
     simpa [Nat.sub_sub] using this
   have hbd : (Extract.Pos.wctNode index c.val s (j / 2 ^ (s + 1))).Bounded := ⟨hidx, c.isLt, by omega, hn⟩
-  refine ⟨_, rfl, .wctNode index c.val s (j / 2 ^ (s + 1)), hbd, hbd, trivial, ?_, ?_⟩
+  refine ⟨_, rfl, .wctNode index c.val s (j / 2 ^ (s + 1)), hbd, hbd, trivial, ?_, Or.inl ?_⟩
   · simp [pathInput, merkleInputH, nodeInputPH, block4, SphincsSecurity.bytesLE_length, pad64,
       Extract.Pos.len]
   have he : (Extract.Pos.wctNode index c.val s (j / 2 ^ (s + 1))).hdr =
@@ -14200,7 +14171,7 @@ set_option debug.skipKernelTC false in
 mod 2 ^ 33`, an odd coordinate's child field closest to the bias, or wrapped).
 Pure-Nat facts kept small for the kernel (`unfold ftsLeafLow; omega` at the use site hits kernel deep recursion). -/
 theorem ftsLeafLow_band46 {coord : Nat} (hc : coord < 16) (h8 : coord ≠ 8) (index child : Nat) :
-    WCT9.ftsLeafLow index coord child % 2048 = 0 ∧ 770048 ≤ WCT9.ftsLeafLow index coord child := by
+    WCT9.ftsLeafLow index coord child % 2048 = 4 ∧ 770048 ≤ WCT9.ftsLeafLow index coord child := by
   have hi := Nat.mod_lt index (show 0 < 2 ^ 31 by decide)
   have hs := Nat.mod_lt child (show 0 < 128 by decide)
   have hq : coord % 16 / 2 ≤ 7 := by omega
@@ -14218,17 +14189,17 @@ theorem ftsLeafLow_band46 {coord : Nat} (hc : coord < 16) (h8 : coord ≠ 8) (in
 set_option debug.skipKernelTC false in
 /-- C46: a multiple of 2048 that is at least 770048 is no top label (520192 and 14336 are below, the other labels are
 not multiples of 2048). -/
-theorem not_topLabel_of_band46 {w : Nat} (h0 : w % 2048 = 0) (h1 : 770048 ≤ w) :
+theorem not_topLabel_of_band46 {w : Nat} (h0 : w % 2048 = 4) (h1 : 770048 ≤ w) :
     w ≠ 520192 ∧ w ≠ 14336 ∧ ¬ (SigGolfCandidate.T3.TopNine w ∨ SigGolfCandidate.T3.TopStep w) := by
   unfold SigGolfCandidate.T3.TopNine SigGolfCandidate.T3.TopStep
   omega
 /- Every bounded FTS position has a low word above the top-label range. -/
 set_option debug.skipKernelTC true in
 theorem ftsPos_low {p : Extract.Pos} (hb : p.Bounded) (h : FtsPos p) :
-    (2 ^ 18 ≤ tweakLow p.hdr ∨ (8192 ≤ tweakLow p.hdr ∧ tweakLow p.hdr < 11968) ∨ tweakLow p.hdr = 21688) ∧
+    (2 ^ 18 ≤ tweakLow p.hdr ∨ (8192 ≤ tweakLow p.hdr ∧ tweakLow p.hdr < 11968) ∨ tweakLow p.hdr = 21692) ∧
       tweakLow p.hdr < 2 ^ 64 ∧ tweakLow p.hdr ≠ 520192 ∧ tweakLow p.hdr ≠ 14336 ∧
       ¬ (SigGolfCandidate.T3.TopNine (tweakLow p.hdr) ∨ SigGolfCandidate.T3.TopStep (tweakLow p.hdr)) := by
-  -- C47 (C): coordinate 8's swapped heap-6 label `21688` lies below `2 ^ 18`, outside both pair bands and the top
+  -- C47 (C): coordinate 8's swapped heap-6 label `21692` lies below `2 ^ 18`, outside both pair bands and the top
   -- labels (C51: coordinate 8's reflected words have low 20 bits `≥ 0x76000`; the `[8192, 11968)` disjunct is
   -- unused).
   cases p with
@@ -14238,9 +14209,22 @@ theorem ftsPos_low {p : Extract.Pos} (hb : p.Bounded) (h : FtsPos p) :
       simp only [Extract.Pos.hdr, WCT9.ftsChainHeader]
       rw [Extract.tweakLow_eq_low, WCT9.ftsChainHeaderP_low, BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt h2]
+      by_cases h03 : t % 8 = 0 ∧ step % 4 = 3
+      · -- C54 (V6): chain 0's terminal word is the leaf word.
+        rw [WCT9.ftsChainLow_terminal h03]
+        have h2' := WCT9.ftsLeafLow_lt index coord child
+        by_cases h8 : coord = 8
+        · subst h8
+          have hm := Extract.ftsLeafLow_eight_mod index child
+          obtain ⟨hn, hn1, hn9⟩ := Extract.not_topLabel_of_low20 (w := WCT9.ftsLeafLow index 8 child)
+            (by omega) (by omega)
+          exact ⟨by omega, h2', hn, hn1, hn9⟩
+        · obtain ⟨hb0, hb1⟩ := ftsLeafLow_band46 (show coord < 16 by omega) h8 index child
+          obtain ⟨hn, hn1, hn9⟩ := not_topLabel_of_band46 hb0 hb1
+          exact ⟨by omega, h2', hn, hn1, hn9⟩
       by_cases h8 : coord = 8
       · subst h8
-        have hm := Extract.ftsChainLow_eight_mod index child t step
+        have hm := Extract.ftsChainLow_eight_mod index child h03
         have := Nat.mod_lt t (show 0 < 8 by decide)
         have := Nat.mod_lt step (show 0 < 4 by decide)
         obtain ⟨hn, hn1, hn9⟩ := Extract.not_topLabel_of_low20 (w := WCT9.ftsChainLow index 8 child t step)
@@ -14249,7 +14233,7 @@ theorem ftsPos_low {p : Extract.Pos} (hb : p.Bounded) (h : FtsPos p) :
       · have h1 := WCT9.ftsChainLow_ge (show coord < 15 by omega) index child t step ht
         -- C40: an FTS chain word is `≥ 2 ^ 24` (C51) with tag `≥ 162` (ra's tag is 113, sp's 189 below `2 ^ 24`).
         have h20 := Extract.ftsChainLow_ge24 (show coord < 15 by omega) h8 index child t step ht
-        have htg := WCT9.ftsChainLow_tag index coord child t step
+        have htg := WCT9.ftsChainLow_tag h03 index coord child
         rw [if_neg h8] at htg
         exact ⟨by omega, h2, by omega, by omega,
           by unfold SigGolfCandidate.T3.TopNine SigGolfCandidate.T3.TopStep; omega⟩
@@ -14317,26 +14301,14 @@ theorem structuralHitSrc_of_fts_hitIn (answers : Answers) (N : HashOutput) (w : 
       rw [hlen]; cases pos <;> simp only [Extract.Pos.len] <;> (try split) <;> omega
     simp only [Extract.hdrBlock, List.length_take, List.length_drop]
     omega
-  -- The actual header keeps the FTS low word, which lies above every top label.
-  have h8 : readLE ((Extract.hdrBlock actual).take 8) = tweakLow pos'.hdr := by
-    rw [← canonicalHeader_take8 h16, hdr', Extract.readLE_take8]
-  have hlo := ftsPos_low hb' hfts'
   by_cases hl : actual.length = 704 ∨ actual.length = 832
   · exfalso
     rw [hlenQ] at hl
     cases pos' <;> (try exact hfts'.elim) <;> simp [Extract.Pos.len] at hl
-  · have hT : ¬ (actual.length = 64 ∧ Extract.TopLow (Extract.hdrBlock actual)) := by
-      rintro ⟨-, ht⟩
-      unfold Extract.TopLow at ht
-      rw [h8] at ht
-      rcases ht with ht | ht | ht | ht | ht | ht
-      · omega
-      · omega
-      · omega
-      · exact hlo.2.2.2.2 ht
-      · omega
-      · omega
-    have hkey' : Extract.hdrKey actual = bytesLE 16 pos'.hdr := by
+  · have hkey' : Extract.hdrKey actual = bytesLE 16 pos'.hdr := by
+      rcases hdr' with hdr' | hdr'
+      swap
+      · exact hdr'
       by_cases h128 : actual.length = 128
       · -- C52+Z: FTS leaves are keyed by their low header word; the honest high word is 0.
         obtain ⟨i', c', j', hp'⟩ := Extract.Pos.len_wctLeafLen.mp (hlenQ.symm.trans h128)
@@ -14344,11 +14316,21 @@ theorem structuralHitSrc_of_fts_hitIn (answers : Answers) (N : HashOutput) (w : 
         simp only [Extract.Pos.hdr, WCT9.ftsLeafHeader]
         rw [SigGolfCandidate.T3M.Extract.bytesLE_header_words, List.take_left' (SphincsSecurity.bytesLE_length 8 _)]
         congr 1
-      · rw [Extract.hdrKey_of_not_leafLen (fun h => by
-          rcases h with h | h | h
-          · exact hl (Or.inl h)
-          · exact hl (Or.inr h)
-          · exact h128 h) hT, hdr']
+      · by_cases hT : actual.length = 64 ∧ Extract.TopLow (Extract.hdrBlock actual)
+        · -- C54 (V6): a low-word key (e.g. the FTS leaf band): the position's honest high word is 0.
+          have hT' : Extract.TopLow (bytesLE 16 pos'.hdr) := by
+            have := hT.2
+            unfold Extract.TopLow at this ⊢
+            rw [← canonicalHeader_take8 h16, hdr'] at this
+            exact this
+          rw [Extract.hdrKey_of_top hT.1 hT.2, ← canonicalHeader_take8 h16, hdr']
+          exact Extract.bytesLE_high_zero_key' _
+            (Extract.Pos.hdr_high_of_topLow hb' (hlenQ.symm.trans hT.1) hT')
+        · rw [Extract.hdrKey_of_not_leafLen (fun h => by
+            rcases h with h | h | h
+            · exact hl (Or.inl h)
+            · exact hl (Or.inr h)
+            · exact h128 h) hT, hdr']
     have hhdr : pos.hdr = pos'.hdr := bytesLE_injective (hkey.symm.trans hkey')
     have hpos : pos = pos' := Extract.Pos.hdr_injective hb hb' (hlen.symm.trans hlenQ) hhdr
     subst hpos

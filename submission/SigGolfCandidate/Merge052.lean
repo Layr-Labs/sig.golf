@@ -1241,8 +1241,10 @@ def chainPrefix (index coord child : Nat) : Nat :=
   (index + 30 * (coord % 2)) * 2 ^ 33 + (2 ^ 16 - 2 ^ 11 * (coord % 16 / 2)) + 524288 * (coord % 2) +
     child * ClaudeWCT.WCT9.ftsSelMul coord
 /-- C47 (C): coordinate 8's chain word is reflected around pair 3's base (`sub t6,tp,a5`):
-`child * 2^20 + G + 6656 + 256 * chain + step - index * 2^33` modulo `2^64` (C51, `G = GateG.gateG`). -/
+`child * 2^20 + G + 6656 + 256 * chain + step - index * 2^33` modulo `2^64` (C51, `G = GateG.gateG`). C54 (V6): chain 0's
+terminal step (step 3) uses the leaf word (`ftsChainLow_terminal`). -/
 def chainLow (index coord child chain step : Nat) : Nat :=
+  if chain % 8 = 0 ∧ step % 4 = 3 then ClaudeWCT.WCT9.ftsLeafLow index coord child else
   if coord = 8 then (child * 2 ^ 20 + 1045961009583841792 + (256 * chain + step) + (2 ^ 64 - index * 2 ^ 33)) % 2 ^ 64
   else SigGolfCandidate.T3.ftsBias (chainPrefix index coord child + (256 * chain + step) + 1)
 abbrev HeaderPad := BitVec 64
@@ -1280,11 +1282,36 @@ def chainRun (w : WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (rank : Fin 66
   let d := (ClaudeWCT.WCT9.codeword rank).getD t 0
   chainP index k.val j.val t (4 - d) d (chainPadA w k.val t) (chainPadB w k.val t) (chainPadC w k.val t)
     (reveal w k.val t d)
-/-- C52: the chains of coordinate `k`: chains 1..5 in index order, then the H chain 0 with pads `pa` (P, the leaf
-pad), `pb` (its header high word, the leaf header-high pad) and chain 1's end (as fed to the leaf). Ends in chain order. -/
+/-- C54 (C53, D100): the order in which the coordinate routine of rank `rank` runs chains 1..5 (`WCT9.chainOrder`, a
+permutation of `[1, 2, 3, 4, 5]`; 21 routines are out of index order). -/
+abbrev chainOrd (rank : Fin 666) : List Nat := ClaudeWCT.WCT9.chainOrder rank.val
+/-- C54: chains 1..5's ends in index order, read back from the ends in run order. -/
+def restoreEnds (rank : Fin 666) (ends : List Digest) : List Digest :=
+  (List.range' 1 5).map fun t => ends.getD ((chainOrd rank).idxOf t) 0
+/-- C54: the routine order's facts (`WCT9.chainOrder_good`): five entries in `1..5`, each chain at its `idxOf`. -/
+theorem chainOrd_good (rank : Fin 666) : ((chainOrd rank).length = 5 ∧ ∀ t ∈ chainOrd rank, 1 ≤ t ∧ t ≤ 5) ∧
+    ∀ t ∈ List.range' 1 5, (chainOrd rank).idxOf t < (chainOrd rank).length ∧
+      (chainOrd rank).getD ((chainOrd rank).idxOf t) 0 = t := by
+  have hL := ClaudeWCT.WCT9.chainOrder_good rank.val rank.isLt
+  simp only [ClaudeWCT.WCT9.chainOrderGood, Bool.and_eq_true, beq_iff_eq, List.all_eq_true,
+    decide_eq_true_eq] at hL
+  exact hL
+theorem restoreEnds_map (rank : Fin 666) (g : Nat → Digest) :
+    restoreEnds rank ((chainOrd rank).map g) = (List.range' 1 5).map g :=
+  ClaudeWCT.WCT9.chainOrder_rest _ (ClaudeWCT.WCT9.chainOrder_good rank.val rank.isLt) g 0
+theorem mem_chainOrd (rank : Fin 666) {t : Nat} (ht : t ∈ List.range' 1 5) : t ∈ chainOrd rank := by
+  obtain ⟨hi, hg⟩ := (chainOrd_good rank).2 t ht
+  rw [List.getD_eq_getElem _ _ hi] at hg
+  rw [← hg]; exact List.getElem_mem ..
+theorem chainOrd_lt (rank : Fin 666) {t : Nat} (ht : t ∈ chainOrd rank) : t < 6 := by
+  have := (chainOrd_good rank).1.2 t ht; omega
+/-- C52: the chains of coordinate `k`: chains 1..5, then the H chain 0 with pads `pa` (P, the leaf pad), `pb` (its
+header high word, the leaf header-high pad) and chain 1's end (as fed to the leaf). Ends in chain order. C54 (C53):
+chains 1..5 run in the routine's order `chainOrd rank`; their ends are read back in index order (`restoreEnds`). -/
 def chainProgramP (w : WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (rank : Fin 666)
     (pa : Digest) (pb : HeaderPad) : M (List Digest) := do
-  let rest ← (List.range' 1 5).mapM (chainRun w index k j rank)
+  let ends ← (chainOrd rank).mapM (chainRun w index k j rank)
+  let rest := restoreEnds rank ends
   let d0 := (ClaudeWCT.WCT9.codeword rank).getD 0 0
   let e0 ← chainP index k.val j.val 0 (4 - d0) d0 pa pb (rest.getD 0 0) (reveal w k.val 0 d0)
   pure (e0 :: rest)

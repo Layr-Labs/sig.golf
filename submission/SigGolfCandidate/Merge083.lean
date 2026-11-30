@@ -922,7 +922,7 @@ theorem headerE_eval (s : MachineState) {c j index : Nat}
     unfold headerE leafLo7
     rw [if_pos rfl, if_pos rfl, mkAdd_eval, eval_bin, eval_sll_reg s h18 20 (by decide),
       eval_sll_reg s h22 33 (by decide), eval_cE]
-    change (BitVec.ofNat 64 (j*2^20)-BitVec.ofNat 64 (index*2^33))+BitVec.ofNat 64 1045961009583841280 = _
+    change (BitVec.ofNat 64 (j*2^20)-BitVec.ofNat 64 (index*2^33))+BitVec.ofNat 64 1045961009583841284 = _
     rw [BitVec.ofNat_sub_ofNat, ofNat_add_ofNat]
     congr 1
     omega
@@ -931,12 +931,47 @@ theorem headerE_eval (s : MachineState) {c j index : Nat}
   have hs : ClaudeWCT.WCT9.ftsSelShift c < 64 := by unfold ClaudeWCT.WCT9.ftsSelShift; split_ifs <;> decide
   rw [mkAdd_eval,eval_bin,eval_sll_reg s h22 33 (by decide),eval_sll_reg s h18 _ hs,eval_cE]
   change (BitVec.ofNat 64 (index*2^33)+BitVec.ofNat 64 (j*2^ClaudeWCT.WCT9.ftsSelShift c))+
-    BitVec.ofNat 64 (2^64-1045961009583835136-2048*(c/2)+257698562048*(c%2)) = _
+    BitVec.ofNat 64 (2^64-1045961009583835132-2048*(c/2)+257698562048*(c%2)) = _
   rw [ofNat_add_ofNat,ofNat_add_ofNat]
   apply congrArg (BitVec.ofNat 64)
   unfold leafLo7
   rw [if_neg h8, ClaudeWCT.WCT9.ftsSelMul_eq]
   ring
+
+/-- C54 (V6): chain 0's step-3 header (`czLeafE c`, the prologue's chain-word sum `- 508`) is the leaf word. -/
+theorem eval_czLeafE (s : MachineState) {c j index : Nat} (h18 : s.getReg .x18 = BitVec.ofNat 64 j)
+    (h22 : s.getReg .x22 = BitVec.ofNat 64 index) (hj : j < 128) (hc : c < 9) :
+    (czLeafE c).eval s = BitVec.ofNat 64 (leafLo7 c index j) := by
+  by_cases h8 : c = 8
+  · subst h8
+    unfold czLeafE leafLo7
+    rw [if_pos rfl, if_pos rfl]
+    show BinOp.eval .add (BinOp.eval .sub (BinOp.eval .sll (s.getReg .x18) (BitVec.ofNat 64 20))
+      (BinOp.eval .sll (s.getReg .x22) (BitVec.ofNat 64 33))) (BitVec.ofNat 64 (chainK 8 0 - 508)) = _
+    rw [binop_sll _ _ (by norm_num), binop_sll _ _ (by norm_num), h18, h22, ofNat_shl, ofNat_shl]
+    simp only [BinOp.eval]
+    rw [BitVec.ofNat_sub_ofNat, ofNat_add_ofNat]
+    congr 1
+    unfold chainK
+    rw [if_pos rfl]
+    omega
+  unfold czLeafE
+  rw [if_neg h8]
+  have hs : ClaudeWCT.WCT9.ftsSelShift c < 64 := by unfold ClaudeWCT.WCT9.ftsSelShift; split_ifs <;> decide
+  show BinOp.eval .add (BinOp.eval .or (BinOp.eval .sll (s.getReg .x22) (BitVec.ofNat 64 33))
+    (BinOp.eval .sll (s.getReg .x18) (BitVec.ofNat 64 (ClaudeWCT.WCT9.ftsSelShift c))))
+      (BitVec.ofNat 64 (chainK c 0 - 508)) = _
+  rw [binop_sll _ _ (by norm_num), binop_sll _ _ hs, h18, h22, ofNat_shl, ofNat_shl,
+    ← ClaudeWCT.WCT9.ftsSelMul_eq]
+  have hm : j * ClaudeWCT.WCT9.ftsSelMul c < 2 ^ 33 := by
+    rcases ClaudeWCT.WCT9.ftsSelMul_cases c with h | h <;> rw [h] <;> omega
+  simp only [BinOp.eval]
+  rw [ofNat_or_add (j * ClaudeWCT.WCT9.ftsSelMul c) index 33 hm, ofNat_add_ofNat]
+  apply congrArg (BitVec.ofNat 64)
+  unfold chainK leafLo7
+  rw [if_neg h8, if_neg h8, Nat.mul_comm (ClaudeWCT.WCT9.ftsSelMul c) j]
+  have h1 : 2048 * (c / 2) ≤ 2048 * 4 := by omega
+  omega
 
 end ClaudeWCT.W9.Machine.Sign.SharedLeaf
 

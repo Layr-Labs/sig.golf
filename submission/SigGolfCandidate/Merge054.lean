@@ -1692,15 +1692,16 @@ set_option backward.isDefEq.respectTransparency false
 set_option linter.unusedSimpArgs false
 theorem ftsChain_not_search (index coord selected t step : Nat) :
     ¬ SearchHdr (ClaudeWCT.WCT9.ftsChainHeader index coord selected t step) := by
-  have := ClaudeWCT.WCT9.ftsChainHeaderP_byte1 index coord selected t step 0
-  -- C51: coordinate 8's chain tag `98 + t` can be the digest's 101; byte 0 (the step `< 4`) separates them.
-  have h0 := ClaudeWCT.WCT9.ftsChainHeaderP_firstByte index coord selected t step 0
+  have := ClaudeWCT.WCT9.ftsChainHeaderP_tag_cases index coord selected t step 0
+  -- C51: coordinate 8's chain tag `98 + t` can be the digest's 101; byte 0 (the step `< 4`, C54: the leaf word's 4 on
+  -- chain 0's terminal step) separates them.
+  have h0 := ClaudeWCT.WCT9.ftsChainHeaderP_byte0_le4 index coord selected t step 0
   have hlt := ClaudeWCT.WCT9.ftsChainLow_lt index coord selected t step
   have hn := ClaudeWCT.WCT9.ftsChainHeader_toNat index coord selected t step
   unfold ClaudeWCT.WCT9.ftsChainHeader at hn
   unfold SearchHdr RowHdr tweakMarker tweakLow tweakTag tweakHigh ClaudeWCT.WCT9.ftsChainHeader
   rw [hn] at this h0 ⊢
-  split_ifs at this <;> omega
+  rcases this with this | this <;> split_ifs at this <;> omega
 theorem ftsLeaf_not_search (index coord selected : Nat) :
     ¬ SearchHdr (ClaudeWCT.WCT9.ftsLeafHeader index coord selected) := by
   unfold SearchHdr RowHdr
@@ -5621,6 +5622,7 @@ theorem merkleInputW_sameHeader {lay tree h leaf step : Nat} (hh : 2 ^ (h - step
       rw [topLow_bytesLE_iff, tweakLow_eq_low, BitVec.extractLsb'_append_eq_right, WCT9.merkleWord_lower h0,
         WCT9.lowerNodeWord_toNat_pair hP]
       right; right; right; right
+      refine Or.imp_right Or.inl ?_
       rcases WCT9.lowerPairWord_band hP with hb | hb <;> omega
     rw [hdrKey_of_top (merkleInputW_length ..) (by rw [hdrBlock_merkleInputW]; exact hT _),
       hdrKey_of_top (merkleInputW_length ..) (by rw [hdrBlock_merkleInputW]; exact hT _), hdrBlock_merkleInputW,
@@ -5636,7 +5638,8 @@ theorem merkleInputW_sameHeader {lay tree h leaf step : Nat} (hh : 2 ^ (h - step
     have := WCT9.lowerNodeWord_band hh (lay - 1) tree hP
     generalize 2 ^ (h - step - 1) + leaf / 2 ^ (step + 1) = heap at hh ht this
     rw [topLow_bytesLE_iff, tweakLow_eq_low, BitVec.extractLsb'_append_eq_right, WCT9.merkleWord_lower h0] at ht
-    unfold SigGolfCandidate.T3.TopNine SigGolfCandidate.T3.TopStep at ht
+    -- C54 (V6): the FTS leaf band (byte 0 = 4) is excluded by the marker byte `128 + heap`.
+    unfold SigGolfCandidate.T3.TopNine SigGolfCandidate.T3.TopStep ClaudeWCT.W9.T3M.Extract.FtsLeafBand at ht
     omega
   rw [hdrKey_of_len64 (merkleInputW_length ..) (by rw [hdrBlock_merkleInputW]; exact hn _),
     hdrKey_of_len64 (merkleInputW_length ..) (by rw [hdrBlock_merkleInputW]; exact hn _),
@@ -5655,7 +5658,7 @@ theorem merkleInputW_sameHeader {lay tree h leaf step : Nat} (hh : 2 ^ (h - step
     have hpos : 0 < 2 ^ (h - step - 1) + leaf / 2 ^ (step + 1) :=
       lt_of_lt_of_le (by decide : 0 < 1) (le_trans hp (Nat.le_add_right _ _))
     exact (ne_of_gt hpos) hzero
-  · -- C47: a lower node word is at least `2 ^ 28`, never the c8 label `21688`.
+  · -- C47: a lower node word is at least `2 ^ 28`, never the c8 label `21692` (C54).
     intro he
     rw [WCT9.merkleWord_lower h0] at he
     have hb := (WCT9.lowerNodeWord_band hh (lay - 1) tree hP).2.2.1
@@ -5678,7 +5681,7 @@ theorem hdrBlock_chainInputP (lay : Layer) (tree leaf i step : Nat) (pad0 pad1 :
       bytesLE 16 (chainHeaderP lay tree leaf i step headerPad) := by
   rw [pad64_chainInputP, chainInputP_eq_block4, hdrBlock_block4]
 private theorem canonicalHeader_replace_high (x : Digest) (pad : BitVec 64)
-    (hb : 128 ≤ x.toNat % 256) (hd : x.extractLsb' 0 64 ≠ 25984#64) (hd' : x.extractLsb' 0 64 ≠ 21688#64) :
+    (hb : 128 ≤ x.toNat % 256) (hd : x.extractLsb' 0 64 ≠ 25984#64) (hd' : x.extractLsb' 0 64 ≠ 21692#64) :
     canonicalHeader (bytesLE 16 (pad ++ x.extractLsb' 0 64)) =
       canonicalHeader (bytesLE 16 x) := by
   have hl : 128 ≤ (x.extractLsb' 0 64).toNat % 256 := by
@@ -5697,7 +5700,7 @@ theorem canonicalHeader_chainHeaderP (lay : Layer) (tree leaf i step : Nat)
     apply SigGolfCandidate.T3.Security.BPB.chainHeader_low_ne_digest lay tree leaf i step
     rw [tweakLow_eq_low, he]
     rfl
-  · -- C47: a chain word is at least `1015808`, never the c8 label `21688`.
+  · -- C47: a chain word is at least `1015808`, never the c8 label `21692` (C54).
     intro he
     have hg := ClaudeWCT.W9.T3.TopMoment.chainHeader_low_ge lay tree leaf i step
     rw [tweakLow_eq_low, he] at hg
@@ -6546,8 +6549,9 @@ structure Post (L : Layout) (k : Fin 9) (raw : Fin 128) (u : MachineState)
   `returnWord 8 = 775`, the L3 entry. C48g: the even (A) paths return with `jalr zero,2016(ra)` (`+ 504` words; their
   dispatch link is one word earlier), the odd (B) ones with `2012` (`+ 503`), coordinate 8 with `2032` (`+ 508`).
   C51: the odd dispatch blocks start one word later, so the even paths return with `2020` (`+ 505`); coordinate 8's
-  block is one word longer (link `4398`), so its paths return with `2028` (`+ 507`). -/
-  pc : t.pc = pcOf (L.returnWord k + (if k.val = 8 then 507 else if k.val % 2 = 0 then 505 else 503))
+  block is one word longer (link `4398`), so its paths return with `2028` (`+ 507`). C54 (V6): coordinate 8's block
+  gains `addi t6,t6,4` (link `4399`, `ra = 21692`), so its paths return with `2024` (`+ 506`). -/
+  pc : t.pc = pcOf (L.returnWord k + (if k.val = 8 then 506 else if k.val % 2 = 0 then 505 else 503))
   hashLen : t.getReg .x11 = 64
   top : DigAt t (handAddr L k raw) computed
   a2 : t.getReg .x12 = BitVec.ofNat 64 (outputAddr L k raw)
@@ -6660,7 +6664,7 @@ namespace W9Machine.N600
 set_option maxRecDepth 100000
 set_option maxHeartbeats 0
 def originalRanks : List Nat := [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,106,107,108,111,112,113,114,115,116,117,118,119,120,121,122,125,126,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,168,169,170,171,174,175,177,178,179,180,181,182,183,184,185,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,281,282,283,286,287,288,289,290,291,292,293,294,295,296,297,300,301,303,304,305,306,307,308,309,310,311,312,313,314,315,316,317,318,319,320,321,322,323,324,325,326,327,331,332,339,340,341,345,349,353,355,356,359,365,366,367,368,371,372,373,374,375,376,377,378,379,383,387,388,389,390,399,400,405,406,408,409,410,411,412,413,415,416,417,418,419,420,422,425,426,428,429,430,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,466,467,469,470,471,472,473,474,475,476,477,479,480,481,482,483,484,485,486,487,488,489,490,491,492,493,494,495,496,500,504,506,507,510,516,517,522,523,524,525,526,527,528,529,530,533,534,536,537,542,543,545,546,547,548,549,550,551,552,553,554,555,556,557,558,559,560,561,562,563,564,565,566,567,568,569,570,571,572,573,574,575,576,577,578,579,580,581,582,583,584,585,586,587,588,589,590,591,592,593,594,595,596,597,598,599,601,602,603,605,606,608,610,611,612,613,614,615,616,617,618,619,620,621,622,624,625,626,627,628,629,630,631,632,633,634,635,636,637,638,639,640,641,642,643,644,645,646,647,648,649,650,651,652,653,654,655,656,657,658,659,660,661,662,663,664,665]
-def rankCosts : List Nat := [75,75,78,78,78,78,79,79,78,78,78,79,78,78,78,78,78,78,82,82,82,80,81,81,80,81,81,82,81,81,81,81,81,81,81,80,81,81,82,82,81,82,81,82,81,81,82,82,82,82,82,81,82,81,82,78,81,82,81,81,82,81,81,81,82,81,82,81,82,78,78,81,81,81,82,80,81,81,82,78,82,82,82,84,85,85,84,85,85,86,85,85,85,85,85,85,85,84,85,84,85,85,84,84,83,83,83,84,84,84,83,84,83,84,81,84,85,84,84,85,84,85,85,84,85,81,81,84,84,84,85,83,84,84,85,81,81,83,84,84,84,81,81,82,82,81,85,84,85,84,84,85,85,85,85,85,84,85,84,85,82,85,86,85,85,85,84,85,85,84,85,81,82,85,85,85,86,85,85,86,82,82,84,85,85,85,82,81,85,82,78,81,82,81,81,85,84,84,84,85,84,85,84,85,81,82,85,85,85,85,83,84,84,85,81,82,84,85,85,85,82,81,85,82,78,78,81,81,81,85,83,84,84,85,81,82,84,85,84,84,81,81,85,82,78,77,77,77,79,80,80,79,80,80,81,80,80,80,80,80,80,80,79,80,83,84,84,83,83,82,82,82,83,83,83,82,83,82,83,80,83,84,83,83,84,83,84,84,83,84,80,80,83,83,83,84,82,83,83,84,80,80,82,83,83,83,80,83,84,84,83,87,86,87,86,87,83,86,85,85,82,83,86,83,83,85,86,83,82,86,83,80,83,84,83,83,86,86,87,83,84,83,84,84,83,84,80,80,83,83,83,85,86,86,87,83,84,87,83,83,84,80,80,82,83,86,86,83,83,87,83,80,76,77,77,76,80,79,80,79,79,80,80,80,80,80,79,80,79,80,80,83,84,83,83,83,82,83,83,82,83,79,80,83,83,83,84,83,83,84,80,80,82,83,83,83,80,79,83,80,80,83,84,83,83,86,86,83,83,86,82,83,83,82,86,83,79,80,83,83,83,86,86,83,84,83,83,84,80,80,82,83,86,86,83,83,87,83,80,79,83,83,80,73,76,77,76,76,80,79,79,79,80,79,80,79,80,76,80,83,83,83,83,81,82,82,83,79,80,82,83,83,83,80,79,83,80,76,80,83,83,83,85,86,86,83,83,86,85,82,82,86,83,79,80,82,83,86,86,83,83,83,80,79,83,83,80,76,73,76,76,76,80,78,79,79,80,76,80,82,83,82,82,79,79,83,80,76,80,82,83,86,86,83,82,86,82,79,79,83,83,80,76]
+def rankCosts : List Nat := [75,75,78,78,78,78,79,79,78,78,78,79,78,78,78,78,78,78,82,82,82,80,81,81,80,81,81,82,81,81,81,81,81,81,81,80,81,81,82,82,81,82,81,82,81,81,82,82,82,82,82,81,82,81,82,78,81,82,81,81,82,81,81,81,82,81,82,81,82,78,78,81,81,81,82,80,81,81,82,78,82,82,82,83,84,84,83,85,84,86,84,85,85,84,84,85,85,83,85,83,85,85,83,84,83,83,83,84,84,84,83,84,83,84,81,84,85,84,84,85,84,85,85,84,85,81,81,84,84,84,85,83,84,84,85,81,81,83,84,83,84,81,81,82,82,81,85,84,85,84,84,85,85,85,85,85,84,85,84,85,82,84,86,84,85,85,84,85,85,84,85,81,82,85,85,85,86,85,85,86,82,82,84,85,84,85,82,81,85,82,78,81,82,81,81,85,84,84,84,85,84,85,84,85,81,82,84,84,85,85,83,84,84,85,81,82,84,85,84,85,82,81,85,82,78,78,81,81,81,85,83,84,84,85,81,82,83,85,83,84,81,81,85,82,78,75,75,75,77,78,78,77,78,78,79,78,78,78,78,78,78,78,77,78,80,82,82,80,81,80,80,80,81,81,81,80,81,80,81,78,81,82,81,81,82,81,82,82,81,82,78,78,81,81,81,82,80,81,81,82,78,78,80,81,80,81,78,80,82,82,80,85,83,85,83,85,81,84,83,83,80,81,84,81,81,83,84,81,80,83,81,78,81,82,81,81,84,84,85,81,82,81,82,82,81,82,78,78,81,81,81,83,84,84,85,81,82,85,81,81,82,78,78,80,81,83,84,81,80,85,81,78,75,76,76,75,79,78,79,78,78,79,79,79,79,79,78,79,78,79,79,81,83,81,82,82,81,82,82,81,82,78,79,82,82,82,83,82,82,83,79,79,81,82,81,82,79,78,82,79,79,81,83,81,82,84,84,82,82,85,81,82,82,81,84,82,78,79,82,82,82,85,85,82,83,82,82,83,79,79,81,82,84,85,82,81,86,82,79,78,82,82,79,72,75,76,75,75,79,78,78,78,79,78,79,78,79,75,79,81,81,82,82,80,81,81,82,78,79,81,82,81,82,79,78,82,79,75,79,81,81,82,83,84,84,82,82,85,84,81,81,84,82,78,79,81,82,84,85,82,81,82,79,78,82,82,79,75,72,75,75,75,79,77,78,78,79,75,79,80,82,80,81,78,78,82,79,75,79,80,82,84,84,82,80,84,81,78,78,82,82,79,75]
 def oldRank (rank : Fin 563) : Nat := originalRanks.getD rank.val 0
 def rankCost (rank : Fin 563) : Nat := rankCosts.getD rank.val 0
 theorem oldRank_lt : ∀ rank : Fin 563, oldRank rank < 666 := by decide +kernel
@@ -7064,16 +7068,28 @@ set_option autoImplicit false
 namespace W9Machine
 open SigGolfCandidate.T3M SigGolfCandidate.Rv RiscvZkvm.Rv64
 /-- Z6 option F: `t6` (x31) holds the leaf word `ftsBiasN ..`, 2048 below the chain translation, so the chain word is
-`t6 + 256 chain + digit + 512` (the old `- 1536` plus 2048). -/
+`t6 + 256 chain + digit + 508` (C54: the leaf word is 4 higher, `addi s9,t6,K-4`). C54 (V6): chain 0's terminal header
+(digit 3) is the leaf word itself (`sd t6,16(a0)`). -/
 def packedHeader (chain digit : Nat) : E :=
-  addC (.reg .x31) (BitVec.ofNat 64 (256 * chain + digit) - BitVec.ofNat 64 18446744073709551104)
+  if chain = 0 ∧ digit = 3 then .reg .x31 else
+  addC (.reg .x31) (BitVec.ofNat 64 (256 * chain + digit) - BitVec.ofNat 64 18446744073709551108)
 def packedPos (digit : Nat) : E :=
   if digit = 1 then .reg .x9 else if digit = 2 then .reg .x13 else if digit = 3 then .reg .x19 else .c 0
-def headRHRel (rb : Reg) (off dst : Word) (p chain digit : Nat) : Result :=
-  ⟨⟨((RegFile.init.set .x10 (addC (.reg rb) off)).set .x12 (addC (.reg rb) dst)).set
-      .x25 (packedHeader chain digit),
+/-- A chain head `addi a0,s0,off; [addi a2,s0,dst;] [addi s9,t6,K; sd s9 | sd t6],16(a0); ecall`. C53: `dst = none`
+keeps `a2` (the previous copy chain's answer slot); C54: chain 0's terminal header stores `t6` (no `s9`). -/
+def headRHRel (rb : Reg) (off : Word) (dst : Option Word) (p chain digit : Nat) : Result :=
+  let n := 2 + (if dst.isSome then 1 else 0) + (if chain = 0 ∧ digit = 3 then 0 else 1)
+  let r1 := RegFile.init.set .x10 (addC (.reg rb) off)
+  let r2 := match dst with
+    | some d => r1.set .x12 (addC (.reg rb) d)
+    | none => r1
+  ⟨⟨if chain = 0 ∧ digit = 3 then r2 else r2.set .x25 (packedHeader chain digit),
     [(kAt rb off 16, packedHeader chain digit)], [.valid (kAt rb off 16) 8]⟩,
-    .c (pcOf (p + 4)), .ecall, 4, 4⟩
+    .c (pcOf (p + n)), .ecall, n, n⟩
+/-- C54 (V6): chain 0's terminal step `sd t6,16(a0); ecall` (the leaf word is its header). -/
+def rungLRel (p : Nat) : Result :=
+  ⟨⟨RegFile.init, [(⟨some (.reg .x10), 16⟩, .reg .x31)], [.valid ⟨some (.reg .x10), 16⟩ 8]⟩,
+    .c (pcOf (p + 1)), .ecall, 1, 1⟩
 def rungRRel (rb : Reg) (digit : Nat) (dst : Option Word) (p : Nat) : Result :=
   let n := if dst.isSome then 2 else 1
   ⟨⟨(match dst with
@@ -9815,14 +9831,27 @@ theorem chainPrefix_value (index coord child : Nat) (hk : coord < 9) (hj : child
   unfold V3.chainPrefix
   rw [Nat.mod_eq_of_lt (by omega : coord < 16)]
   ring_nf
-theorem chainLow_add (index coord child chain digit : Nat) (h8 : coord ≠ 8) (hc : chain < 6) (hd : digit < 4) :
+/-- C54 (V6): away from chain 0's terminal step the chain word is the C52 formula. -/
+theorem chainLow_of_ne (index coord child chain step : Nat) (hc : chain < 6) (hs : step < 4)
+    (h03 : ¬(chain = 0 ∧ step = 3)) :
+    V3.chainLow index coord child chain step =
+      if coord = 8 then (child * 2 ^ 20 + 1045961009583841792 + (256 * chain + step) + (2 ^ 64 - index * 2 ^ 33)) % 2 ^ 64
+      else SigGolfCandidate.T3.ftsBias (V3.chainPrefix index coord child + (256 * chain + step) + 1) := by
+  unfold V3.chainLow
+  rw [if_neg (by omega)]
+/-- C54 (V6): chain 0's terminal header is the leaf word. -/
+theorem chainLow_terminal (index coord child : Nat) :
+    V3.chainLow index coord child 0 3 = V3.leafLow index coord child := by
+  unfold V3.chainLow
+  exact if_pos (by decide)
+theorem chainLow_add (index coord child chain digit : Nat) (h8 : coord ≠ 8) (hc : chain < 6) (hd : digit < 4)
+    (h03 : ¬(chain = 0 ∧ digit = 3)) :
     V3.chainLow index coord child chain digit =
       SigGolfCandidate.T3.ftsBias (V3.chainPrefix index coord child + (256 * chain + digit) + 1) := by
-  unfold V3.chainLow
-  rw [if_neg h8]
+  rw [chainLow_of_ne _ _ _ _ _ hc hd h03, if_neg h8]
 theorem leafLow_eq (index coord child : Nat) (hi : index < 2 ^ 31) (hk : coord < 9) (h8 : coord ≠ 8)
     (hj : child < 128) :
-    V3.leafLow index coord child = SigGolfCandidate.T3.ftsBiasN (1537 + V3.chainPrefix index coord child) := by
+    V3.leafLow index coord child = SigGolfCandidate.T3.ftsBiasN (1541 + V3.chainPrefix index coord child) := by
   rw [chainPrefix_value _ _ _ hk hj]
   unfold V3.leafLow ClaudeWCT.WCT9.ftsLeafLow SigGolfCandidate.T3.ftsBiasN
   rw [if_neg h8, Nat.mod_eq_of_lt (by omega : coord < 16), Nat.mod_eq_of_lt hj,
@@ -9831,21 +9860,23 @@ theorem leafLow_eq (index coord child : Nat) (hi : index < 2 ^ 31) (hk : coord <
   omega
 /-- C47: coordinate 8's reflected chain word (`child · 2^20 + 8704 + 256 chain + digit - index · 2^33`) as a word;
 C48g: the constant is `G + 6656` (C51: `G' + 6656 = 1045961009583841792`). -/
-theorem chainLow8_word (index child chain digit : Nat) (hi : index < 2 ^ 31) :
+theorem chainLow8_word (index child chain digit : Nat) (hi : index < 2 ^ 31) (hc : chain < 6) (hd : digit < 4)
+    (h03 : ¬(chain = 0 ∧ digit = 3)) :
     BitVec.ofNat 64 (V3.chainLow index 8 child chain digit) =
       BitVec.ofNat 64 (child * 2 ^ 20 + 1045961009583841792 + 256 * chain + (2 ^ 64 - index * 2 ^ 33) + digit) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-  unfold V3.chainLow
-  rw [if_pos rfl]
+  rw [chainLow_of_ne _ _ _ _ _ hc hd h03, if_pos rfl]
   omega
-/-- C47: coordinate 8's chain word is its (reflected) leaf word `+ 512 + 256 chain + digit`. -/
-theorem chainLow8_eq (index child chain digit : Nat) (hi : index < 2 ^ 31) (hj : child < 128) :
+/-- C47: coordinate 8's chain word is its (reflected) leaf word `+ 508 + 256 chain + digit` (C54: the leaf word is 4
+higher). -/
+theorem chainLow8_eq (index child chain digit : Nat) (hi : index < 2 ^ 31) (hj : child < 128) (hc : chain < 6)
+    (hd : digit < 4) (h03 : ¬(chain = 0 ∧ digit = 3)) :
     BitVec.ofNat 64 (V3.leafLow index 8 child) +
-      (BitVec.ofNat 64 (256 * chain + digit) - BitVec.ofNat 64 18446744073709551104) =
+      (BitVec.ofNat 64 (256 * chain + digit) - BitVec.ofNat 64 18446744073709551108) =
       BitVec.ofNat 64 (V3.chainLow index 8 child chain digit) := by
-  rw [show BitVec.ofNat 64 18446744073709551104 = -BitVec.ofNat 64 512 by decide, BitVec.sub_neg,
-    ← BitVec.ofNat_add, ← BitVec.ofNat_add, chainLow8_word _ _ _ _ hi]
+  rw [show BitVec.ofNat 64 18446744073709551108 = -BitVec.ofNat 64 508 by decide, BitVec.sub_neg,
+    ← BitVec.ofNat_add, ← BitVec.ofNat_add, chainLow8_word _ _ _ _ hi hc hd h03]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat]
   unfold V3.leafLow ClaudeWCT.WCT9.ftsLeafLow
@@ -9875,16 +9906,20 @@ theorem packedHeader_eval (s : MachineState) (index coord child chain digit : Na
     (hi : index < 2 ^ 31) (hk : coord < 9) (hj : child < 128)
     (hc : chain < 6) (hd : digit < 4) :
     (packedHeader chain digit).eval s = BitVec.ofNat 64 (V3.chainLow index coord child chain digit) := by
-  simp only [packedHeader, addC_eval, E.eval, hp]
+  by_cases h03 : chain = 0 ∧ digit = 3
+  · obtain ⟨rfl, rfl⟩ := h03
+    simp only [packedHeader, and_self, if_true, E.eval, hp]
+    rw [chainLow_terminal]
+  simp only [packedHeader, if_neg h03, addC_eval, E.eval, hp]
   by_cases h8 : coord = 8
   · subst h8
-    exact chainLow8_eq _ _ _ _ hi hj
-  rw [leafLow_eq _ _ _ hi hk h8 hj, chainLow_add _ _ _ _ _ h8 hc hd]
+    exact chainLow8_eq _ _ _ _ hi hj hc hd h03
+  rw [leafLow_eq _ _ _ hi hk h8 hj, chainLow_add _ _ _ _ _ h8 hc hd h03]
   rw [wordBiasN, wordBias]
   simp only [BitVec.ofNat_add]
   rw [show (BitVec.ofNat 64 (2^64-1045961009583902209)) =
-      BitVec.ofNat 64 (2^64-1045961009583900161) + BitVec.ofNat 64 18446744073709551104 - 1536#64 by decide,
-    show (1537#64) = 1536#64 + 1#64 by decide]
+      BitVec.ofNat 64 (2^64-1045961009583900161) + BitVec.ofNat 64 18446744073709551108 - 1540#64 by decide,
+    show (1541#64) = 1540#64 + 1#64 by decide]
   abel
 theorem packedPos_eval (s : MachineState) (digit : Nat) (hd : digit < 4)
     (h9 : (s.getReg .x9).truncate 8 = 1#8) (h13 : (s.getReg .x13).truncate 8 = 2#8)
@@ -9892,14 +9927,15 @@ theorem packedPos_eval (s : MachineState) (digit : Nat) (hd : digit < 4)
     ((packedPos digit).eval s).truncate 8 = (BitVec.ofNat 64 digit).truncate 8 := by
   interval_cases digit <;> simp [packedPos, E.eval, h9, h13, h19]
 theorem wct_header_step (k index child t old digit : Nat) (hk : k < 9)
-    (hi : index < 2 ^ 31) (hj : child < 128) (ht : t < 6) (ho : old < 4) (hd : digit < 4) :
+    (hi : index < 2 ^ 31) (hj : child < 128) (ht : t < 6) (ho : old < 4) (hd : digit < 4)
+    (h0o : ¬(t = 0 ∧ old = 3)) (h0d : ¬(t = 0 ∧ digit = 3)) :
     StoreKind.merge .b (BitVec.ofNat 64 (V3.chainLow index k child t old)) 0
       (BitVec.ofNat 64 digit) = BitVec.ofNat 64 (V3.chainLow index k child t digit) := by
   by_cases h8 : k = 8
   · subst h8
-    rw [chainLow8_word _ _ _ _ hi, chainLow8_word _ _ _ _ hi]
+    rw [chainLow8_word _ _ _ _ hi ht ho h0o, chainLow8_word _ _ _ _ hi ht hd h0d]
     exact mergeByteZero _ old digit (by omega) (by omega) (by omega)
-  rw [chainLow_add _ _ _ _ _ h8 ht ho, chainLow_add _ _ _ _ _ h8 ht hd]
+  rw [chainLow_add _ _ _ _ _ h8 ht ho h0o, chainLow_add _ _ _ _ _ h8 ht hd h0d]
   have ha : (V3.chainPrefix index k child + 256*t) % 256 = 0 := by
     rw [chainPrefix_value _ _ _ hk hj]
     have := ClaudeWCT.WCT9.ftsSelMul_mul_mod k child
@@ -9933,7 +9969,7 @@ def childWord (coordinate child : Nat) : Nat :=
 /-- `start k + length k` of the shared dispatcher (`W9Drv.SharedDispatch`; C48g: the even blocks are one word
 shorter); coordinate 8's dispatcher is 9 words
 (765..773) after the dispatch hoist, so its children receive `ra = pcOf 774` and return with `320(ra)`. -/
-def returnWord (k : Fin 9) : Nat := [303,817,1327,1839,2351,2863,3374,3886,4398].getD k.val 0
+def returnWord (k : Fin 9) : Nat := [303,817,1327,1839,2351,2863,3374,3886,4399].getD k.val 0
 def layout (coordinate : Fin 9) : W9Machine.Layout :=
   ⟨Frozen.image, Frozen.layout.chainWord, fun j => childWord coordinate.val j.val, returnWord, 0⟩
 theorem image_eq (k : Fin 9) : (layout k).image = Frozen.image := rfl
@@ -9952,9 +9988,10 @@ section
 
 namespace W9Machine
 open SigGolfCandidate.T3M SigGolfCandidate.Rv RiscvZkvm.Rv64
-/-- C52+Z: the routine tail `sd t6,897(s0); [addi a0,s0,881;] addi a1,zero,128; jalr zero,1794(s7)`. The leaf header
-high word (`+905`) is no longer zeroed here (Z: the direction-0 paths zero it); `seta = false` when chain 0 ran last
-and left `a0 = s0 + 881`. -/
+/-- C52+Z: the routine tail `sd t6,897(s0); addi a0,s0,881; addi a1,zero,128; jalr zero,1794(s7)` (`seta`, chain 0
+inactive). The leaf header high word (`+905`) is no longer zeroed here (Z: the direction-0 paths zero it). C54 (V6):
+when chain 0 is active (`seta = false`) its terminal step already stored the leaf word (its step-3 header) at `+897`
+and left `a0 = s0 + 881`: the tail is `addi a1,zero,128; jalr zero,1794(s7)`. -/
 def leafSetupRel (seta : Bool) : Result :=
   if seta then
     ⟨⟨(RegFile.init.set .x10 (addC (.reg .x8) 881)).set .x11 (.c 128),
@@ -9962,16 +9999,17 @@ def leafSetupRel (seta : Bool) : Result :=
       [.valid (kAt .x8 881 16) 8]⟩,
       .bin .and (.bin .add (.reg .x23) (.c 1794#64)) (.c (~~~1#64)), .jump, 4, 4⟩
   else
-    ⟨⟨RegFile.init.set .x11 (.c 128),
-      [(kAt .x8 881 16, .reg .x31)],
-      [.valid (kAt .x8 881 16) 8]⟩,
-      .bin .and (.bin .add (.reg .x23) (.c 1794#64)) (.c (~~~1#64)), .jump, 3, 3⟩
+    ⟨⟨RegFile.init.set .x11 (.c 128), [], []⟩,
+      .bin .and (.bin .add (.reg .x23) (.c 1794#64)) (.c (~~~1#64)), .jump, 2, 2⟩
+/-- C53: `head off none ..` keeps `a2` (the preceding copy chain left its answer in this chain's leaf slot); C54:
+`leafRung` is chain 0's terminal step (`sd t6,16(a0)`, the leaf word as header). -/
 inductive ChainPieceKind where
-  | head (off dst chain digit : Nat)
+  | head (off : Nat) (dst : Option Nat) (chain digit : Nat)
   | rung (digit : Nat) (dst : Option Nat)
   | copy (off dst : Nat)
   | jump (target : Nat)
   | leaf (seta : Bool)
+  | leafRung
   deriving BEq, DecidableEq, Repr
 def ChainPieceKind.isLeaf : ChainPieceKind → Bool
   | .leaf _ => true
@@ -9984,8 +10022,9 @@ structure ChainPiece where
 def ChainPiece.result (p : ChainPiece) : Result :=
   match p.kind with
   | .head off dst chain digit =>
-      headRHRel .x8 (BitVec.ofNat 64 (off + 241)) (BitVec.ofNat 64 (dst + 241)) p.pc chain digit
+      headRHRel .x8 (BitVec.ofNat 64 (off + 241)) (dst.map (fun d => BitVec.ofNat 64 (d + 241))) p.pc chain digit
   | .rung digit dst => rungRRel .x8 digit (dst.map (fun d => BitVec.ofNat 64 (d + 241))) p.pc
+  | .leafRung => rungLRel p.pc
   | .copy off dst => copyFHRel .x8 (BitVec.ofNat 64 (off + 241)) (BitVec.ofNat 64 (dst + 241)) p.pc
   | .jump target => ⟨SymState.init, .c (pcOf target), .jump, 1, 1⟩
   | .leaf seta => leafSetupRel seta
@@ -10018,27 +10057,55 @@ def ftsOff (t : Nat) : Nat := ClaudeWCT.W9.T3M.wctChainOff t
 G and H `off - 16` (the high half lands on the value at `off`). -/
 def ftsOut (t : Nat) : Nat :=
   if ClaudeWCT.WCT9.ftsIsG t || ClaudeWCT.WCT9.ftsIsH t then ftsOff t - 16 else ftsOff t + 48
-/-- `.copy off dst` copies `off + 48`, `off + 56` (the 16 bytes at `ftsOut t`) to the leaf slot. -/
-def expectedChainKinds (digits : List Nat) (t : Nat) : List ChainPieceKind :=
+/-- The leaf slot of chain `t` (`E0` at `640`, `E_t` at `672 + 16 t`). -/
+def chainSlot (t : Nat) : Nat := if t = 0 then 640 else 672 + 16 * t
+/-- An "own" chain (`0 < t < 5`, chain `t + 1` inactive) copies its end into its leaf slot (a direct end would
+clobber `E_{t+1}`). -/
+def ownChain (digits : List Nat) (t : Nat) : Bool :=
+  decide (0 < t ∧ t < 5 ∧ digits.getD (t + 1) 0 = 0)
+/-- The active chain run right after `t` in `order`. -/
+def nextActive (digits order : List Nat) (t : Nat) : Option Nat :=
+  (((order.filter fun c => digits.getD c 0 != 0).dropWhile (· != t)).drop 1).head?
+/-- C53: a one-step own chain `i` followed directly by a one-step direct chain `j` writes its answer at `E_j`, copies it
+to `E_i`, and `j`'s head reuses `a2 = E_j`. -/
+def pairNext (digits order : List Nat) (i : Nat) : Option Nat :=
+  match nextActive digits order i with
+  | some j =>
+      if ownChain digits i && decide (digits.getD i 0 = 1) && decide (digits.getD j 0 = 1) && !ownChain digits j
+      then some j else none
+  | none => none
+def pairSecond (digits order : List Nat) (j : Nat) : Bool :=
+  (List.range' 1 5).any fun i => pairNext digits order i == some j
+/-- `.copy off dst` copies `off + 48`, `off + 56` (the 16 bytes at `ftsOut t`, C53: at `E_j`) to the leaf slot.
+C54 (V6): chain 0's terminal step stores the leaf word (`.leafRung`, or `.head 640 (some 624) 0 3` for one step). -/
+def expectedChainKinds (digits order : List Nat) (t : Nat) : List ChainPieceKind :=
   let d := digits.getD t 0
   if d = 0 then [] else
     let off := ftsOff t
     let out := ftsOut t
-    let slot := if t = 0 then 640 else 672 + 16 * t
-    let own := 0 < t ∧ t < 5 ∧ digits.getD (t + 1) 0 = 0
-    let dst := if t = 0 ∨ own then out else slot
-    [.head off (if d = 1 then dst else out) t (4 - d)] ++
+    let slot := chainSlot t
+    match pairNext digits order t with
+    | some j => [.head off (some (chainSlot j)) t 3, .copy (chainSlot j - 48) slot]
+    | none =>
+    if t ≠ 0 ∧ pairSecond digits order t = true then [.head off none t 3] else
+    if t = 0 then
+      [.head off (some out) 0 (4 - d)] ++
+        ((List.range' (5 - d) (d - 1)).map fun step ↦ if step = 3 then .leafRung else .rung step none)
+    else
+    let own := ownChain digits t = true
+    let dst := if own then out else slot
+    [.head off (some (if d = 1 then dst else out)) t (4 - d)] ++
       ((List.range' (5 - d) (d - 1)).map fun step ↦
         .rung step (if step = 3 ∧ dst ≠ out then some dst else none)) ++
       (if own then [.copy (out - 48) slot] else [])
-/-- C52: chains 1..5 in index order, then chain 0 (in place on the leaf block, it reads chain 1's end), then the
-leaf tail (`addi a0` only when chain 0 is inactive). -/
-def expectedKinds (digits : List Nat) : List ChainPieceKind :=
-  (List.range' 1 5).flatMap (expectedChainKinds digits) ++ expectedChainKinds digits 0 ++
+/-- C52: chains 1..5 (C53: in `order`), then chain 0 (in place on the leaf block, it reads chain 1's end), then the
+leaf tail (`sd t6,897(s0); addi a0` only when chain 0 is inactive). -/
+def expectedKinds (digits order : List Nat) : List ChainPieceKind :=
+  order.flatMap (expectedChainKinds digits order) ++ expectedChainKinds digits order 0 ++
     [.leaf (decide (digits.getD 0 0 = 0))]
 def ChainPiece.isHash (p : ChainPiece) : Bool :=
   match p.kind with
-  | .head .. | .rung .. => true
+  | .head .. | .rung .. | .leafRung => true
   | _ => false
 def ChainPiece.totalCycles (p : ChainPiece) : Nat :=
   p.result.cycles + if p.isHash then 8 else 0
@@ -10057,7 +10124,7 @@ def ChainRoutine.checked (r : ChainRoutine) : Bool :=
   (r.digits == (ClaudeWCT.WCT9.compositions 5 6 7).getD r.rank []) &&
   (r.pieces.head?.map ChainPiece.pc == some (chainEntries.getD r.rank 0)) &&
   (r.pieces.filterMap (fun p ↦ match p.kind with | .jump _ => none | k => some k)
-    == expectedKinds r.digits) &&
+    == expectedKinds r.digits (ClaudeWCT.WCT9.chainOrder r.rank)) &&
   ((r.pieces.zip r.pieces.tail).all fun pq ↦ pq.2.pc == pq.1.nextPc) &&
   ((r.pieces.filter ChainPiece.isHash).length == 7) &&
   decide (r.cycles ≤ 89) && decide (r.fuel ≤ 40)
@@ -10095,7 +10162,7 @@ def ChainTrace.hash (s : ChainTrace) : ChainTrace :=
 def ChainTrace.step (s : ChainTrace) : ChainPieceKind → ChainTrace
   | .head off dst chain digit =>
       let s := s.put (off + 16) (.header chain digit)
-      ({ s with input := off, output := dst, chain := chain }).hash
+      ({ s with input := off, output := dst.getD s.output, chain := chain }).hash
   | .rung digit dst =>
       let headerOk := match s.read (s.input + 16) with
         | .header chain _ => chain == s.chain
@@ -10107,31 +10174,33 @@ def ChainTrace.step (s : ChainTrace) : ChainPieceKind → ChainTrace
       let hi := s.read (off + 56)
       (s.put dst lo).put (dst + 8) hi
   | .jump _ => s
-  | .leaf _ => s.put 656 .leafHeader
+  | .leaf seta => if seta then s.put 656 .leafHeader else s
+  | .leafRung => (s.put (s.input + 16) (.header 0 3)).hash
 def chainTrace (r : ChainRoutine) : ChainTrace :=
   r.pieces.foldl (fun s p => s.step p.kind) {}
 def traceLeafSlot (t : Nat) : Nat := if t = 0 then 640 else 672 + 16 * t
-/-- C52: the number of queries before chain `t` (order: chains 1..5, then chain 0). -/
-def qBase (digits : List Nat) (t : Nat) : Nat :=
-  if t = 0 then ((digits.drop 1).take 5).sum else ((digits.drop 1).take (t - 1)).sum
+/-- C52: the number of queries before chain `t` (C53: chains 1..5 in `order`, then chain 0). -/
+def qBase (digits order : List Nat) (t : Nat) : Nat :=
+  if t = 0 then ((digits.drop 1).take 5).sum
+  else ((order.takeWhile (· != t)).map fun c => digits.getD c 0).sum
 /-- C52: where chain `t`'s end lies after the routine has run it: chain 0 (H) keeps the high half (answer words 2, 3)
 of its last query, the others the low half. -/
-def expectedEndpoint (digits : List Nat) (t word : Nat) : ChainWord :=
+def expectedEndpoint (digits order : List Nat) (t word : Nat) : ChainWord :=
   if digits.getD t 0 = 0 then .original (traceLeafSlot t + 8 * word)
-  else if t = 0 then .answer (qBase digits 0 + digits.getD 0 0 - 1) (word + 2)
-  else .answer (qBase digits t + digits.getD t 0 - 1) word
+  else if t = 0 then .answer (qBase digits order 0 + digits.getD 0 0 - 1) (word + 2)
+  else .answer (qBase digits order t + digits.getD t 0 - 1) word
 /-- Witness stack: G chains (1, 3) hash `value | header | pad0 | pad1` and their interior steps keep the high half
 (answer words 2, 3); F chains hash `pad0 | header | pad1 | value` and keep the low half. C52: chain 0 (H) hashes
 `value | header | word 664 | P (672) | E1 (chain 1's end at 688)` and keeps the high half on every step. -/
-def chainQueryWords (digits : List Nat) (t j : Nat) : List ChainWord :=
+def chainQueryWords (digits order : List Nat) (t j : Nat) : List ChainWord :=
   let off := ftsOff t
-  let q := qBase digits t + j
+  let q := qBase digits order t + j
   let hdr := ChainWord.header t (4 - digits.getD t 0 + j)
   if t = 0 then
     [if j = 0 then .original off else .answer (q - 1) 2,
       if j = 0 then .original (off + 8) else .answer (q - 1) 3,
       hdr, .original (off + 24), .original (off + 32), .original (off + 40),
-      expectedEndpoint digits 1 0, expectedEndpoint digits 1 1]
+      expectedEndpoint digits order 1 0, expectedEndpoint digits order 1 1]
   else if ClaudeWCT.WCT9.ftsIsG t then
     [if j = 0 then .original off else .answer (q - 1) 2,
       if j = 0 then .original (off + 8) else .answer (q - 1) 3,
@@ -10142,16 +10211,20 @@ def chainQueryWords (digits : List Nat) (t j : Nat) : List ChainWord :=
       .original (off + 32), .original (off + 40),
       if j = 0 then .original (off + 48) else .answer (q - 1) 0,
       if j = 0 then .original (off + 56) else .answer (q - 1) 1]
-def chainQs (digits : List Nat) (t : Nat) : List (List ChainWord) :=
-  (List.range (digits.getD t 0)).map (chainQueryWords digits t)
-def expectedQueries (digits : List Nat) : List (List ChainWord) :=
-  (List.range' 1 5).flatMap (chainQs digits) ++ chainQs digits 0
+def chainQs (digits order : List Nat) (t : Nat) : List (List ChainWord) :=
+  (List.range (digits.getD t 0)).map (chainQueryWords digits order t)
+def expectedQueries (digits order : List Nat) : List (List ChainWord) :=
+  order.flatMap (chainQs digits order) ++ chainQs digits order 0
+/-- C54 (V6): the leaf word at `656` is chain 0's terminal header when chain 0 is active. -/
+def leafWordAt (digits : List Nat) : ChainWord :=
+  if digits.getD 0 0 = 0 then .leafHeader else .header 0 3
 def ChainRoutine.traceChecked (r : ChainRoutine) : Bool :=
   let s := chainTrace r
-  s.valid && (s.queries == expectedQueries r.digits) &&
+  let order := ClaudeWCT.WCT9.chainOrder r.rank
+  s.valid && (s.queries == expectedQueries r.digits order) &&
     ((List.range 6).all fun t => (List.range 2).all fun word =>
-      s.read (traceLeafSlot t + 8 * word) == expectedEndpoint r.digits t word) &&
-    (s.read 656 == .leafHeader) && (s.read 664 == .original 664) &&
+      s.read (traceLeafSlot t + 8 * word) == expectedEndpoint r.digits order t word) &&
+    (s.read 656 == leafWordAt r.digits) && (s.read 664 == .original 664) &&
     (s.mem.all fun p => decide (p.1 % 8 = 0 ∧ p.1 + 8 ≤ 784))
 end W9Machine
 end
@@ -10162,13 +10235,16 @@ section
 set_option autoImplicit false
 namespace W9Machine
 open SigGolfCandidate.T3M SigGolfCandidate.Rv RiscvZkvm.Rv64
-theorem headRHRel_keeps (rb : Reg) (off dst : Word) (p chain digit : Nat) :
+theorem headRHRel_keeps (rb : Reg) (off : Word) (dst : Option Word) (p chain digit : Nat) :
     Keeps (headRHRel rb off dst p chain digit) [.x10, .x12, .x25] := by
   intro x hx
-  simp only [headRHRel]
-  rw [RegFile.get_set_ne _ _ (ne_of_not_mem hx (by simp)),
-    RegFile.get_set_ne _ _ (ne_of_not_mem hx (by simp)),
-    RegFile.get_set_ne _ _ (ne_of_not_mem hx (by simp))]
+  have h10 : x ≠ .x10 := ne_of_not_mem hx (by simp)
+  have h12 : x ≠ .x12 := ne_of_not_mem hx (by simp)
+  have h25 : x ≠ .x25 := ne_of_not_mem hx (by simp)
+  unfold headRHRel
+  cases dst <;> dsimp only <;> split_ifs <;>
+    simp only [RegFile.get_set_ne _ _ h10, RegFile.get_set_ne _ _ h12, RegFile.get_set_ne _ _ h25]
+theorem rungLRel_keeps (p : Nat) : Keeps (rungLRel p) [] := fun _ _ => rfl
 theorem rungRRel_keeps (rb : Reg) (digit : Nat) (dst : Option Word) (p : Nat) :
     Keeps (rungRRel rb digit dst p) [.x12] := by
   intro x hx; cases dst <;> first | rfl | exact RegFile.get_set_ne _ _ (ne_of_not_mem hx (by simp))
@@ -10178,11 +10254,13 @@ theorem copyFHRel_keeps (rb : Reg) (off dst : Word) (p : Nat) :
   simp only [copyFHRel, copyRegs]
   rw [RegFile.get_set_ne _ _ (ne_of_not_mem hx (by simp)),
     RegFile.get_set_ne _ _ (ne_of_not_mem hx (by simp))]
-theorem headRHRel_addresses (rb : Reg) (off dst : Word) (p chain digit : Nat)
+theorem headRHRel_addresses (rb : Reg) (off : Word) (dst : Option Word) (p chain digit : Nat)
     (s : MachineState) :
     ((headRHRel rb off dst p chain digit).toState s).getReg .x10 = s.getReg rb + off ∧
-    ((headRHRel rb off dst p chain digit).toState s).getReg .x12 = s.getReg rb + dst := by
-  simp [headRHRel, Result.toState_getReg, RegFile.get, RegFile.set, addC_eval, E.eval]
+    ((headRHRel rb off dst p chain digit).toState s).getReg .x12 = dst.elim (s.getReg .x12) (s.getReg rb + ·) := by
+  unfold headRHRel
+  cases dst <;> dsimp only <;> split_ifs <;>
+    simp [Result.toState_getReg, RegFile.get, RegFile.set, addC_eval, E.eval] <;> rfl
 end W9Machine
 end
 section
@@ -10208,22 +10286,22 @@ theorem relative_key (s : MachineState) (rb : Reg) (B off n : Nat)
     (hbase : s.getReg rb = BitVec.ofNat 64 B) :
     (kAt rb (BitVec.ofNat 64 off) n).eval s = BitVec.ofNat 64 (B + off + n) := by
   simp only [kAt, Addr.eval, E.eval, hbase, ofNat_add_ofNat, Nat.add_assoc]
-theorem headRHRel_mem (s : MachineState) (rb : Reg) (B off dst p chain digit A : Nat)
+theorem headRHRel_mem (s : MachineState) (rb : Reg) (B off : Nat) (dst : Option Word) (p chain digit A : Nat)
     (hbase : s.getReg rb = BitVec.ofNat 64 B) (hhi : B + off + 64 < 2 ^ 64)
     (hA : A < 2 ^ 64) :
-    ((headRHRel rb (BitVec.ofNat 64 off) (BitVec.ofNat 64 dst) p chain digit).toState s).getMem
+    ((headRHRel rb (BitVec.ofNat 64 off) dst p chain digit).toState s).getMem
       (BitVec.ofNat 64 A) =
       if A = B + off + 16 then (packedHeader chain digit).eval s else s.getMem (BitVec.ofNat 64 A) := by
   exact memEval_one s _ _ (B + off + 16) A
     (relative_key s rb B off 16 hbase) (by omega) hA
-theorem headRHRel_frame (s : MachineState) (rb : Reg) (B off dst p chain digit : Nat)
+theorem headRHRel_frame (s : MachineState) (rb : Reg) (B off : Nat) (dst : Option Word) (p chain digit : Nat)
     (hbase : s.getReg rb = BitVec.ofNat 64 B) (hhi : B + off + 64 < 2 ^ 64) :
-    Frame s ((headRHRel rb (BitVec.ofNat 64 off) (BitVec.ofNat 64 dst) p chain digit).toState s)
+    Frame s ((headRHRel rb (BitVec.ofNat 64 off) dst p chain digit).toState s)
       (fun A => A = B + off + 16) := by
   intro A hA hn
   rw [headRHRel_mem s rb B off dst p chain digit A hbase hhi hA,
     if_neg hn]
-theorem headRHRel_hashInput (s : MachineState) (rb : Reg) (B off dst p chain digit : Nat)
+theorem headRHRel_hashInput (s : MachineState) (rb : Reg) (B off : Nat) (dst : Option Word) (p chain digit : Nat)
     (pad0 hdr pad1 value : Digest) (hbase : s.getReg rb = BitVec.ofNat 64 B)
     (halign : (B + off) % 8 = 0) (hhi : B + off + 64 < 2 ^ 64)
     (h11 : s.getReg .x11 = BitVec.ofNat 64 64)
@@ -10232,7 +10310,7 @@ theorem headRHRel_hashInput (s : MachineState) (rb : Reg) (B off dst p chain dig
     (hp0 : DigAt s (B + off) pad0) (hp1 : DigAt s (B + off + 32) pad1)
     (hv : DigAt s (B + off + 48) value) :
     SigGolfCandidate.Legacy.Riscv.hashInput
-      ((headRHRel rb (BitVec.ofNat 64 off) (BitVec.ofNat 64 dst) p chain digit).toState s) =
+      ((headRHRel rb (BitVec.ofNat 64 off) dst p chain digit).toState s) =
       toQ (pad64 (blk4 pad0 hdr pad1 value)) := by
   have hf := headRHRel_frame s rb B off dst p chain digit hbase hhi
   refine W9Machine.hashInput_blk4 _ (B + off) pad0 hdr pad1 value
@@ -10240,8 +10318,8 @@ theorem headRHRel_hashInput (s : MachineState) (rb : Reg) (B off dst p chain dig
     (hp1.frame hf (by omega) (by omega) (by omega))
     (hv.frame hf (by omega) (by omega) (by omega))
   · simpa only [hbase, ofNat_add_ofNat] using
-      (headRHRel_addresses rb (BitVec.ofNat 64 off) (BitVec.ofNat 64 dst) p chain digit s).1
-  · exact ((headRHRel_keeps rb (BitVec.ofNat 64 off) (BitVec.ofNat 64 dst)
+      (headRHRel_addresses rb (BitVec.ofNat 64 off) dst p chain digit s).1
+  · exact ((headRHRel_keeps rb (BitVec.ofNat 64 off) dst
       p chain digit).reg s (by decide)).trans h11
   · constructor
     · rw [headRHRel_mem s rb B off dst p chain digit (B + off + 16) hbase hhi (by omega),
@@ -10266,14 +10344,14 @@ theorem ChainTrace.read_put (tr : ChainTrace) (off x : Nat) (v : ChainWord) :
   · subst x; simp [ChainTrace.read, ChainTrace.put]
   · simp [ChainTrace.read, ChainTrace.put, h, show off ≠ x from Ne.symm h]
 theorem head_trace_mem (value : ChainWord → Word) (tr : ChainTrace) (s : MachineState)
-    (B off dst p chain digit : Nat) (ht : TraceMem value B tr s)
+    (B off : Nat) (dst : Option Word) (p chain digit : Nat) (ht : TraceMem value B tr s)
     (hbase : s.getReg .x8 = BitVec.ofNat 64 (B - 241)) (hl8 : 241 ≤ B) (hB : B + 784 < 2 ^ 64)
     (hoff : off + 64 ≤ 784)
     (hh : (packedHeader chain digit).eval s = value (.header chain digit)) :
     TraceMem value B (tr.put (off + 16) (.header chain digit))
-      ((headRHRel .x8 (BitVec.ofNat 64 (off + 241)) (BitVec.ofNat 64 (dst + 241)) p chain digit).toState s) := by
+      ((headRHRel .x8 (BitVec.ofNat 64 (off + 241)) dst p chain digit).toState s) := by
   intro x hx
-  rw [headRHRel_mem s .x8 (B - 241) (off + 241) (dst + 241) p chain digit (B + x) hbase (by omega) (by omega),
+  rw [headRHRel_mem s .x8 (B - 241) (off + 241) dst p chain digit (B + x) hbase (by omega) (by omega),
     show B - 241 + (off + 241) = B + off by omega]
   simp only [ChainTrace.read_put]
   split_ifs <;> first | exact hh | exact ht x hx | (exfalso; omega)
@@ -10421,6 +10499,29 @@ theorem rung_trace_mem (value : ChainWord → Word) (tr : ChainTrace) (s : Machi
   rw [rungRRel_mem s .x8 digit p (B + tr.input) (B + x) dst h10 (by omega) (by omega) hstep]
   simp only [ChainTrace.read_put]
   split_ifs <;> first | exact hh | exact ht x hx | omega
+/-- C54 (V6): chain 0's terminal step stores the full leaf word `t6` over its header. -/
+theorem rungLRel_mem (s : MachineState) (p A X : Nat)
+    (h10 : s.getReg .x10 = BitVec.ofNat 64 A) (hhi : A + 64 < 2 ^ 64) (hX : X < 2 ^ 64) :
+    ((rungLRel p).toState s).getMem (BitVec.ofNat 64 X) =
+      if X = A + 16 then s.getReg .x31 else s.getMem (BitVec.ofNat 64 X) := by
+  have hk : (⟨some (.reg .x10), 16⟩ : Addr).eval s = BitVec.ofNat 64 (A + 16) := by
+    simp only [Addr.eval, E.eval, h10]
+    exact ofNat_add_ofNat A 16
+  exact memEval_one s ⟨some (.reg .x10), 16⟩ (.reg .x31) (A + 16) X hk (by omega) hX
+theorem rungLRel_frame (s : MachineState) (p A : Nat)
+    (h10 : s.getReg .x10 = BitVec.ofNat 64 A) (hhi : A + 64 < 2 ^ 64) :
+    Frame s ((rungLRel p).toState s) (fun X => X = A + 16) := by
+  intro X hX hn
+  rw [rungLRel_mem s p A X h10 hhi hX, if_neg hn]
+theorem leafRung_trace_mem (value : ChainWord → Word) (tr : ChainTrace) (s : MachineState)
+    (B p : Nat) (ht : TraceMem value B tr s)
+    (h10 : s.getReg .x10 = BitVec.ofNat 64 (B + tr.input)) (hB : B + 784 < 2 ^ 64)
+    (hi : tr.input + 64 ≤ 784) (hh : s.getReg .x31 = value (.header 0 3)) :
+    TraceMem value B (tr.put (tr.input + 16) (.header 0 3)) ((rungLRel p).toState s) := by
+  intro x hx
+  rw [rungLRel_mem s p (B + tr.input) (B + x) h10 (by omega) (by omega)]
+  simp only [ChainTrace.read_put]
+  split_ifs <;> first | exact hh | exact ht x hx | omega
 theorem hash_trace_mem (value : ChainWord → Word) (tr : ChainTrace) (s : MachineState)
     (B : Nat) (ans : BitVec 256) (ht : TraceMem value B tr s)
     (h12 : s.getReg .x12 = BitVec.ofNat 64 (B + tr.output)) (hB : B + 784 < 2 ^ 64)
@@ -10520,7 +10621,13 @@ theorem ChainTrace.available_step (tr : ChainTrace) (kind : ChainPieceKind) (h :
     exact ChainTrace.available_put _ _ _
       (tr.available_put dst (tr.read (off + 48)) h (h _)) (h _)
   | jump target => exact h
-  | leaf _ => exact tr.available_put 656 .leafHeader h trivial
+  | leaf seta =>
+    cases seta
+    · exact h
+    · exact tr.available_put 656 .leafHeader h trivial
+  | leafRung =>
+    apply ChainTrace.available_hash
+    exact tr.available_put (tr.input + 16) (.header 0 3) h trivial
 theorem chainTrace_available (r : ChainRoutine) : (chainTrace r).Available := by
   have hfold : ∀ (ps : List ChainPiece) (tr : ChainTrace), tr.Available →
       (ps.foldl (fun s p => s.step p.kind) tr).Available := by
@@ -10603,21 +10710,26 @@ end
 section
 
 namespace W9Machine
+/-- C53: a head without `dst` reuses `a2` (needs a previous hash); C54: byte-merging rungs never touch chain 0's terminal
+header (the leaf word), `.leafRung` stores it, and the 2-word tail needs it at `656` (chain 0 ran last, in place). -/
 def pieceGuard (tr : ChainTrace) : ChainPieceKind → Bool
   | .head off dst chain digit => decide
       (320 ≤ off ∧ off + 64 ≤ 784 ∧ off % 8 = 0 ∧
-       336 ≤ dst ∧ dst + 32 ≤ 784 ∧ dst % 8 = 0 ∧ chain < 6 ∧ digit < 4)
+       336 ≤ dst.getD tr.output ∧ dst.getD tr.output + 32 ≤ 784 ∧ dst.getD tr.output % 8 = 0 ∧ chain < 6 ∧
+       digit < 4 ∧ (dst.isSome = true ∨ 0 < tr.queries.length))
   | .rung digit dst =>
       decide (0 < tr.queries.length ∧ 320 ≤ tr.input ∧ tr.input + 64 ≤ 784 ∧
         tr.input % 8 = 0 ∧ 336 ≤ dst.getD tr.output ∧ dst.getD tr.output + 32 ≤ 784 ∧
-        dst.getD tr.output % 8 = 0 ∧ digit < 4) &&
+        dst.getD tr.output % 8 = 0 ∧ digit < 4 ∧ ¬(tr.chain = 0 ∧ digit = 3)) &&
       match tr.read (tr.input + 16) with
-      | .header chain old => decide (chain = tr.chain ∧ chain < 6 ∧ old < 4)
+      | .header chain old => decide (chain = tr.chain ∧ chain < 6 ∧ old < 4 ∧ ¬(chain = 0 ∧ old = 3))
       | _ => false
   | .copy off dst => decide
       (off + 64 ≤ 784 ∧ off % 8 = 0 ∧ 336 ≤ dst ∧ dst + 16 ≤ 784 ∧ dst % 8 = 0)
   | .jump _ => true
-  | .leaf seta => seta || decide (0 < tr.queries.length ∧ tr.input = 640)
+  | .leaf seta => seta || decide (0 < tr.queries.length ∧ tr.input = 640 ∧ tr.read 656 = .header 0 3)
+  | .leafRung => decide (0 < tr.queries.length ∧ 320 ≤ tr.input ∧ tr.input + 64 ≤ 784 ∧
+      tr.input % 8 = 0 ∧ 336 ≤ tr.output ∧ tr.output + 32 ≤ 784 ∧ tr.output % 8 = 0)
 def planGuard : List ChainPiece → ChainTrace → Bool
   | [], _ => false
   | p :: ps, tr =>
@@ -10962,9 +11074,8 @@ theorem chain_next_pc (p : ChainPiece) (s : MachineState) (ans : BitVec 256)
     cases kind with
     | head off dst chain digit =>
       simp only [ChainPiece.result, ChainPiece.isHash, headRHRel, if_true] at hw
-      change (writeHash ((headRHRel .x8 _ _ pc chain digit).toState s) ans).pc = pcOf (pc + words.length)
-      rw [writeHash_pc]
-      change pcOf (pc + 4) + 4 = _
+      simp only [ChainPiece.isHash, if_true, writeHash_pc, ChainPiece.result, headRHRel, Result.toState_pc, E.eval,
+        ChainPiece.nextPc]
       rw [SigGolfCandidate.T3M.pcOf_add4]
       congr 1
       omega
@@ -10985,6 +11096,13 @@ theorem chain_next_pc (p : ChainPiece) (s : MachineState) (ans : BitVec 256)
       rw [hw]
     | jump target => rfl
     | leaf _ => simp [ChainPieceKind.isLeaf] at hl
+    | leafRung =>
+      simp only [ChainPiece.result, ChainPiece.isHash, rungLRel, if_true] at hw
+      simp only [ChainPiece.isHash, if_true, writeHash_pc, ChainPiece.result, rungLRel, Result.toState_pc, E.eval,
+        ChainPiece.nextPc]
+      rw [SigGolfCandidate.T3M.pcOf_add4]
+      congr 1
+      omega
 end W9Machine
 end
 -- ==== merged from W9Machine_WctTraceProgram ====
@@ -11035,7 +11153,11 @@ theorem ChainTrace.step_queries (tr : ChainTrace) (p : ChainPiece) :
       [(List.range 8).map fun i => t.read (t.input + 8 * i)] := rfl
   cases p with
   | mk pc words kind =>
-    cases kind <;> simp [pieceQuery, ChainTrace.step, ChainPiece.isHash, qhash,
+    cases kind with
+    | leaf seta =>
+      cases seta <;> simp [pieceQuery, ChainTrace.step, ChainPiece.isHash, qhash,
+        ChainTrace.put, List.getD_eq_getElem?_getD]
+    | _ => simp [pieceQuery, ChainTrace.step, ChainPiece.isHash, qhash,
       ChainTrace.put, List.getD_eq_getElem?_getD]
 theorem planQueries_spec (ps : List ChainPiece) (tr : ChainTrace) :
     (ps.foldl (fun t p => t.step p.kind) tr).queries = tr.queries ++ planQueries ps tr := by
@@ -11055,20 +11177,22 @@ namespace W9Machine.Chain
 open OracleComp SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64
 open SigGolfCandidate.Rv SigGolfCandidate.T3M SigGolfCandidate.T3M.Verify
 open SigGolfCandidate.T3 (Digest M)
-/-- C52: chain 0's end is the high half of its last answer; the queries run chains 1..5, then chain 0. -/
+/-- C52: chain 0's end is the high half of its last answer; the queries run chains 1..5 (C53: in `ClaudeWCT.WCT9.chainOrder rank`),
+then chain 0. -/
 def sourceEnds (w : WBytes) (k : Fin 9) (rank : Fin 666)
     (answers : List (BitVec 256)) : List Digest :=
   (List.range 6).map fun t =>
     let digits := ClaudeWCT.WCT9.codeword rank
+    let order := ClaudeWCT.WCT9.chainOrder rank.val
     if digits.getD t 0 = 0 then wdig w (V3.regionOffset k.val + V3.leafSlot t)
-    else if t = 0 then (answers.getD (qBase digits 0 + digits.getD 0 0 - 1) 0).extractLsb' 128 128
-    else (answers.getD (qBase digits t + digits.getD t 0 - 1) 0).extractLsb' 0 128
+    else if t = 0 then (answers.getD (qBase digits order 0 + digits.getD 0 0 - 1) 0).extractLsb' 128 128
+    else (answers.getD (qBase digits order t + digits.getD t 0 - 1) 0).extractLsb' 0 128
 def SourceEquivalent : Prop :=
   ∀ (L : Layout) (w : WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (rank : Fin 666)
     (u : MachineState), Pre L w index k j rank u →
     (do
       let answers ← traceProgram (originalValue L u index k j)
-        (expectedQueries (ClaudeWCT.WCT9.codeword rank)) []
+        (expectedQueries (ClaudeWCT.WCT9.codeword rank) (ClaudeWCT.WCT9.chainOrder rank.val)) []
       pure (sourceEnds w k rank answers) : M (List Digest)) = program w index k j rank
 def EndpointsCorrect : Prop :=
   ∀ (L : Layout) (w : WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (rank : Fin 666)
@@ -11076,7 +11200,7 @@ def EndpointsCorrect : Prop :=
     Pre L w index k j rank u → Inv L u index k j tr answers s →
     (∀ t, t < 6 → ∀ word, word < 2 →
       tr.read (traceLeafSlot t + 8 * word) =
-        expectedEndpoint (ClaudeWCT.WCT9.codeword rank) t word) →
+        expectedEndpoint (ClaudeWCT.WCT9.codeword rank) (ClaudeWCT.WCT9.chainOrder rank.val) t word) →
     ∀ t, t < 6 →
       DigAt s (base L k + traceLeafSlot t) ((sourceEnds w k rank answers).getD t 0)
 end W9Machine.Chain
@@ -11130,19 +11254,19 @@ structure RoutineReady (rank : Fin 666) (r : ChainRoutine) : Prop where
   guard : planGuard r.pieces {} = true
   linked : PlanLinked r.pieces
   entry : r.pieces.head?.map ChainPiece.pc = some (chainEntries.getD rank.val 0)
-  queries : planQueries r.pieces {} = expectedQueries (ClaudeWCT.WCT9.codeword rank)
+  queries : planQueries r.pieces {} = expectedQueries (ClaudeWCT.WCT9.codeword rank) (ClaudeWCT.WCT9.chainOrder rank.val)
   endpoints : ∀ t, t < 6 → ∀ word, word < 2 →
     (terminalTrace r.pieces {}).read (traceLeafSlot t + 8 * word) =
-      expectedEndpoint (ClaudeWCT.WCT9.codeword rank) t word
+      expectedEndpoint (ClaudeWCT.WCT9.codeword rank) (ClaudeWCT.WCT9.chainOrder rank.val) t word
   pad : (terminalTrace r.pieces {}).read 664 = .original 664 ∧
     (terminalTrace r.pieces {}).read 672 = .original 672 ∧
     (terminalTrace r.pieces {}).read 680 = .original 680
   cycles : planCycles r.pieces ≤ 89
 def terminalChecked (r : ChainRoutine) : Bool :=
-  (planQueries r.pieces {} == expectedQueries r.digits) &&
+  (planQueries r.pieces {} == expectedQueries r.digits (ClaudeWCT.WCT9.chainOrder r.rank)) &&
     ((List.range 6).all fun t => (List.range 2).all fun word =>
       (terminalTrace r.pieces {}).read (traceLeafSlot t + 8 * word) ==
-        expectedEndpoint r.digits t word) &&
+        expectedEndpoint r.digits (ClaudeWCT.WCT9.chainOrder r.rank) t word) &&
     ((terminalTrace r.pieces {}).read 664 == .original 664) &&
     ((terminalTrace r.pieces {}).read 672 == .original 672) &&
     ((terminalTrace r.pieces {}).read 680 == .original 680)
@@ -11179,20 +11303,25 @@ theorem leafSetup_keeps (seta : Bool) : Keeps (leafSetupRel seta) [.x25, .x10, .
 theorem leafSetup_mem (seta : Bool) (s : MachineState) (B A : Nat)
     (hbase : s.getReg .x8 = BitVec.ofNat 64 (B - 241)) (hl8 : 241 ≤ B) (hhi : B + 784 < 2 ^ 64) (hA : A < 2 ^ 64) :
     ((leafSetupRel seta).toState s).getMem (BitVec.ofNat 64 A) =
-      if A = B + 656 then s.getReg .x31 else s.getMem (BitVec.ofNat 64 A) := by
+      if seta = true ∧ A = B + 656 then s.getReg .x31 else s.getMem (BitVec.ofNat 64 A) := by
   have hk : (kAt .x8 881 16).eval s = BitVec.ofNat 64 (B + 656) := by
     change s.getReg .x8 + 897 = _; rw [hbase]; exact (ofNat_add_ofNat (B - 241) 897).trans (by congr 1; omega)
   cases seta
-  · exact memEval_one s _ _ (B + 656) A hk (by omega) hA
-  · exact memEval_one s _ _ (B + 656) A hk (by omega) hA
+  · simp only [Bool.false_eq_true, false_and, if_false]
+    rfl
+  · simp only [true_and]
+    exact memEval_one s _ _ (B + 656) A hk (by omega) hA
 theorem leaf_trace_mem (seta : Bool) (value : ChainWord → Word) (tr : ChainTrace) (s : MachineState) (B : Nat)
     (ht : TraceMem value B tr s) (hbase : s.getReg .x8 = BitVec.ofNat 64 (B - 241)) (hl8 : 241 ≤ B)
     (hB : B + 784 < 2 ^ 64) (hh : s.getReg .x31 = value .leafHeader) :
     TraceMem value B (tr.step (.leaf seta)) ((leafSetupRel seta).toState s) := by
   intro x hx
   rw [leafSetup_mem seta s B (B + x) hbase hl8 hB (by omega)]
-  simp only [ChainTrace.step, ChainTrace.read_put]
-  split_ifs <;> first | omega | exact hh | exact ht x hx
+  cases seta
+  · simp only [ChainTrace.step, Bool.false_eq_true, false_and, if_false]
+    exact ht x hx
+  · simp only [ChainTrace.step, if_true, true_and, ChainTrace.read_put]
+    split_ifs <;> first | omega | exact hh | exact ht x hx
 theorem leafSetup_regs (seta : Bool) (s : MachineState) (B : Nat)
     (hbase : s.getReg .x8 = BitVec.ofNat 64 (B - 241)) (hl8 : 241 ≤ B) :
     ((leafSetupRel seta).toState s).getReg .x10 =
@@ -11231,6 +11360,7 @@ theorem chainPiece_keeps (p : ChainPiece) : Keeps p.result wctChainClobbers := b
         (hsmall _ (by simp [wctChainClobbers]))
     | jump target => rfl
     | leaf seta => exact leafSetup_keeps seta r (hsmall _ (by simp [wctChainClobbers]))
+    | leafRung => exact rungLRel_keeps _ r (hsmall _ (by simp))
 end W9Machine
 end
 section
@@ -11245,12 +11375,12 @@ theorem hKey_relative (s : MachineState) (H chain digit : Nat)
     (hKey chain digit).eval s = BitVec.ofNat 64 (H + 64 * chain + 8 * digit) := by
   simp only [hKey, Addr.eval, E.eval, h28, hOff]
   convert ofNat_add_off0 (H + 2048) (64 * chain + 8 * digit) 2048 (by omega) (by omega) using 1 <;> congr 1; omega
-theorem headRHRel_obligations (s : MachineState) (B off dst pc chain digit : Nat)
+theorem headRHRel_obligations (s : MachineState) (B off : Nat) (dst : Option Word) (pc chain digit : Nat)
     (h8 : s.getReg .x8 = BitVec.ofNat 64 (B - 241)) (hl8 : 241 ≤ B)
     (hB : B + 784 ≤ 2 ^ 24)
     (haB : B % 8 = 0) (hao : off % 8 = 0)
     (ho : off + 64 ≤ 784) :
-    ∀ o ∈ (headRHRel .x8 (BitVec.ofNat 64 (off + 241)) (BitVec.ofNat 64 (dst + 241)) pc chain digit).st.obl,
+    ∀ o ∈ (headRHRel .x8 (BitVec.ofNat 64 (off + 241)) dst pc chain digit).st.obl,
       o.holds s := by
   intro o hm
   simp only [headRHRel, List.mem_cons, List.not_mem_nil, or_false] at hm
@@ -11275,6 +11405,19 @@ theorem rungRRel_obligations (s : MachineState) (B off digit pc : Nat) (dst : Op
       exact ofNat_add_ofNat (B + off) 16
     rw [he]
     exact valid_ofNat _ _ (by omega) (by omega)
+theorem rungLRel_obligations (s : MachineState) (B off pc : Nat)
+    (h10 : s.getReg .x10 = BitVec.ofNat 64 (B + off))
+    (hB : B + 784 ≤ 2 ^ 24) (haB : B % 8 = 0) (hao : off % 8 = 0) (ho : off + 64 ≤ 784) :
+    ∀ o ∈ (rungLRel pc).st.obl, o.holds s := by
+  intro o hm
+  simp only [rungLRel, List.mem_cons, List.not_mem_nil, or_false] at hm
+  subst hm
+  change accessValid ((⟨some (.reg .x10), 16⟩ : Addr).eval s) 8 = true
+  have he : (⟨some (.reg .x10), 16⟩ : Addr).eval s = BitVec.ofNat 64 (B + off + 16) := by
+    simp only [Addr.eval, E.eval, h10]
+    exact ofNat_add_ofNat (B + off) 16
+  rw [he]
+  exact valid_ofNat _ _ (by omega) (by omega)
 theorem copyFHRel_obligations (s : MachineState) (B off dst pc : Nat)
     (h8 : s.getReg .x8 = BitVec.ofNat 64 (B - 241)) (hl8 : 241 ≤ B) (hB : B + 784 ≤ 2 ^ 24)
     (haB : B % 8 = 0) (hao : off % 8 = 0) (had : dst % 8 = 0)
@@ -11321,6 +11464,7 @@ theorem Inv.rung {L : Layout} {w : WBytes} {index : Nat} {k : Fin 9} {j : Fin 12
     (hn : 0 < answers.length) (hi : 320 ≤ tr.input ∧ tr.input + 64 ≤ 784)
     (hdst : 336 ≤ dst.getD tr.output ∧ dst.getD tr.output + 32 ≤ 784)
     (hc : tr.chain < 6) (ho : old < 4) (hd : digit < 4)
+    (h0o : ¬(tr.chain = 0 ∧ old = 3)) (h0d : ¬(tr.chain = 0 ∧ digit = 3))
     (hh : tr.read (tr.input + 16) = .header tr.chain old) :
     Inv L u index k j (tr.step (.rung digit dst)) (answers ++ [ans])
       (writeHash ((rungRRel .x8 digit (dst.map (fun d => BitVec.ofNat 64 (d + 241))) pc).toState s) ans) := by
@@ -11365,7 +11509,7 @@ theorem Inv.rung {L : Layout} {w : WBytes} {index : Nat} {k : Fin 9} {j : Fin 12
         hs.memory hp.1 hB hi.2 hstep
       rw [show base L k + tr.input + 16 = base L k + (tr.input + 16) by omega,
         hs.memory (tr.input + 16) (by omega), hh]
-      exact wct_header_step k.val index j.val tr.chain old digit hk hu.indexBound j.isLt hc ho hd
+      exact wct_header_step k.val index j.val tr.chain old digit hk hu.indexBound j.isLt hc ho hd h0o h0d
     · exact tr.available_put (tr.input + 16) (.header tr.chain digit) hs.available trivial
   · change (tr.queries ++ [_]).length = (answers ++ [ans]).length
     simp only [List.length_append, List.length_singleton, hs.count]
@@ -11385,27 +11529,40 @@ set_option maxRecDepth 20000 in
 theorem Inv.head {L : Layout} {w : WBytes} {index : Nat} {k : Fin 9} {j : Fin 128} {rank : Fin 666}
     {u s : MachineState} {tr : ChainTrace} {answers : List (BitVec 256)}
     (hu : Pre L w index k j rank u) (hs : Inv L u index k j tr answers s)
-    (off dst pc chain digit : Nat) (ans : BitVec 256)
-    (hoff : 320 ≤ off ∧ off + 64 ≤ 784) (hdst : 336 ≤ dst ∧ dst + 32 ≤ 784)
+    (off : Nat) (dst : Option Nat) (pc chain digit : Nat) (ans : BitVec 256)
+    (hoff : 320 ≤ off ∧ off + 64 ≤ 784) (hdst : 336 ≤ dst.getD tr.output ∧ dst.getD tr.output + 32 ≤ 784)
+    (hn : dst.isSome = true ∨ 0 < answers.length)
     (hc : chain < 6) (hd : digit < 4) :
     Inv L u index k j (tr.step (.head off dst chain digit)) (answers ++ [ans])
-      (writeHash ((headRHRel .x8 (BitVec.ofNat 64 (off + 241)) (BitVec.ofNat 64 (dst + 241))
+      (writeHash ((headRHRel .x8 (BitVec.ofNat 64 (off + 241)) (dst.map (fun d => BitVec.ofNat 64 (d + 241)))
         pc chain digit).toState s) ans) := by
   have hk := k.isLt
   have hB : base L k + 784 < 2 ^ 64 := by unfold base coordinateBase Layout.shift; omega
   have hl8 := hu.baseReg.1
   have hb := (hs.keep .x8 (by decide)).trans hu.baseReg.2
-  have hp := headRHRel_addresses .x8 (BitVec.ofNat 64 (off + 241)) (BitVec.ofNat 64 (dst + 241))
-    pc chain digit s
-  rw [hb, ofNat_add_ofNat, ofNat_add_ofNat, show base L k - 241 + (off + 241) = base L k + off by omega,
-    show base L k - 241 + (dst + 241) = base L k + dst by omega] at hp
-  let prepared := (headRHRel .x8 (BitVec.ofNat 64 (off + 241)) (BitVec.ofNat 64 (dst + 241)) pc chain digit).toState s
+  have h10 : ((headRHRel .x8 (BitVec.ofNat 64 (off + 241)) (dst.map (fun d => BitVec.ofNat 64 (d + 241))) pc chain
+      digit).toState s).getReg .x10 = BitVec.ofNat 64 (base L k + off) := by
+    rw [(headRHRel_addresses _ _ _ pc chain digit s).1, hb, ofNat_add_ofNat]
+    congr 1; omega
+  have h12 : ((headRHRel .x8 (BitVec.ofNat 64 (off + 241)) (dst.map (fun d => BitVec.ofNat 64 (d + 241))) pc chain
+      digit).toState s).getReg .x12 = BitVec.ofNat 64 (base L k + dst.getD tr.output) := by
+    rw [(headRHRel_addresses _ _ _ pc chain digit s).2]
+    cases dst with
+    | none =>
+      show s.getReg .x12 = BitVec.ofNat 64 (base L k + tr.output)
+      exact (hs.pointers (hn.resolve_left (by simp))).2
+    | some d =>
+      show s.getReg .x8 + BitVec.ofNat 64 (d + 241) = BitVec.ofNat 64 (base L k + d)
+      rw [hb]
+      exact (ofNat_add_ofNat (base L k - 241) (d + 241)).trans (by congr 1; omega)
+  let dW := dst.map (fun d => BitVec.ofNat 64 (d + 241))
+  let prepared := (headRHRel .x8 (BitVec.ofNat 64 (off + 241)) dW pc chain digit).toState s
   have hf : Frame s prepared (writes L k) :=
-    (headRHRel_frame s .x8 (base L k - 241) (off + 241) (dst + 241) pc chain digit hb (by omega)).mono
+    (headRHRel_frame s .x8 (base L k - 241) (off + 241) dW pc chain digit hb (by omega)).mono
       (by intro A hA hw; unfold writes; omega)
   have hhash : Frame prepared (writeHash prepared ans) (writes L k) := by
     intro A hA hn
-    rw [writeHash_getMem_ofNat prepared ans (base L k + dst) A hp.2 hA (by omega)]
+    rw [writeHash_getMem_ofNat prepared ans (base L k + dst.getD tr.output) A h12 hA (by omega)]
     unfold writes at hn
     rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
   refine ⟨?_, ?_, ?_, ?_, tr.available_step _ hs.available, ?_, ?_⟩
@@ -11415,19 +11572,61 @@ theorem Inv.head {L : Layout} {w : WBytes} {index : Nat} {k : Fin 9} {j : Fin 12
   · exact ((hs.frame.trans hf).trans hhash).mono (by intro A hA hw; rcases hw with (h | h) | h <;> exact h)
   · let th : ChainTrace :=
       { tr.put (off + 16) (.header chain digit) with
-        input := off, output := dst, chain := chain }
+        input := off, output := dst.getD tr.output, chain := chain }
     apply hash_trace_append (originalValue L u index k j) answers ans th prepared (base L k)
-      ?_ ?_ hs.count hp.2 hB hdst.2
-    · exact head_trace_mem _ tr s (base L k) off dst pc chain digit hs.memory hb hl8 hB hoff.2
+      ?_ ?_ hs.count h12 hB hdst.2
+    · exact head_trace_mem _ tr s (base L k) off dW pc chain digit hs.memory hb hl8 hB hoff.2
         (hs.headerLoad hu chain digit hc hd)
     · exact tr.available_put _ (.header chain digit) hs.available trivial
   · change (tr.queries ++ [_]).length = (answers ++ [ans]).length
     simp only [List.length_append, List.length_singleton, hs.count]
   · rw [writeHash_getReg]
-    exact ((headRHRel_keeps .x8 _ _ pc chain digit).reg s (by decide)).trans hs.hashLen
+    exact ((headRHRel_keeps .x8 _ dW pc chain digit).reg s (by decide)).trans hs.hashLen
   · intro _
     rw [writeHash_getReg, writeHash_getReg]
-    exact hp
+    exact ⟨h10, h12⟩
+set_option maxRecDepth 20000 in
+/-- C54 (V6): chain 0's terminal step `sd t6,16(a0); ecall` (the header is the leaf word, `.header 0 3`). -/
+theorem Inv.leafRung {L : Layout} {w : WBytes} {index : Nat} {k : Fin 9} {j : Fin 128} {rank : Fin 666}
+    {u s : MachineState} {tr : ChainTrace} {answers : List (BitVec 256)}
+    (hu : Pre L w index k j rank u) (hs : Inv L u index k j tr answers s)
+    (pc : Nat) (ans : BitVec 256)
+    (hn : 0 < answers.length) (hi : 320 ≤ tr.input ∧ tr.input + 64 ≤ 784)
+    (hdst : 336 ≤ tr.output ∧ tr.output + 32 ≤ 784) :
+    Inv L u index k j (tr.step .leafRung) (answers ++ [ans])
+      (writeHash ((rungLRel pc).toState s) ans) := by
+  have hk := k.isLt
+  have hB : base L k + 784 < 2 ^ 64 := by unfold base coordinateBase Layout.shift; omega
+  have hp := hs.pointers hn
+  let prepared := (rungLRel pc).toState s
+  have h12 : prepared.getReg .x12 = BitVec.ofNat 64 (base L k + tr.output) :=
+    ((rungLRel_keeps pc).reg s (by simp)).trans hp.2
+  have hf : Frame s prepared (writes L k) :=
+    (rungLRel_frame s pc (base L k + tr.input) hp.1 (by omega)).mono (by intro A hA hw; unfold writes; omega)
+  have hhash : Frame prepared (writeHash prepared ans) (writes L k) := by
+    intro A hA hnot
+    rw [writeHash_getMem_ofNat prepared ans (base L k + tr.output) A h12 hA (by omega)]
+    unfold writes at hnot
+    rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+  refine ⟨?_, ?_, ?_, ?_, tr.available_step _ hs.available, ?_, ?_⟩
+  · intro r hr
+    rw [writeHash_getReg]
+    exact ((rungLRel_keeps pc).reg s (by simp)).trans (hs.keep r hr)
+  · exact ((hs.frame.trans hf).trans hhash).mono (by intro A hA hw; rcases hw with (h | h) | h <;> exact h)
+  · apply hash_trace_append (originalValue L u index k j) answers ans (tr.put (tr.input + 16) (.header 0 3))
+      prepared (base L k) ?_ ?_ hs.count h12 hB hdst.2
+    · apply leafRung_trace_mem _ tr s (base L k) pc hs.memory hp.1 hB hi.2
+      rw [hs.leafLoad hu]
+      change BitVec.ofNat 64 (V3.leafLow index k.val j.val) = BitVec.ofNat 64 (V3.chainLow index k.val j.val 0 3)
+      rw [chainLow_terminal]
+    · exact tr.available_put (tr.input + 16) (.header 0 3) hs.available trivial
+  · change (tr.queries ++ [_]).length = (answers ++ [ans]).length
+    simp only [List.length_append, List.length_singleton, hs.count]
+  · rw [writeHash_getReg]
+    exact ((rungLRel_keeps pc).reg s (by simp)).trans hs.hashLen
+  · intro _
+    rw [writeHash_getReg, writeHash_getReg]
+    exact ⟨((rungLRel_keeps pc).reg s (by simp)).trans hp.1, h12⟩
 end W9Machine.Chain
 end
 section
@@ -11490,22 +11689,26 @@ theorem Inv.hashEffect {L : Layout} {w : WBytes} {index : Nat} {k : Fin 9} {j : 
     cases kind with
     | head off dst chain digit =>
       simp only [pieceGuard, decide_eq_true_eq] at hg
-      obtain ⟨hlo, hhi, _, hdlo, hdhi, _, hc, hd⟩ := hg
-      exact hs.head hu off dst pc chain digit ans ⟨hlo, hhi⟩ ⟨hdlo, hdhi⟩ hc hd
+      obtain ⟨hlo, hhi, _, hdlo, hdhi, _, hc, hd, hn⟩ := hg
+      exact hs.head hu off dst pc chain digit ans ⟨hlo, hhi⟩ ⟨hdlo, hdhi⟩ (by rw [← hs.count]; exact hn) hc hd
     | rung digit dst =>
       simp only [pieceGuard, Bool.and_eq_true, decide_eq_true_eq] at hg
-      obtain ⟨⟨hn, hilo, hihi, _, hdlo, hdhi, _, hd⟩, hheader⟩ := hg
+      obtain ⟨⟨hn, hilo, hihi, _, hdlo, hdhi, _, hd, h0d⟩, hheader⟩ := hg
       cases he : tr.read (tr.input + 16) with
       | header chain old =>
         simp only [he, decide_eq_true_eq] at hheader
-        obtain ⟨hechain, hc, ho⟩ := hheader
+        obtain ⟨hechain, hc, ho, h0o⟩ := hheader
         subst chain
         exact hs.rung hu digit pc old dst ans (by rw [← hs.count]; exact hn)
-          ⟨hilo, hihi⟩ ⟨hdlo, hdhi⟩ hc ho hd he
+          ⟨hilo, hihi⟩ ⟨hdlo, hdhi⟩ hc ho hd h0o h0d he
       | original off => simp [he] at hheader
       | zero => simp [he] at hheader
       | answer q i => simp [he] at hheader
       | leafHeader => simp [he] at hheader
+    | leafRung =>
+      simp only [pieceGuard, decide_eq_true_eq] at hg
+      obtain ⟨hn, hilo, hihi, _, hdlo, hdhi, _⟩ := hg
+      exact hs.leafRung hu pc ans (by rw [← hs.count]; exact hn) ⟨hilo, hihi⟩ ⟨hdlo, hdhi⟩
     | copy off dst => contradiction
     | jump target => contradiction
     | leaf _ => contradiction
@@ -11520,6 +11723,7 @@ theorem Inv.plainEffect {L : Layout} {w : WBytes} {index : Nat} {k : Fin 9} {j :
     cases kind with
     | head off dst chain digit => contradiction
     | rung digit dst => contradiction
+    | leafRung => contradiction
     | copy off dst =>
       simp only [pieceGuard, decide_eq_true_eq] at hg
       exact hs.copy hu off dst pc hg.1 ⟨hg.2.2.1, hg.2.2.2.1⟩
@@ -11540,6 +11744,7 @@ theorem Inv.plainObligations {L : Layout} {w : WBytes} {index : Nat} {k : Fin 9}
     cases kind with
     | head off dst chain digit => contradiction
     | rung digit dst => contradiction
+    | leafRung => contradiction
     | copy off dst =>
       simp only [pieceGuard, decide_eq_true_eq] at hg
       exact copyFHRel_obligations s (base L k) off dst pc hb hl8 hB haB hg.2.1 hg.2.2.2.2
@@ -11548,8 +11753,9 @@ theorem Inv.plainObligations {L : Layout} {w : WBytes} {index : Nat} {k : Fin 9}
     | leaf seta =>
       intro o ho
       have ho' : o = .valid (kAt .x8 881 16) 8 := by
-        cases seta <;> simpa only [ChainPiece.result, leafSetupRel, Bool.false_eq_true, if_false, if_true,
-          List.mem_cons, List.not_mem_nil, or_false] using ho
+        cases seta
+        · simp only [ChainPiece.result, leafSetupRel, Bool.false_eq_true, if_false, List.not_mem_nil] at ho
+        · simpa only [ChainPiece.result, leafSetupRel, if_true, List.mem_cons, List.not_mem_nil, or_false] using ho
       subst ho'
       · change accessValid (s.getReg .x8 + 897) 8 = true
         rw [hb]
@@ -11567,7 +11773,8 @@ open SigGolfCandidate.T3 (pad64)
 def prepareTrace (tr : ChainTrace) : ChainPieceKind → ChainTrace
   | .head off dst chain digit =>
       { tr.put (off + 16) (.header chain digit) with
-        input := off, output := dst, chain := chain }
+        input := off, output := dst.getD tr.output, chain := chain }
+  | .leafRung => tr.put (tr.input + 16) (.header 0 3)
   | .rung digit dst =>
       { tr.put (tr.input + 16) (.header tr.chain digit) with
         output := dst.getD tr.output,
@@ -11638,24 +11845,36 @@ theorem Inv.hashReady {L : Layout} {w : WBytes} {index : Nat} {k : Fin 9} {j : F
     cases kind with
     | head off dst chain digit =>
       simp only [pieceGuard, decide_eq_true_eq] at hg
-      obtain ⟨hlo, hhi, halign, hdlo, hdhi, hdalign, hchain, hdigit⟩ := hg
-      have hp := headRHRel_addresses .x8 (BitVec.ofNat 64 (off + 241)) (BitVec.ofNat 64 (dst + 241)) pc chain digit s
-      rw [hb, ofNat_add_ofNat, ofNat_add_ofNat, show base L k - 241 + (off + 241) = base L k + off by omega,
-        show base L k - 241 + (dst + 241) = base L k + dst by omega] at hp
-      have hlen := ((headRHRel_keeps .x8 (BitVec.ofNat 64 (off + 241)) (BitVec.ofNat 64 (dst + 241)) pc chain digit).reg s (by decide)).trans hs.hashLen
-      have hm := head_trace_mem _ tr s (base L k) off dst pc chain digit hs.memory hb hl8 hBig hhi
-        (hs.headerLoad hu chain digit hchain hdigit)
+      obtain ⟨hlo, hhi, halign, hdlo, hdhi, hdalign, hchain, hdigit, hn⟩ := hg
+      have h10 : ((headRHRel .x8 (BitVec.ofNat 64 (off + 241)) (dst.map (fun d => BitVec.ofNat 64 (d + 241))) pc
+          chain digit).toState s).getReg .x10 = BitVec.ofNat 64 (base L k + off) := by
+        rw [(headRHRel_addresses _ _ _ pc chain digit s).1, hb, ofNat_add_ofNat]
+        congr 1; omega
+      have h12 : ((headRHRel .x8 (BitVec.ofNat 64 (off + 241)) (dst.map (fun d => BitVec.ofNat 64 (d + 241))) pc
+          chain digit).toState s).getReg .x12 = BitVec.ofNat 64 (base L k + dst.getD tr.output) := by
+        rw [(headRHRel_addresses _ _ _ pc chain digit s).2]
+        cases dst with
+        | none =>
+          show s.getReg .x12 = BitVec.ofNat 64 (base L k + tr.output)
+          exact (hs.pointers (by rw [← hs.count]; exact hn.resolve_left (by simp))).2
+        | some d =>
+          show s.getReg .x8 + BitVec.ofNat 64 (d + 241) = BitVec.ofNat 64 (base L k + d)
+          rw [hb]
+          exact (ofNat_add_ofNat (base L k - 241) (d + 241)).trans (by congr 1; omega)
+      have hlen := ((headRHRel_keeps .x8 (BitVec.ofNat 64 (off + 241)) (dst.map (fun d => BitVec.ofNat 64 (d + 241))) pc chain digit).reg s (by decide)).trans hs.hashLen
+      have hm := head_trace_mem _ tr s (base L k) off (dst.map (fun d => BitVec.ofNat 64 (d + 241))) pc chain digit
+        hs.memory hb hl8 hBig hhi (hs.headerLoad hu chain digit hchain hdigit)
       have hq := preparedQuery _ (base L k) tr ⟨pc, words, .head off dst chain digit⟩ _ hh hm
-        hp.1 hlen hBig hhi (by change (base L k + off) % 8 = 0; omega)
+        h10 hlen hBig hhi (by change (base L k + off) % 8 = 0; omega)
       refine ⟨?_, rfl, ?_, ?_, hq.1, hq.2⟩
-      · exact headRHRel_obligations s (base L k) off dst pc chain digit
+      · exact headRHRel_obligations s (base L k) off _ pc chain digit
           hb hl8 hB haB halign hhi
-      · exact ((headRHRel_keeps .x8 (BitVec.ofNat 64 (off + 241)) (BitVec.ofNat 64 (dst + 241)) pc chain digit).reg s (by decide)).trans h5
-      · exact hashArgs_const _ (base L k + off) 64 (base L k + dst) hp.1 hlen hp.2
+      · exact ((headRHRel_keeps .x8 (BitVec.ofNat 64 (off + 241)) (dst.map (fun d => BitVec.ofNat 64 (d + 241))) pc chain digit).reg s (by decide)).trans h5
+      · exact hashArgs_const _ (base L k + off) 64 (base L k + dst.getD tr.output) h10 hlen h12
           (by omega) (by decide) (by omega) (by omega) (by omega)
     | rung digit dst =>
       simp only [pieceGuard, Bool.and_eq_true, decide_eq_true_eq] at hg
-      obtain ⟨⟨hn, hilo, hihi, hai, hdlo, hdhi, had, hd⟩, hheader⟩ := hg
+      obtain ⟨⟨hn, hilo, hihi, hai, hdlo, hdhi, had, hd, h0d⟩, hheader⟩ := hg
       have hp := hs.pointers (by rw [← hs.count]; exact hn)
       have hstep := packedPos_eval s digit hd
         ((congrArg (fun v : Word => v.truncate 8) (hs.keep .x9 (by decide))).trans hu.stepOne)
@@ -11678,11 +11897,11 @@ theorem Inv.hashReady {L : Layout} {w : WBytes} {index : Nat} {k : Fin 9} {j : F
         cases he : tr.read (tr.input + 16) with
         | header chain old =>
           simp only [he, decide_eq_true_eq] at hheader
-          obtain ⟨hechain, hc, ho⟩ := hheader
+          obtain ⟨hechain, hc, ho, h0o⟩ := hheader
           subst chain
           rw [show base L k + tr.input + 16 = base L k + (tr.input + 16) by omega,
             hs.memory (tr.input + 16) (by omega), he]
-          exact wct_header_step k.val index j.val tr.chain old digit hk hu.indexBound j.isLt hc ho hd
+          exact wct_header_step k.val index j.val tr.chain old digit hk hu.indexBound j.isLt hc ho hd h0o h0d
         | original off => simp [he] at hheader
         | zero => simp [he] at hheader
         | answer q i => simp [he] at hheader
@@ -11694,6 +11913,27 @@ theorem Inv.hashReady {L : Layout} {w : WBytes} {index : Nat} {k : Fin 9} {j : F
           hp.1 hB haB hai hihi
       · exact ((rungRRel_keeps .x8 digit (dst.map (fun d => BitVec.ofNat 64 (d + 241))) pc).reg s (by decide)).trans h5
       · exact hashArgs_const prepared (base L k + tr.input) 64 (base L k + dst.getD tr.output)
+          h10 hlen h12 (by omega) (by decide) (by omega) (by omega) (by omega)
+    | leafRung =>
+      simp only [pieceGuard, decide_eq_true_eq] at hg
+      obtain ⟨hn, hilo, hihi, hai, hdlo, hdhi, had⟩ := hg
+      have hp := hs.pointers (by rw [← hs.count]; exact hn)
+      let prepared := (rungLRel pc).toState s
+      have h10 := ((rungLRel_keeps pc).reg s (by simp)).trans hp.1
+      have h12 := ((rungLRel_keeps pc).reg s (by simp)).trans hp.2
+      have hlen := ((rungLRel_keeps pc).reg s (by simp)).trans hs.hashLen
+      have hm : TraceMem (chainValue (originalValue L u index k j) answers) (base L k)
+          (prepareTrace tr .leafRung) prepared := by
+        apply leafRung_trace_mem _ tr s (base L k) pc hs.memory hp.1 hBig hihi
+        rw [hs.leafLoad hu]
+        change BitVec.ofNat 64 (V3.leafLow index k.val j.val) = BitVec.ofNat 64 (V3.chainLow index k.val j.val 0 3)
+        rw [chainLow_terminal]
+      have hq := preparedQuery _ (base L k) tr ⟨pc, words, .leafRung⟩ prepared hh hm
+        h10 hlen hBig hihi (by change (base L k + tr.input) % 8 = 0; omega)
+      refine ⟨?_, rfl, ?_, ?_, hq.1, hq.2⟩
+      · exact rungLRel_obligations s (base L k) tr.input pc hp.1 hB haB hai hihi
+      · exact ((rungLRel_keeps pc).reg s (by simp)).trans h5
+      · exact hashArgs_const prepared (base L k + tr.input) 64 (base L k + tr.output)
           h10 hlen h12 (by omega) (by decide) (by omega) (by omega) (by omega)
     | copy off dst => contradiction
     | jump target => contradiction
@@ -11775,14 +12015,14 @@ theorem Inv.leafPost {L : Layout} {w : WBytes} {index : Nat} {k : Fin 9} {j : Fi
     cases seta
     · simp only [pieceGuard, Bool.false_or, decide_eq_true_eq] at hg
       have hpt := hs.pointers (by rw [← hs.count]; exact hg.1)
-      rw [if_neg (by decide), hpt.1, hg.2]
+      rw [if_neg (by decide), hpt.1, hg.2.1]
     · rfl
   have hkeep : ∀ r, r ∉ clobbers → prepared.getReg r = u.getReg r := by
     intro r hr
     exact ((chainPiece_keeps ⟨0, [], .leaf seta⟩).reg s hr).trans (hs.keep r hr)
   have hfLeaf : Frame s prepared (fun A => A = base L k + 656) := by
     intro A hA hn
-    rw [leafSetup_mem seta s (base L k) A hb hl8 hB hA, if_neg hn]
+    rw [leafSetup_mem seta s (base L k) A hb hl8 hB hA, if_neg (fun h => hn h.2)]
   have hf : Frame u prepared (writes L k) := (hs.frame.trans hfLeaf).mono
     (by intro A hA hw; rcases hw with h | h; exact h; unfold writes; omega)
   have hend : ∀ t, t < 6 → DigAt prepared (base L k + traceLeafSlot t) (ends.getD t 0) := by
@@ -11793,8 +12033,15 @@ theorem Inv.leafPost {L : Layout} {w : WBytes} {index : Nat} {k : Fin 9} {j : Fi
     · unfold traceLeafSlot; split_ifs <;> omega
   have hLo : prepared.getMem (BitVec.ofNat 64 (base L k + 656)) =
       BitVec.ofNat 64 (V3.leafLow index k.val j.val) := by
-    rw [leafSetup_mem seta s (base L k) (base L k + 656) hb hl8 hB (by omega), if_pos rfl]
-    exact hs.leafLoad hu
+    rw [leafSetup_mem seta s (base L k) (base L k + 656) hb hl8 hB (by omega)]
+    cases seta
+    · -- C54 (V6): chain 0's terminal header (the leaf word) is already at `656`
+      simp only [pieceGuard, Bool.false_or, decide_eq_true_eq] at hg
+      rw [if_neg (by simp), hs.memory 656 (by omega), hg.2.2]
+      change BitVec.ofNat 64 (V3.chainLow index k.val j.val 0 3) = _
+      rw [chainLow_terminal]
+    · rw [if_pos ⟨rfl, rfl⟩]
+      exact hs.leafLoad hu
   have hHi : prepared.getMem (BitVec.ofNat 64 (base L k + 664)) = V3.leafHigh w k.val := by
     rw [hfLeaf (base L k + 664) (by omega) (by omega), hs.memory 664 (by omega), hpad.1]
     exact hu.witness 664 (by decide) (by decide)
@@ -12332,8 +12579,10 @@ structure SetupMask (u : MachineState) : Prop where
   aTable : u.getMem (BitVec.ofNat 64 (dataBase7 + 56)) = BitVec.ofNat 64 0xd2c04
   /-- C47: `K = 0xe7404003`: coordinate 8's path-table base `0xe7404` packed above the FTS step-3 code 3 (`s3`). -/
   singleton : u.getMem (BitVec.ofNat 64 (dataBase7 + 64)) = BitVec.ofNat 64 0xe6d02003
-  /-- C46: the odd coordinates' child mask `s2` (bits 26..32 and the forced bits 18, 19). -/
-  oddMask : u.getMem (BitVec.ofNat 64 (dataBase7 + 72)) = BitVec.ofNat 64 0x3dfc080000
+  /-- C46: the odd coordinates' child mask `s2` (bits 26..32 and the forced bits 18, 19; C54: and bit 2). -/
+  oddMask : u.getMem (BitVec.ofNat 64 (dataBase7 + 72)) = BitVec.ofNat 64 0x3dfc080004
+  /-- C54 (V6): the even coordinates' child mask `s11 = 0x7f00004` (bits 20..26 and bit 2), loaded by `ld s11,80(sp)`. -/
+  evenMask : u.getMem (BitVec.ofNat 64 (dataBase7 + 80)) = BitVec.ofNat 64 0x7f00004
 structure Pre (pk : Digest) (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput) (u : MachineState) : Prop where
   pc : u.pc = pcOf 4
   glob : Glob [(.x5, 0)] w pk u
@@ -12609,6 +12858,13 @@ theorem chainField_bound (t : Nat) :
   unfold ClaudeWCT.W9.T3M.wctPad0Off ClaudeWCT.W9.T3M.wctPad1Off ClaudeWCT.W9.T3M.wctValueOff
   split_ifs <;> decide
 
+/-- C54 (C53): `mapM` congruence on the list's members (the routine order `chainOrd rank`). -/
+theorem _root_.W9Machine.mapM_congr_mem {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type}
+    {f g : α → m β} : ∀ (l : List α), (∀ x ∈ l, f x = g x) → l.mapM f = l.mapM g
+  | [], _ => rfl
+  | x :: l, h => by
+      rw [List.mapM_cons, List.mapM_cons, h x (by simp),
+        W9Machine.mapM_congr_mem l (fun y hy => h y (by simp [hy]))]
 /-- C52: chains 1..5 do not read the hand-off words; chain 0 reads the header-high word `+664` and the leaf pad
 `P` (`+672`), which the view takes from memory. -/
 theorem chainProgram_view (w : WBytes) (index : Nat) (k : Fin 9) (u : MachineState) (j : Fin 128)
@@ -12665,9 +12921,9 @@ theorem chainProgram_view (w : WBytes) (index : Nat) (k : Fin 9) (u : MachineSta
       exact view_dig_low w k.val u hn _ (by decide) (Or.inl (by decide))
   unfold chainProgram chainProgramP
   rw [hA0, hB0]
-  simp only [show List.range' 1 5 = [1, 2, 3, 4, 5] from rfl, List.mapM_cons, List.mapM_nil,
-    hrun 1 (by decide) (by decide), hrun 2 (by decide) (by decide), hrun 3 (by decide) (by decide),
-    hrun 4 (by decide) (by decide), hrun 5 (by decide) (by decide), hR0]
+  rw [W9Machine.mapM_congr_mem (V3.chainOrd rank) fun t ht =>
+    hrun t (by have := (V3.chainOrd_good rank).1.2 t ht; omega) (by have := (V3.chainOrd_good rank).1.2 t ht; omega)]
+  simp only [hR0]
 
 end W9Machine.V3
 
@@ -12902,9 +13158,9 @@ theorem chainProgram_view (w : WBytes) (index : Nat) (k : Fin 9) (u : MachineSta
       exact view_dig_safe w k.val u hn _ (by decide)
   unfold chainProgram V3.chainProgramP
   rw [hA0, hB0]
-  simp only [show List.range' 1 5 = [1, 2, 3, 4, 5] from rfl, List.mapM_cons, List.mapM_nil,
-    hrun 1 (by decide) (by decide), hrun 2 (by decide) (by decide), hrun 3 (by decide) (by decide),
-    hrun 4 (by decide) (by decide), hrun 5 (by decide) (by decide), hR0]
+  rw [W9Machine.mapM_congr_mem (V3.chainOrd rank) fun t ht =>
+    hrun t (by have := (V3.chainOrd_good rank).1.2 t ht; omega) (by have := (V3.chainOrd_good rank).1.2 t ht; omega)]
+  simp only [hR0]
 
 
 end W9Machine.SharedV3
@@ -13119,9 +13375,9 @@ theorem chainProgram_viewB (w : WBytes) (index : Nat) (k : Fin 9) (u : MachineSt
       exact (view_dig_safeB B) w k.val u hn _ (by decide)
   unfold chainProgram V3.chainProgramP
   rw [hA0, hB0]
-  simp only [show List.range' 1 5 = [1, 2, 3, 4, 5] from rfl, List.mapM_cons, List.mapM_nil,
-    hrun 1 (by decide) (by decide), hrun 2 (by decide) (by decide), hrun 3 (by decide) (by decide),
-    hrun 4 (by decide) (by decide), hrun 5 (by decide) (by decide), hR0]
+  rw [W9Machine.mapM_congr_mem (V3.chainOrd rank) fun t ht =>
+    hrun t (by have := (V3.chainOrd_good rank).1.2 t ht; omega) (by have := (V3.chainOrd_good rank).1.2 t ht; omega)]
+  simp only [hR0]
 
 
 

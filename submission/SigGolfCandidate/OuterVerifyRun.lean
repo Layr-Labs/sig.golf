@@ -9,7 +9,7 @@ set_option Elab.async false
 namespace OuterVerifyRun
 open OracleComp SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGolfCandidate.Rv
 open SigGolfCandidate.T3M SigGolfCandidate.T3M.Verify
-open OuterExpandedCap (DigestCapOk767)
+open OuterExpandedCap (DigestCapOk759)
 open W9Fin.V7.Canonical.Runtime
 open OuterImageValidity
 
@@ -27,8 +27,8 @@ theorem fixed74 : OuterVerifyBudget.CreditFloors74 (fun _=>20) := by
 def Inputs : Prop:=∀ (floors : SigGolfCandidate.T3.Layer→Nat),OuterVerifyBudget.CreditFloors74 floors →
   ∀(m : Message)(pk : PublicKey)(w : Bytes 21756)(s : MachineState),
   initialState SigGolfCandidate.T3M.submission .verify (m,pk,w)=some s →
-  GoodQP (fun hash=>HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w) hash ∧ DigestCapOk767 hash m w)
-    s 10083 15784 True 6827 (ccM (ClaudeWCT.W9.T3M.Paired.verifyP m (decD pk) w) Kb)
+  GoodQP (fun hash=>HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w) hash ∧ DigestCapOk759 hash m w)
+    s 10083 15784 True 6820 (ccM (ClaudeWCT.W9.T3M.Paired.verifyP m (decD pk) w) Kb)
 
 theorem inputs : Inputs := by
   intro floors hcredit message pk witness state hstate
@@ -66,8 +66,8 @@ theorem terminates : ∀ (hash : Hash) (m : Message) (pk : PublicKey) (w : Bytes
 
 theorem accept_cycles : ∀ (floors : SigGolfCandidate.T3.Layer→Nat), OuterVerifyBudget.CreditFloors74 floors →
   ∀ (hash : Hash) (m : Message) (pk : PublicKey) (w : Bytes 21756),
-  HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w) hash → DigestCapOk767 hash m w →
-  (sub.runWith hash .verify (m,pk,w)).value.isSome=true → (sub.runWith hash .verify (m,pk,w)).cycles≤6827 := by
+  HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w) hash → DigestCapOk759 hash m w →
+  (sub.runWith hash .verify (m,pk,w)).value.isSome=true → (sub.runWith hash .verify (m,pk,w)).cycles≤6820 := by
   intro floors hcredit hash m pk w hok hcap h
   obtain ⟨s,hs⟩ := W9Fin.V7.init_exists m pk w
   have hs' := (initial_eq m pk w).trans hs

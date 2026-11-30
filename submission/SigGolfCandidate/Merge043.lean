@@ -579,7 +579,7 @@ theorem kappa_exact : kappa = (total : ENNReal)/count := by
        _ = ((Fintype.card Alphabet*16 : Nat) : ENNReal)*capSet.card := by push_cast; ring
        _ = (total : ENNReal)*capSet.card := by rw [ha]
 
-/-- Cap 767 (C52+Z): `2 kappa = 2.0199819… ≤ 2.027792` (the thinned Poisson parameter). -/
+/-- Cap 759 (C54): `2 kappa = 2.0237646… ≤ 2.027792` (the thinned Poisson parameter; C52+Z cap 767: 2.0199819). -/
 theorem kappa_rate : (2:ENNReal)*kappa ≤ (2027792:ENNReal)/1000000 := by
   rw [kappa_exact]
   unfold total count
@@ -595,7 +595,7 @@ open SigGolfCandidate.T3 ClaudeWCT.Numerics.SharedFtsCount ClaudeWCT.Numerics.Ca
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 100000
 
-theorem capSet_card_value : capSet.card = 3243603930112366544611334033323790986754880 := by
+theorem capSet_card_value : capSet.card = 3237541236174912479529758194333268444068928 := by
   have h := capSet_card_scaled
   norm_num [count] at h
   omega
@@ -2958,6 +2958,39 @@ theorem lowerSeedQ_separated {lay : Layer} (hlay : lay ≠ 0) (tree : Nat) {twea
   exact ⟨fun coord index pair' he => ftsSeedHeader_ne_lowerSeedHeader coord index pair' lay tree pair he.symm,
     fun tree' position idx => lowerSeedHeader_ne_top lay hlay tree pair tree' position idx,
     fun tag lay' tree' position idx ht => lowerSeedHeader_ne_tag lay tree pair tag lay' tree' position idx ht⟩
+/-- C54 (V6): an FTS chain header's byte 0 is the step (`< 4`) or, on chain 0's terminal step, the leaf word's `4`. -/
+theorem ftsChainHeaderP_byte0_le4 (index coord selected chain step : Nat) (high : BitVec 64) :
+    (ftsChainHeaderP index coord selected chain step high).toNat % 256 ≤ 4 := by
+  by_cases h03 : chain % 8 = 0 ∧ step % 4 = 3
+  · have := ftsChainHeaderP_firstByte_terminal h03 index coord selected high
+    omega
+  · have := ftsChainHeaderP_firstByte h03 index coord selected high
+    omega
+/-- C54 (V6): no FTS chain header has the digest marker 128. -/
+theorem ftsChainHeader_byte0_ne128 (index coord selected chain step : Nat) :
+    (ftsChainHeader index coord selected chain step).toNat % 256 ≠ 128 := by
+  have := ftsChainHeaderP_byte0_le4 index coord selected chain step 0
+  unfold ftsChainHeader; omega
+/-- C54 (V6): the tag byte of an FTS chain header: the chain tag off chain 0's terminal step, the leaf tag on it. -/
+theorem ftsChainHeaderP_tag_cases (index coord selected chain step : Nat) (high : BitVec 64) :
+    (ftsChainHeaderP index coord selected chain step high).toNat / 2 ^ 8 % 256 =
+        (if coord = 8 then 98 + chain % 8 else 186 + chain % 8 - 8 * (coord % 16 / 2)) ∨
+      (ftsChainHeaderP index coord selected chain step high).toNat / 2 ^ 8 % 256 =
+        (if coord = 8 then 96 else 184 - 8 * (coord % 16 / 2)) := by
+  by_cases h03 : chain % 8 = 0 ∧ step % 4 = 3
+  · exact Or.inr (ftsChainHeaderP_byte1_terminal h03 index coord selected high)
+  · exact Or.inl (ftsChainHeaderP_byte1 h03 index coord selected high)
+/-- C54 (V6): chain 0's terminal header word is the leaf word. -/
+theorem ftsChainHeaderP_terminal {chain step : Nat} (h03 : chain % 8 = 0 ∧ step % 4 = 3)
+    (index coord selected : Nat) (high : BitVec 64) :
+    ftsChainHeaderP index coord selected chain step high = high ++ BitVec.ofNat 64 (ftsLeafLow index coord selected) := by
+  unfold ftsChainHeaderP; rw [ftsChainLow_terminal h03]
+/-- C54 (V6): chain 0's terminal header is the leaf header. -/
+theorem ftsChainHeader_terminal {chain step : Nat} (h03 : chain % 8 = 0 ∧ step % 4 = 3)
+    (index coord selected : Nat) :
+    ftsChainHeader index coord selected chain step = ftsLeafHeader index coord selected := by
+  unfold ftsChainHeader ftsLeafHeader
+  rw [ftsChainHeaderP_terminal h03] <;> rfl
 end ClaudeWCT.WCT9
 end
 
@@ -3850,7 +3883,7 @@ theorem chainInput_ok (index coord selected i step : Nat) (high : Bool) (value :
         rw [List.append_assoc (zero16 ++ _), hdrBlock_pad64_prefix _ _ _ (by simp [zero16]) (bytesLE_length _ _)]
     apply BPB.hdrMarker_ne_digest hx
     unfold tweakMarker WCT9.ftsChainHeader
-    rw [WCT9.ftsChainHeaderP_firstByte]
+    have := WCT9.ftsChainHeaderP_byte0_le4 index coord selected i step 0
     omega
   · intro _; exact SourceQueries.pure_allowed _ _
 theorem chain_ok (index coord selected i start count : Nat) (value : Digest) :
@@ -3872,7 +3905,7 @@ theorem chainInputC_ok (index coord selected i step : Nat) (pd : Digest × Diges
           hdrBlock_pad64_prefix _ _ _ (bytesLE_length _ _) (bytesLE_length _ _)]
       apply BPB.hdrMarker_ne_digest hx
       unfold tweakMarker WCT9.ftsChainHeader
-      rw [WCT9.ftsChainHeaderP_firstByte]
+      have := WCT9.ftsChainHeaderP_byte0_le4 index coord selected 0 step 0
       omega
     · intro _; exact SourceQueries.pure_allowed _ _
   · rw [WCT9.ftsChainInputC_of_ne h0]
@@ -5835,36 +5868,70 @@ theorem decodeProbe_eq_none {x : HashInput} :
     rw [decodeProbe, dif_neg]
     rintro ⟨q, pd, hq⟩
     exact h q.1.1 q.1.2 q.2 pd hq
+/-- C54 (V6): a probe's header byte 0 is the step (`< 4`) or, on chain 0's terminal step, the leaf word's `4`. -/
 theorem ftsChainHeader_byte0 (index coord selected i step : Nat) :
-    (ftsChainHeader index coord selected i step).toNat % 256 < 4 := by
-  rw [ftsChainHeader_toNat, ftsChainLow_byte0]
-  omega
+    (ftsChainHeader index coord selected i step).toNat % 256 ≤ 4 :=
+  WCT9.ftsChainHeaderP_byte0_le4 index coord selected i step 0
+/-- C54 (V6): the header of a probe. Off chain 0's terminal step: byte 0 is the step (`< 4`) and the tag an FTS chain
+tag (`≥ 130`, C47/C51: or coordinate 8's reflected `98..103`) with `tag % 8 ≥ 2`. Chain 0's terminal step carries the
+leaf word: byte 0 is `4` and the tag a leaf tag (`184 - 8 p`, coordinate 8: `96`). -/
+theorem ftsChainHeader_probe_cases (index coord selected i step : Nat) (hk : coord < 9) (hi : i < 6) :
+    ((ftsChainHeader index coord selected i step).toNat % 256 < 4 ∧
+      (130 ≤ (ftsChainHeader index coord selected i step).toNat / 256 % 256 ∨
+        (98 ≤ (ftsChainHeader index coord selected i step).toNat / 256 % 256 ∧
+          (ftsChainHeader index coord selected i step).toNat / 256 % 256 < 104)) ∧
+      2 ≤ (ftsChainHeader index coord selected i step).toNat / 256 % 256 % 8) ∨
+    ((ftsChainHeader index coord selected i step).toNat % 256 = 4 ∧
+      ((ftsChainHeader index coord selected i step).toNat / 256 % 256 = 184 ∨
+        (ftsChainHeader index coord selected i step).toNat / 256 % 256 = 176 ∨
+        (ftsChainHeader index coord selected i step).toNat / 256 % 256 = 168 ∨
+        (ftsChainHeader index coord selected i step).toNat / 256 % 256 = 160 ∨
+        (ftsChainHeader index coord selected i step).toNat / 256 % 256 = 96)) := by
+  unfold ftsChainHeader
+  by_cases h03 : i % 8 = 0 ∧ step % 4 = 3
+  · right
+    have h0 := ftsChainHeaderP_firstByte_terminal h03 index coord selected 0
+    have h1 := ftsChainHeaderP_byte1_terminal h03 index coord selected 0
+    rw [show (2 : Nat) ^ 8 = 256 from rfl] at h1
+    rw [Nat.mod_eq_of_lt (show coord < 16 by omega)] at h1
+    generalize (ftsChainHeaderP index coord selected i step 0).toNat = w at h0 h1 ⊢
+    split_ifs at h1 <;> omega
+  · left
+    have h0 := ftsChainHeaderP_firstByte h03 index coord selected 0
+    have h1 := ftsChainHeaderP_byte1 h03 index coord selected 0
+    rw [show (2 : Nat) ^ 8 = 256 from rfl, Nat.mod_eq_of_lt (show i < 8 by omega),
+      Nat.mod_eq_of_lt (show coord < 16 by omega)] at h1
+    have hs := Nat.mod_lt step (show 0 < 4 by decide)
+    generalize (ftsChainHeaderP index coord selected i step 0).toNat = w at h0 h1 ⊢
+    split_ifs at h1 <;> omega
+/-- C54 (V6): byte 0 `≥ 4` is outside the probe domain unless it is the leaf word's `4` with a leaf tag (chain 0's
+terminal step). -/
 theorem decodeProbe_of_hdrBlock {x : HashInput} {h : BitVec 128} (hx : hdrBlock x = bytesLE 16 h)
-    (ht : 4 ≤ h.toNat % 256) : decodeProbe x = none := by
+    (ht : 4 ≤ h.toNat % 256)
+    (hl : ¬ (h.toNat % 256 = 4 ∧ (h.toNat / 256 % 256 = 184 ∨ h.toNat / 256 % 256 = 176 ∨
+      h.toNat / 256 % 256 = 168 ∨ h.toNat / 256 % 256 = 160 ∨ h.toNat / 256 % 256 = 96))) :
+    decodeProbe x = none := by
   rw [decodeProbe_eq_none]
   intro a p c pd he
   rw [he, hdrBlock_probeInputP] at hx
   have := bytesLE_injective hx
-  have hb := ftsChainHeader_byte0 a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val
+  have hb := ftsChainHeader_probe_cases a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val a.2.1.isLt a.2.2.2.isLt
   rw [this] at hb
   omega
-/-- C47: coordinate 8's reflected chain words carry the tags (C51) `98..103`. -/
-theorem ftsChainHeader_byte1 (index coord selected i step : Nat) (hi : i < 6) :
-    (130 ≤ (ftsChainHeader index coord selected i step).toNat / 256 % 256 ∨
-      (98 ≤ (ftsChainHeader index coord selected i step).toNat / 256 % 256 ∧
-        (ftsChainHeader index coord selected i step).toNat / 256 % 256 < 104)) ∧
-      2 ≤ (ftsChainHeader index coord selected i step).toNat / 256 % 256 % 8 := by
-  rw [ftsChainHeader_toNat, ftsChainLow_tag, Nat.mod_eq_of_lt (by omega : i < 8)]
-  split_ifs <;> omega
+/-- C54 (V6): probes are 64 bytes; any other length (FTS leaves: 128, lower leaves: 704/832) is no probe. -/
+theorem decodeProbe_of_length {x : HashInput} (hx : x.length ≠ 64) : decodeProbe x = none := by
+  rw [decodeProbe_eq_none]
+  intro a p c pd he
+  exact hx (by rw [he]; exact probeInputP_length _ _ _ _)
 /-- C31: tags below 130 (or with tag % 8 below 2) are outside the FTS chain domain. C48g: below 66 (C51: still, the
-reflected coordinate-8 tags are `98..103`). -/
+reflected coordinate-8 tags are `98..103`; C54: the leaf tags are `≥ 96`). -/
 theorem decodeProbe_of_hdrBlock_tag {x : HashInput} {h : BitVec 128} (hx : hdrBlock x = bytesLE 16 h)
     (ht : h.toNat / 256 % 256 < 66) : decodeProbe x = none := by
   rw [decodeProbe_eq_none]
   intro a p c pd he
   rw [he, hdrBlock_probeInputP] at hx
   have := bytesLE_injective hx
-  have hb := ftsChainHeader_byte1 a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val (by omega)
+  have hb := ftsChainHeader_probe_cases a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val a.2.1.isLt a.2.2.2.isLt
   rw [this] at hb
   omega
 

@@ -4959,8 +4959,8 @@ theorem notEnc_ftsChain (index coord selected i start count : Nat) (value : Dige
       (notHyper_of_tag (by
         unfold SigGolfCandidate.T3.tweakTag WCT9.ftsChainHeader
         change 3 ≤ _ / 2^8 % 256
-        rw [ftsChainHeaderP_byte1]
-        split_ifs <;> omega))
+        rcases ftsChainHeaderP_tag_cases index coord selected i step 0 with h | h <;> rw [h] <;>
+          split_ifs <;> omega))
   · unfold WCT9.chainInput
     rw [List.append_assoc (SigGolfCandidate.T3.zero16 ++ _)]
     -- C2/C3 (#866): `NonEnc` excludes every hyper tweak whatever its high word (`NotHyper`).
@@ -4968,8 +4968,8 @@ theorem notEnc_ftsChain (index coord selected i start count : Nat) (value : Dige
       (notHyper_of_tag (by
         unfold SigGolfCandidate.T3.tweakTag WCT9.ftsChainHeader
         change 3 ≤ _ / 2^8 % 256
-        rw [ftsChainHeaderP_byte1]
-        split_ifs <;> omega))
+        rcases ftsChainHeaderP_tag_cases index coord selected i step 0 with h | h <;> rw [h] <;>
+          split_ifs <;> omega))
 
 /-- C52: the current scheme's chain (chain 0 value-first with its pads) carries the chain header in bytes 16..32. -/
 theorem notEnc_ftsChainC (index coord selected i start count : Nat) (pd : Digest × Digest) (value : Digest)
@@ -4986,8 +4986,8 @@ theorem notEnc_ftsChainC (index coord selected i start count : Nat) (pd : Digest
       (notHyper_of_tag (by
         unfold SigGolfCandidate.T3.tweakTag WCT9.ftsChainHeader
         change 3 ≤ _ / 2^8 % 256
-        rw [ftsChainHeaderP_byte1]
-        split_ifs <;> omega))
+        rcases ftsChainHeaderP_tag_cases index coord selected i step 0 with h | h <;> rw [h] <;>
+          split_ifs <;> omega))
   · unfold WCT9.ftsChainInputW
     split
     · rw [List.append_assoc (bytesLE 16 v ++ _)]
@@ -4995,22 +4995,24 @@ theorem notEnc_ftsChainC (index coord selected i start count : Nat) (pd : Digest
         (notHyper_of_tag (by
           unfold SigGolfCandidate.T3.tweakTag WCT9.ftsChainHeader
           change 3 ≤ _ / 2^8 % 256
-          rw [ftsChainHeaderP_byte1]
-          split_ifs <;> omega))
+          rcases ftsChainHeaderP_tag_cases index coord selected i step 0 with h | h <;> rw [h] <;>
+            split_ifs <;> omega))
     · unfold WCT9.chainInput
       rw [List.append_assoc (SigGolfCandidate.T3.zero16 ++ _)]
       exact nonEnc_of_hdr _ _ (hdrBlock_pad64_prefix _ _ _ (by simp [SigGolfCandidate.T3.zero16]))
         (notHyper_of_tag (by
           unfold SigGolfCandidate.T3.tweakTag WCT9.ftsChainHeader
           change 3 ≤ _ / 2^8 % 256
-          rw [ftsChainHeaderP_byte1]
-          split_ifs <;> omega))
+          rcases ftsChainHeaderP_tag_cases index coord selected i step 0 with h | h <;> rw [h] <;>
+            split_ifs <;> omega))
 
 /-- C52: the recovered chain ends (chains 1..5, then chain 0 with its pads). -/
 theorem notEnc_recoverEndsH (index coord selected : Nat) (word : Rank) (values : Fin 6 → Digest) (pad : Digest) :
     AllQueriesSatisfy (recoverEndsH index coord selected word values pad) NotEncS := by
   unfold recoverEndsH
-  exact allQ_bind (allQ_mapM _ _ fun a => notEnc_ftsChain _ _ _ _ _ _ _ a.succ.isLt) fun _ =>
+  -- C54 (C53): chains 1..5 in the routine's order (`chainOrder`, entries in `1..5`).
+  exact allQ_bind (ClaudeWCT.W9.T3.Security.Signer.mapM_allowed_mem _ _ fun t ht =>
+      notEnc_ftsChain _ _ _ _ _ _ _ (W9Machine.V3.chainOrd_lt _ ht)) fun _ =>
     allQ_bind (notEnc_ftsChainC _ _ _ _ _ _ _ _ (by decide)) fun _ => allQ_pure _
 
 theorem notEnc_ftsLeaf (index coord selected : Nat) (pad : Digest) (ends : List Digest) :
