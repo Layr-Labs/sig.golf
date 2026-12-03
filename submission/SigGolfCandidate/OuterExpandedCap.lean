@@ -18,7 +18,7 @@ def DigestCapOk767 (hash : SigGolfCandidate.Legacy.Hash) (m : SigGolfCandidate.L
     (w : SigGolfCandidate.Legacy.Bytes 21756) : Prop :=
   SigGolfCandidate.Research.SharedForest.jointAccountingCost
     (hash (SigGolfCandidate.T3M.toQ (SigGolfCandidate.T3.pad64
-      (SigGolfCandidate.T3.digestInput (ClaudeWCT.W9.T3M.wrho w) m (ClaudeWCT.W9.T3M.wdc w))))) ≤ 767
+      (SigGolfCandidate.T3.digestInput (ClaudeWCT.W9.T3M.wrho w) m (ClaudeWCT.W9.T3M.wdc w))))) ≤ 765
 theorem cap (floors : Layer → Nat) (high : Bool) (hash : Hash)
     (message : SigGolfCandidate.T3.Message) (pk : Digest)
     (sig : SigGolfCandidate.Research.SharedForest.Signature) (output : HashOutput)

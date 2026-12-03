@@ -595,7 +595,7 @@ open SigGolfCandidate.T3 ClaudeWCT.Numerics.SharedFtsCount ClaudeWCT.Numerics.Ca
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 100000
 
-theorem capSet_card_value : capSet.card = 3243603930112366544611334033323790986754880 := by
+theorem capSet_card_value : capSet.card = 3234163189931668054438188978390848823327232 := by
   have h := capSet_card_scaled
   norm_num [count] at h
   omega

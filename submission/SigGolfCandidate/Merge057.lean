@@ -2276,10 +2276,19 @@ def CoordinateOpenings (answers : Answers) (w : SharedV3.WBytes) (index : Nat)
 theorem chainProgramP_split (w : SharedV3.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (rank : Fin 666)
     (pa : Digest) (pb : V3.HeaderPad) :
     V3.chainProgramP w index k j rank pa pb = (do
-      let rest ← (List.range' 1 5).mapM (V3.chainRun w index k j rank)
-      let e0 ← V3.chainP index k.val j.val 0 (4 - WCT9.digit rank 0) (WCT9.digit rank 0) pa pb (rest.getD 0 0)
+      let rs ← (WCT9.chainOrder (WCT9.codeword rank)).mapM (V3.chainRun w index k j rank)
+      let e0 ← V3.chainP index k.val j.val 0 (4 - WCT9.digit rank 0) (WCT9.digit rank 0) pa pb
+        ((WCT9.unpermute (WCT9.chainOrder (WCT9.codeword rank)) rs 0).getD 0 0)
         (V3.reveal w k.val 0 (WCT9.digit rank 0))
-      pure (e0 :: rest)) := rfl
+      pure (e0 :: WCT9.unpermute (WCT9.chainOrder (WCT9.codeword rank)) rs 0)) := rfl
+/-- C54r: the chains run in the routine's order, read back in index order, evaluate as chains 1..5 in index
+order. -/
+theorem unpermute_eval (answers : Answers) (rank : Fin 666) (f : Nat → M Digest) :
+    WCT9.unpermute (WCT9.chainOrder (WCT9.codeword rank))
+      (evalWithAnswerFn answers ((WCT9.chainOrder (WCT9.codeword rank)).mapM f)) 0 =
+      evalWithAnswerFn answers ((List.range' 1 5).mapM f) := by
+  rw [Correctness.eval_mapM, Correctness.eval_mapM, WCT9.unpermute_map]
+  rfl
 theorem chainRun_eq (w : SharedV3.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (rank : Fin 666) (t : Fin 6) :
     V3.chainRun w index k j rank t.val = V3.chainP index k.val j.val t.val (4 - WCT9.digit rank t) (WCT9.digit rank t)
       (V3.chainPadA w k.val t.val) (V3.chainPadB w k.val t.val) (V3.chainPadC w k.val t.val)
@@ -2294,7 +2303,7 @@ theorem chainRun_queried_sub (answers : Answers) (w : SharedV3.WBytes) (index : 
   rw [chainProgramP_split, queried_bind]
   apply List.mem_append_left
   rw [queried_mapM]
-  exact List.mem_flatMap.mpr ⟨t.val, by rw [range'_one_five]; have := t.isLt; simp; omega, hq⟩
+  exact List.mem_flatMap.mpr ⟨t.val, (WCT9.mem_chainOrder _ _).mpr (by have := t.isLt; omega), hq⟩
 theorem chain0_queried_sub (answers : Answers) (w : SharedV3.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128)
     (rank : Fin 666) (pa : Digest) (pb : V3.HeaderPad) :
     ∀ q ∈ queried answers (V3.chainP index k.val j.val 0 (4 - WCT9.digit rank 0) (WCT9.digit rank 0) pa pb
@@ -2305,6 +2314,8 @@ theorem chain0_queried_sub (answers : Answers) (w : SharedV3.WBytes) (index : Na
   rw [chainProgramP_split, queried_bind]
   apply List.mem_append_right
   rw [queried_bind]
+  beta_reduce
+  rw [unpermute_eval]
   exact List.mem_append_left _ hq
 /-- C52: the chain program's ends: chain 0's end first, then chains 1..5. -/
 theorem eval_chainProgramP (answers : Answers) (w : SharedV3.WBytes) (index : Nat) (k : Fin 9) (j : Fin 128)
@@ -2314,8 +2325,9 @@ theorem eval_chainProgramP (answers : Answers) (w : SharedV3.WBytes) (index : Na
         ((evalWithAnswerFn answers ((List.range' 1 5).mapM (V3.chainRun w index k j rank))).getD 0 0)
         (V3.reveal w k.val 0 (WCT9.digit rank 0))) ::
       [1, 2, 3, 4, 5].map (fun t => evalWithAnswerFn answers (V3.chainRun w index k j rank t)) := by
-  rw [chainProgramP_split, evalWithAnswerFn_bind, evalWithAnswerFn_bind, evalWithAnswerFn_pure,
-    Correctness.eval_mapM, range'_one_five]
+  rw [chainProgramP_split, evalWithAnswerFn_bind, evalWithAnswerFn_bind, evalWithAnswerFn_pure]
+  beta_reduce
+  rw [unpermute_eval, Correctness.eval_mapM, range'_one_five]
 
 theorem coordinate_extract (answers : Answers) (w : SharedV3.WBytes)
     (index : Nat) (coord : Fin 9) (raw : Fin 128) (rank : Fin 666)
@@ -3135,8 +3147,7 @@ theorem chainProgram_ftsQueries (answers : Answers) (w : SharedV3.WBytes) (index
   rcases List.mem_append.mp hq with hq | hq
   · rw [queried_mapM] at hq
     obtain ⟨t,ht,hq⟩:=List.mem_flatMap.mp hq
-    rw [range'_one_five] at ht
-    have ht6 : t < 6 := by simp at ht; omega
+    have ht6 : t < 6 := by have := (WCT9.mem_chainOrder _ t).mp ht; omega
     have hd : (ClaudeWCT.WCT9.codeword rank).getD t 0 ≤ 4 := ClaudeWCT.WCT9.digit_le_four rank ⟨t,ht6⟩
     exact chainV3_ftsQueries answers _ _ _ _ _ _ _ _ _ _ hi coord.isLt raw.isLt ht6 (by omega) q hq
   · exact chainV3_ftsQueries answers _ _ _ _ _ _ _ _ _ _ hi coord.isLt raw.isLt (by decide)

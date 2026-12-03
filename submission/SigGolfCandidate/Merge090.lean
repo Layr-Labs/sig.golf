@@ -15,7 +15,7 @@ section
 namespace W9Machine.N600.Checks
 set_option maxRecDepth 100000
 set_option maxHeartbeats 0
-def routine520 : ChainRoutine := ⟨622, [3, 2, 1, 0, 0, 1], [⟨228864, [0x2e940513, 0x2d940613, 0x302f8c93, 0x1953823, 0x73], .head 504 488 1 2⟩, ⟨228869, [0x1350823, 0x3a140613, 0x73], .rung 3 (some 688)⟩, ⟨228872, [0x30140513, 0x33140613, 0x403f8c93, 0x1953823, 0x73], .head 528 576 2 3⟩, ⟨228877, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨228881, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨228886, [0x37140513, 0x36140613, 0x201f8c93, 0x1953823, 0x73], .head 640 624 0 1⟩, ⟨228891, [0xd50823, 0x73], .rung 2 none⟩, ⟨228893, [0x1350823, 0x73], .rung 3 none⟩, ⟨228895, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
+def routine520 : ChainRoutine := ⟨622, [3, 2, 1, 0, 0, 1], [⟨228864, [0x2e940513, 0x2d940613, 0x302f8c93, 0x1953823, 0x73], .head 504 488 1 2⟩, ⟨228869, [0x1350823, 0x3a140613, 0x73], .rung 3 (some 688)⟩, ⟨228872, [0x30140513, 0x3e140613, 0x403f8c93, 0x1953823, 0x73], .head 528 752 2 3⟩, ⟨228877, [0x3e143183, 0x3e943703, 0x3a3438a3, 0x3ae43ca3], .copy 704 704⟩, ⟨228881, [0x23140513, 0x703f8c93, 0x1953823, 0x73], .headK 320 5 3⟩, ⟨228885, [0x37140513, 0x36140613, 0x201f8c93, 0x1953823, 0x73], .head 640 624 0 1⟩, ⟨228890, [0xd50823, 0x73], .rung 2 none⟩, ⟨228892, [0x1350823, 0x73], .rung 3 none⟩, ⟨228894, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine521 : ChainRoutine := ⟨624, [3, 2, 1, 1, 0, 0], [⟨228928, [0x2e940513, 0x2d940613, 0x302f8c93, 0x1953823, 0x73], .head 504 488 1 2⟩, ⟨228933, [0x1350823, 0x3a140613, 0x73], .rung 3 (some 688)⟩, ⟨228936, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨228941, [0x28140513, 0x27140613, 0x503f8c93, 0x1953823, 0x73], .head 400 384 3 3⟩, ⟨228946, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨228950, [0x37140513, 0x36140613, 0x201f8c93, 0x1953823, 0x73], .head 640 624 0 1⟩, ⟨228955, [0xd50823, 0x73], .rung 2 none⟩, ⟨228957, [0x1350823, 0x73], .rung 3 none⟩, ⟨228959, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine522 : ChainRoutine := ⟨625, [3, 2, 2, 0, 0, 0], [⟨228992, [0x2e940513, 0x2d940613, 0x302f8c93, 0x1953823, 0x73], .head 504 488 1 2⟩, ⟨228997, [0x1350823, 0x3a140613, 0x73], .rung 3 (some 688)⟩, ⟨229000, [0x30140513, 0x33140613, 0x402f8c93, 0x1953823, 0x73], .head 528 576 2 2⟩, ⟨229005, [0x1350823, 0x73], .rung 3 none⟩, ⟨229007, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨229011, [0x37140513, 0x36140613, 0x201f8c93, 0x1953823, 0x73], .head 640 624 0 1⟩, ⟨229016, [0xd50823, 0x73], .rung 2 none⟩, ⟨229018, [0x1350823, 0x73], .rung 3 none⟩, ⟨229020, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine523 : ChainRoutine := ⟨626, [3, 3, 0, 0, 0, 1], [⟨229056, [0x2e940513, 0x2d940613, 0x301f8c93, 0x1953823, 0x73], .head 504 488 1 1⟩, ⟨229061, [0xd50823, 0x73], .rung 2 none⟩, ⟨229063, [0x1350823, 0x73], .rung 3 none⟩, ⟨229065, [0x2d943183, 0x2e143703, 0x3a3430a3, 0x3ae434a3], .copy 440 688⟩, ⟨229069, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨229074, [0x37140513, 0x36140613, 0x201f8c93, 0x1953823, 0x73], .head 640 624 0 1⟩, ⟨229079, [0xd50823, 0x73], .rung 2 none⟩, ⟨229081, [0x1350823, 0x73], .rung 3 none⟩, ⟨229083, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
@@ -23,11 +23,11 @@ def routine524 : ChainRoutine := ⟨627, [3, 3, 0, 0, 1, 0], [⟨229120, [0x2e94
 def routine525 : ChainRoutine := ⟨628, [3, 3, 0, 1, 0, 0], [⟨229184, [0x2e940513, 0x2d940613, 0x301f8c93, 0x1953823, 0x73], .head 504 488 1 1⟩, ⟨229189, [0xd50823, 0x73], .rung 2 none⟩, ⟨229191, [0x1350823, 0x73], .rung 3 none⟩, ⟨229193, [0x2d943183, 0x2e143703, 0x3a3430a3, 0x3ae434a3], .copy 440 688⟩, ⟨229197, [0x28140513, 0x27140613, 0x503f8c93, 0x1953823, 0x73], .head 400 384 3 3⟩, ⟨229202, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨229206, [0x37140513, 0x36140613, 0x201f8c93, 0x1953823, 0x73], .head 640 624 0 1⟩, ⟨229211, [0xd50823, 0x73], .rung 2 none⟩, ⟨229213, [0x1350823, 0x73], .rung 3 none⟩, ⟨229215, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine526 : ChainRoutine := ⟨629, [3, 3, 1, 0, 0, 0], [⟨229248, [0x2e940513, 0x2d940613, 0x301f8c93, 0x1953823, 0x73], .head 504 488 1 1⟩, ⟨229253, [0xd50823, 0x73], .rung 2 none⟩, ⟨229255, [0x1350823, 0x3a140613, 0x73], .rung 3 (some 688)⟩, ⟨229258, [0x30140513, 0x33140613, 0x403f8c93, 0x1953823, 0x73], .head 528 576 2 3⟩, ⟨229263, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨229267, [0x37140513, 0x36140613, 0x201f8c93, 0x1953823, 0x73], .head 640 624 0 1⟩, ⟨229272, [0xd50823, 0x73], .rung 2 none⟩, ⟨229274, [0x1350823, 0x73], .rung 3 none⟩, ⟨229276, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine527 : ChainRoutine := ⟨630, [3, 4, 0, 0, 0, 0], [⟨229312, [0x2e940513, 0x2d940613, 0x300f8c93, 0x1953823, 0x73], .head 504 488 1 0⟩, ⟨229317, [0x950823, 0x73], .rung 1 none⟩, ⟨229319, [0xd50823, 0x73], .rung 2 none⟩, ⟨229321, [0x1350823, 0x73], .rung 3 none⟩, ⟨229323, [0x2d943183, 0x2e143703, 0x3a3430a3, 0x3ae434a3], .copy 440 688⟩, ⟨229327, [0x37140513, 0x36140613, 0x201f8c93, 0x1953823, 0x73], .head 640 624 0 1⟩, ⟨229332, [0xd50823, 0x73], .rung 2 none⟩, ⟨229334, [0x1350823, 0x73], .rung 3 none⟩, ⟨229336, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
-def batch65 : List (ChainRoutine × Nat) := [(routine520, 83), (routine521, 83), (routine522, 80), (routine523, 79), (routine524, 83), (routine525, 83), (routine526, 80), (routine527, 76)]
+def batch65 : List (ChainRoutine × Nat) := [(routine520, 82), (routine521, 83), (routine522, 80), (routine523, 79), (routine524, 83), (routine525, 83), (routine526, 80), (routine527, 76)]
 theorem batch65_checked : (batch65.all fun rc => exactChecked rc.1 rc.2) = true := by decide +kernel
 theorem ready520 : Chain.RoutineReady (embed ⟨520, by decide⟩) routine520 ∧ planCycles routine520.pieces ≤ rankCost ⟨520, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch65_checked (routine520, 83) (by unfold batch65; exact List.mem_cons_self)
+  exact List.all_eq_true.mp batch65_checked (routine520, 82) (by unfold batch65; exact List.mem_cons_self)
 theorem ready521 : Chain.RoutineReady (embed ⟨521, by decide⟩) routine521 ∧ planCycles routine521.pieces ≤ rankCost ⟨521, by decide⟩ := by
   apply ready_exact _ _ rfl
   exact List.all_eq_true.mp batch65_checked (routine521, 83) (by unfold batch65; exact List.mem_cons_of_mem _ (List.mem_cons_self))
@@ -102,12 +102,12 @@ set_option maxHeartbeats 0
 def routine536 : ChainRoutine := ⟨639, [4, 0, 0, 2, 1, 0], [⟨229888, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨229893, [0x1350823, 0x3c140613, 0x73], .rung 3 (some 720)⟩, ⟨229896, [0x29940513, 0x2c940613, 0x603f8c93, 0x1953823, 0x73], .head 424 472 4 3⟩, ⟨229901, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨229905, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨229910, [0x950823, 0x73], .rung 1 none⟩, ⟨229912, [0xd50823, 0x73], .rung 2 none⟩, ⟨229914, [0x1350823, 0x73], .rung 3 none⟩, ⟨229916, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine537 : ChainRoutine := ⟨640, [4, 0, 0, 3, 0, 0], [⟨229952, [0x28140513, 0x27140613, 0x501f8c93, 0x1953823, 0x73], .head 400 384 3 1⟩, ⟨229957, [0xd50823, 0x73], .rung 2 none⟩, ⟨229959, [0x1350823, 0x73], .rung 3 none⟩, ⟨229961, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨229965, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨229970, [0x950823, 0x73], .rung 1 none⟩, ⟨229972, [0xd50823, 0x73], .rung 2 none⟩, ⟨229974, [0x1350823, 0x73], .rung 3 none⟩, ⟨229976, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine538 : ChainRoutine := ⟨641, [4, 0, 1, 0, 0, 2], [⟨230016, [0x30140513, 0x33140613, 0x403f8c93, 0x1953823, 0x73], .head 528 576 2 3⟩, ⟨230021, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨230025, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨230030, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨230033, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230038, [0x950823, 0x73], .rung 1 none⟩, ⟨230040, [0xd50823, 0x73], .rung 2 none⟩, ⟨230042, [0x1350823, 0x73], .rung 3 none⟩, ⟨230044, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
-def routine539 : ChainRoutine := ⟨642, [4, 0, 1, 0, 1, 1], [⟨230080, [0x30140513, 0x33140613, 0x403f8c93, 0x1953823, 0x73], .head 528 576 2 3⟩, ⟨230085, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨230089, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨230094, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨230099, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230104, [0x950823, 0x73], .rung 1 none⟩, ⟨230106, [0xd50823, 0x73], .rung 2 none⟩, ⟨230108, [0x1350823, 0x73], .rung 3 none⟩, ⟨230110, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
+def routine539 : ChainRoutine := ⟨642, [4, 0, 1, 0, 1, 1], [⟨230080, [0x30140513, 0x3d140613, 0x403f8c93, 0x1953823, 0x73], .head 528 736 2 3⟩, ⟨230085, [0x3d143183, 0x3d943703, 0x3a3438a3, 0x3ae43ca3], .copy 688 704⟩, ⟨230089, [0x29940513, 0x603f8c93, 0x1953823, 0x73], .headK 424 4 3⟩, ⟨230093, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨230098, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230103, [0x950823, 0x73], .rung 1 none⟩, ⟨230105, [0xd50823, 0x73], .rung 2 none⟩, ⟨230107, [0x1350823, 0x73], .rung 3 none⟩, ⟨230109, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine540 : ChainRoutine := ⟨643, [4, 0, 1, 0, 2, 0], [⟨230144, [0x30140513, 0x33140613, 0x403f8c93, 0x1953823, 0x73], .head 528 576 2 3⟩, ⟨230149, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨230153, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨230158, [0x1350823, 0x73], .rung 3 none⟩, ⟨230160, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨230164, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230169, [0x950823, 0x73], .rung 1 none⟩, ⟨230171, [0xd50823, 0x73], .rung 2 none⟩, ⟨230173, [0x1350823, 0x73], .rung 3 none⟩, ⟨230175, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
-def routine541 : ChainRoutine := ⟨644, [4, 0, 1, 1, 0, 1], [⟨230208, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨230213, [0x28140513, 0x27140613, 0x503f8c93, 0x1953823, 0x73], .head 400 384 3 3⟩, ⟨230218, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨230222, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨230227, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230232, [0x950823, 0x73], .rung 1 none⟩, ⟨230234, [0xd50823, 0x73], .rung 2 none⟩, ⟨230236, [0x1350823, 0x73], .rung 3 none⟩, ⟨230238, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
+def routine541 : ChainRoutine := ⟨644, [4, 0, 1, 1, 0, 1], [⟨230208, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨230213, [0x28140513, 0x3e140613, 0x503f8c93, 0x1953823, 0x73], .head 400 752 3 3⟩, ⟨230218, [0x3e143183, 0x3e943703, 0x3c3430a3, 0x3ce434a3], .copy 704 720⟩, ⟨230222, [0x23140513, 0x703f8c93, 0x1953823, 0x73], .headK 320 5 3⟩, ⟨230226, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230231, [0x950823, 0x73], .rung 1 none⟩, ⟨230233, [0xd50823, 0x73], .rung 2 none⟩, ⟨230235, [0x1350823, 0x73], .rung 3 none⟩, ⟨230237, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine542 : ChainRoutine := ⟨645, [4, 0, 1, 1, 1, 0], [⟨230272, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨230277, [0x28140513, 0x3c140613, 0x503f8c93, 0x1953823, 0x73], .head 400 720 3 3⟩, ⟨230282, [0x29940513, 0x2c940613, 0x603f8c93, 0x1953823, 0x73], .head 424 472 4 3⟩, ⟨230287, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨230291, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230296, [0x950823, 0x73], .rung 1 none⟩, ⟨230298, [0xd50823, 0x73], .rung 2 none⟩, ⟨230300, [0x1350823, 0x73], .rung 3 none⟩, ⟨230302, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine543 : ChainRoutine := ⟨646, [4, 0, 1, 2, 0, 0], [⟨230336, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨230341, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨230346, [0x1350823, 0x73], .rung 3 none⟩, ⟨230348, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨230352, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230357, [0x950823, 0x73], .rung 1 none⟩, ⟨230359, [0xd50823, 0x73], .rung 2 none⟩, ⟨230361, [0x1350823, 0x73], .rung 3 none⟩, ⟨230363, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
-def batch67 : List (ChainRoutine × Nat) := [(routine536, 80), (routine537, 76), (routine538, 80), (routine539, 82), (routine540, 83), (routine541, 82), (routine542, 82), (routine543, 79)]
+def batch67 : List (ChainRoutine × Nat) := [(routine536, 80), (routine537, 76), (routine538, 80), (routine539, 81), (routine540, 83), (routine541, 81), (routine542, 82), (routine543, 79)]
 theorem batch67_checked : (batch67.all fun rc => exactChecked rc.1 rc.2) = true := by decide +kernel
 theorem ready536 : Chain.RoutineReady (embed ⟨536, by decide⟩) routine536 ∧ planCycles routine536.pieces ≤ rankCost ⟨536, by decide⟩ := by
   apply ready_exact _ _ rfl
@@ -120,13 +120,13 @@ theorem ready538 : Chain.RoutineReady (embed ⟨538, by decide⟩) routine538 �
   exact List.all_eq_true.mp batch67_checked (routine538, 80) (by unfold batch67; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))
 theorem ready539 : Chain.RoutineReady (embed ⟨539, by decide⟩) routine539 ∧ planCycles routine539.pieces ≤ rankCost ⟨539, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch67_checked (routine539, 82) (by unfold batch67; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))
+  exact List.all_eq_true.mp batch67_checked (routine539, 81) (by unfold batch67; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))
 theorem ready540 : Chain.RoutineReady (embed ⟨540, by decide⟩) routine540 ∧ planCycles routine540.pieces ≤ rankCost ⟨540, by decide⟩ := by
   apply ready_exact _ _ rfl
   exact List.all_eq_true.mp batch67_checked (routine540, 83) (by unfold batch67; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))
 theorem ready541 : Chain.RoutineReady (embed ⟨541, by decide⟩) routine541 ∧ planCycles routine541.pieces ≤ rankCost ⟨541, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch67_checked (routine541, 82) (by unfold batch67; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))
+  exact List.all_eq_true.mp batch67_checked (routine541, 81) (by unfold batch67; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))
 theorem ready542 : Chain.RoutineReady (embed ⟨542, by decide⟩) routine542 ∧ planCycles routine542.pieces ≤ rankCost ⟨542, by decide⟩ := by
   apply ready_exact _ _ rfl
   exact List.all_eq_true.mp batch67_checked (routine542, 82) (by unfold batch67; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))))
@@ -146,10 +146,10 @@ def routine545 : ChainRoutine := ⟨648, [4, 0, 2, 0, 1, 0], [⟨230464, [0x3014
 def routine546 : ChainRoutine := ⟨649, [4, 0, 2, 1, 0, 0], [⟨230528, [0x30140513, 0x33140613, 0x402f8c93, 0x1953823, 0x73], .head 528 576 2 2⟩, ⟨230533, [0x1350823, 0x3b140613, 0x73], .rung 3 (some 704)⟩, ⟨230536, [0x28140513, 0x27140613, 0x503f8c93, 0x1953823, 0x73], .head 400 384 3 3⟩, ⟨230541, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨230545, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230550, [0x950823, 0x73], .rung 1 none⟩, ⟨230552, [0xd50823, 0x73], .rung 2 none⟩, ⟨230554, [0x1350823, 0x73], .rung 3 none⟩, ⟨230556, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine547 : ChainRoutine := ⟨650, [4, 0, 3, 0, 0, 0], [⟨230592, [0x30140513, 0x33140613, 0x401f8c93, 0x1953823, 0x73], .head 528 576 2 1⟩, ⟨230597, [0xd50823, 0x73], .rung 2 none⟩, ⟨230599, [0x1350823, 0x73], .rung 3 none⟩, ⟨230601, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨230605, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230610, [0x950823, 0x73], .rung 1 none⟩, ⟨230612, [0xd50823, 0x73], .rung 2 none⟩, ⟨230614, [0x1350823, 0x73], .rung 3 none⟩, ⟨230616, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine548 : ChainRoutine := ⟨651, [4, 1, 0, 0, 0, 2], [⟨230656, [0x2e940513, 0x2d940613, 0x303f8c93, 0x1953823, 0x73], .head 504 488 1 3⟩, ⟨230661, [0x2d943183, 0x2e143703, 0x3a3430a3, 0x3ae434a3], .copy 440 688⟩, ⟨230665, [0x23140513, 0x26140613, 0x702f8c93, 0x1953823, 0x73], .head 320 368 5 2⟩, ⟨230670, [0x1350823, 0x3e140613, 0x73], .rung 3 (some 752)⟩, ⟨230673, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230678, [0x950823, 0x73], .rung 1 none⟩, ⟨230680, [0xd50823, 0x73], .rung 2 none⟩, ⟨230682, [0x1350823, 0x73], .rung 3 none⟩, ⟨230684, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
-def routine549 : ChainRoutine := ⟨652, [4, 1, 0, 0, 1, 1], [⟨230720, [0x2e940513, 0x2d940613, 0x303f8c93, 0x1953823, 0x73], .head 504 488 1 3⟩, ⟨230725, [0x2d943183, 0x2e143703, 0x3a3430a3, 0x3ae434a3], .copy 440 688⟩, ⟨230729, [0x29940513, 0x3d140613, 0x603f8c93, 0x1953823, 0x73], .head 424 736 4 3⟩, ⟨230734, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨230739, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230744, [0x950823, 0x73], .rung 1 none⟩, ⟨230746, [0xd50823, 0x73], .rung 2 none⟩, ⟨230748, [0x1350823, 0x73], .rung 3 none⟩, ⟨230750, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
+def routine549 : ChainRoutine := ⟨652, [4, 1, 0, 0, 1, 1], [⟨230720, [0x2e940513, 0x3d140613, 0x303f8c93, 0x1953823, 0x73], .head 504 736 1 3⟩, ⟨230725, [0x3d143183, 0x3d943703, 0x3a3430a3, 0x3ae434a3], .copy 688 688⟩, ⟨230729, [0x29940513, 0x603f8c93, 0x1953823, 0x73], .headK 424 4 3⟩, ⟨230733, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨230738, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230743, [0x950823, 0x73], .rung 1 none⟩, ⟨230745, [0xd50823, 0x73], .rung 2 none⟩, ⟨230747, [0x1350823, 0x73], .rung 3 none⟩, ⟨230749, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine550 : ChainRoutine := ⟨653, [4, 1, 0, 0, 2, 0], [⟨230784, [0x2e940513, 0x2d940613, 0x303f8c93, 0x1953823, 0x73], .head 504 488 1 3⟩, ⟨230789, [0x2d943183, 0x2e143703, 0x3a3430a3, 0x3ae434a3], .copy 440 688⟩, ⟨230793, [0x29940513, 0x2c940613, 0x602f8c93, 0x1953823, 0x73], .head 424 472 4 2⟩, ⟨230798, [0x1350823, 0x73], .rung 3 none⟩, ⟨230800, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨230804, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230809, [0x950823, 0x73], .rung 1 none⟩, ⟨230811, [0xd50823, 0x73], .rung 2 none⟩, ⟨230813, [0x1350823, 0x73], .rung 3 none⟩, ⟨230815, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
-def routine551 : ChainRoutine := ⟨654, [4, 1, 0, 1, 0, 1], [⟨230848, [0x2e940513, 0x2d940613, 0x303f8c93, 0x1953823, 0x73], .head 504 488 1 3⟩, ⟨230853, [0x2d943183, 0x2e143703, 0x3a3430a3, 0x3ae434a3], .copy 440 688⟩, ⟨230857, [0x28140513, 0x27140613, 0x503f8c93, 0x1953823, 0x73], .head 400 384 3 3⟩, ⟨230862, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨230866, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨230871, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230876, [0x950823, 0x73], .rung 1 none⟩, ⟨230878, [0xd50823, 0x73], .rung 2 none⟩, ⟨230880, [0x1350823, 0x73], .rung 3 none⟩, ⟨230882, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
-def batch68 : List (ChainRoutine × Nat) := [(routine544, 79), (routine545, 83), (routine546, 80), (routine547, 76), (routine548, 80), (routine549, 82), (routine550, 83), (routine551, 86)]
+def routine551 : ChainRoutine := ⟨654, [4, 1, 0, 1, 0, 1], [⟨230848, [0x2e940513, 0x2d940613, 0x303f8c93, 0x1953823, 0x73], .head 504 488 1 3⟩, ⟨230853, [0x2d943183, 0x2e143703, 0x3a3430a3, 0x3ae434a3], .copy 440 688⟩, ⟨230857, [0x28140513, 0x3e140613, 0x503f8c93, 0x1953823, 0x73], .head 400 752 3 3⟩, ⟨230862, [0x3e143183, 0x3e943703, 0x3c3430a3, 0x3ce434a3], .copy 704 720⟩, ⟨230866, [0x23140513, 0x703f8c93, 0x1953823, 0x73], .headK 320 5 3⟩, ⟨230870, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230875, [0x950823, 0x73], .rung 1 none⟩, ⟨230877, [0xd50823, 0x73], .rung 2 none⟩, ⟨230879, [0x1350823, 0x73], .rung 3 none⟩, ⟨230881, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
+def batch68 : List (ChainRoutine × Nat) := [(routine544, 79), (routine545, 83), (routine546, 80), (routine547, 76), (routine548, 80), (routine549, 81), (routine550, 83), (routine551, 85)]
 theorem batch68_checked : (batch68.all fun rc => exactChecked rc.1 rc.2) = true := by decide +kernel
 theorem ready544 : Chain.RoutineReady (embed ⟨544, by decide⟩) routine544 ∧ planCycles routine544.pieces ≤ rankCost ⟨544, by decide⟩ := by
   apply ready_exact _ _ rfl
@@ -168,13 +168,13 @@ theorem ready548 : Chain.RoutineReady (embed ⟨548, by decide⟩) routine548 �
   exact List.all_eq_true.mp batch68_checked (routine548, 80) (by unfold batch68; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))
 theorem ready549 : Chain.RoutineReady (embed ⟨549, by decide⟩) routine549 ∧ planCycles routine549.pieces ≤ rankCost ⟨549, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch68_checked (routine549, 82) (by unfold batch68; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))
+  exact List.all_eq_true.mp batch68_checked (routine549, 81) (by unfold batch68; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))
 theorem ready550 : Chain.RoutineReady (embed ⟨550, by decide⟩) routine550 ∧ planCycles routine550.pieces ≤ rankCost ⟨550, by decide⟩ := by
   apply ready_exact _ _ rfl
   exact List.all_eq_true.mp batch68_checked (routine550, 83) (by unfold batch68; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))))
 theorem ready551 : Chain.RoutineReady (embed ⟨551, by decide⟩) routine551 ∧ planCycles routine551.pieces ≤ rankCost ⟨551, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch68_checked (routine551, 86) (by unfold batch68; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))))
+  exact List.all_eq_true.mp batch68_checked (routine551, 85) (by unfold batch68; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))))))
 end W9Machine.N600.Checks
 end
 -- ==== merged from W9Machine_WctN600Check69 ====
@@ -183,28 +183,28 @@ section
 namespace W9Machine.N600.Checks
 set_option maxRecDepth 100000
 set_option maxHeartbeats 0
-def routine552 : ChainRoutine := ⟨655, [4, 1, 0, 1, 1, 0], [⟨230912, [0x2e940513, 0x2d940613, 0x303f8c93, 0x1953823, 0x73], .head 504 488 1 3⟩, ⟨230917, [0x2d943183, 0x2e143703, 0x3a3430a3, 0x3ae434a3], .copy 440 688⟩, ⟨230921, [0x28140513, 0x3c140613, 0x503f8c93, 0x1953823, 0x73], .head 400 720 3 3⟩, ⟨230926, [0x29940513, 0x2c940613, 0x603f8c93, 0x1953823, 0x73], .head 424 472 4 3⟩, ⟨230931, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨230935, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230940, [0x950823, 0x73], .rung 1 none⟩, ⟨230942, [0xd50823, 0x73], .rung 2 none⟩, ⟨230944, [0x1350823, 0x73], .rung 3 none⟩, ⟨230946, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
+def routine552 : ChainRoutine := ⟨655, [4, 1, 0, 1, 1, 0], [⟨230912, [0x2e940513, 0x3c140613, 0x303f8c93, 0x1953823, 0x73], .head 504 720 1 3⟩, ⟨230917, [0x3c143183, 0x3c943703, 0x3a3430a3, 0x3ae434a3], .copy 672 688⟩, ⟨230921, [0x28140513, 0x503f8c93, 0x1953823, 0x73], .headK 400 3 3⟩, ⟨230925, [0x29940513, 0x2c940613, 0x603f8c93, 0x1953823, 0x73], .head 424 472 4 3⟩, ⟨230930, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨230934, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨230939, [0x950823, 0x73], .rung 1 none⟩, ⟨230941, [0xd50823, 0x73], .rung 2 none⟩, ⟨230943, [0x1350823, 0x73], .rung 3 none⟩, ⟨230945, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine553 : ChainRoutine := ⟨656, [4, 1, 0, 2, 0, 0], [⟨230976, [0x2e940513, 0x2d940613, 0x303f8c93, 0x1953823, 0x73], .head 504 488 1 3⟩, ⟨230981, [0x2d943183, 0x2e143703, 0x3a3430a3, 0x3ae434a3], .copy 440 688⟩, ⟨230985, [0x28140513, 0x27140613, 0x502f8c93, 0x1953823, 0x73], .head 400 384 3 2⟩, ⟨230990, [0x1350823, 0x73], .rung 3 none⟩, ⟨230992, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨230996, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨231001, [0x950823, 0x73], .rung 1 none⟩, ⟨231003, [0xd50823, 0x73], .rung 2 none⟩, ⟨231005, [0x1350823, 0x73], .rung 3 none⟩, ⟨231007, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
-def routine554 : ChainRoutine := ⟨657, [4, 1, 1, 0, 0, 1], [⟨231040, [0x2e940513, 0x3a140613, 0x303f8c93, 0x1953823, 0x73], .head 504 688 1 3⟩, ⟨231045, [0x30140513, 0x33140613, 0x403f8c93, 0x1953823, 0x73], .head 528 576 2 3⟩, ⟨231050, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨231054, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨231059, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨231064, [0x950823, 0x73], .rung 1 none⟩, ⟨231066, [0xd50823, 0x73], .rung 2 none⟩, ⟨231068, [0x1350823, 0x73], .rung 3 none⟩, ⟨231070, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
-def routine555 : ChainRoutine := ⟨658, [4, 1, 1, 0, 1, 0], [⟨231104, [0x2e940513, 0x3a140613, 0x303f8c93, 0x1953823, 0x73], .head 504 688 1 3⟩, ⟨231109, [0x30140513, 0x33140613, 0x403f8c93, 0x1953823, 0x73], .head 528 576 2 3⟩, ⟨231114, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨231118, [0x29940513, 0x2c940613, 0x603f8c93, 0x1953823, 0x73], .head 424 472 4 3⟩, ⟨231123, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨231127, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨231132, [0x950823, 0x73], .rung 1 none⟩, ⟨231134, [0xd50823, 0x73], .rung 2 none⟩, ⟨231136, [0x1350823, 0x73], .rung 3 none⟩, ⟨231138, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
+def routine554 : ChainRoutine := ⟨657, [4, 1, 1, 0, 0, 1], [⟨231040, [0x2e940513, 0x3a140613, 0x303f8c93, 0x1953823, 0x73], .head 504 688 1 3⟩, ⟨231045, [0x30140513, 0x3e140613, 0x403f8c93, 0x1953823, 0x73], .head 528 752 2 3⟩, ⟨231050, [0x3e143183, 0x3e943703, 0x3a3438a3, 0x3ae43ca3], .copy 704 704⟩, ⟨231054, [0x23140513, 0x703f8c93, 0x1953823, 0x73], .headK 320 5 3⟩, ⟨231058, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨231063, [0x950823, 0x73], .rung 1 none⟩, ⟨231065, [0xd50823, 0x73], .rung 2 none⟩, ⟨231067, [0x1350823, 0x73], .rung 3 none⟩, ⟨231069, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
+def routine555 : ChainRoutine := ⟨658, [4, 1, 1, 0, 1, 0], [⟨231104, [0x29940513, 0x3a140613, 0x603f8c93, 0x1953823, 0x73], .head 424 688 4 3⟩, ⟨231109, [0x3a143183, 0x3a943703, 0x3c3438a3, 0x3ce43ca3], .copy 640 736⟩, ⟨231113, [0x2e940513, 0x303f8c93, 0x1953823, 0x73], .headK 504 1 3⟩, ⟨231117, [0x30140513, 0x33140613, 0x403f8c93, 0x1953823, 0x73], .head 528 576 2 3⟩, ⟨231122, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨231126, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨231131, [0x950823, 0x73], .rung 1 none⟩, ⟨231133, [0xd50823, 0x73], .rung 2 none⟩, ⟨231135, [0x1350823, 0x73], .rung 3 none⟩, ⟨231137, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine556 : ChainRoutine := ⟨659, [4, 1, 1, 1, 0, 0], [⟨231168, [0x2e940513, 0x3a140613, 0x303f8c93, 0x1953823, 0x73], .head 504 688 1 3⟩, ⟨231173, [0x30140513, 0x3b140613, 0x403f8c93, 0x1953823, 0x73], .head 528 704 2 3⟩, ⟨231178, [0x28140513, 0x27140613, 0x503f8c93, 0x1953823, 0x73], .head 400 384 3 3⟩, ⟨231183, [0x27143183, 0x27943703, 0x3c3430a3, 0x3ce434a3], .copy 336 720⟩, ⟨231187, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨231192, [0x950823, 0x73], .rung 1 none⟩, ⟨231194, [0xd50823, 0x73], .rung 2 none⟩, ⟨231196, [0x1350823, 0x73], .rung 3 none⟩, ⟨231198, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine557 : ChainRoutine := ⟨660, [4, 1, 2, 0, 0, 0], [⟨231232, [0x2e940513, 0x3a140613, 0x303f8c93, 0x1953823, 0x73], .head 504 688 1 3⟩, ⟨231237, [0x30140513, 0x33140613, 0x402f8c93, 0x1953823, 0x73], .head 528 576 2 2⟩, ⟨231242, [0x1350823, 0x73], .rung 3 none⟩, ⟨231244, [0x33143183, 0x33943703, 0x3a3438a3, 0x3ae43ca3], .copy 528 704⟩, ⟨231248, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨231253, [0x950823, 0x73], .rung 1 none⟩, ⟨231255, [0xd50823, 0x73], .rung 2 none⟩, ⟨231257, [0x1350823, 0x73], .rung 3 none⟩, ⟨231259, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine558 : ChainRoutine := ⟨661, [4, 2, 0, 0, 0, 1], [⟨231296, [0x2e940513, 0x2d940613, 0x302f8c93, 0x1953823, 0x73], .head 504 488 1 2⟩, ⟨231301, [0x1350823, 0x73], .rung 3 none⟩, ⟨231303, [0x2d943183, 0x2e143703, 0x3a3430a3, 0x3ae434a3], .copy 440 688⟩, ⟨231307, [0x23140513, 0x3e140613, 0x703f8c93, 0x1953823, 0x73], .head 320 752 5 3⟩, ⟨231312, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨231317, [0x950823, 0x73], .rung 1 none⟩, ⟨231319, [0xd50823, 0x73], .rung 2 none⟩, ⟨231321, [0x1350823, 0x73], .rung 3 none⟩, ⟨231323, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
 def routine559 : ChainRoutine := ⟨662, [4, 2, 0, 0, 1, 0], [⟨231360, [0x2e940513, 0x2d940613, 0x302f8c93, 0x1953823, 0x73], .head 504 488 1 2⟩, ⟨231365, [0x1350823, 0x73], .rung 3 none⟩, ⟨231367, [0x2d943183, 0x2e143703, 0x3a3430a3, 0x3ae434a3], .copy 440 688⟩, ⟨231371, [0x29940513, 0x2c940613, 0x603f8c93, 0x1953823, 0x73], .head 424 472 4 3⟩, ⟨231376, [0x2c943183, 0x2d143703, 0x3c3438a3, 0x3ce43ca3], .copy 424 736⟩, ⟨231380, [0x37140513, 0x36140613, 0x200f8c93, 0x1953823, 0x73], .head 640 624 0 0⟩, ⟨231385, [0x950823, 0x73], .rung 1 none⟩, ⟨231387, [0xd50823, 0x73], .rung 2 none⟩, ⟨231389, [0x1350823, 0x73], .rung 3 none⟩, ⟨231391, [0x39f430a3, 0x8000593, 0x702b8067], .leaf false⟩]⟩
-def batch69 : List (ChainRoutine × Nat) := [(routine552, 86), (routine553, 83), (routine554, 82), (routine555, 86), (routine556, 82), (routine557, 79), (routine558, 79), (routine559, 83)]
+def batch69 : List (ChainRoutine × Nat) := [(routine552, 85), (routine553, 83), (routine554, 81), (routine555, 85), (routine556, 82), (routine557, 79), (routine558, 79), (routine559, 83)]
 theorem batch69_checked : (batch69.all fun rc => exactChecked rc.1 rc.2) = true := by decide +kernel
 theorem ready552 : Chain.RoutineReady (embed ⟨552, by decide⟩) routine552 ∧ planCycles routine552.pieces ≤ rankCost ⟨552, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch69_checked (routine552, 86) (by unfold batch69; exact List.mem_cons_self)
+  exact List.all_eq_true.mp batch69_checked (routine552, 85) (by unfold batch69; exact List.mem_cons_self)
 theorem ready553 : Chain.RoutineReady (embed ⟨553, by decide⟩) routine553 ∧ planCycles routine553.pieces ≤ rankCost ⟨553, by decide⟩ := by
   apply ready_exact _ _ rfl
   exact List.all_eq_true.mp batch69_checked (routine553, 83) (by unfold batch69; exact List.mem_cons_of_mem _ (List.mem_cons_self))
 theorem ready554 : Chain.RoutineReady (embed ⟨554, by decide⟩) routine554 ∧ planCycles routine554.pieces ≤ rankCost ⟨554, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch69_checked (routine554, 82) (by unfold batch69; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))
+  exact List.all_eq_true.mp batch69_checked (routine554, 81) (by unfold batch69; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))
 theorem ready555 : Chain.RoutineReady (embed ⟨555, by decide⟩) routine555 ∧ planCycles routine555.pieces ≤ rankCost ⟨555, by decide⟩ := by
   apply ready_exact _ _ rfl
-  exact List.all_eq_true.mp batch69_checked (routine555, 86) (by unfold batch69; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))
+  exact List.all_eq_true.mp batch69_checked (routine555, 85) (by unfold batch69; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self))))
 theorem ready556 : Chain.RoutineReady (embed ⟨556, by decide⟩) routine556 ∧ planCycles routine556.pieces ≤ rankCost ⟨556, by decide⟩ := by
   apply ready_exact _ _ rfl
   exact List.all_eq_true.mp batch69_checked (routine556, 82) (by unfold batch69; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self)))))
@@ -554,67 +554,98 @@ def endOf (w : WBytes) (k : Fin 9) (digits : List Nat) (as : List (BitVec 256)) 
     Digest :=
   if digits.getD t 0 = 0 then wdig w (V3.regionOffset k.val + V3.leafSlot t)
   else (as.getD (qBase digits t + digits.getD t 0 - 1) 0).extractLsb' 0 128
-theorem qBase_succ (digits : List Nat) (t : Nat) (h1 : 1 ≤ t) :
-    qBase digits (t + 1) = qBase digits t + digits.getD t 0 := by
+theorem qBase_total (digits : List Nat) :
+    qBase digits 0 = digits.getD 1 0 + digits.getD 2 0 + digits.getD 3 0 + digits.getD 4 0 + digits.getD 5 0 := by
   unfold qBase
-  rw [if_neg (by omega), if_neg (by omega), show t + 1 - 1 = t - 1 + 1 by omega, sum_take_succ,
-    List.getD_eq_getElem?_getD, List.getElem?_drop, ← List.getD_eq_getElem?_getD]
-  congr 2
-  omega
-theorem qBase_mono (digits : List Nat) (t c : Nat) (h1 : 1 ≤ t) :
-    qBase digits t ≤ qBase digits (t + c) := by
-  induction c with
-  | zero => exact le_refl _
-  | succ c ih => rw [← Nat.add_assoc, qBase_succ digits (t + c) (by omega)]; omega
-theorem qBase_zero_eq (digits : List Nat) : qBase digits 0 = qBase digits 6 := rfl
+  rw [if_pos rfl]
+  rcases digits with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, _ | ⟨e, _ | ⟨f, l⟩⟩⟩⟩⟩⟩ <;> simp <;> omega
+/-- C54r: chain `t`'s queries end within the first `qBase digits 0` answers. -/
+theorem qBase_end_le (digits : List Nat) (t : Nat) (h1 : 1 ≤ t) (h5 : t ≤ 5) :
+    qBase digits t + digits.getD t 0 ≤ qBase digits 0 := by
+  rw [qBase_total]
+  unfold qBase
+  rw [if_neg (by omega)]
+  rcases ClaudeWCT.WCT9.chainOrder_cases digits with h | h | h | h | h | h | h | h <;> rw [h] <;>
+    interval_cases t <;> simp <;> omega
+theorem sum_chainOrder (digits : List Nat) :
+    ((ClaudeWCT.WCT9.chainOrder digits).map fun c => digits.getD c 0).sum = qBase digits 0 := by
+  rw [qBase_total]
+  rcases ClaudeWCT.WCT9.chainOrder_cases digits with h | h | h | h | h | h | h | h <;> rw [h] <;> simp <;> omega
+theorem takeWhile_split (pre rest : List Nat) (t : Nat) (h : t ∉ pre) :
+    (pre ++ t :: rest).takeWhile (· ≠ t) = pre := by
+  induction pre with
+  | nil => simp
+  | cons a pre ih =>
+    have ha : a ≠ t := fun e => h (e ▸ List.mem_cons_self)
+    have ih' := ih (fun hm => h (List.mem_cons_of_mem _ hm))
+    rw [List.cons_append, List.takeWhile_cons_of_pos (by simpa using ha), ih']
+/-- C54r: the queries before chain `t` are those of the chains run before it. -/
+theorem qBase_split (digits pre rest : List Nat) (t : Nat) (h1 : 1 ≤ t)
+    (ho : ClaudeWCT.WCT9.chainOrder digits = pre ++ t :: rest) :
+    qBase digits t = (pre.map fun c => digits.getD c 0).sum := by
+  have hnd : (ClaudeWCT.WCT9.chainOrder digits).Nodup :=
+    (ClaudeWCT.WCT9.chainOrder_perm digits).nodup_iff.mpr (by decide)
+  rw [ho] at hnd
+  have hnd' := (List.perm_middle).nodup_iff.mp hnd
+  have ht : t ∉ pre := fun hm => (List.nodup_cons.mp hnd').1 (List.mem_append_left _ hm)
+  unfold qBase
+  rw [if_neg (by omega), ho, takeWhile_split pre rest t ht]
 /-- An end already computed keeps its value when more answers are appended. -/
 theorem endOf_append (w : WBytes) (k : Fin 9) (digits : List Nat) (as new : List (BitVec 256)) (t : Nat)
-    (h1 : 1 ≤ t) (hlen : qBase digits (t + 1) ≤ as.length) :
+    (h1 : 1 ≤ t) (hlen : qBase digits t + digits.getD t 0 ≤ as.length) :
     endOf w k digits (as ++ new) t = endOf w k digits as t := by
   unfold endOf
   split_ifs with hd
   · rfl
-  · rw [qBase_succ digits t h1] at hlen
-    rw [List.getD_append _ _ _ _ (by omega)]
+  · rw [List.getD_append _ _ _ _ (by omega)]
 theorem outer_cps {L : Layout} {w : WBytes} {index : Nat} {k : Fin 9} {j : Fin 128} {rank : Fin 666}
-    {u : MachineState} (hu : Pre L w index k j rank u) (m : Nat) :
-    ∀ (t : Nat) (as : List (BitVec 256)) {β : Type} (K : List (BitVec 256) → M β) (Kv : List Digest → M β),
-    t + m = 6 → 1 ≤ t → as.length = qBase (ClaudeWCT.WCT9.codeword rank) t →
-    (∀ new : List (BitVec 256), (as ++ new).length = qBase (ClaudeWCT.WCT9.codeword rank) 6 →
-      K (as ++ new) = Kv ((List.range' t m).map (endOf w k (ClaudeWCT.WCT9.codeword rank) (as ++ new)))) →
+    {u : MachineState} (hu : Pre L w index k j rank u) :
+    ∀ (ts pre : List Nat) (as : List (BitVec 256)) {β : Type} (K : List (BitVec 256) → M β)
+      (Kv : List Digest → M β),
+    ClaudeWCT.WCT9.chainOrder (ClaudeWCT.WCT9.codeword rank) = pre ++ ts →
+    as.length = (pre.map fun c => (ClaudeWCT.WCT9.codeword rank).getD c 0).sum →
+    (∀ new : List (BitVec 256), (as ++ new).length = qBase (ClaudeWCT.WCT9.codeword rank) 0 →
+      K (as ++ new) = Kv (ts.map (endOf w k (ClaudeWCT.WCT9.codeword rank) (as ++ new)))) →
     (traceProgram (originalValue L u index k j)
-        ((List.range' t m).flatMap (chainQs (ClaudeWCT.WCT9.codeword rank))) as >>= K) =
-      ((List.range' t m).mapM (V3.chainRun w index k j rank) >>= Kv) := by
-  induction m with
-  | zero =>
-    intro t as β K Kv htm h1 hlen hK
-    have ht : t = 6 := by omega
-    subst ht
-    simp only [List.range'_zero, List.flatMap_nil, traceProgram, pure_bind, List.mapM_nil]
-    simpa using hK [] (by simpa using hlen)
-  | succ m ih =>
-    intro t as β K Kv htm h1 hlen hK
+        (ts.flatMap (chainQs (ClaudeWCT.WCT9.codeword rank))) as >>= K) =
+      (ts.mapM (V3.chainRun w index k j rank) >>= Kv) := by
+  intro ts
+  induction ts with
+  | nil =>
+    intro pre as β K Kv ho hlen hK
+    simp only [List.flatMap_nil, traceProgram, pure_bind, List.mapM_nil]
+    have hl : as.length = qBase (ClaudeWCT.WCT9.codeword rank) 0 := by
+      rw [hlen, ← sum_chainOrder, ho, List.append_nil]
+    simpa using hK [] (by simpa using hl)
+  | cons t ts ih =>
+    intro pre as β K Kv ho hlen hK
+    have hmem : t ∈ ClaudeWCT.WCT9.chainOrder (ClaudeWCT.WCT9.codeword rank) := by rw [ho]; simp
+    obtain ⟨h1, h5⟩ := (ClaudeWCT.WCT9.mem_chainOrder _ t).mp hmem
+    have hq : qBase (ClaudeWCT.WCT9.codeword rank) t = as.length := by
+      rw [qBase_split _ pre ts t h1 ho, hlen]
     have hd4 := ClaudeWCT.WCT9.digit_le_four rank ⟨t, by omega⟩
     change (ClaudeWCT.WCT9.codeword rank).getD t 0 ≤ 4 at hd4
-    rw [List.range'_succ, List.flatMap_cons, List.mapM_cons, traceProgram_append, bind_assoc]
+    rw [List.flatMap_cons, List.mapM_cons, traceProgram_append, bind_assoc]
     simp only [bind_assoc, pure_bind, chainQs, V3.chainRun]
     rw [List.range_eq_range', V3.chainP]
     refine chain_cps hu (ClaudeWCT.WCT9.codeword rank) t (by omega) (by omega) hd4
-      ((ClaudeWCT.WCT9.codeword rank).getD t 0) 0 as _ _ _ (by omega) (by simpa using hlen)
+      ((ClaudeWCT.WCT9.codeword rank).getD t 0) 0 as _ _ _ (by omega) (by omega)
       (by simp [stepValue]) ?_
     intro new hnew
-    have hlen' : (as ++ new).length = qBase (ClaudeWCT.WCT9.codeword rank) (t + 1) := by
-      rw [qBase_succ _ t h1]; simp [hlen, hnew]
-    refine (ih (t + 1) (as ++ new) K
+    have hlen' : (as ++ new).length =
+        ((pre ++ [t]).map fun c => (ClaudeWCT.WCT9.codeword rank).getD c 0).sum := by
+      simp [hlen, hnew]
+    have hlen : as.length = qBase (ClaudeWCT.WCT9.codeword rank) t := hq.symm
+    refine (ih (pre ++ [t]) (as ++ new) K
       (fun vs => Kv ((if (ClaudeWCT.WCT9.codeword rank).getD t 0 = 0 then
         V3.reveal w k.val t ((ClaudeWCT.WCT9.codeword rank).getD t 0)
         else SigGolfCandidate.T3.projHalf (ClaudeWCT.WCT9.ftsChainHighC t
           (4 - (ClaudeWCT.WCT9.codeword rank).getD t 0 + 0 +
             (ClaudeWCT.WCT9.codeword rank).getD t 0 - 1))
           (new.getD ((ClaudeWCT.WCT9.codeword rank).getD t 0 - 1) 0)) :: vs))
-      (by omega) (by omega) hlen' ?_).trans ?_
+      (by rw [ho, List.append_assoc]; rfl) hlen' ?_).trans ?_
     · intro new' hlen''
-      rw [List.append_assoc, hK (new ++ new') (by simpa using hlen''), List.range'_succ, List.map_cons]
+      rw [List.append_assoc, hK (new ++ new') (by simpa using hlen''), List.map_cons]
       try dsimp only
       congr 2
       unfold endOf
@@ -635,11 +666,11 @@ theorem sourceEnds_split (w : WBytes) (k : Fin 9) (rank : Fin 666) (as new : Lis
         V3.reveal w k.val 0 ((ClaudeWCT.WCT9.codeword rank).getD 0 0)
        else (new.getD ((ClaudeWCT.WCT9.codeword rank).getD 0 0 - 1) 0).extractLsb' 128 128) ::
       (List.range' 1 5).map (endOf w k (ClaudeWCT.WCT9.codeword rank) as) := by
-  have hq : ∀ i, 1 ≤ i → i < 6 → qBase (ClaudeWCT.WCT9.codeword rank) (i + 1) ≤ as.length := by
+  have hq : ∀ i, 1 ≤ i → i < 6 →
+      qBase (ClaudeWCT.WCT9.codeword rank) i + (ClaudeWCT.WCT9.codeword rank).getD i 0 ≤ as.length := by
     intro i h1 h6
-    rw [hlen, qBase_zero_eq]
-    have := qBase_mono (ClaudeWCT.WCT9.codeword rank) (i + 1) (5 - i) (by omega)
-    rwa [show i + 1 + (5 - i) = 6 by omega] at this
+    rw [hlen]
+    exact qBase_end_le _ i h1 (by omega)
   unfold sourceEnds
   rw [show List.range 6 = [0, 1, 2, 3, 4, 5] from rfl, show List.range' 1 5 = [1, 2, 3, 4, 5] from rfl]
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true]
@@ -673,13 +704,8 @@ theorem chain0_final {L : Layout} {w : WBytes} {index : Nat} {k : Fin 9} {j : Fi
           pure (e0 :: (List.range' 1 5).map (endOf w k (ClaudeWCT.WCT9.codeword rank) as))) := by
   have hd4 := ClaudeWCT.WCT9.digit_le_four rank ⟨0, by decide⟩
   change (ClaudeWCT.WCT9.codeword rank).getD 0 0 ≤ 4 at hd4
-  have hq2 : qBase (ClaudeWCT.WCT9.codeword rank) 2 ≤ as.length := by
-    rw [hlen, qBase_zero_eq]; exact qBase_mono _ 2 4 (by decide)
   have hlen1 : qBase (ClaudeWCT.WCT9.codeword rank) 1 + (ClaudeWCT.WCT9.codeword rank).getD 1 0 ≤ as.length := by
-    have e : qBase (ClaudeWCT.WCT9.codeword rank) 2 =
-        qBase (ClaudeWCT.WCT9.codeword rank) 1 + (ClaudeWCT.WCT9.codeword rank).getD 1 0 :=
-      qBase_succ _ 1 (by decide)
-    rw [← e]; exact hq2
+    rw [hlen]; exact qBase_end_le _ 1 (by decide) (by decide)
   simp only [chainQs]
   rw [List.range_eq_range', V3.chainP]
   refine chain0_cps hu (ClaudeWCT.WCT9.codeword rank) (endOf w k (ClaudeWCT.WCT9.codeword rank) as 1) hd4
@@ -715,19 +741,23 @@ theorem chain0_final {L : Layout} {w : WBytes} {index : Nat} {k : Fin 9} {j : Fi
 theorem sourceEquivalent : W9Machine.Chain.SourceEquivalent := by
   intro L w index k j rank u hu
   have hq : expectedQueries (ClaudeWCT.WCT9.codeword rank) =
-      (List.range' 1 5).flatMap (chainQs (ClaudeWCT.WCT9.codeword rank)) ++
+      (ClaudeWCT.WCT9.chainOrder (ClaudeWCT.WCT9.codeword rank)).flatMap (chainQs (ClaudeWCT.WCT9.codeword rank)) ++
         chainQs (ClaudeWCT.WCT9.codeword rank) 0 := rfl
   have hp : program w index k j rank =
-      ((List.range' 1 5).mapM (V3.chainRun w index k j rank) >>= fun rest =>
+      ((ClaudeWCT.WCT9.chainOrder (ClaudeWCT.WCT9.codeword rank)).mapM (V3.chainRun w index k j rank) >>= fun rs =>
         V3.chainP index k.val j.val 0 (4 - (ClaudeWCT.WCT9.codeword rank).getD 0 0)
           ((ClaudeWCT.WCT9.codeword rank).getD 0 0) (V3.chainPadA w k.val 0) (V3.chainPadB w k.val 0)
-          (rest.getD 0 0) (V3.reveal w k.val 0 ((ClaudeWCT.WCT9.codeword rank).getD 0 0)) >>= fun e0 =>
-        pure (e0 :: rest)) := rfl
+          ((ClaudeWCT.WCT9.unpermute (ClaudeWCT.WCT9.chainOrder (ClaudeWCT.WCT9.codeword rank)) rs 0).getD 0 0)
+          (V3.reveal w k.val 0 ((ClaudeWCT.WCT9.codeword rank).getD 0 0)) >>= fun e0 =>
+        pure (e0 :: ClaudeWCT.WCT9.unpermute (ClaudeWCT.WCT9.chainOrder (ClaudeWCT.WCT9.codeword rank)) rs 0)) :=
+    rfl
   rw [hq, hp, traceProgram_append, bind_assoc]
-  refine outer_cps hu 5 1 [] _ _ (by decide) (by decide) rfl ?_
+  refine outer_cps hu _ [] [] _ _ (by simp) rfl ?_
   intro new hlen
   simp only [List.nil_append] at hlen ⊢
-  exact chain0_final hu new (by rw [qBase_zero_eq]; exact hlen)
+  beta_reduce
+  rw [ClaudeWCT.WCT9.unpermute_map]
+  exact chain0_final hu new hlen
 end W9Machine.V3SourceEquiv
 end
 -- ==== merged from W9Machine_WctEndpoints ====

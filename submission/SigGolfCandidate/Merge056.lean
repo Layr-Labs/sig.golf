@@ -2330,20 +2330,22 @@ theorem chainProgram_zero (w : SharedV3.WBytes) (index : Nat) (coord : Fin 9)
       W9Machine.chainP_canonical _ _ _ _ _ _ _ _ _ _ hi coord.isLt raw.isLt ht6
         (by have := wordDigit_le_four word ⟨t, ht6⟩; omega),
       ClaudeWCT.W9.T3M.wctChainP_zero_of_ne ht]
-  unfold V3.chainProgramP recoverEndsH
-  simp only [show List.range' 1 5 = [1, 2, 3, 4, 5] from rfl, List.mapM_cons, List.mapM_nil,
-    show List.finRange 5 = [0, 1, 2, 3, 4] from rfl, Fin.succ]
-  rw [hrun 1 (by decide) (by decide), hrun 2 (by decide) (by decide), hrun 3 (by decide) (by decide),
-    hrun 4 (by decide) (by decide), hrun 5 (by decide) (by decide)]
-  simp only [bind_assoc, pure_bind]
-  refine bind_congr fun e1 => bind_congr fun e2 => bind_congr fun e3 => bind_congr fun e4 =>
-    bind_congr fun e5 => ?_
-  change (V3.chainP index coord.val raw.val 0 (4 - wordDigit word 0) (wordDigit word 0) pa 0 e1
+  unfold V3.chainProgramP recoverEndsH chainOrderFin
+  rw [ClaudeWCT.WCT9.mapM_map', ClaudeWCT.WCT9.mapM_congr_mem _ _ (fun a =>
+    ClaudeWCT.WCT9.chain index coord.val raw.val (toFin6 a).val (4 - wordDigit word (toFin6 a))
+      (wordDigit word (toFin6 a)) (values (toFin6 a))) (fun t ht => by
+    have h := (ClaudeWCT.WCT9.mem_chainOrder _ t).mp ht
+    have ht6 : t < 6 := by omega
+    have hf : toFin6 t = ⟨t, ht6⟩ := Fin.ext (Nat.mod_eq_of_lt ht6)
+    rw [hf]
+    exact hrun t ht6 (by omega))]
+  refine bind_congr fun rs => ?_
+  change (V3.chainP index coord.val raw.val 0 (4 - wordDigit word 0) (wordDigit word 0) pa 0 _
       (V3.reveal w coord.val 0 (wordDigit word 0)) >>= _) = _
   rw [show V3.reveal w coord.val 0 (wordDigit word 0) = values 0 from h.reveal 0,
     W9Machine.chainP_canonical _ _ _ _ _ _ _ _ _ _ hi coord.isLt raw.isLt (by decide)
       (by have := wordDigit_le_four word 0; omega), ClaudeWCT.W9.T3M.wctChainP_H]
-  rfl
+  try rfl
 
 theorem nodeInput_zero_header (coord : Fin 9) (index heap : Nat)
     (left pad right : Digest) :
@@ -2494,7 +2496,7 @@ theorem recoverEndsH_length_of_support (index coord selected : Nat) (word : Rank
   obtain ⟨e0, -, h⟩ := h
   simp only [support_pure, Set.mem_singleton_iff] at h
   subst h
-  simp [length_of_support_mapM _ (List.finRange 5) rest hrest]
+  simp [ClaudeWCT.WCT9.unpermute]
 
 def canonicalCoordinate (index : Nat) (coord : Fin 9) (raw : Child) (word : Rank)
     (values : Fin 6 → Digest) (path : Nat → Digest) (prev : PairRoot) (p3 : Digest := 0) (p2 : Digest := 0) :
