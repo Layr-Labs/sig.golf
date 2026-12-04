@@ -9,7 +9,7 @@ namespace ClaudeWCT.W9.T3.BaseAudit.V5
 open SigGolfCandidate.T3.BaseAudit (zU)
 set_option maxRecDepth 10000
 set_option maxHeartbeats 1000000
-def J : ℕ := 52415267994962275606430659702134113697041408
+def J : ℕ := 52415812665810888196631158076082206204744704
 /-- Density-aware digest acceptance: gate 1353/2^14, fields 563/1024 (rank = field), cap fraction J(cap 789, nested FTS child table) / 72064^9:
 `1353 * 563^9 * J / (2^104 * 72064^9) = 1353 * J / 2^167`. -/
 def p0 : ℚ := 1353 * J / 2 ^ 167

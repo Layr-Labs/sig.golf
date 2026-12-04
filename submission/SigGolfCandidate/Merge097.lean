@@ -5010,7 +5010,7 @@ theorem notEnc_ftsChainC (index coord selected i start count : Nat) (pd : Digest
 theorem notEnc_recoverEndsH (index coord selected : Nat) (word : Rank) (values : Fin 6 → Digest) (pad : Digest) :
     AllQueriesSatisfy (recoverEndsH index coord selected word values pad) NotEncS := by
   unfold recoverEndsH
-  exact allQ_bind (allQ_mapM _ _ fun a => notEnc_ftsChain _ _ _ _ _ _ _ a.succ.isLt) fun _ =>
+  exact allQ_bind (allQ_mapM _ _ fun a => notEnc_ftsChain _ _ _ _ _ _ _ a.isLt) fun _ =>
     allQ_bind (notEnc_ftsChainC _ _ _ _ _ _ _ _ (by decide)) fun _ => allQ_pure _
 
 theorem notEnc_ftsLeaf (index coord selected : Nat) (pad : Digest) (ends : List Digest) :

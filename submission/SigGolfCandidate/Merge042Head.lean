@@ -4512,16 +4512,16 @@ theorem word_card_small : Fintype.card «Word» < radix - 1 := by
 
 /-- C52+Z: the 6-bit forest's retained mass is twice the 5-bit field count (coordinate 8's ignored bit). -/
 theorem field6_retained :
-    ((rankPacked * fieldA) ^ 8 * (rankPacked * (2 * fieldBC))) % radix ^ 111 % (radix - 1) =
+    ((rankPacked * fieldA) ^ 8 * (rankPacked * (2 * fieldBC))) % radix ^ 109 % (radix - 1) =
       2 * fieldRetained := by
   decide +kernel
 
-theorem accepted_card : (Finset.univ.filter fun w : «Word» => weight w ≤ 110).card = 2 * fieldRetained := by
-  rw [SigGolfResearch.Gate6.generic_capped_card weight radix 110
+theorem accepted_card : (Finset.univ.filter fun w : «Word» => weight w ≤ 108).card = 2 * fieldRetained := by
+  rw [SigGolfResearch.Gate6.generic_capped_card weight radix 108
     (by norm_num [radix]) word_card_small, weighted_words]
   exact field6_retained
 theorem accepted_card_exact :
-    (Finset.univ.filter fun w : «Word» => weight w ≤ 110).card * 2^9 = count := by
+    (Finset.univ.filter fun w : «Word» => weight w ≤ 108).card * 2^9 = count := by
   rw [accepted_card, ← field_retained_eq]
   ring
 
@@ -4584,7 +4584,7 @@ set_option maxHeartbeats 2000000
 attribute [local irreducible] SharedDigestFields.cost SharedDigestFields.coordinateCost ClaudeWCT.WCT9.routineCost
 
 theorem accepted_iff (f : Fields) : accepted f = true ↔
-    f.2.2.2.toNat < 929 ∧ (∀ k, (f.2.1 k).toNat < 563) ∧ cost f ≤ 767 := by
+    f.2.2.2.toNat < 929 ∧ (∀ k, (f.2.1 k).toNat < 563) ∧ cost f ≤ 765 := by
   simp only [accepted, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
   simp only [List.mem_finRange, forall_const]
   tauto
@@ -4609,7 +4609,7 @@ theorem encode_decode (f : Fields) (hg : f.2.2.2.toNat < 929)
         change f.2.2.2.toNat % 2^14 = f.2.2.2.toNat
         exact Nat.mod_eq_of_lt f.2.2.2.isLt
 
-theorem accepted_encode (w : «Word») (hw : weight w ≤ 110) (index : BitVec 31) (gate : Fin 929) :
+theorem accepted_encode (w : «Word») (hw : weight w ≤ 108) (index : BitVec 31) (gate : Fin 929) :
     accepted (encodeFields w index gate) = true := by
   apply (accepted_iff _).mpr
   refine ⟨?_, ?_, ?_⟩
@@ -4622,7 +4622,7 @@ theorem accepted_encode (w : «Word») (hw : weight w ≤ 110) (index : BitVec 3
   · rw [cost_encode]
     omega
 
-theorem weight_decode (f : Fields) (hf : accepted f = true) : weight (decodeFields f) ≤ 110 := by
+theorem weight_decode (f : Fields) (hf : accepted f = true) : weight (decodeFields f) ≤ 108 := by
   obtain ⟨hg,hr,hc⟩ := (accepted_iff f).mp hf
   have he := encode_decode f hg hr
   have hw := cost_encode (decodeFields f) f.2.2.1 ⟨f.2.2.2.toNat,hg⟩
@@ -4630,7 +4630,7 @@ theorem weight_decode (f : Fields) (hf : accepted f = true) : weight (decodeFiel
   omega
 
 def acceptedEquiv : {f : Fields // accepted f = true} ≃
-    {w : «Word» // weight w ≤ 110} × BitVec 31 × Fin 929 where
+    {w : «Word» // weight w ≤ 108} × BitVec 31 × Fin 929 where
   toFun f := (⟨decodeFields f.val, weight_decode f.val f.property⟩,
     f.val.2.2.1, ⟨f.val.2.2.2.toNat, ((accepted_iff _).mp f.property).1⟩)
   invFun v := ⟨encodeFields v.1.val v.2.1 v.2.2, accepted_encode _ v.1.property _ _⟩
@@ -4648,10 +4648,10 @@ def acceptedEquiv : {f : Fields // accepted f = true} ≃
         exact Nat.mod_eq_of_lt (by have h := v.2.2.isLt; omega)
 
 theorem accepted_fields_card : Fintype.card {f : Fields // accepted f = true} =
-    (Finset.univ.filter fun w : «Word» => weight w ≤ 110).card * 2^31 * 929 := by
+    (Finset.univ.filter fun w : «Word» => weight w ≤ 108).card * 2^31 * 929 := by
   rw [Fintype.card_congr acceptedEquiv]
   simp only [Fintype.card_prod, Fintype.card_bitVec, Fintype.card_fin,
-    Fintype.card_subtype (fun w : «Word» => weight w ≤ 110)]
+    Fintype.card_subtype (fun w : «Word» => weight w ≤ 108)]
   omega
 end SigGolfCandidate.Research.SharedFtsModel
 

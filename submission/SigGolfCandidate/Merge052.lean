@@ -1284,10 +1284,12 @@ def chainRun (w : WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (rank : Fin 66
 pad), `pb` (its header high word, the leaf header-high pad) and chain 1's end (as fed to the leaf). Ends in chain order. -/
 def chainProgramP (w : WBytes) (index : Nat) (k : Fin 9) (j : Fin 128) (rank : Fin 666)
     (pa : Digest) (pb : HeaderPad) : M (List Digest) := do
-  let rest ← (List.range' 1 5).mapM (chainRun w index k j rank)
+  let rs ← (ClaudeWCT.WCT9.chainOrder (ClaudeWCT.WCT9.codeword rank)).mapM (chainRun w index k j rank)
   let d0 := (ClaudeWCT.WCT9.codeword rank).getD 0 0
-  let e0 ← chainP index k.val j.val 0 (4 - d0) d0 pa pb (rest.getD 0 0) (reveal w k.val 0 d0)
-  pure (e0 :: rest)
+  let e0 ← chainP index k.val j.val 0 (4 - d0) d0 pa pb
+    ((ClaudeWCT.WCT9.unpermute (ClaudeWCT.WCT9.chainOrder (ClaudeWCT.WCT9.codeword rank)) rs 0).getD 0 0)
+    (reveal w k.val 0 d0)
+  pure (e0 :: ClaudeWCT.WCT9.unpermute (ClaudeWCT.WCT9.chainOrder (ClaudeWCT.WCT9.codeword rank)) rs 0)
 /-- The chains with chain 0's pads read from `w` (P at `+672`, the header high word at `+664`). -/
 def chainProgram (w : WBytes) (index : Nat) (k : Fin 9) (j : Fin 128)
     (rank : Fin 666) : M (List Digest) :=
