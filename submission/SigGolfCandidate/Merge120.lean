@@ -69,7 +69,7 @@ theorem rungsOK_mono (q d0 d1 sl b : Nat) (h : d0 ≤ d1) (hk : rungsOK q d0 sl 
 structure GroupFactsK (q k : Nat) : Prop where
   copyJ : rowInl q k=false → kdig q k 0=mx q → q≠0 →
     vrun (leadPc q k) 7=some (copyN .x4 (off (3*q)) (slot (3*q)) (gB q k) (topG (3*q)))
-  skipJ : q=0 → kdig 0 k 0=mx 0 → vrun (leadPc 0 k) 1=some (T3M.skipJB (gB 0 k))
+  skipJ : rowInl q k=false → q=0 → kdig 0 k 0=mx 0 → vrun (leadPc 0 k) 1=some (T3M.skipJB (gB 0 k))
   headJ : rowInl q k=false → kdig q k 0+1 < mx q →
     vrun (leadPc q k) 7=some (headJD .x4 (off (3*q)) (gbase q k+2*kdig q k 0+1) (3*q) (kdig q k 0) (topG (3*q)))
   headJT : rowInl q k=false → kdig q k 0+1=mx q →
@@ -103,7 +103,7 @@ theorem groupFactsK (q k : Nat) (hq : q<17) (hk : k<nRank q) : GroupFactsK q k :
       by_cases h16 : q=16
       · subst h16
         simp [rowInl] at hn
-      · refine blockCheck_at q _ _ (by omega) hs hB hC ?_
+      · refine blockCheck_at q _ _ (by omega) (by by_contra hle; simp [rowInl, show q ≤ 2 by omega] at hn) hs hB hC ?_
         by_cases h9 : q<9
         · exact Or.inl h9
         · right
@@ -141,7 +141,7 @@ theorem groupFactsK (q k : Nat) (hq : q<17) (hk : k<nRank q) : GroupFactsK q k :
       by_cases h9 : q<9 <;> simp [h9]
     have eX : gX q k=pcX q (kdig q k 1) (kdig q k 2) := by
       unfold gX pcX; rw [eC, hsC]
-    refine ⟨fun _ hd h0 => ?_,fun h0 hd => ?_,fun _ hd => ?_,fun _ hd => ?_,fun h => by simp [hn] at h,
+    refine ⟨fun _ hd h0 => ?_,fun _ h0 hd => ?_,fun _ hd => ?_,fun _ hd => ?_,fun h => by simp [hn] at h,
       fun h => by simp [hn] at h,fun h => by simp [hn] at h,fun hd => ?_,?_,?_,fun h16 => ?_,?_,
       s8Check_at q k hq hk⟩
     · rw [if_pos hd,if_neg h0] at he; exact rOK_eq he
@@ -171,13 +171,12 @@ theorem groupFactsK (q k : Nat) (hq : q<17) (hk : k<nRank q) : GroupFactsK q k :
       have h16' : q≠16 := by rintro rfl; simp [rowInl] at hn
       simpa [dispK, h16'] using rOK_eq hdisp
   · have he := inlineCheck_at q k hn hk
-    have hq9 := rowInl_ge q k hn
     simp only [inlineCheck] at he
     by_cases hd : kdig q k 0=mx q
     · rw [if_pos hd] at he
       simp only [Bool.and_eq_true] at he
       obtain ⟨⟨⟨⟨hs8,hcopy⟩,hpB⟩,hpC⟩,hdisp⟩ := he
-      refine ⟨fun h => by simp [hn] at h,fun h0 _ => absurd h0 (by omega),
+      refine ⟨fun h => by simp [hn] at h,fun h => by simp [hn] at h,
         fun h => by simp [hn] at h,fun h => by simp [hn] at h,
         (fun _ hs _ => by simp only [hs,Bool.false_eq_true,if_false] at hcopy; exact rOK_eq hcopy),
         fun _ h => absurd h (by omega),fun _ h => absurd h (by omega),
@@ -186,7 +185,7 @@ theorem groupFactsK (q k : Nat) (hq : q<17) (hk : k<nRank q) : GroupFactsK q k :
     · rw [if_neg hd] at he
       simp only [Bool.and_eq_true] at he
       obtain ⟨⟨⟨⟨hs8,⟨⟨hhead,htail⟩,hrungs⟩⟩,hpB⟩,hpC⟩,hdisp⟩ := he
-      refine ⟨fun h => by simp [hn] at h,fun h0 _ => absurd h0 (by omega),
+      refine ⟨fun h => by simp [hn] at h,fun h => by simp [hn] at h,
         fun h => by simp [hn] at h,fun h => by simp [hn] at h,
         fun _ _ h => absurd h hd,fun _ h => ?_,fun _ h => ?_,fun _ => rOK_eq htail,hrungs,hpB,fun h16 => by simpa [h16] using hpC,
         rOK_eq hdisp,hs8⟩
@@ -258,9 +257,9 @@ theorem chk_copyJ (c : NCtx) (hds : c.DigitsOk) (i : Nat) (hi : i<50) (h0 : i%3=
   rw [lead_q i h0] at hf
   rw [c.startPc_lead i hi h0, c.endPc_lead i hi h0]; exact hf
 /-- T51: chain 0 at its largest digit is buffer-safe; its cell holds only `jal` to chain B. -/
-theorem chk_skipJ (c : NCtx) (hds : c.DigitsOk) (hd : c.dig 0=topMax 0) :
+theorem chk_skipJ (c : NCtx) (hds : c.DigitsOk) (hn : rowInl 0 (c.kOf 0)=false) (hd : c.dig 0=topMax 0) :
     vrun (c.startPc 0) 1=some (T3M.skipJB (c.endPc 0)) := by
-  have hf := (c.groupFacts hds 0 (by omega)).skipJ rfl (by rw [dig_lead c hds 0 (by omega) rfl]; exact hd)
+  have hf := (c.groupFacts hds 0 (by omega)).skipJ hn rfl (by rw [dig_lead c hds 0 (by omega) rfl]; exact hd)
   rw [c.startPc_lead 0 (by omega) rfl, c.endPc_lead 0 (by omega) rfl]; exact hf
 theorem chk_headJF (c : NCtx) (hds : c.DigitsOk) (i : Nat) (hi : i<50) (h0 : i%3=0)
     (hn : rowInl (i/3) (c.kOf (i/3))=true) (hd : c.dig i < last i) :
@@ -1249,6 +1248,17 @@ theorem leadPc_le (q k : Nat) (hq : q<17) (hk : k<nRank q) : leadPc q k ≤ 2268
     · have hk5 : k<125 := by
         unfold nRank mx at hk; rw [if_neg h16, if_neg h9, if_pos (by omega)] at hk; norm_num at hk; exact hk
       have := leadPc_top_bounds q k (by omega) (by omega) hk5; omega
+theorem leadPc_rowInl_bounds (q k : Nat) (hn : rowInl q k=true) (hk : k<nRank q) :
+    leadPc q k ≤ 129600 ∧ 12 ≤ leadPc q k := by
+  have hq := rowInl_lt q k hn
+  rcases rowInl_cases q k hn with h2 | h9
+  · have hk6 : k<216 := by unfold nRank mx at hk; rw [if_neg (by omega), if_pos (by omega)] at hk; norm_num at hk; exact hk
+    interval_cases q <;> simp [leadPc,leadOff,entW,cellW,cell6,rawOf6] <;> omega
+  · have hk5 : k<125 := by
+      by_cases h16 : q=16
+      · subst q; unfold nRank at hk; simp at hk; omega
+      · unfold nRank mx at hk; rw [if_neg h16, if_neg (by omega), if_pos (by omega)] at hk; norm_num at hk; exact hk
+    have := leadPc_top_bounds q k h9 hq hk5; omega
 theorem group_bounds (q k : Nat) (hq : q<17) (hk : k<nRank q) :
     gbase q k+2*mx q+2<257181 ∧ gX q k+4<257181 ∧ leadPc q k<257181 ∧
       (rowInl q k=true → gbase q k+5 ≤ leadPc q k+8) := by
@@ -1262,10 +1272,7 @@ theorem group_bounds (q k : Nat) (hq : q<17) (hk : k<nRank q) :
   · have hb := base_lt q (kdig q k 1) (kdig q k 2)
     simp only [gbase,hn,Bool.false_eq_true,if_false]
     refine ⟨by omega,by split_ifs <;> omega,by omega,fun h => absurd h (by simp)⟩
-  · have hq' := inl_q q k hn
-    have h9 := rowInl_ge q k hn
-    have hk5 : k<125 := Nat.lt_of_lt_of_le hk (nRank_rowInl_le q k hn)
-    have hl2 := leadPc_top_bounds q k h9 hq' hk5
+  · have hl2 := leadPc_rowInl_bounds q k hn hk
     simp only [gbase,hn,if_true]
     refine ⟨?_,?_,by omega,fun _ => ?_⟩ <;> split_ifs <;> omega
 namespace NCtx
@@ -1363,15 +1370,12 @@ theorem lead_max_end (c : NCtx) (hds : c.DigitsOk) (i : Nat) (hi : i<51) (h0 : i
   have ei : 3*(i/3)=i := by omega
   have e0 : c.dig (3*(i/3))=c.dig i := by rw [ei]
   have hm := mx_bounds (i/3)
-  have h9 := rowInl_ge (i/3) (c.kOf (i/3)) hn
-  have h16 := rowInl_lt (i/3) (c.kOf (i/3)) hn
   have hk := c.kOf_bounds hds (i/3) (by omega)
-  have hk5 : c.kOf (i/3)<125 := Nat.lt_of_lt_of_le hk (nRank_rowInl_le _ _ hn)
   have hs : c.startPc i=leadPc (i/3) (c.kOf (i/3)) := by simp [startPc,h0,h50]
   have he : c.endPc i=gB (i/3) (c.kOf (i/3)) := by simp [endPc,qB,h0,h50]
   have hdm : kdig (i/3) (c.kOf (i/3)) 0=mx (i/3) := by rw [k1,e0,hd,topMax_mx i h50]
   have hg : gbase (i/3) (c.kOf (i/3))=leadPc (i/3) (c.kOf (i/3))+3-2*mx (i/3) := by simp [gbase,hn,hdm]
-  have hlo : 64 ≤ leadPc (i/3) (c.kOf (i/3)) := (leadPc_top_bounds _ _ h9 h16 hk5).2
+  have hlo : 12 ≤ leadPc (i/3) (c.kOf (i/3)) := (leadPc_rowInl_bounds _ _ hn hk).2
   have hskip := c.skipA_eq hds (i/3) (by omega)
   rw [ei] at hskip
   rw [hs,he]
@@ -1382,11 +1386,15 @@ theorem lead_copy_end (c : NCtx) (hds : c.DigitsOk) (i : Nat) (hi : i<51) (h0 : 
     (hd : c.dig i=topMax i) (hn : ¬ c.bufferSafe i) : c.startPc i+4=c.endPc i := by
   simpa [hn] using c.lead_max_end hds i hi h0 h50 hr hd
 /-- T51 (as R6): a buffer-safe chain other than chain 0 is skipped in place (chain 0 is the g0 cell's `jal`). -/
-theorem bufferSafe_pc (c : NCtx) (hds : c.DigitsOk) (i : Nat) (hi : i<51) (hs : c.bufferSafe i) (hiz : i≠0) :
+theorem bufferSafe_pc (c : NCtx) (hds : c.DigitsOk) (i : Nat) (hi : i<51) (hs : c.bufferSafe i) :
     c.startPc i=c.endPc i := by
-  have ht : ¬ (i%3=0 ∧ i<50) := by
-    rintro ⟨h0,-⟩; rcases hs.2 with h | h | h <;> omega
-  simpa [hs] using c.inline_max_end hds i hi ht hs.1
+  by_cases hiz : i=0
+  · subst hiz
+    have hr : rowInl 0 (c.kOf 0)=true := by simp [rowInl]
+    simpa [hs] using c.lead_max_end hds 0 hi rfl (by omega) hr hs.1
+  · have ht : ¬ (i%3=0 ∧ i<50) := by
+      rintro ⟨h0,-⟩; rcases hs.2 with h | h | h <;> omega
+    simpa [hs] using c.inline_max_end hds i hi ht hs.1
 /-- The buffer-safe end-state bookkeeping (registers, frame, slots) before any pc update. -/
 theorem buffer_skip_base (c : NCtx) (hc : c.ok) (s0 s : MachineState) (h0 : c.Orig0 s0)
     (i : Nat) (hi : i<51) (hz : c.bufferSafe i) (acc : List T3.Digest) (hB : c.ChainIn s0 i acc s) :
@@ -1404,34 +1412,12 @@ theorem buffer_skip_base (c : NCtx) (hc : c.ok) (s0 s : MachineState) (h0 : c.Or
     rw [List.getD_eq_getElem?_getD,List.getElem?_append_right (le_refl _),Nat.sub_self,hlen]
     exact bufferVal_at h0.1.2 hi hz (by rw [slot0]; have := hc.2.2.2.2.1; omega) hF
 theorem buffer_skip (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) (s0 s : MachineState) (h0 : c.Orig0 s0)
-    (i : Nat) (hi : i<51) (hz : c.bufferSafe i) (hiz : i≠0) (acc : List T3.Digest) (hB : c.ChainIn s0 i acc s) :
+    (i : Nat) (hi : i<51) (hz : c.bufferSafe i) (acc : List T3.Digest) (hB : c.ChainIn s0 i acc s) :
     Steps vimage s 0 0 s ∧ c.EndInv s0 i (acc++[c.bufferVal i]) s := by
   obtain ⟨hb1,hb2,-⟩ := c.buffer_skip_base hc s0 s h0 i hi hz acc hB
   obtain ⟨-,-,hpc⟩ := hB
   refine ⟨Steps.refl _, hb1, hb2, ?_⟩
-  rw [hpc,c.bufferSafe_pc hds i hi hz hiz]
-/-- T51 (as R6): chain 0 at its largest digit (always buffer-safe) is the g0 cell's single `jal` to chain B. -/
-theorem skip0_step (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) (s0 s : MachineState) (h0 : c.Orig0 s0)
-    (hz : c.bufferSafe 0) (acc : List T3.Digest) (hB : c.ChainIn s0 0 acc s) :
-    ∃ t, Steps vimage s 1 1 t ∧ c.EndInv s0 0 (acc++[c.bufferVal 0]) t := by
-  have hsk := c.buffer_skip_base hc s0 s h0 0 (by omega) hz acc hB
-  obtain ⟨⟨hR,hF,hA⟩,hlen,hpc⟩ := hB
-  have hrun := c.chk_skipJ hds hz.1
-  have hp0 := c.startPc_lt hds 0 (by omega)
-  have hst := piece_steps45 hrun hp0 s hpc (by simp [T3M.skipJB, SymState.init])
-  have hreg : ∀ x, ((T3M.skipJB (c.endPc 0)).toState s).getReg x = s.getReg x := by
-    intro x
-    rw [Result.toState_getReg]
-    change (RegFile.get RegFile.init x).eval s = _
-    rw [RegFile.init_get_eval]
-  have hmem : ∀ a, ((T3M.skipJB (c.endPc 0)).toState s).getMem a = s.getMem a := by
-    intro a; simp [T3M.skipJB, SymState.init, Result.toState_getMem, memEval]
-  have hfr : Frame s ((T3M.skipJB (c.endPc 0)).toState s) (fun _ => False) := fun A _ _ => hmem _
-  obtain ⟨⟨hR',hF',hA'⟩,hlen',-⟩ := hsk
-  refine ⟨_, hst, ⟨⟨fun x hx => (hreg x).trans (hR' x hx), (hF'.trans hfr).mono (fun A _ h => by
-    rcases h with h|h; exact h; exact h.elim), fun j hj => ?_⟩, hlen', ?_⟩⟩
-  · exact ⟨(hmem _).trans (hA' j hj).1, (hmem _).trans (hA' j hj).2⟩
-  · rw [Result.toState_pc]; rfl
+  rw [hpc,c.bufferSafe_pc hds i hi hz]
 end NCtx
 end SigGolfCandidate.T3M.Nonbinary
 end
@@ -1584,7 +1570,7 @@ theorem positive_head (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {s0 : MachineSta
       have hr : c.rungPc i (c.dig i)=c.startPc i+3 := by rw [inline_rungPc c i htab,if_neg ht]
       obtain ⟨t,hst,htp⟩ := c.headR_step hc hk h0 i hi (by omega) hsp hr hrun acc s hs
       exact ⟨t,hst.of_eq (by rw [hj]) (by rw [hj]),htp⟩
-theorem tableJump_zero (c : NCtx) : c.tableJump 0=1 := by
+theorem tableJump_zero (c : NCtx) : c.tableJump 0=0 := by
   simp [tableJump, rowInl, inl]
 theorem chain_good (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {s0 : MachineState}
     (hk : ∀p∈c.known,s0.getReg p.1=p.2) (h0 : c.Orig0 s0) (i : Nat) (hi : i<51)
@@ -1605,17 +1591,14 @@ theorem chain_good (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {s0 : MachineState}
         (c.bufferVal i)=pure (c.bufferVal i) := rfl
     rw [hp,Verify.ccM_pure]
     by_cases hz : c.bufferSafe i
-    · by_cases hiz : i=0
-      · subst hiz
-        obtain ⟨t,hst,ht⟩ := c.skip0_step hc hds s0 s h0 hz acc hs
-        exact Verify.GoodQP.stepsQ hst (hK _ _ ht) (by omega) (by simp [chainCost,hz,c.tableJump_zero])
-          (fun hq => ⟨hq,by simp [chainCost,hz,c.tableJump_zero]⟩)
-      · have hj : c.tableJump i=0 := by
-          have : i%3≠0 := by rcases hz.2 with h|h|h <;> omega
+    · have hj : c.tableJump i=0 := by
+        by_cases hiz : i=0
+        · subst hiz; exact c.tableJump_zero
+        · have : i%3≠0 := by rcases hz.2 with h|h|h <;> omega
           simp [tableJump,this]
-        obtain ⟨hst,ht⟩ := c.buffer_skip hc hds s0 s h0 i hi hz hiz acc hs
-        exact Verify.GoodQP.stepsQ hst (hK _ _ ht) (by omega) (by simp [chainCost,hz,hj])
-          (fun hq => ⟨hq,by simp [chainCost,hz,hj]⟩)
+      obtain ⟨hst,ht⟩ := c.buffer_skip hc hds s0 s h0 i hi hz acc hs
+      exact Verify.GoodQP.stepsQ hst (hK _ _ ht) (by omega) (by simp [chainCost,hz,hj])
+        (fun hq => ⟨hq,by simp [chainCost,hz,hj]⟩)
     rw [bufferVal,if_neg hz]
     by_cases htab : i%3=0 ∧ i<50
     · cases hn : rowInl (i/3) (c.kOf (i/3))
@@ -1723,21 +1706,21 @@ theorem dispatch_step {p q : Nat} (hq : q<16) (h8 : q=8 ∨ 10≤q) (hp : p<2571
   · intro A _ _
     simp [dispatchR,rv_simp]
 theorem g9_value720 (W : Word) :
-    (((W <<< (BitVec.ofNat 64 12).toNat) &&& 520192#64)+720#64) &&& ~~~1#64 =
-      BitVec.ofNat 64 (4096*(W.toNat%128)+720) := by
+    (((W <<< (BitVec.ofNat 64 12).toNat) &&& 520192#64)+1812#64) &&& ~~~1#64 =
+      BitVec.ofNat 64 (4096*(W.toNat%128)+1812) := by
   have hm := word_mask12 W 0 (by decide +kernel)
   simp only [shiftWord12, show (0 : Nat) < 12 from by omega, if_true,
     Nat.sub_zero, Nat.pow_zero, Nat.div_one] at hm
-  change ((W <<< 12 &&& 520192#64) + 720#64) &&& ~~~1#64 = _
+  change ((W <<< 12 &&& 520192#64) + 1812#64) &&& ~~~1#64 = _
   rw [hm, ofNat_add_ofNat, even_andNot1' _ (by omega)]
 theorem dispatch9_step {p : Nat} (hp : p<257181)
     (hrun : vrun p 5=some dispatch9R) (s : MachineState) (V : Digest)
     (hpc : s.pc=pcOf p) (h17 : s.getReg .x17=V.extractLsb' 64 64) (h6 : s.getReg .x6=520192#64) :
     ∃t, Steps Images.verifyImage s 3 3 t ∧
-      t.pc=BitVec.ofNat 64 (4096*(V.toNat/2^64%128)+720) ∧
+      t.pc=BitVec.ofNat 64 (4096*(V.toNat/2^64%128)+1812) ∧
       RegsExcept s t [.x14] ∧ Frame s t (fun _ => False) := by
   refine ⟨dispatch9R.toState s,piece_steps45 hrun hp s hpc (by simp [dispatch9R]),?_,?_,?_⟩
-  · change (((s.getReg .x17 <<< (BitVec.ofNat 64 12).toNat) &&& s.getReg .x6)+720#64) &&& ~~~1#64=_
+  · change (((s.getReg .x17 <<< (BitVec.ofNat 64 12).toNat) &&& s.getReg .x6)+1812#64) &&& ~~~1#64=_
     rw [h6,h17,g9_value720]
     congr 2
     have e2 := extract_field V 64 0 (by decide +kernel)
@@ -1789,7 +1772,7 @@ theorem fetch_zero_word {p : Nat} (hp : p < 257214) (hz : zeroAt p = true) (s : 
     rw [he] at hc
     exact hc.fetch s hpc
 /-- sg-topdigit: the f = 127 landing slot (word 129204, the relocated Merkle tail's old place) is zero. -/
-theorem fault_slot127_fetch (s : MachineState) (hpc : s.pc = pcOf 129204) : fetch vimage s = none :=
+theorem fault_slot127_fetch (s : MachineState) (hpc : s.pc = pcOf 129477) : fetch vimage s = none :=
   fetch_zero_word (by norm_num) (by decide +kernel) s hpc
 theorem fetch_below (s : MachineState) (h : s.pc.toNat < 0x1000) : fetch vimage s = none := by
   unfold fetch; simp [h]
@@ -1837,7 +1820,7 @@ theorem guard6_fault (g raw : Nat) (hg : g < 9) (hr : raw < 256) (hv : raw6Valid
   by_cases hl : g≠0 ∧ raw<3
   · apply fetch_outside' s
     rw [hpc,cell6_tab g raw (by omega) (by omega),if_pos hl.2]
-    exact r6_wrapped_fault raw ([0,62,68,74,80,86,92,98,354].getD g 0) hl.2 (by interval_cases g <;> simp_all)
+    exact r6_wrapped_fault raw ([0,35,151,278,319,325,331,407,413].getD g 0) hl.2 (by interval_cases g <;> simp_all)
   · have hc := guard6Check_at g raw hg hr
     unfold guard6Check at hc
     rw [hv,Bool.false_or] at hc
@@ -1949,7 +1932,7 @@ theorem r6_landing (h raw : Nat) (h1 : 1 ≤ h) (h8 : h ≤ 8) (hr : raw < 256) 
 /-- g0 landing (prologue dispatch on `a6`): field value `raw >= 40` at the cell of rank `raw - 40`; every other
 value faults (zero-word guards for 3 <= raw < 40, below the code for raw = 1, 2, above it for raw = 0). -/
 theorem g0_landing (W : Word) (s : MachineState)
-    (hpc : s.pc = (((W <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-744)) &&& ~~~1#64) :
+    (hpc : s.pc = (((W <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-48)) &&& ~~~1#64) :
     (40 ≤ W.toNat % 256 ∧ s.pc = pcOf (cellW 0 (W.toNat % 256 - 40))) ∨ fetch vimage s = none := by
   have hr : W.toNat % 256 < 256 := Nat.mod_lt _ (by norm_num)
   by_cases h0 : W.toNat % 256 = 0
@@ -1964,7 +1947,7 @@ theorem g0_landing (W : Word) (s : MachineState)
   · right
     exact guard6_fault 0 _ (by omega) hr (by simp [raw6Valid]; omega) (fun _ => by omega) s hpc
 theorem cellW16_lt (k : Nat) : cellW 16 k < 257214 := by
-  have he : entOff 8 = 676 := rfl
+  have he : entOff 8 = 1443 := rfl
   unfold cellW; simp only [show ¬ (16:Nat)<9 by omega, show ¬ (16:Nat)<16 by omega, if_false, if_true]; omega
 /-- r7-pair landing (q15's dispatch, #938's into group 8, on the rank `k = topRank v 8`): rank `k < 49` lands on
 its cell; ranks 49..125 on zero-word guards; ranks 126, 127 outside the code. -/
@@ -1987,7 +1970,8 @@ theorem pair_landing (k : Nat) (hk : k < 128) (t : MachineState)
         unfold cellW; simp only [show ¬ (16:Nat)<9 by omega, show ¬ (16:Nat)<16 by omega, if_false, if_true]; rfl
     exact fetch_zero_word (cellW16_lt k) hg t hp
   · by_cases h126 : k = 126
-    · apply fetch_below; rw [hpc, h126]; exact fault126_low 8 (by decide)
+    · apply fetch_zero_word (p := entOff 8 - 1024) (by decide +kernel) (by decide +kernel) t
+      rw [hpc, h126]; exact fault126_value 8 (by omega) (by decide +kernel)
     · apply fetch_outside'; rw [hpc]; exact fault_value 8 k (by omega) (by omega) hk
 end SigGolfCandidate.T3M.Nonbinary
 end
@@ -2057,7 +2041,7 @@ theorem topRank_r5V (V : Digest) (q : Nat) (h10 : 10 ≤ q) (hq : q < 16) :
   rw [if_neg (by omega)]
   have e := r5V_field V (7*q+1) (by omega)
   simpa using e
-theorem cellW9 (k : Nat) : cellW 9 k = 1024*(125-k)+180 := by
+theorem cellW9 (k : Nat) : cellW 9 k = 1024*(125-k)+453 := by
   unfold cellW; simp only [show ¬ (9:Nat)<9 by omega, show (9:Nat)<16 by omega, if_false, if_true]; rfl
 theorem topRank_r5V_pair (V : Digest) : Search.topRankV (r5V V) 8 = T3.r7Rank V := by
   unfold Search.topRankV T3.r7Rank
@@ -2728,18 +2712,18 @@ theorem end_dispatch0_in (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {s0 : Machine
   refine ⟨t, st, hB, hl, ?_⟩
   rw [pt]; unfold entPc; rw [c.fit_rank6 hf 1 (by omega) hv]
 theorem g0_valid (W : Word) (s : MachineState) (h40 : 40 ≤ W.toNat % 256)
-    (hpc : s.pc = (((W <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-744)) &&& ~~~1#64) :
+    (hpc : s.pc = (((W <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-48)) &&& ~~~1#64) :
     s.pc = pcOf (cellW 0 (W.toNat % 256 - 40)) := by
   rw [g0_target W _ rfl (by omega), g0_cell _ (by omega)] at hpc
   rw [hpc, cell6_valid 0 _ (by omega) (by simp [raw6Valid, h40])]; rfl
 theorem g0_bad (W : Word) (s : MachineState) (h40 : W.toNat % 256 < 40)
-    (hpc : s.pc = (((W <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-744)) &&& ~~~1#64) : fetch vimage s = none := by
+    (hpc : s.pc = (((W <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-48)) &&& ~~~1#64) : fetch vimage s = none := by
   rcases g0_landing W s hpc with ⟨h, -⟩ | h
   · omega
   · exact h
 /-- The prologue's g0 dispatch (on a6 = the low half of `V`) at NCtx level. -/
 theorem g0_group (c : NCtx) {V : Digest} (hf : c.Fit6 V) (s : MachineState)
-    (hpc : s.pc = ((((V.extractLsb' 0 64) <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-744)) &&& ~~~1#64) :
+    (hpc : s.pc = ((((V.extractLsb' 0 64) <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-48)) &&& ~~~1#64) :
     (gValid V 0 → s.pc = pcOf (c.entPc 0)) ∧ (¬ gValid V 0 → fetch vimage s = none) := by
   have hr := g0_raw V
   refine ⟨fun hv => ?_, fun hv => ?_⟩
@@ -3183,8 +3167,8 @@ dispatch jumps to `g0Target V` = the g0 cell `512 (raw0 - 3) + 326` of the first
 def dProWordsOf (_a : Nat) : List (BitVec 32) := [0x21813303]
 def dHint : List (BitVec 32) := [0x3c820183,0x1d663]
 def dHead : List (BitVec 32) := [0xf64183,0x2b1f263]
-def dLow : List (BitVec 32) := [0x863883,0x60813,0x84703,0xb71713,0xd1870067,0x13]
-def dHigh : List (BitVec 32) := [0x1863883,0x1060813,0x84703,0xb71713,0xd1870067,0x13]
+def dLow : List (BitVec 32) := [0x863883,0x60813,0x84703,0xb71713,0xfd070067,0x13]
+def dHigh : List (BitVec 32) := [0x1863883,0x1060813,0x84703,0xb71713,0xfd070067,0x13]
 /-- The bit of the witness choice byte (abs 15304) that requests HIGH. -/
 def selHintBit : Nat := 7
 def prefixWordsOf (a : Nat) : List (BitVec 32) :=
@@ -3222,7 +3206,7 @@ theorem dPro_run (a : Nat) (ha : a ∈ aVals) (p : Word) :
 /-- Campaign T51: the landing of the head's dispatch (`slli a4,a6,56; srli a4,a4,45; jalr -880(a4)`) for the selected
 half `V` (R6's form; `ChainsDispatchArith.g0_target` / `g0_cell` evaluate it to the g0 cell `512 (raw0 - 3) + 326`). -/
 def g0Target (V : BitVec 128) : Word :=
-  ((((V.extractLsb' 0 64) <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-744)) &&& ~~~1#64
+  ((((V.extractLsb' 0 64) <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-48)) &&& ~~~1#64
 end SigGolfCandidate.T3M.Verify.Nonbinary
 end
 -- ==== merged from T3M_Verify_Nonbinary_TopAlias ====
@@ -3233,7 +3217,7 @@ section
 namespace SigGolfCandidate.T3M
 open SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGolfCandidate.Rv
 open SigGolfCandidate.T3M.Verify
-def xtrTab : List (List Nat) :=[[1062,2085,3109,4133,5157,6180,7204,8229,9253,10276,11300,12325,13349,14372,15396,16421,17445,18468,19492,20517,21541,22564,23588,24613,25637,26660,27684,28709,29733,30756,31780,32805,33829,34852,35876,36901,37925,38948,39972,40997,42021,43044,44068,45093,46117,47140,48164,49189,50213,51236,52260,53285,54309,55332,56356,57381,58405,59428,60452,61477,62501,63524,64548,65573,66597,67620,68644,69669,70693,71716,72740,73765,74789,75812,76836,77861,78885,79908,80932,81957,82981,84004,85028,86053,87077,88100,89124,90149,91173,92196,93220,94245,95269,96292,97316,98341,99365,100388,101412,102437,103461,104484,105508,106533,107557,108580,109604,110629,111653,112676,113700,114725,115749,116772,117796,118821,119845,120868,121892,122917,123941,124964,125988,127013,128037,129061,130085,131110],[141985,142112,142240,142369,142497,142624,142752,142881,143009,143136,143264,143393,143521,143648,143776,143905,144033,144160,144288,144417,144545,144672,144800,144929,145057,145184,145312,145441,145569,145696,145824,145953,146081,146208,146336,146465,146593,146720,146848,146977,147105,147232,147360,147489,147617,147744,147872,148001,148129,148256,148384,148513,148641,148768,148896,149025,149153,149280,149408,149537,149665,149792,149920,150049],[133793,133920,134048,134177,134305,134432,134560,134689,134817,134944,135072,135201,135329,135456,135584,135713,135841,135968,136096,136225,136353,136480,136608,136737,136865,136992,137120,137249,137377,137504,137632,137761,137889,138016,138144,138273,138401,138528,138656,138785,138913,139040,139168,139297,139425,139552,139680,139809,139937,140064,140192,140321,140449,140576,140704,140833,140961,141088,141216,141345,141473,141600,141728,141857],[4905]]
+def xtrTab : List (List Nat) :=[[150310,150437,150565,150693,150821,150948,151076,151205,151333,151460,151588,151717,151845,151972,152100,152229,152357,152484,152612,152741,152869,152996,153124,153253,153381,153508,153636,153765,153893,154020,154148,154277,154405,154532,154660,154789,154917,155044,155172,155301,155429,155556,155684,155813,155941,156068,156196,156325,156453,156580,156708,156837,156965,157092,157220,157349,157477,157604,157732,157861,157989,158116,158244,158373,158501,158628,158756,158885,159013,159140,159268,159397,159525,159652,159780,159909,160037,160164,160292,160421,160549,160676,160804,160933,161061,161188,161316,161445,161573,161700,161828,161957,162085,162212,162340,162469,162597,162724,162852,162981,163109,163236,163364,163493,163621,163748,163876,164005,164133,164260,164388,164517,164645,164772,164900,165029,165157,165284,165412,165541,165669,165796,165924,166053,166181,166309,166437,166566],[166689,166816,166944,167073,167201,167328,167456,167585,167713,167840,167968,168097,168225,168352,168480,168609,168737,168864,168992,169121,169249,169376,169504,169633,169761,169888,170016,170145,170273,170400,170528,170657,170785,170912,171040,171169,171297,171424,171552,171681,171809,171936,172064,172193,172321,172448,172576,172705,172833,172960,173088,173217,173345,173472,173600,173729,173857,173984,174112,174241,174369,174496,174624,174753],[174881,175008,175136,175265,175393,175520,175648,175777,175905,176032,176160,176289,176417,176544,176672,176801,176929,177056,177184,177313,177441,177568,177696,177825,177953,178080,178208,178337,178465,178592,178720,178849,178977,179104,179232,179361,179489,179616,179744,179873,180001,180128,180256,180385,180513,180640,180768,180897,181025,181152,181280,181409,181537,181664,181792,181921,182049,182176,182304,182433,182561,182688,182816,182945],[4905]]
 def nCopy (lay : Nat) : Nat := (xtrTab.getD lay []).length
 def trPc (lay c : Nat) : Nat := (xtrTab.getD lay []).getD c 0
 def kw (k : Nat) : E := .c (BitVec.ofNat 64 k)
@@ -3255,9 +3239,9 @@ def hw (t lay : Nat) : Nat := 1 + 256 * t + 65536 * lay
 def rejEcall : Nat := 60129
 def stabIdx (lay : Nat) : Nat := [209768,209640,209576,209512].getD lay 0
 def stabMask (lay : Nat) : Nat := if lay = 1 then 508 else 252
-def s7Bias (lay : Nat) : Nat := [4096,2,1117,1053].getD lay 0
+def s7Bias (lay : Nat) : Nat := [4096,1182,1310,1374].getD lay 0
 def stabW (lay sh : Nat) : Nat :=
-  if lay = 0 then 142032 + 128 * sh else if lay = 1 then 1028 + 1024 * sh else if lay = 2 then 141956 + 128 * sh else 133764 + 128 * sh
+  if lay = 0 then 142032 + 128 * sh else if lay = 1 then 150276 + 128 * sh else if lay = 2 then 166660 + 128 * sh else 174852 + 128 * sh
 def M1c : Nat := 8198552921648689607
 def M2c : Nat := 17311559823019733055
 def M4c : Nat := 3689348814741910323
@@ -3355,7 +3339,7 @@ def a7Br (d : Bool) : Br := ⟨.lt, a7E, kw 0, d⟩
 def a6Br (d : Bool) : Br := ⟨.ge, a6E, kw 0, d⟩
 def a7lE : E := .bin .or b1E (.bin .srl a6E (kw 63))
 def x14l (lay : Nat) : E := .bin .and (.bin .sll a6E (kw 10)) (maskE lay)
-def tgtl (lay : Nat) : E := .bin .and (.bin .add (x14l lay) (kw 1992)) (.c (~~~1#64))
+def tgtl (lay : Nat) : E := .bin .and (.bin .add (x14l lay) (kw 1348)) (.c (~~~1#64))
 def a6HiE : E := .ld (.bin .add (.reg .x12) (kw 16))
 def a7HiE : E := .ld (.bin .add (.reg .x12) (kw 24))
 def b1HiE : E := .bin .sll a7HiE (kw 1)
@@ -3369,7 +3353,7 @@ def ckHiBr (lay : Nat) (d : Bool) : Br := ⟨.ltu, kw 7, t4HiE lay, d⟩
 def spareHiBr (_lay : Nat) (d : Bool) : Br := ⟨.lt, .bin .and a6HiE a7HiE, kw 0, !d⟩
 def a7HiL : E := .bin .or b1HiE (.bin .srl a6HiE (kw 63))
 def x14Hi (lay : Nat) : E := .bin .and (.bin .sll a6HiE (kw 10)) (maskE lay)
-def tgtHi (lay : Nat) : E := .bin .and (.bin .add (x14Hi lay) (kw 1992)) (.c (~~~1#64))
+def tgtHi (lay : Nat) : E := .bin .and (.bin .add (x14Hi lay) (kw 1348)) (.c (~~~1#64))
 /-- M0 (A0, P2c): the lower heads lose `addi t4,s9,-194` and `bltu t5,t4,reject` (two steps, two cycles). -/
 def bSt (lay : Nat) : Nat := if lay = 3 then 26 else if lay = 1 ∨ lay = 2 then 19 else 33
 /-- The HIGH-b path's extra steps (and cycles): the failed `bge` and the two high loads on layers 1, 2 (SGV1 split
@@ -3380,7 +3364,7 @@ the HIGH loads and the encoding SWAR sit at verify 1357..1381, so HIGH-a falls t
 def hiA (_lay : Nat) : Nat := 0
 def bCy (lay : Nat) : Nat := if lay = 3 then 29 else if lay = 1 ∨ lay = 2 then 22 else 36
 def prefixReturn (lay p : Nat) : Nat := p + (if lay = 3 then 37 else 38)
-def s7Sh (lay : Nat) : Nat := if lay = 1 then 12 else 9
+def s7Sh (lay : Nat) : Nat := if lay = 1 then 9 else 9
 def s23E (lay : Nat) : E := if lay = 3 then .bin .sll (s7E 3) (kw 9) else .bin .sll (.reg .x23) (kw (s7Sh lay))
 def specBl (lay _p : Nat) : Spec :=
   ⟨[(.x16, a6E), (.x17, a7E), (.x23, s23E lay), (.x25, s9mE lay), (.x29, t4E lay),

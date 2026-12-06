@@ -315,29 +315,20 @@ theorem static_false_of_row_false (q k : Nat) (h : rowInl q k=false) : inl q=fal
 theorem rowInl_lt (q k : Nat) (h : rowInl q k=true) : q<17 := by
   simp [rowInl, inl] at h
   omega
-theorem rowInl_ge (q k : Nat) (h : rowInl q k=true) : 9≤q := by
+theorem rowInl_cases (q k : Nat) (h : rowInl q k=true) : q≤2 ∨ 9≤q := by
   simp [rowInl, inl] at h
   omega
 theorem mx_inl (q : Nat) (hq : inl q=true) : mx q=4 := by
   simp [inl] at hq; unfold mx; rw [if_neg (by omega), if_pos (by omega)]
-theorem mx_rowInl (q k : Nat) (hq : rowInl q k=true) (h16 : q≠16) : mx q=4 := by
-  have h1 := rowInl_lt q k hq
-  have h2 := rowInl_ge q k hq
-  unfold mx; rw [if_neg (by omega), if_pos (by omega)]
-theorem nRank_rowInl (q k : Nat) (hq : rowInl q k=true) (h16 : q≠16) : nRank q=125 := by
-  have h1 := rowInl_lt q k hq
-  unfold nRank; rw [if_neg h16, mx_rowInl q k hq h16]; norm_num
-theorem nRank_rowInl_le (q k : Nat) (hq : rowInl q k=true) : nRank q≤125 := by
-  by_cases h16 : q=16
-  · subst q; decide
-  · rw [nRank_rowInl q k hq h16]
+theorem nRank_inl (q : Nat) (hq : inl q=true) : nRank q=125 := by
+  have h16 : q≠16 := by rintro rfl; simp [inl] at hq
+  unfold nRank; rw [if_neg h16, mx_inl q hq]; norm_num
 theorem inlineCheck_at (q k : Nat) (hq : rowInl q k=true) (hk : k<nRank q) : inlineCheck q k=true := by
   cases hn : inl q
   · have hq16 := rowInl_lt q k hq
     have h := entCheck_at q k hq16 hn hk
     simpa only [entCheck,hq,if_true] using h
-  · have h16 : q≠16 := by rintro rfl; simp [inl] at hn
-    have hk125 : k<125 := by rwa [nRank_rowInl q k hq h16] at hk
+  · have hk125 : k<125 := by rwa [nRank_inl q hn] at hk
     exact inlineCheck_static_at q k hn hk125
 theorem s8Check_at (q k : Nat) (hq : q<17) (hk : k<nRank q) : s8Check q k=true := by
   cases hn : inl q
@@ -351,7 +342,7 @@ theorem s8Check_at (q k : Nat) (hq : q<17) (hk : k<nRank q) : s8Check q k=true :
     simp only [inlineCheck,Bool.and_eq_true] at h
     exact h.1.1.1.1
 /-- Shared bodies of the r6 groups (all `dB, dC ≤ 5`) and of #938's non-inline r5 groups (`dB + dC < 3`). -/
-theorem blockCheck_at (q dB dC : Nat) (hq : q<16) (hn : inl q=false) (hB : dB ≤ mx q) (hC : dC ≤ mx q)
+theorem blockCheck_at (q dB dC : Nat) (hq : q<16) (hq3 : 3 ≤ q) (hn : inl q=false) (hB : dB ≤ mx q) (hC : dC ≤ mx q)
     (hBC : q<9 ∨ dB+dC < 3) : blockCheck q dB dC=true := by
   have h := tripleCheck_at q (by omega) hn
   simp only [tripleCheck,Bool.and_eq_true] at h
@@ -368,7 +359,7 @@ theorem blockCheck_at (q dB dC : Nat) (hq : q<16) (hn : inl q=false) (hB : dB �
     split_ifs at * <;> omega
   have hb := List.all_eq_true.mp h.2 ((mx q+1)*dB+dC) (List.mem_range.mpr hh)
   unfold liveBlock at hb
-  rw [if_neg h16, e1, e2, if_pos (by omega)] at hb
+  rw [if_neg (by omega), e1, e2, if_pos (by omega)] at hb
   exact hb
 theorem s8Run_at (q k : Nat) (hq : q<17) (hk : k<nRank q) :
     (if q=16 then rOK (vrun (entW q k) 0) (emptyR (entW q k)) else

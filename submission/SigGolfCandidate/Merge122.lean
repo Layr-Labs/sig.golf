@@ -131,7 +131,7 @@ theorem lower_good (c : LCtx) (hc : c.ok) (hi0 : c.i0 = 0) (hko : c.koff = 0) (h
 /-- M0 (A0, P2c): every reachable lower checksum landing outside the window (data sum `s` in `0..294` outside `194..201`)
 is a zero word, or outside the code (`s ≤ 2`). -/
 def lowerGuardCheck (s : Nat) : Bool :=
-  decide (194 ≤ s ∧ s ≤ 201) || decide (s < 3) || Nonbinary.zeroAt (512 * s - 1204)
+  decide (194 ≤ s ∧ s ≤ 201) || decide (s < 3) || Nonbinary.zeroAt (512 * s - 1252)
 set_option maxRecDepth 100000 in
 theorem lowerGuardAll : (List.range 295).all lowerGuardCheck = true := by decide +kernel
 theorem ckSlot_fault (ck : Nat) (hs : ckSum ck ≤ 294) (hout : ¬ (194 ≤ ckSum ck ∧ ckSum ck ≤ 201))
@@ -142,7 +142,7 @@ theorem ckSlot_fault (ck : Nat) (hs : ckSum ck ≤ 294) (hout : ¬ (194 ≤ ckSu
     unfold pcOf ckSlot
     rw [BitVec.toNat_ofNat]
     omega
-  · have hz : Nonbinary.zeroAt (512 * ckSum ck - 1204) = true := by
+  · have hz : Nonbinary.zeroAt (512 * ckSum ck - 1252) = true := by
       have hc := List.all_eq_true.mp lowerGuardAll (ckSum ck) (List.mem_range.mpr (by omega))
       unfold lowerGuardCheck at hc
       simp only [Bool.or_eq_true, decide_eq_true_eq] at hc
@@ -150,7 +150,7 @@ theorem ckSlot_fault (ck : Nat) (hs : ckSum ck ≤ 294) (hout : ¬ (194 ≤ ckSu
       · exact absurd hc hout
       · omega
       · exact hc
-    have hsl : ckSlot ck = 512 * ckSum ck - 1204 := by unfold ckSlot; omega
+    have hsl : ckSlot ck = 512 * ckSum ck - 1252 := by unfold ckSlot; omega
     rw [hsl] at hpc
     exact Nonbinary.fetch_zero_word (by omega) hz t hpc
 /-- M0 (A0, P2c): a lower word whose data sum is outside the window runs its 42 rank-checked chains and faults at the
@@ -3600,7 +3600,7 @@ theorem top_after_hash (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay
     (t : MachineState) (hpre : BC.EncPre w pk index 0 c t) (Q : Prop) (hQ : Q) (q : Query) (hq : EncQ 0 q)
     (a : BitVec 256) (hqs : queryPathSave 0 q = ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1) :
     GoodQP (fun hash => hash q = a ∧ HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w) hash) (writeHash t a) 2370 2688 Q
-      (1304 - floors 0)
+      (1301 - floors 0)
       (ccM (ClaudeWCT.W9.T3M.topLayerP w index (T3.TopChoice.read (ClaudeWCT.W9.T3M.wtopHigh w) a)) (kFin pk)) := by
   have hfloor := hbound 0
   let saved := ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1
@@ -3650,7 +3650,7 @@ theorem top_after_hash (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay
         s0 hg0
       have H2 := GoodQP.steps st0 H
       refine H2.mono ?_ ?_ (fun h => ⟨h, ?_⟩) <;> omega
-    by_cases hcr : L.chainsCost 0 51 + Verify.Nonbinary.selCost (ClaudeWCT.W9.T3M.wtopHigh w) a ≤ 975 + saved - floors 0
+    by_cases hcr : L.chainsCost 0 51 + Verify.Nonbinary.selCost (ClaudeWCT.W9.T3M.wtopHigh w) a ≤ 972 + saved - floors 0
     · exact (body.mono (le_refl _) (le_refl _) (fun h => ⟨h, by omega⟩)).pre_mono (fun _ h => h.2)
     · refine GoodQP.of_false_pre body ?_
       rintro hash ⟨hea, hok⟩
@@ -3666,7 +3666,7 @@ theorem top_after_hash (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay
       exact hcr (by omega)
   | none =>
     refine GoodQP.pre_mono (P := HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) ?_ (fun _ h => h.2)
-    refine Nonbinary.NCtx.goodQ_vacuous (A := 0) ?_ Q (1304 - floors 0)
+    refine Nonbinary.NCtx.goodQ_vacuous (A := 0) ?_ Q (1301 - floors 0)
     rw [ClaudeWCT.W9.T3M.topLayerP_of_decode_none w index hdec, ccM_map]
     simp only [kFin_none]
     have hv' : v.toNat < 2 ^ T3.encodedBits 0 := by simpa [T3.encodedBits] using v.isLt
@@ -3726,7 +3726,7 @@ def topFuel : Nat := 4 + 1 + 2370
 def topCyc : Nat := 4 + 8 + 2688
 /-- C41: the top head lost its `slli s7,t6,5` (4 -> 3 steps; `topCyc`/`topFuel` keep the old upper bounds).
 C48c: the r7-pair checksum dispatch lost its `slli` (top base 1305 -> 1304). -/
-def topCycA (floors : T3.Layer → Nat) : Nat := 3 + 8 + (1304 - floors 0)
+def topCycA (floors : T3.Layer → Nat) : Nat := 3 + 8 + (1301 - floors 0)
 theorem top_layer_good (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay ≤ 301) (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) (hidx : index < 2 ^ 31) (Q : Prop) (hQ : Q)
     (M : ClaudeWCT.WCT9.LayerMsg) (s : MachineState) (hs : LayerIn w pk index 0 M s) :
     GoodQP (HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) s topFuel topCyc Q (topCycA floors)
@@ -3786,14 +3786,14 @@ def lFuel : Nat → Nat
 theorem lCyc_4 : lCyc 4 = 12369 := by decide +kernel
 /-- Stage 2: floor-free constant 5303 (stage 1: 5334; C2 −13, C3 −7). Configuration (1)+(2): 5295 (top −9 + 3); d6b 5295; tail+q16 5293; L3 tp link 5292. C47 (B): L3 head `xori` 5288. C48c: top checksum dispatch 5287. -/
 theorem lCycA_4 (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay ≤ 301) :
-    lCycA floors 4 = 5287 - ((List.finRange 4).map floors).sum := by
+    lCycA floors 4 = 5284 - ((List.finRange 4).map floors).sum := by
   have h0 := hbound 0
   have h1 := hbound 1
   have h2 := hbound 2
   have h3 := hbound 3
   change (1173 - floors 3) + 151 + ((1167 - floors 2) + 151 +
-    ((1167 - floors 1) + 163 + (3 + 8 + (1304 - floors 0)))) =
-      5287 - (floors 0 + (floors 1 + (floors 2 + (floors 3 + 0))))
+    ((1167 - floors 1) + 163 + (3 + 8 + (1301 - floors 0)))) =
+      5284 - (floors 0 + (floors 1 + (floors 2 + (floors 3 + 0))))
   omega
 theorem lFuel_4 : lFuel 4 = 7729 := by decide +kernel
 theorem layers_good (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay ≤ 301) (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) (hidx : index < 2 ^ 31) (Q : Prop) (hQ : Q) :

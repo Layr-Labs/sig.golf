@@ -2433,7 +2433,7 @@ theorem encB_step_low (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) 
         rw [Nat.sub_self, pow_zero, Nat.div_one]
         rfl
       have hadd : (tgtl lay.val).eval u =
-          (BitVec.ofNat 64 (1024 * L.kOf 0) + BitVec.ofNat 64 1992) &&& ~~~1#64 := by
+          (BitVec.ofNat 64 (1024 * L.kOf 0) + BitVec.ofNat 64 1348) &&& ~~~1#64 := by
         simp only [tgtl, x14l, E.eval, BinOp.eval, a6E_eval hans, kw, hmask, hm]
       rw [hadd, ofNat_add_ofNat, even_andNot1' _ (by omega)]
       unfold LCtx.startPc
@@ -2771,7 +2771,7 @@ theorem encB_step_hi (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) (
         rw [Nat.sub_self, pow_zero, Nat.div_one]
         rfl
       have hadd : (tgtHi lay.val).eval u =
-          (BitVec.ofNat 64 (1024 * L.kOf 0) + BitVec.ofNat 64 1992) &&& ~~~1#64 := by
+          (BitVec.ofNat 64 (1024 * L.kOf 0) + BitVec.ofNat 64 1348) &&& ~~~1#64 := by
         simp only [tgtHi, x14Hi, E.eval, BinOp.eval, a6HiE_eval hans, kw, hmask, hm]
       rw [hadd, ofNat_add_ofNat, even_andNot1' _ (by omega)]
       unfold LCtx.startPc
@@ -3419,10 +3419,10 @@ set_option linter.unusedSimpArgs false
 /-- Campaign T51: the dispatch jump of the head lands on `g0Target V`. -/
 theorem g0_jump (V : Digest) :
     ((((V.extractLsb' 0 64) <<< ((56#64 : Word).toNat % 64)) >>> ((45#64 : Word).toNat % 64)) +
-      18446744073709550872#64) &&& 18446744073709551614#64 = g0Target V := by
+      18446744073709551568#64) &&& 18446744073709551614#64 = g0Target V := by
   have e1 : (56#64 : Word).toNat % 64 = 56 := rfl
   have e2 : (45#64 : Word).toNat % 64 = 45 := rfl
-  have e3 : (18446744073709550872#64 : Word) = BitVec.ofNat 64 (2^64-744) := rfl
+  have e3 : (18446744073709551568#64 : Word) = BitVec.ofNat 64 (2^64-48) := rfl
   have e4 : (18446744073709551614#64 : Word) = ~~~1#64 := by decide
   rw [e1, e2, e3, e4]; rfl
 /-- One 6-word dispatch block of the d6b head (`hi`: the HIGH block at `a2+16`; T51: 5 instructions run, the
@@ -3595,13 +3595,6 @@ namespace SigGolfCandidate.T3M.Verify.Nonbinary
 open SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGolfCandidate.Rv
 set_option maxRecDepth 65536
 set_option maxHeartbeats 600000
-def rejectJumpCode : List (BitVec 32) := [0x4913106f]
-sym_block rejectJumpBase := symRun { noAlias := true } rejectJumpCode (pcOf 9147) 20
-set_option debug.skipKernelTC false in
-theorem rejectJump_at : CodeAt Verify.image (pcOf 9147) rejectJumpCode := by
-  have h := codeAt_from 9147 (by decide +kernel)
-  have hp : rejectJumpCode <+: codeFrom 9147 := by decide +kernel
-  exact ⟨by decide +kernel, by decide +kernel, by decide +kernel, hp.trans h.2.2.2⟩
 def rejectExitCode : List (BitVec 32) := [1049235,1049875]
 sym_block rejectExitBase := symRun { noAlias := true } rejectExitCode (pcOf 60127) 20
 set_option debug.skipKernelTC false in
@@ -3609,22 +3602,6 @@ theorem rejectExit_at : CodeAt Verify.image (pcOf 60127) rejectExitCode := by
   have h := codeAt_from 60127 (by decide +kernel)
   have hp : rejectExitCode <+: codeFrom 60127 := by decide +kernel
   exact ⟨by decide +kernel, by decide +kernel, by decide +kernel, hp.trans h.2.2.2⟩
-set_option debug.skipKernelTC false in
-theorem reject_halt (s : MachineState) (hpc : s.pc = pcOf 9147) :
-    ∃ t, Steps Verify.image s 3 3 t ∧ fetch Verify.image t = some (.base .ECALL) ∧
-      t.getReg .x5 = 1 ∧ t.getReg .x10 = 1 := by
-  have e1 := symRun_sound rejectJumpBase rejectJump_at s hpc (by simp [rejectJumpBase.res, rv_simp])
-  have p1 : (rejectJumpBase.res.toState s).pc = pcOf 60127 := by simp [rejectJumpBase.res, rv_simp, pcOf]
-  have e2 := symRun_sound rejectExitBase rejectExit_at (rejectJumpBase.res.toState s) p1
-    (by simp [rejectExitBase.res, rv_simp])
-  refine ⟨_, e1.trans e2, ?_, ?_, ?_⟩
-  · have h : CodeAt Verify.image (pcOf 60129) [0x00000073] := by
-      have h := codeAt_from 60129 (by decide +kernel)
-      have hp : [0x00000073] <+: codeFrom 60129 := by decide +kernel
-      exact ⟨by decide +kernel, by decide +kernel, by decide +kernel, hp.trans h.2.2.2⟩
-    exact h.fetch _ (by simp [rejectExitBase.res, rv_simp, pcOf])
-  · simp [rejectExitBase.res, rv_simp]
-  · simp [rejectExitBase.res, rv_simp]
 end SigGolfCandidate.T3M.Verify.Nonbinary
 end
 section
@@ -4100,10 +4077,10 @@ def mkLo (lay ci : Nat) : Nat := if lay = 0 ∧ ci = 1 then 6 else 0
 def mkBits (lay ci : Nat) : Nat := if lay = 0 then 6 else hL lay
 def mkTab (lay ci : Nat) : Nat := if lay = 0 ∧ ci = 1 then 133840 else stabIdx lay
 def mkTabW (lay ci sh : Nat) : Nat := if lay = 0 ∧ ci = 1 then 32029 + 512 * sh else stabW lay sh
-def l1Shape : List Nat := [1028,2052,3076,4100,5124,6148,7172,8196,9220,10244,11268,12292,13316,14340,15364,16388,17412,18436,19460,20484,21508,22532,23556,24580,25604,26628,27652,28676,29700,30724,31748,32772,33796,34820,35844,36868,37892,38916,39940,40964,41988,43012,44036,45060,46084,47108,48132,49156,50180,51204,52228,53252,54276,55300,56324,57348,58372,59396,60420,61444,62468,63492,64516,65540,66564,67588,68612,69636,70660,71684,72708,73732,74756,75780,76804,77828,78852,79876,80900,81924,82948,83972,84996,86020,87044,88068,89092,90116,91140,92164,93188,94212,95236,96260,97284,98308,99332,100356,101380,102404,103428,104452,105476,106500,107524,108548,109572,110596,111620,112644,113668,114692,115716,116740,117764,118788,119812,120836,121860,122884,123908,124932,125956,126980,128004,129028,130052,131076]
+def l1Shape : List Nat := [150276,150404,150532,150660,150788,150916,151044,151172,151300,151428,151556,151684,151812,151940,152068,152196,152324,152452,152580,152708,152836,152964,153092,153220,153348,153476,153604,153732,153860,153988,154116,154244,154372,154500,154628,154756,154884,155012,155140,155268,155396,155524,155652,155780,155908,156036,156164,156292,156420,156548,156676,156804,156932,157060,157188,157316,157444,157572,157700,157828,157956,158084,158212,158340,158468,158596,158724,158852,158980,159108,159236,159364,159492,159620,159748,159876,160004,160132,160260,160388,160516,160644,160772,160900,161028,161156,161284,161412,161540,161668,161796,161924,162052,162180,162308,162436,162564,162692,162820,162948,163076,163204,163332,163460,163588,163716,163844,163972,164100,164228,164356,164484,164612,164740,164868,164996,165124,165252,165380,165508,165636,165764,165892,166020,166148,166276,166404,166532]
 def finalShape : List Nat := [32029,32541,33053,33565,34077,34589,35101,35613,36125,36637,37149,37661,38173,38685,39197,39709,40221,40733,41245,41757,42269,42781,43293,43805,44317,44829,45341,45853,46365,46877,47389,47901,48413,48925,49437,49949,50461,50973,51485,51997,52509,53021,53533,54045,54557,55069,55581,56093,56605,57117,57629,58141,58653,59165,59677,60189,60701,61213,61725,62237,62749,63261,63773,64285]
 def mkShp (lay ci sh : Nat) : Nat :=
-  if lay = 3 then 133764 + 128 * sh else if lay = 2 then 141956 + 128 * sh
+  if lay = 3 then 174852 + 128 * sh else if lay = 2 then 166660 + 128 * sh
   else if lay = 1 then l1Shape.getD sh 0 else if ci = 0 then 142032 + 128 * sh else finalShape.getD sh 0
 /-- C2: every lower fold writes its packed tweak word from an immediate (`addi gp,t3,K; sd gp,16(a0)`), so it costs
 like the old register-heap levels; the top tree keeps register heaps on its last four levels only (C40: the
