@@ -112,20 +112,25 @@ namespace ClaudeWCT.Guess
 open SigGolfCandidate.T3 ClaudeWCT.WCT9
 open SphincsSecurity (bytesLE bytesLE_injective)
 set_option debug.skipKernelTC true in
-/-- C31: FTS chain tags are `≥ 130` with `tag % 8 ≥ 2`; C47 (C): coordinate 8's reflected chain tags are (C51)
-`98..103`. -/
+/-- C31/V6: FTS chain tags are `≥ 130` (or `98..103` on coord 8) with `tag % 8 ≥ 2`, or on `(0, 3)` have
+byte 0 = 4 and leaf tag (`96` or `160..184`). -/
 theorem decodeProbe_of_hdrBlock_tagOutside {x : HashInput} {h : BitVec 128}
     (hx : hdrBlock x = bytesLE 16 h)
-    (ht : (h.toNat / 256 % 256 < 130 ∧ ¬ (98 ≤ h.toNat / 256 % 256 ∧ h.toNat / 256 % 256 < 104)) ∨ h.toNat / 256 % 256 % 8 < 2) : decodeProbe x = none := by
+    (ht : (h.toNat / 256 % 256 < 130 ∧ ¬ (98 ≤ h.toNat / 256 % 256 ∧ h.toNat / 256 % 256 < 104) ∧ h.toNat / 256 % 256 ≠ 96) ∨
+      (h.toNat / 256 % 256 % 8 < 2 ∧ h.toNat % 256 ≠ 4)) : decodeProbe x = none := by
   rw [decodeProbe_eq_none]
   intro a p c pd he
   rw [he, hdrBlock_probeInputP] at hx
   have hh := bytesLE_injective hx
   have hb := ftsChainLow_tag a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val
-  rw [Nat.mod_eq_of_lt (by have := a.2.2.2.isLt; omega : a.2.2.2.val < 8)] at hb
+  have h0 := ftsChainLow_byte0 a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val
+  rw [Nat.mod_eq_of_lt (by have := a.2.2.2.isLt; omega : a.2.2.2.val < 8)] at hb h0
   rw [← hh, ftsChainHeader_toNat] at ht
   have hi := a.2.2.2.isLt
-  split_ifs at hb <;> omega
+  have hk := Nat.mod_lt a.2.1.val (show 0 < 16 by decide)
+  by_cases h03 : a.2.2.2.val = 0 ∧ p.val % 4 = 3
+  · rw [if_pos h03] at hb h0; split_ifs at hb <;> omega
+  · rw [if_neg h03] at hb h0; split_ifs at hb <;> omega
 end ClaudeWCT.Guess
 
 -- ==== merged from ClaudeWCT_W9_T3_Secc_WotsMask ====
@@ -9755,11 +9760,14 @@ theorem hdrBlock_pad64_prefix (a : Digest) (h : BitVec 128) (rest : HashInput) :
     Guess.hdrBlock (pad64 (bytesLE 16 a ++ bytesLE 16 h ++ rest)) = bytesLE 16 h := by
   unfold Guess.hdrBlock pad64
   rw [List.append_assoc, List.append_assoc, List.drop_left' (bytesLE_length _ _), List.take_left' (bytesLE_length _ _)]
-theorem decodeProbe_prefix (a : Digest) {h : BitVec 128} (rest : HashInput) (ht : ((h.toNat / 256 % 256 < 130 ∧ ¬ (98 ≤ h.toNat / 256 % 256 ∧ h.toNat / 256 % 256 < 104)) ∨ h.toNat / 256 % 256 % 8 < 2)) :
+theorem decodeProbe_prefix (a : Digest) {h : BitVec 128} (rest : HashInput)
+    (ht : (h.toNat / 256 % 256 < 130 ∧ ¬ (98 ≤ h.toNat / 256 % 256 ∧ h.toNat / 256 % 256 < 104) ∧ h.toNat / 256 % 256 ≠ 96) ∨
+      (h.toNat / 256 % 256 % 8 < 2 ∧ h.toNat % 256 ≠ 4)) :
     Guess.decodeProbe (pad64 (bytesLE 16 a ++ bytesLE 16 h ++ rest)) = none :=
   Guess.decodeProbe_of_hdrBlock_tagOutside (hdrBlock_pad64_prefix a h rest) ht
 theorem firstByte_header (t l tr p ix : Nat) (ht : t % 256 < 34) :
-    ((header t l tr p ix).toNat / 256 % 256 < 130 ∧ ¬ (98 ≤ (header t l tr p ix).toNat / 256 % 256 ∧ (header t l tr p ix).toNat / 256 % 256 < 104)) ∨ (header t l tr p ix).toNat / 256 % 256 % 8 < 2 := by
+    ((header t l tr p ix).toNat / 256 % 256 < 130 ∧ ¬ (98 ≤ (header t l tr p ix).toNat / 256 % 256 ∧ (header t l tr p ix).toNat / 256 % 256 < 104) ∧ (header t l tr p ix).toNat / 256 % 256 ≠ 96) ∨
+      ((header t l tr p ix).toNat / 256 % 256 % 8 < 2 ∧ (header t l tr p ix).toNat % 256 ≠ 4) := by
   have h := header_tag t l tr p ix
   unfold tweakTag at h
   exact Or.inl (by omega)
@@ -9778,7 +9786,9 @@ theorem eval_congr_allowed {P : SigGolfCandidate.T3.Spec.Domain → Prop} {α : 
 section Free
 open SourceQueries
 theorem zero16_eq : zero16 = bytesLE 16 (0 : Digest) := by decide
-theorem shortHash_free (a : Digest) {h : BitVec 128} (rest : HashInput) (ht : ((h.toNat / 256 % 256 < 130 ∧ ¬ (98 ≤ h.toNat / 256 % 256 ∧ h.toNat / 256 % 256 < 104)) ∨ h.toNat / 256 % 256 % 8 < 2)) :
+theorem shortHash_free (a : Digest) {h : BitVec 128} (rest : HashInput)
+    (ht : (h.toNat / 256 % 256 < 130 ∧ ¬ (98 ≤ h.toNat / 256 % 256 ∧ h.toNat / 256 % 256 < 104) ∧ h.toNat / 256 % 256 ≠ 96) ∨
+      (h.toNat / 256 % 256 % 8 < 2 ∧ h.toNat % 256 ≠ 4)) :
     AllQueriesSatisfy (shortHash (bytesLE 16 a ++ bytesLE 16 h ++ rest)) WFree := by
   unfold shortHash publicHash
   exact bind_allowed WFree ((allQueriesSatisfy_query_iff _ _).mpr (decodeProbe_prefix a rest ht))
@@ -9795,10 +9805,9 @@ theorem decodeProbe_of_hdrBlock_low {x : HashInput} {h : BitVec 128} (hx : Guess
   have hl := WCT9.ftsChainLow_lt a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val
   rw [← hh, WCT9.ftsChainHeader_toNat, Nat.mod_eq_of_lt (by omega)] at ht
   omega
-/-- C40: a header whose low word is below `2 ^ 19` is outside the translated FTS chain domain (every
-translated FTS chain word is at least `2 ^ 19`, `Extract.ftsChainLow_ge20`). -/
+/-- C40/V6: a header whose low word is below `2 ^ 19` (outside coord 8's `[483328, 485888)`) is outside the FTS chain domain. -/
 theorem decodeProbe_of_hdrBlock_low20 {x : HashInput} {h : BitVec 128} (hx : Guess.hdrBlock x = bytesLE 16 h)
-    (ht : h.toNat % 2 ^ 64 < 2 ^ 19 ∧ (h.toNat % 2 ^ 64 < 483840 ∨ 485888 ≤ h.toNat % 2 ^ 64)) : Guess.decodeProbe x = none := by
+    (ht : h.toNat % 2 ^ 64 < 2 ^ 19 ∧ (h.toNat % 2 ^ 64 < 483328 ∨ 485888 ≤ h.toNat % 2 ^ 64)) : Guess.decodeProbe x = none := by
   rw [Guess.decodeProbe_eq_none]
   intro a p c pd he
   rw [he, Guess.hdrBlock_probeInputP] at hx
@@ -9806,20 +9815,20 @@ theorem decodeProbe_of_hdrBlock_low20 {x : HashInput} {h : BitVec 128} (hx : Gue
   have hl := WCT9.ftsChainLow_lt a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val
   rw [← hh, WCT9.ftsChainHeader_toNat, Nat.mod_eq_of_lt (by omega)] at ht
   by_cases h8 : a.2.1.val = 8
-  · -- C47 (C): coordinate 8's reflected chain words are (C51) `≡ [0x76200, 0x76a04)` modulo `2 ^ 20`.
+  · -- C47 (C)/V6: coordinate 8's reflected chain words are `≡ [0x76000, 0x76a04)` modulo `2 ^ 20`.
     rw [h8] at ht
     have hm := ClaudeWCT.W9.T3M.Extract.ftsChainLow_eight_mod a.1.val a.2.2.1.val a.2.2.2.val p.val
     have := Nat.mod_lt a.2.2.2.val (show 0 < 8 by decide)
     have := Nat.mod_lt p.val (show 0 < 4 by decide)
-    omega
+    split_ifs at hm <;> omega
   · have hb := ClaudeWCT.W9.T3M.Extract.ftsChainLow_ge20 (show a.2.1.val < 15 by have := a.2.1.isLt; omega) h8
       a.1.val a.2.2.1.val a.2.2.2.val p.val a.2.2.2.isLt
     omega
-/-- Probe separation (C31): chain tags are at least 130 with tag % 8 in 2..7, step bytes occupy 0 through 3,
-and every translated FTS word is at least `2 ^ 19` (C40; the C31 text used 4096). -/
+/-- Probe separation (C31/V6): chain tags or byte0 `≥ 5` or low word below `2 ^ 19` outside `[483328, 485888)`. -/
 theorem shortHash_free' (a : Digest) {h : BitVec 128} (rest : HashInput)
-    (ht : ((h.toNat / 256 % 256 < 130 ∧ ¬ (98 ≤ h.toNat / 256 % 256 ∧ h.toNat / 256 % 256 < 104)) ∨ h.toNat / 256 % 256 % 8 < 2) ∨ 4 ≤ h.toNat % 256 ∨
-      (h.toNat % 2 ^ 64 < 2 ^ 19 ∧ (h.toNat % 2 ^ 64 < 483840 ∨ 485888 ≤ h.toNat % 2 ^ 64))) :
+    (ht : ((h.toNat / 256 % 256 < 130 ∧ ¬ (98 ≤ h.toNat / 256 % 256 ∧ h.toNat / 256 % 256 < 104) ∧ h.toNat / 256 % 256 ≠ 96) ∨
+        (h.toNat / 256 % 256 % 8 < 2 ∧ h.toNat % 256 ≠ 4)) ∨ 5 ≤ h.toNat % 256 ∨
+      (h.toNat % 2 ^ 64 < 2 ^ 19 ∧ (h.toNat % 2 ^ 64 < 483328 ∨ 485888 ≤ h.toNat % 2 ^ 64))) :
     AllQueriesSatisfy (shortHash (bytesLE 16 a ++ bytesLE 16 h ++ rest)) WFree := by
   rcases ht with ht | ht | ht
   · exact shortHash_free a rest ht
@@ -9831,8 +9840,9 @@ theorem shortHash_free' (a : Digest) {h : BitVec 128} (rest : HashInput)
       (decodeProbe_of_hdrBlock_low20 (hdrBlock_pad64_prefix a h rest) ht)) fun _ => pure_allowed _ _
 /-- C4: `shortHash_free'` for a hash keeping either half. -/
 theorem projHash_free' (high : Bool) (a : Digest) {h : BitVec 128} (rest : HashInput)
-    (ht : ((h.toNat / 256 % 256 < 130 ∧ ¬ (98 ≤ h.toNat / 256 % 256 ∧ h.toNat / 256 % 256 < 104)) ∨ h.toNat / 256 % 256 % 8 < 2) ∨ 4 ≤ h.toNat % 256 ∨
-      (h.toNat % 2 ^ 64 < 2 ^ 19 ∧ (h.toNat % 2 ^ 64 < 483840 ∨ 485888 ≤ h.toNat % 2 ^ 64))) :
+    (ht : ((h.toNat / 256 % 256 < 130 ∧ ¬ (98 ≤ h.toNat / 256 % 256 ∧ h.toNat / 256 % 256 < 104) ∧ h.toNat / 256 % 256 ≠ 96) ∨
+        (h.toNat / 256 % 256 % 8 < 2 ∧ h.toNat % 256 ≠ 4)) ∨ 5 ≤ h.toNat % 256 ∨
+      (h.toNat % 2 ^ 64 < 2 ^ 19 ∧ (h.toNat % 2 ^ 64 < 483328 ∨ 485888 ≤ h.toNat % 2 ^ 64))) :
     AllQueriesSatisfy (projHash high (bytesLE 16 a ++ bytesLE 16 h ++ rest)) WFree := by
   have hs := shortHash_free' a rest ht
   unfold shortHash publicHash at hs
@@ -9843,18 +9853,14 @@ theorem projHash_free' (high : Bool) (a : Digest) {h : BitVec 128} (rest : HashI
 `topNodeWord heap < 4096`. -/
 set_option debug.skipKernelTC true in
 theorem nodeTweak_probe_safeS (tag lay tree heap : Nat) (htag : tag % 256 < 34) :
-    (((nodeTweak tag lay tree heap).toNat / 256 % 256 < 130 ∧ ¬ (98 ≤ (nodeTweak tag lay tree heap).toNat / 256 % 256 ∧ (nodeTweak tag lay tree heap).toNat / 256 % 256 < 104)) ∨ (nodeTweak tag lay tree heap).toNat / 256 % 256 % 8 < 2) ∨
-    4 ≤ (nodeTweak tag lay tree heap).toNat % 256 ∨
-      ((nodeTweak tag lay tree heap).toNat % 2 ^ 64 < 2 ^ 19 ∧ ((nodeTweak tag lay tree heap).toNat % 2 ^ 64 < 483840 ∨ 485888 ≤ (nodeTweak tag lay tree heap).toNat % 2 ^ 64)) := by
+    (((nodeTweak tag lay tree heap).toNat / 256 % 256 < 130 ∧ ¬ (98 ≤ (nodeTweak tag lay tree heap).toNat / 256 % 256 ∧ (nodeTweak tag lay tree heap).toNat / 256 % 256 < 104) ∧ (nodeTweak tag lay tree heap).toNat / 256 % 256 ≠ 96) ∨
+      ((nodeTweak tag lay tree heap).toNat / 256 % 256 % 8 < 2 ∧ (nodeTweak tag lay tree heap).toNat % 256 ≠ 4)) ∨
+    5 ≤ (nodeTweak tag lay tree heap).toNat % 256 ∨
+      ((nodeTweak tag lay tree heap).toNat % 2 ^ 64 < 2 ^ 19 ∧ ((nodeTweak tag lay tree heap).toNat % 2 ^ 64 < 483328 ∨ 485888 ≤ (nodeTweak tag lay tree heap).toNat % 2 ^ 64)) := by
   by_cases ht : tag = 3 ∧ lay = 0
   · obtain ⟨rfl, rfl⟩ := ht
     have hl := nodeTweak_top_low tree heap
     unfold tweakLow at hl
-    -- C40: heap 9's label ra has marker 0xc7; every other top label is below 2^19 or has tag < 130 / tag % 8 < 2
-    -- C42: heap 6's label (C51: `0x3003003C000C0006`) has marker 6. C46: heaps 4/5/2's (C51: 863236, 989957, 989954)
-    -- have markers 4, 5 and tag 27 (the FTS probe bound is now 2^19).
-    -- C47: heap 5's label sp (0xffbde0) has marker 0xe0; heap 3's K (C51: 0xe6d02003) has tag 32 (outside the FTS
-    -- chain tags, C51: 98..103 and 130..255).
     rcases SigGolfCandidate.T3.topNodeWord_small_or_special heap with h | h | h | h | h
     · omega
     · omega
@@ -9879,9 +9885,14 @@ theorem nodeTweak_probe_safeS (tag lay tree heap : Nat) (htag : tag % 256 < 34) 
         · rw [if_pos hn] at htag hm
           unfold FtsNew at hn
           exact Or.inr (Or.inl (by omega))
-        · -- C51: non-packed tags `184 - 8 k`, 160 (coordinate 8), swapped 0 / 84 / 72.
-          rw [if_neg hn] at htag
-          exact Or.inl (by split_ifs at htag <;> omega)
+        · rw [if_neg hn] at htag hm
+          by_cases hsw : ftsSwap8 (lay - 4) heap
+          · rw [if_pos hsw] at htag; exact Or.inl (Or.inl (by split_ifs at htag <;> omega))
+          · rw [if_neg hsw] at htag
+            have h45 : ¬ (lay = 12 ∧ (heap = 4 ∨ heap = 5)) := fun hx => hsw (by unfold ftsSwap8; omega)
+            have h6 : ¬ (lay = 12 ∧ heap = 6) := fun hx => hsw (by unfold ftsSwap8; omega)
+            rw [if_neg h6, if_neg h45] at hm
+            exact Or.inl (Or.inr (by split_ifs at htag <;> omega))
       · rw [nodeTweak_other hf]
         have hg := header_tag tag lay tree 0 heap
         unfold tweakTag at hg
@@ -10228,23 +10239,41 @@ theorem signLayersBC_free (cache : SigGolfCandidate.T3.Cache) (index n : Nat) (m
     AllQueriesSatisfy (WCT9.signLayersBC cache index n msg) WFree :=
   Signer.signLayersBC_allowed' WFree cache layerEncoding_free buildTreeP_free (signTop_free cache) index n msg
 set_option debug.skipKernelTC true in
-theorem wctLeafHash_free (index coord selected : Nat) (ends : List Digest) :
+theorem wctLeafHash_free (index coord selected : Nat) (ends : List Digest) (hends : ends.length = 6) :
     AllQueriesSatisfy (WCT9.leafHash index coord selected ends) WFree := by
-  unfold WCT9.leafHash
-  exact shortHash_free _ _ (by have := WCT9.ftsLeafHeader_tweakTag index coord selected; unfold tweakTag at this; split_ifs at this <;> omega)
+  unfold WCT9.leafHash shortHash publicHash
+  refine bind_allowed WFree ((allQueriesSatisfy_query_iff _ _).mpr ?_) fun _ => pure_allowed _ _
+  change Guess.decodeProbe (pad64 _) = none
+  rw [Guess.decodeProbe_eq_none]
+  intro a p c pd he
+  have hl := congrArg List.length he
+  have h128 : (bytesLE 16 (ends.getD 0 0) ++ bytesLE 16 (WCT9.ftsLeafHeader index coord selected) ++ zero16 ++
+      (ends.drop 1).flatMap (bytesLE 16)).length = 128 := by
+    simp [bytesLE_length, zero16, hends]
+  rw [Cost.pad64_length, h128, Guess.probeInputP_length] at hl
+  omega
 theorem wctForestPk_free (index : Nat) (pairs : List (Digest × Digest)) :
     AllQueriesSatisfy (WCT9.forestPk index pairs) WFree := by
   unfold WCT9.forestPk WCT9.forestInput
   rw [zero16_eq]
   exact shortHash_header_free _ _ _ _ _ _ _ (by decide)
 set_option debug.skipKernelTC true in
-theorem wctLeafHashP_free (index coord selected : Nat) (pad : Digest) (ends : List Digest) :
+theorem wctLeafHashP_free (index coord selected : Nat) (pad : Digest) (ends : List Digest) (hends : ends.length = 6) :
     AllQueriesSatisfy (WCT9.leafHashP index coord selected pad ends) WFree := by
-  unfold WCT9.leafHashP WCT9.leafInputP
-  rw [List.append_assoc (bytesLE 16 _ ++ bytesLE 16 _) (bytesLE 16 pad)]
-  exact shortHash_free _ _ (by have := WCT9.ftsLeafHeader_tweakTag index coord selected; unfold tweakTag at this; split_ifs at this <;> omega)
+  unfold WCT9.leafHashP WCT9.leafInputP shortHash publicHash
+  refine bind_allowed WFree ((allQueriesSatisfy_query_iff _ _).mpr ?_) fun _ => pure_allowed _ _
+  change Guess.decodeProbe (pad64 _) = none
+  rw [Guess.decodeProbe_eq_none]
+  intro a p c pd he
+  have hl := congrArg List.length he
+  have h128 : (bytesLE 16 (ends.getD 0 0) ++ bytesLE 16 (WCT9.ftsLeafHeader index coord selected) ++ bytesLE 16 pad ++
+      (ends.drop 1).flatMap (bytesLE 16)).length = 128 := by
+    simp [bytesLE_length, hends]
+  rw [Cost.pad64_length, h128, Guess.probeInputP_length] at hl
+  omega
 theorem highHash_free' (a : Digest) {h : BitVec 128} (rest : HashInput)
-    (ht : ((h.toNat / 256 % 256 < 130 ∧ ¬ (98 ≤ h.toNat / 256 % 256 ∧ h.toNat / 256 % 256 < 104)) ∨ h.toNat / 256 % 256 % 8 < 2) ∨ 4 ≤ h.toNat % 256) :
+    (ht : ((h.toNat / 256 % 256 < 130 ∧ ¬ (98 ≤ h.toNat / 256 % 256 ∧ h.toNat / 256 % 256 < 104) ∧ h.toNat / 256 % 256 ≠ 96) ∨
+        (h.toNat / 256 % 256 % 8 < 2 ∧ h.toNat % 256 ≠ 4)) ∨ 5 ≤ h.toNat % 256) :
     AllQueriesSatisfy (WCT9.highHash (bytesLE 16 a ++ bytesLE 16 h ++ rest)) WFree := by
   unfold WCT9.highHash publicHash
   rcases ht with ht | ht
@@ -10252,15 +10281,26 @@ theorem highHash_free' (a : Digest) {h : BitVec 128} (rest : HashInput)
       fun _ => pure_allowed _ _
   · exact bind_allowed WFree ((allQueriesSatisfy_query_iff _ _).mpr
       (Guess.decodeProbe_of_hdrBlock (hdrBlock_pad64_prefix a h rest) ht)) fun _ => pure_allowed _ _
-/- C1: the paired leaf of heap `heap` (either half) makes only a free query. -/
+/- C1/V6: the paired leaf of heap `heap` (either half, 128 bytes vs 64-byte probe) makes only a free query. -/
 set_option debug.skipKernelTC true in
-theorem wctLeafHashH_free (heap index coord selected : Nat) (pad : Digest) (ends : List Digest) :
+theorem wctLeafHashH_free (heap index coord selected : Nat) (pad : Digest) (ends : List Digest) (hends : ends.length = 6) :
     AllQueriesSatisfy (WCT9.leafHashH heap index coord selected pad ends) WFree := by
-  unfold WCT9.leafHashH WCT9.leafInputP
-  rw [List.append_assoc (bytesLE 16 _ ++ bytesLE 16 _) (bytesLE 16 pad), WCT9.ftsHash_eq]
+  have hnone : Guess.decodeProbe (pad64 (WCT9.leafInputP index coord selected pad ends)) = none := by
+    rw [Guess.decodeProbe_eq_none]
+    intro a p c pd he
+    have hl := congrArg List.length he
+    have h128 : (WCT9.leafInputP index coord selected pad ends).length = 128 := by
+      unfold WCT9.leafInputP
+      simp [bytesLE_length, hends]
+    rw [Cost.pad64_length, h128, Guess.probeInputP_length] at hl
+    omega
+  unfold WCT9.leafHashH
+  rw [WCT9.ftsHash_eq]
   split
-  · exact highHash_free' _ _ (Or.inl (by have := WCT9.ftsLeafHeader_tweakTag index coord selected; unfold tweakTag at this; split_ifs at this <;> omega))
-  · exact shortHash_free _ _ (by have := WCT9.ftsLeafHeader_tweakTag index coord selected; unfold tweakTag at this; split_ifs at this <;> omega)
+  · unfold WCT9.highHash publicHash
+    exact bind_allowed WFree ((allQueriesSatisfy_query_iff _ _).mpr hnone) fun _ => pure_allowed _ _
+  · unfold shortHash publicHash
+    exact bind_allowed WFree ((allQueriesSatisfy_query_iff _ _).mpr hnone) fun _ => pure_allowed _ _
 set_option debug.skipKernelTC true in
 theorem wctTopHash_free (coord index heap : Nat) (left pad right : Digest) :
     AllQueriesSatisfy (WCT9.wctTopHash coord index heap left pad right) WFree := by
@@ -10278,10 +10318,17 @@ theorem wctTopHash_free (coord index heap : Nat) (left pad right : Digest) :
       omega
     · left
       have hg := nodeTweak_fts_tag (lay := WCT9.nodeLayer coord) (by unfold WCT9.nodeLayer; omega) (by unfold WCT9.nodeLayer; omega) index heap
-      rw [if_neg hn] at hg
+      have hm := nodeTweak_fts_marker (lay := WCT9.nodeLayer coord) (by unfold WCT9.nodeLayer; omega) (by unfold WCT9.nodeLayer; omega) index heap
+      rw [if_neg hn] at hg hm
       unfold tweakTag at hg
-      -- C51: non-packed tags `184 - 8 k`, 160 (coordinate 8), swapped 0 / 84 / 72.
-      split_ifs at hg <;> omega
+      unfold tweakMarker at hm
+      by_cases hsw : ftsSwap8 (WCT9.nodeLayer coord - 4) heap
+      · rw [if_pos hsw] at hg; left; split_ifs at hg <;> omega
+      · rw [if_neg hsw] at hg
+        have h45 : ¬ (WCT9.nodeLayer coord = 12 ∧ (heap = 4 ∨ heap = 5)) := fun hx => hsw (by unfold ftsSwap8 WCT9.nodeLayer at *; omega)
+        have h6 : ¬ (WCT9.nodeLayer coord = 12 ∧ heap = 6) := fun hx => hsw (by unfold ftsSwap8 WCT9.nodeLayer at *; omega)
+        rw [if_neg h6, if_neg h45] at hm
+        right; split_ifs at hg <;> omega
   · left; left
     rw [nodeTweak_other (by unfold WCT9.nodeLayer; omega)]
     have ht := header_tag 3 (WCT9.nodeLayer coord) index 0 heap
@@ -10472,7 +10519,7 @@ theorem childRootH_world (g g' : CanonTable.HiddenF) (heap index : Nat) (hindex 
     funext t
     exact chainEndH_world hU ω g g' index hindex k ⟨j, hj⟩ pad hpad t
   rw [he]
-  exact eval_free hU ω g g' (wctLeafHashH_free _ _ _ _ _ _)
+  exact eval_free hU ω g g' (wctLeafHashH_free _ _ _ _ _ _ (by simp))
 theorem outIndex_lt (output : HashOutput) : outIndex output < 2 ^ 31 := Nat.mod_lt _ (by positivity)
 theorem chainOf_eq_addrOf (output : HashOutput) (k : Fin 9) (t : Fin 6) :
     Guess.chainOf output k t = addrOf (outIndex output) (outIndex_lt output) k (WCT9.child output k) t := rfl
@@ -14244,7 +14291,7 @@ theorem ftsQuery_dn {index : Nat} {q : SigGolfCandidate.T3.Spec.Domain} (h : WCT
   · exact h.elim
   · rcases (show WCT9.FtsInput index x from h).hdrBlock with
       ⟨coord, selected, t, step, -, hx⟩ | ⟨coord, selected, -, -, hx⟩ | ⟨coord, heap, -, -, -, hx⟩ | hx
-    · exact not_digest_of_marker hx (by unfold WCT9.ftsChainHeader; rw [WCT9.ftsChainHeaderP_firstByte]; omega)
+    · exact not_digest_of_marker hx (by unfold WCT9.ftsChainHeader; rw [WCT9.ftsChainHeaderP_firstByte]; split_ifs <;> omega)
     · exact not_digest_of_marker hx (by rw [WCT9.ftsLeafHeader_firstByte]; decide)
     · exact not_digest_of_marker hx (WCT9.wctNodeHeader_firstByte_ne_digest _ _ _)
     · exact not_digest_of_marker hx (by rw [header_firstByte]; decide)
@@ -14398,7 +14445,7 @@ theorem cell_not_digest (s : CanonGraph.Secrets) (node : CanonGraph.Node) (label
       exact chainHeader_ne_digestHeader _ _ _ _ _ _ (bytesLE_injective h).symm
   | wctChain point =>
       simp only [CanonGraph.Node.toPos, ClaudeWCT.W9.T3M.Extract.Pos.hdr] at h
-      exact not_digest_of_marker h (by unfold WCT9.ftsChainHeader; rw [WCT9.ftsChainHeaderP_firstByte]; omega)
+      exact not_digest_of_marker h (by unfold WCT9.ftsChainHeader; rw [WCT9.ftsChainHeaderP_firstByte]; split_ifs <;> omega)
   | wctNode n =>
       simp only [CanonGraph.Node.toPos, ClaudeWCT.W9.T3M.Extract.Pos.hdr] at h
       exact not_digest_of_marker h (WCT9.wctNodeHeader_firstByte_ne_digest _ _ _)
@@ -14586,7 +14633,7 @@ theorem probeInput_not_digest (pd : Digest × Digest) (a : Guess.ChainAddr) (p :
     Guess.probeInputP pd a p c ∉ digestInputs := by
   have hx := CanonTable.probeInput_hdr pd a p c
   simp only [CanonGraph.Node.toPos, ClaudeWCT.W9.T3M.Extract.Pos.hdr] at hx
-  exact not_digest_of_marker hx (by unfold WCT9.ftsChainHeader; rw [WCT9.ftsChainHeaderP_firstByte]; omega)
+  exact not_digest_of_marker hx (by unfold WCT9.ftsChainHeader; rw [WCT9.ftsChainHeaderP_firstByte]; split_ifs <;> omega)
 theorem hashL_sameRest {ω₁ ω₂ : CanonTable.Omega U} (h : SameRest ω₁ ω₂) : hashL hU ω₁ = hashL hU ω₂ := by
   funext x
   unfold hashL

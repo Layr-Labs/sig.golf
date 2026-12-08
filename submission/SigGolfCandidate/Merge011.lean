@@ -93,10 +93,15 @@ theorem ftsSelMul_mul_facts (coord s : Nat) :
     ftsSelMul coord * (s % 128) % 2 ^ 20 = 0 ∧ ftsSelMul coord * (s % 128) < 2 ^ 33 := by
   have := Nat.mod_lt s (show 0 < 128 by decide)
   rcases ftsSelMul_cases coord with h | h <;> rw [h] <;> omega
+/-- FTS leaf word. C4: coordinate nibble `coord + 1`. V6: low byte 4 (chain 0 step 3 shares it). -/
+def ftsLeafLow (index coord selected : Nat) : Nat :=
+  if coord = 8 then (selected % 128 * 2 ^ 20 + 1045961009583841284 + (2 ^ 64 - index % 2 ^ 31 * 2 ^ 33)) % 2 ^ 64
+  else SigGolfCandidate.T3.ftsBiasN (5 + 6 * 2 ^ 8 + (2 ^ 16 - 2 ^ 11 * (coord % 16 / 2)) + 524288 * (coord % 2) + ftsSelMul coord * (selected % 128) + (index + 30 * (coord % 2)) % 2 ^ 31 * 2 ^ 33)
 /-- FTS chain word. C4: coordinate nibble `coord + 1` (every FTS word is `≥ 2 ^ 16`, above every top label). Y6 R-odd:
-child weight `ftsSelMul coord`, instance at bit 33. -/
+child weight `ftsSelMul coord`, instance at bit 33. V6: chain 0 step 3 uses `ftsLeafLow`. -/
 def ftsChainLow (index coord selected chain step : Nat) : Nat :=
-  if coord = 8 then (selected % 128 * 2 ^ 20 + 1045961009583841792 + chain % 8 * 2 ^ 8 + step % 4 + (2 ^ 64 - index % 2 ^ 31 * 2 ^ 33)) % 2 ^ 64
+  if chain % 8 = 0 ∧ step % 4 = 3 then ftsLeafLow index coord selected
+  else if coord = 8 then (selected % 128 * 2 ^ 20 + 1045961009583841792 + chain % 8 * 2 ^ 8 + step % 4 + (2 ^ 64 - index % 2 ^ 31 * 2 ^ 33)) % 2 ^ 64
   else SigGolfCandidate.T3.ftsBias (chain % 8 * 2 ^ 8 + step % 4 + (2 ^ 16 - 2 ^ 11 * (coord % 16 / 2)) + 524288 * (coord % 2) + ftsSelMul coord * (selected % 128) +
     (index + 30 * (coord % 2)) % 2 ^ 31 * 2 ^ 33 + 1)
 def ftsChainHeaderP (index coord selected chain step : Nat) (high : BitVec 64) : BitVec 128 :=
@@ -132,35 +137,39 @@ def ftsChainInputC (index coord selected i step : Nat) (pd : Digest × Digest) (
 def chainC (index coord selected i start count : Nat) (pd : Digest × Digest) (value : Digest) : M Digest :=
   (List.range' start count).foldlM
     (fun value step => projHash (ftsChainHighC i step) (ftsChainInputC index coord selected i step pd value)) value
-/-- FTS leaf word. C4: coordinate nibble `coord + 1`. -/
-def ftsLeafLow (index coord selected : Nat) : Nat :=
-  if coord = 8 then (selected % 128 * 2 ^ 20 + 1045961009583841280 + (2 ^ 64 - index % 2 ^ 31 * 2 ^ 33)) % 2 ^ 64
-  else SigGolfCandidate.T3.ftsBiasN (1 + 6 * 2 ^ 8 + (2 ^ 16 - 2 ^ 11 * (coord % 16 / 2)) + 524288 * (coord % 2) + ftsSelMul coord * (selected % 128) + (index + 30 * (coord % 2)) % 2 ^ 31 * 2 ^ 33)
 /-- Y6 R-odd: with child 0 (FTS node words) the child weight drops out. -/
 theorem ftsLeafLow_zero (index coord : Nat) (h8 : coord ≠ 8) :
     ftsLeafLow index coord 0 =
-      SigGolfCandidate.T3.ftsBiasN (1 + 6 * 2 ^ 8 + (2 ^ 16 - 2 ^ 11 * (coord % 16 / 2)) + 524288 * (coord % 2) + (index + 30 * (coord % 2)) % 2 ^ 31 * 2 ^ 33) := by
+      SigGolfCandidate.T3.ftsBiasN (5 + 6 * 2 ^ 8 + (2 ^ 16 - 2 ^ 11 * (coord % 16 / 2)) + 524288 * (coord % 2) + (index + 30 * (coord % 2)) % 2 ^ 31 * 2 ^ 33) := by
   unfold ftsLeafLow; simp [h8]
-theorem ftsChainLow_ge {coord : Nat} (hc : coord < 15) (index selected chain step : Nat) (hchain : chain < 6) :
-    4096 ≤ ftsChainLow index coord selected chain step := by
-  unfold ftsChainLow
+theorem ftsLeafLow_ge {coord : Nat} (hc : coord < 15) (index selected : Nat) :
+    4096 ≤ ftsLeafLow index coord selected := by
+  unfold ftsLeafLow
   rw [Nat.mod_eq_of_lt (show coord < 16 by omega)]
   have := Nat.mod_lt selected (show 0 < 128 by decide)
   have := Nat.mod_lt index (show 0 < 2 ^ 31 by decide)
   have hc2 : coord / 2 ≤ 7 := by omega
   rcases Nat.mod_two_eq_zero_or_one coord with hp | hp <;> rw [hp] <;>
   rcases ftsSelMul_cases coord with hm | hm <;> rw [hm] <;>
-  rw [SigGolfCandidate.T3.ftsBias_eq _ (by omega)] <;>
-  rw [Nat.mod_eq_of_lt (show chain < 8 by omega)] <;> split_ifs <;> omega
+  rw [SigGolfCandidate.T3.ftsBiasN_eq _ (by omega)] <;> split_ifs <;> omega
+theorem ftsChainLow_ge {coord : Nat} (hc : coord < 15) (index selected chain step : Nat) (hchain : chain < 6) :
+    4096 ≤ ftsChainLow index coord selected chain step := by
+  unfold ftsChainLow
+  by_cases h03 : chain % 8 = 0 ∧ step % 4 = 3
+  · rw [if_pos h03]; exact ftsLeafLow_ge hc index selected
+  · rw [if_neg h03]
+    rw [Nat.mod_eq_of_lt (show coord < 16 by omega)]
+    have := Nat.mod_lt selected (show 0 < 128 by decide)
+    have := Nat.mod_lt index (show 0 < 2 ^ 31 by decide)
+    have hc2 : coord / 2 ≤ 7 := by omega
+    rcases Nat.mod_two_eq_zero_or_one coord with hp | hp <;> rw [hp] <;>
+    rcases ftsSelMul_cases coord with hm | hm <;> rw [hm] <;>
+    rw [SigGolfCandidate.T3.ftsBias_eq _ (by omega)] <;>
+    rw [Nat.mod_eq_of_lt (show chain < 8 by omega)] <;> split_ifs <;> omega
 
 theorem ftsLeafLow_zero_or_ge {coord : Nat} (hc : coord < 15) (index selected : Nat) :
-    ftsLeafLow index coord selected = 0 ∨ 4096 ≤ ftsLeafLow index coord selected := by
-  unfold ftsLeafLow
-  rw [Nat.mod_eq_of_lt (show coord < 16 by omega)]
-  have := Nat.mod_lt selected (show 0 < 128 by decide)
-  have := Nat.mod_lt index (show 0 < 2 ^ 31 by decide)
-  rcases ftsSelMul_cases coord with hm | hm <;> rw [hm] <;>
-  rw [SigGolfCandidate.T3.ftsBiasN_eq _ (by omega)] <;> split_ifs <;> omega
+    ftsLeafLow index coord selected = 0 ∨ 4096 ≤ ftsLeafLow index coord selected :=
+  Or.inr (ftsLeafLow_ge hc index selected)
 
 def ftsLeafHeader (index coord selected : Nat) : BitVec 128 :=
   0#64 ++ BitVec.ofNat 64 (ftsLeafLow index coord selected)
@@ -2318,7 +2327,7 @@ theorem ftsHeapLabel_mod_zero (heap : Nat) : ftsHeapLabel heap % 2^64 = 0 ↔ he
     rw [ftsHeapLabel_of_not h]
 /-- C46: the odd label map is an involution of Nat (five swaps). -/
 theorem ftsHeapLabelO_of_not {heap : Nat} (h : heap ≠ 2 ∧ heap ≠ 989954 ∧ heap ≠ 4 ∧ heap ≠ 1045961009583835136 ∧
-    heap ≠ 5 ∧ heap ≠ 266221387776 ∧ heap ≠ 6 ∧ heap ≠ 133169152 ∧ heap ≠ 7 ∧ heap ≠ 1048321 ∧ heap ≠ 3 ∧
+    heap ≠ 5 ∧ heap ≠ 266221387780 ∧ heap ≠ 6 ∧ heap ≠ 133169156 ∧ heap ≠ 7 ∧ heap ≠ 1048321 ∧ heap ≠ 3 ∧
     heap ≠ 3872399363) :
     ftsHeapLabelO heap = heap := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := h
@@ -2326,42 +2335,42 @@ theorem ftsHeapLabelO_of_not {heap : Nat} (h : heap ≠ 2 ∧ heap ≠ 989954 �
   rw [if_neg h1, if_neg h2, if_neg h3, if_neg h4, if_neg h5, if_neg h6, if_neg h7, if_neg h8, if_neg h9, if_neg h10,
     if_neg h11, if_neg h12]
 theorem ftsHeapLabelO_invol (heap : Nat) : ftsHeapLabelO (ftsHeapLabelO heap) = heap := by
-  by_cases h : heap = 2 ∨ heap = 989954 ∨ heap = 4 ∨ heap = 1045961009583835136 ∨ heap = 5 ∨ heap = 266221387776 ∨
-      heap = 6 ∨ heap = 133169152 ∨ heap = 7 ∨ heap = 1048321 ∨ heap = 3 ∨ heap = 3872399363
+  by_cases h : heap = 2 ∨ heap = 989954 ∨ heap = 4 ∨ heap = 1045961009583835136 ∨ heap = 5 ∨ heap = 266221387780 ∨
+      heap = 6 ∨ heap = 133169156 ∨ heap = 7 ∨ heap = 1048321 ∨ heap = 3 ∨ heap = 3872399363
   · rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
   · simp only [not_or] at h
     rw [ftsHeapLabelO_of_not h, ftsHeapLabelO_of_not h]
 theorem ftsHeapLabelO_lt {heap : Nat} (hh : heap < 2^64) : ftsHeapLabelO heap < 2^64 := by
-  by_cases h : heap = 2 ∨ heap = 989954 ∨ heap = 4 ∨ heap = 1045961009583835136 ∨ heap = 5 ∨ heap = 266221387776 ∨
-      heap = 6 ∨ heap = 133169152 ∨ heap = 7 ∨ heap = 1048321 ∨ heap = 3 ∨ heap = 3872399363
+  by_cases h : heap = 2 ∨ heap = 989954 ∨ heap = 4 ∨ heap = 1045961009583835136 ∨ heap = 5 ∨ heap = 266221387780 ∨
+      heap = 6 ∨ heap = 133169156 ∨ heap = 7 ∨ heap = 1048321 ∨ heap = 3 ∨ heap = 3872399363
   · rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
   · simp only [not_or] at h
     rw [ftsHeapLabelO_of_not h]; exact hh
 theorem ftsHeapLabelO_mod_zero (heap : Nat) : ftsHeapLabelO heap % 2^64 = 0 ↔ heap % 2^64 = 0 := by
-  by_cases h : heap = 2 ∨ heap = 989954 ∨ heap = 4 ∨ heap = 1045961009583835136 ∨ heap = 5 ∨ heap = 266221387776 ∨
-      heap = 6 ∨ heap = 133169152 ∨ heap = 7 ∨ heap = 1048321 ∨ heap = 3 ∨ heap = 3872399363
+  by_cases h : heap = 2 ∨ heap = 989954 ∨ heap = 4 ∨ heap = 1045961009583835136 ∨ heap = 5 ∨ heap = 266221387780 ∨
+      heap = 6 ∨ heap = 133169156 ∨ heap = 7 ∨ heap = 1048321 ∨ heap = 3 ∨ heap = 3872399363
   · rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
   · simp only [not_or] at h
     rw [ftsHeapLabelO_of_not h]
 /-- C47 (C): the coordinate-8 label map is an involution of Nat (six swaps). -/
-theorem ftsHeapLabel8_of_not {heap : Nat} (h : heap ≠ 2 ∧ heap ≠ 0 ∧ heap ≠ 7 ∧ heap ≠ 21688) :
+theorem ftsHeapLabel8_of_not {heap : Nat} (h : heap ≠ 2 ∧ heap ≠ 0 ∧ heap ≠ 7 ∧ heap ≠ 21692) :
     ftsHeapLabel8 heap = heap := by
   obtain ⟨h1, h2, h3, h4⟩ := h
   unfold ftsHeapLabel8
   rw [if_neg h1, if_neg h2, if_neg h3, if_neg h4]
 theorem ftsHeapLabel8_invol (heap : Nat) : ftsHeapLabel8 (ftsHeapLabel8 heap) = heap := by
-  by_cases h : heap = 2 ∨ heap = 0 ∨ heap = 7 ∨ heap = 21688
+  by_cases h : heap = 2 ∨ heap = 0 ∨ heap = 7 ∨ heap = 21692
   · rcases h with rfl | rfl | rfl | rfl <;> rfl
   · simp only [not_or] at h
     rw [ftsHeapLabel8_of_not h, ftsHeapLabel8_of_not h]
 theorem ftsHeapLabel8_lt {heap : Nat} (hh : heap < 2^64) : ftsHeapLabel8 heap < 2^64 := by
-  by_cases h : heap = 2 ∨ heap = 0 ∨ heap = 7 ∨ heap = 21688
+  by_cases h : heap = 2 ∨ heap = 0 ∨ heap = 7 ∨ heap = 21692
   · rcases h with rfl | rfl | rfl | rfl <;> decide
   · simp only [not_or] at h
     rw [ftsHeapLabel8_of_not h]; exact hh
 /-- C47 (C): coordinate 8's only zero label is heap 2's (on 64-bit heaps). -/
 theorem ftsHeapLabel8_mod_zero {heap : Nat} (hh : heap < 2^64) : ftsHeapLabel8 heap % 2^64 = 0 ↔ heap = 2 := by
-  by_cases h : heap = 2 ∨ heap = 0 ∨ heap = 7 ∨ heap = 21688
+  by_cases h : heap = 2 ∨ heap = 0 ∨ heap = 7 ∨ heap = 21692
   · rcases h with rfl | rfl | rfl | rfl <;> decide
   · simp only [not_or] at h
     rw [ftsHeapLabel8_of_not h]
@@ -2369,13 +2378,13 @@ theorem ftsHeapLabel8_mod_zero {heap : Nat} (hh : heap < 2^64) : ftsHeapLabel8 h
     constructor <;> intro h' <;> omega
 /-- C47 (C): the swapped-orientation label map is an involution of Nat (four swaps). -/
 theorem ftsSwapLabel8_of_not {heap : Nat} (h : heap ≠ 3 ∧ heap ≠ 1045961009583835136 ∧ heap ≠ 4 ∧
-    heap ≠ 266221387776 ∧ heap ≠ 5 ∧ heap ≠ 133169152 ∧ heap ≠ 6 ∧ heap ≠ 21688) : ftsSwapLabel8 heap = heap := by
+    heap ≠ 266221387780 ∧ heap ≠ 5 ∧ heap ≠ 133169156 ∧ heap ≠ 6 ∧ heap ≠ 21692) : ftsSwapLabel8 heap = heap := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
   unfold ftsSwapLabel8
   rw [if_neg h1, if_neg h2, if_neg h3, if_neg h4, if_neg h5, if_neg h6, if_neg h7, if_neg h8]
 theorem ftsSwapLabel8_invol (heap : Nat) : ftsSwapLabel8 (ftsSwapLabel8 heap) = heap := by
-  by_cases h : heap = 3 ∨ heap = 1045961009583835136 ∨ heap = 4 ∨ heap = 266221387776 ∨ heap = 5 ∨
-      heap = 133169152 ∨ heap = 6 ∨ heap = 21688
+  by_cases h : heap = 3 ∨ heap = 1045961009583835136 ∨ heap = 4 ∨ heap = 266221387780 ∨ heap = 5 ∨
+      heap = 133169156 ∨ heap = 6 ∨ heap = 21692
   · rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
   · simp only [not_or] at h
     rw [ftsSwapLabel8_of_not h, ftsSwapLabel8_of_not h]
@@ -2588,18 +2597,17 @@ theorem nodeTweak_fts_swap {lay : Nat} (h4 : 4 ≤ lay) (h13 : lay < 13) (tree :
   obtain ⟨hl, h3, h6⟩ := (ftsSwap8_iff h4).1 hs
   subst hl
   exact nodeTweak_fts8 tree h3 h6
-/-- C48g: the low 16 bits of coordinate 8's swapped labels (`G = 929 * 2^50 - 2^32 + 0x18B72800`: `0x2800`;
-`0x1fc0c0000`, `0x7f00000`: 0; ra = `21688`). -/
+/-- C48g/V6: the low 16 bits of coordinate 8's swapped labels (`G`: `0x4800`, `0x3dfc080004`/`0x7f00004`: `4`, ra = `21692`). -/
 theorem ftsSwapLabel8_low16 {heap : Nat} (h3 : 3 ≤ heap) (h6 : heap ≤ 6) :
-    ftsSwapLabel8 heap % 2 ^ 16 = if heap = 6 then 21688 else if heap = 3 then 18432 else 0 := by
+    ftsSwapLabel8 heap % 2 ^ 16 = if heap = 6 then 21692 else if heap = 3 then 18432 else 4 := by
   interval_cases heap <;> decide
 theorem ftsSwapLabel8_lt {heap : Nat} (h3 : 3 ≤ heap) (h6 : heap ≤ 6) : ftsSwapLabel8 heap < 2 ^ 60 := by
   interval_cases heap <;> decide
-theorem ftsSwapLabel8_ge {heap : Nat} (h3 : 3 ≤ heap) (h6 : heap ≤ 6) : 21688 ≤ ftsSwapLabel8 heap := by
+theorem ftsSwapLabel8_ge {heap : Nat} (h3 : 3 ≤ heap) (h6 : heap ≤ 6) : 21692 ≤ ftsSwapLabel8 heap := by
   interval_cases heap <;> decide
 theorem nodeTweak_fts_marker {lay : Nat} (h4 : 4 ≤ lay) (h13 : lay < 13) (tree heap : Nat) :
     tweakMarker (nodeTweak 3 lay tree heap) =
-      if FtsNew heap then 256 - heap else if lay = 12 ∧ heap = 6 then 184 else 0 := by
+      if FtsNew heap then 256 - heap else if lay = 12 ∧ heap = 6 then 188 else if lay = 12 ∧ (heap = 4 ∨ heap = 5) then 4 else 0 := by
   by_cases hn : FtsNew heap
   · rw [if_pos hn, nodeTweak_ftsN h4 h13 tree hn, append64_marker, ftsNodeWordH_marker hn]
   · rw [if_neg hn]
@@ -2609,8 +2617,9 @@ theorem nodeTweak_fts_marker {lay : Nat} (h4 : 4 ≤ lay) (h13 : lay < 13) (tree
         Nat.mod_eq_of_lt (lt_trans (ftsSwapLabel8_lt h3 h6) (by decide))]
       have := ftsSwapLabel8_low16 h3 h6
       split_ifs at this ⊢ <;> omega
-    · rw [nodeTweak_fts h4 h13 tree hn hs, append64_marker, ftsNodeWord_marker, if_neg]
-      rintro ⟨hl, h6⟩; exact hs ((ftsSwap8_iff h4).2 ⟨hl, by omega, by omega⟩)
+    · rw [nodeTweak_fts h4 h13 tree hn hs, append64_marker, ftsNodeWord_marker, if_neg, if_neg]
+      · rintro ⟨hl, h45⟩; exact hs ((ftsSwap8_iff h4).2 ⟨hl, by omega, by omega⟩)
+      · rintro ⟨hl, h6⟩; exact hs ((ftsSwap8_iff h4).2 ⟨hl, by omega, by omega⟩)
 /-- C48e: FTS node tags: packed `183 - 8 p - 4 (coord % 2)` (coordinate 8: `157`), two-word `184 - 8 p` (coordinate
 8: `160`), coordinate 8's swapped heaps 3..6 the label's byte 1 (`0`, heap 6: `84`). -/
 theorem nodeTweak_fts_tag {lay : Nat} (h4 : 4 ≤ lay) (h13 : lay < 13) (tree heap : Nat) :
@@ -2642,7 +2651,7 @@ theorem nodeTweak_fts_tag_ne {lay : Nat} (h4 : 4 ≤ lay) (h13 : lay < 13) (tree
     tweakTag (nodeTweak 3 lay tree heap) ≠ t := by
   rw [nodeTweak_fts_tag h4 h13]; split_ifs <;> omega
 theorem nodeTweak_fts_marker_ne {lay : Nat} (h4 : 4 ≤ lay) (h13 : lay < 13) (tree heap : Nat) {t : Nat}
-    (h1 : t ≠ 0) (h128 : t < 129) : tweakMarker (nodeTweak 3 lay tree heap) ≠ t := by
+    (h1 : t ≠ 0) (h4t : t ≠ 4) (h128 : t < 129) : tweakMarker (nodeTweak 3 lay tree heap) ≠ t := by
   rw [nodeTweak_fts_marker h4 h13]
   by_cases hn : FtsNew heap
   · rw [if_pos hn]; obtain ⟨h8, h128'⟩ := hn; omega
@@ -2974,12 +2983,13 @@ theorem digestHeader_ne_leafTweak (counter : BitVec 32) (lay : Layer) (tree leaf
 theorem digestHeader_ne_rowTweak (counter : BitVec 32) (lay : Layer) (tree leaf : Nat) :
     digestHeader counter ≠ rowTweak lay tree leaf :=
   ne_of_tweakMarker (by rw [digestHeader_marker]; have := rowTweak_marker lay tree leaf; omega)
-/-- C47: node markers (top: the label's low byte; FTS packed `256 - heap`; coordinate 8's swapped heap 6: `180`;
-other FTS `0`; everything else `1`). -/
+/-- C47/V6: node markers (top: the label's low byte; FTS packed `256 - heap`; coordinate 8's swapped heap 6: `188`,
+heaps 4..5: `4`; other FTS `0`; everything else `1`). -/
 theorem nodeTweak_marker (tag lay tree heap : Nat) :
     tweakMarker (nodeTweak tag lay tree heap) = (if tag = 3 ∧ lay = 0 then topNodeWord heap % 256
       else if tag = 3 ∧ 4 ≤ lay ∧ lay < 13 ∧ FtsNew heap then 256 - heap
-      else if tag = 3 ∧ lay = 12 ∧ heap = 6 then 184
+      else if tag = 3 ∧ lay = 12 ∧ heap = 6 then 188
+      else if tag = 3 ∧ lay = 12 ∧ (heap = 4 ∨ heap = 5) then 4
       else if tag = 3 ∧ 4 ≤ lay ∧ lay < 13 then 0 else 1) := by
   by_cases h : tag = 3 ∧ lay < 4
   · obtain ⟨rfl, h4⟩ := h
@@ -2987,7 +2997,9 @@ theorem nodeTweak_marker (tag lay tree heap : Nat) :
     · subst h0; rw [nodeTweak_top_marker]; simp
     · rw [nodeTweak_lower_marker h0 h4, if_neg (show ¬ (3 = 3 ∧ lay = 0) by omega),
         if_neg (show ¬ (3 = 3 ∧ 4 ≤ lay ∧ lay < 13 ∧ FtsNew heap) from fun h' => absurd h'.2.1 (by omega)),
-        if_neg (show ¬ (3 = 3 ∧ lay = 12 ∧ heap = 6) by omega), if_neg (show ¬ (3 = 3 ∧ 4 ≤ lay ∧ lay < 13) by omega)]
+        if_neg (show ¬ (3 = 3 ∧ lay = 12 ∧ heap = 6) by omega),
+        if_neg (show ¬ (3 = 3 ∧ lay = 12 ∧ (heap = 4 ∨ heap = 5)) by omega),
+        if_neg (show ¬ (3 = 3 ∧ 4 ≤ lay ∧ lay < 13) by omega)]
   · by_cases hf : tag = 3 ∧ lay < 13
     · obtain ⟨rfl, h13⟩ := hf
       rw [nodeTweak_fts_marker (by omega) h13, if_neg (show ¬ (3 = 3 ∧ lay = 0) by omega)]
@@ -2996,11 +3008,16 @@ theorem nodeTweak_marker (tag lay tree heap : Nat) :
       · rw [if_neg hn, if_neg (show ¬ (3 = 3 ∧ 4 ≤ lay ∧ lay < 13 ∧ FtsNew heap) from fun h' => hn h'.2.2.2)]
         by_cases h6 : lay = 12 ∧ heap = 6
         · rw [if_pos h6, if_pos (show 3 = 3 ∧ lay = 12 ∧ heap = 6 from ⟨rfl, h6⟩)]
-        · rw [if_neg h6, if_neg (show ¬ (3 = 3 ∧ lay = 12 ∧ heap = 6) from fun h' => h6 h'.2),
-            if_pos (show 3 = 3 ∧ 4 ≤ lay ∧ lay < 13 by omega)]
+        · rw [if_neg h6, if_neg (show ¬ (3 = 3 ∧ lay = 12 ∧ heap = 6) from fun h' => h6 h'.2)]
+          by_cases h45 : lay = 12 ∧ (heap = 4 ∨ heap = 5)
+          · rw [if_pos h45, if_pos (show 3 = 3 ∧ lay = 12 ∧ (heap = 4 ∨ heap = 5) from ⟨rfl, h45⟩)]
+          · rw [if_neg h45, if_neg (show ¬ (3 = 3 ∧ lay = 12 ∧ (heap = 4 ∨ heap = 5)) from fun h' => h45 h'.2),
+              if_pos (show 3 = 3 ∧ 4 ≤ lay ∧ lay < 13 by omega)]
     · rw [nodeTweak_other hf, header_marker, if_neg (show ¬ (tag = 3 ∧ lay = 0) by omega),
         if_neg (show ¬ (tag = 3 ∧ 4 ≤ lay ∧ lay < 13 ∧ FtsNew heap) from fun h' => hf ⟨h'.1, h'.2.2.1⟩),
-        if_neg (show ¬ (tag = 3 ∧ lay = 12 ∧ heap = 6) by omega), if_neg (show ¬ (tag = 3 ∧ 4 ≤ lay ∧ lay < 13) by omega)]
+        if_neg (show ¬ (tag = 3 ∧ lay = 12 ∧ heap = 6) by omega),
+        if_neg (show ¬ (tag = 3 ∧ lay = 12 ∧ (heap = 4 ∨ heap = 5)) by omega),
+        if_neg (show ¬ (tag = 3 ∧ 4 ≤ lay ∧ lay < 13) by omega)]
 /-- C4: off the top tree (whose marker byte is the heap's low byte). C47: coordinate 8's swapped heap 6 (marker 180)
 has tag 84. -/
 theorem nodeTweak_probe_safe {tag lay : Nat} (htop : ¬ (tag = 3 ∧ lay = 0)) (tree heap : Nat) :

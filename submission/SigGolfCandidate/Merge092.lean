@@ -85,7 +85,7 @@ theorem core_tbsim (L : W9Machine.Layout) (sk : BitVec 256)
     (hcodeB : ∀ j, j < 128 → W9Drv.SharedBProof.ChildCodeAt L.image j)
     (hbankC : ∀ j, j < 128 → W9Drv.SharedCProof.ChildCodeAt L.image j)
     (k : Fin 9) (raw : Fin 128) (rank : Fin 563)
-    (hchild : L.childWord raw=W9Drv.SharedBank.copyWord k.val raw.val) (hret : k.val = 8 → L.returnWord k = 4398)
+    (hchild : L.childWord raw=W9Drv.SharedBank.copyWord k.val raw.val) (hret : k.val = 8 → L.returnWord k = 4399)
     (hbase : Chain.base L k=9768-848*k.val)
     (hchain : ∀w index u,N600.Pre L w index k raw rank u→
       TBSim L.image sk u 89 (N600.program w index k raw rank) (N600.Post L w index k raw u))
@@ -136,13 +136,13 @@ def words (k : Nat) : List (BitVec 32) := [
 [0x208b7,0x16088893,0x108b203,0x1a25213,0x7f27213,0x108b703,0x2675713,0x3ff77713,0x1437,0x4a740413,0x66e37,0xe0e13,0x10e3783,0x2179793,0x3682906f,0x13,0x6787b3,0x1a21f93,0xff8fb3,0x821b93,0x4b337,0x90230313,0x6b8bb3,0x293,0x100493,0x200693,0x300993,0xf8290ef,0x3ec2906f,0x13,0x700f13,0x4000593,0x97,0x84008093,0x871713,0xc0337,0x30313,0x670733,0x70067],
 [0x208b7,0x16088893,0x188b203,0x1425213,0x7f27213,0x188b703,0x875713,0x3ff77713,0x1437,0x15740413,0x66e37,0xe0e13,0x10e3783,0x2179793,0x2ec2906f,0x13,0x6787b3,0x1421f93,0xff8fb3,0x721b93,0x3f337,0x90230313,0x6b8bb3,0x293,0x100493,0x200693,0x300993,0x5c290ef,0x13,0x13,0x700f13,0x4000593,0x97,0x83808093,0x871713,0xc0337,0x30313,0x670733,0x70067],
 [0x208b7,0x16088893,0x188b203,0x1a25213,0x7f27213,0x108b703,0x3275713,0x3ff77713,0x1437,0xe0740413,0x66e37,0xe0e13,0x10e3783,0x2179793,0x26c2906f,0x13,0x6787b3,0x1a21f93,0xff8fb3,0x821b93,0x4b337,0x90230313,0x6b8bb3,0x293,0x100493,0x200693,0x300993,0x7c1280ef,0x2c82906f,0x13,0x700f13,0x4000593,0x97,0x84008093,0x871713,0xc0337,0x30313,0x670733,0x70067],
-[0x208b7,0x16088893,0x8b203,0x13,0x7f27213,0x188b703,0x2675713,0x3ff77713,0xcb040413,0x66e37,0xe0e13,0x10e3783,0x2179793,0x1f02906f,0x13,0x6787b3,0x1421f93,0x40ff8fb3,0x821b93,0x43337,0x90230313,0x6b8bb3,0x293,0x100493,0x200693,0x300993,0x729280ef,0x13,0x13,0x700f13,0x4000593,0x50b7,0x4b808093,0x871713,0xc0337,0x30313,0x670733,0x70067]].getD k []
+[0x208b7,0x16088893,0x8b203,0x13,0x7f27213,0x188b703,0x2675713,0x3ff77713,0xcb040413,0x66e37,0xe0e13,0x10e3783,0x2179793,0x1f02906f,0x13,0x6787b3,0x1421f93,0x40ff8fb3,0x821b93,0x43337,0x90230313,0x6b8bb3,0x293,0x100493,0x200693,0x300993,0x729280ef,0x13,0x13,0x700f13,0x4000593,0x50b7,0x4bc08093,0x871713,0xc0337,0x30313,0x670733,0x70067]].getD k []
 /-- C47: the dispatch link `ra`: `pcOf (endWord k - 503)` (`auipc`-relative; C48g: even blocks `addi ra,ra,-1988`,
 `pcOf (endWord k - 504)`, since the even bank paths return with `jalr zero,2016(ra)`; C51: `addi ra,ra,-1992`,
 `pcOf (endWord k - 505)`, return `jalr zero,2020(ra)`);
-coordinate 8 loads the constant `0x54b8 = pcOf 4398` (C51; `lui ra,5; addi ra,ra,1208`), the c8 heap-6/7 label (its
+coordinate 8 loads the constant `0x54bc = pcOf 4399` (V6; `lui ra,5; addi ra,ra,1212`), the c8 heap-6/7 label (its
 copies never return through `ra`: the grinder jumps to 46862). -/
-def retWord (k : Nat) : Nat := if k = 8 then 4398 else if k % 2 = 0 then endWord k - 505 else endWord k - 503
+def retWord (k : Nat) : Nat := if k = 8 then 4399 else if k % 2 = 0 then endWord k - 505 else endWord k - 503
 /-- C51: + 3 for the `s10 = M'` stub (`jal; 6 words; jal` over 5 words), + 4 more on odd coordinates (the odd tag
 offset `2^19 + 30 * 2^33`: `jal; 4 words; jal` over `lui; add`).
 C48g: extra steps of the two constant stubs: the pair-base stub at 88885.. replaces `lui t1; addi t1` by
@@ -190,9 +190,9 @@ def result (k : Nat) : Result :=
   let regs := (regs.set .x15 node).set .x6 (.c 0xc0000)
   -- C46: odd coordinates add `0xc0000` to the leaf word (`lui t1,0xc0; add t6,t6,t1` after the stub call).
   let leaf := mkAdd (mkBin .sll raw (.c (BitVec.ofNat 64 (ClaudeWCT.WCT9.ftsSelShift k)))) node
-  -- C47: coordinate 8 is reflected (`sub t6,t6,a5`).
-  let regs := (regs.set .x31 (if k = 8 then .bin .sub (mkBin .sll raw (.c 20)) node
-    else if k%2=1 then mkAdd leaf (.c 0x3C00080000) else leaf)).set .x23 childPC
+  -- C47/V6: coordinate 8 is reflected (`sub t6,t6,a5`) and V6 stub adds 4 to `t6`, `s2`, `s11`.
+  let regs := (regs.set .x31 (if k = 8 then addC (.bin .sub (mkBin .sll raw (.c 20)) node) 4
+    else if k%2=1 then mkAdd leaf (.c 0x3C00080004) else mkAdd leaf (.c 4))).set .x23 childPC
   -- C46: the stub sets `s1 := 0xfff01` (`ftsHeapLabelO 7`) and `a3 := 0xf1b02` (`ftsHeapLabel 2`).
   let regs := (regs.set .x5 (.c 0)).set .x9 (.c 1048321)
   -- C47: the stub extension sets `s3 := K` (`Child.heapLab 3`) and `sp := 0xffbde0` (`Child.heapLab 5`).
@@ -201,9 +201,9 @@ def result (k : Nat) : Result :=
   -- C42: heaps 4/5/6 hold their FTS labels `ftsHeapLabel 4/5/6` (the step stub at 88780).
   let regs := (regs.set .x20 (.c 863236)).set .x21 (.c 989957)
   let regs := (regs.set .x26 (.c 3459609196449497094)).set .x30 (.c 7)
-  -- C46: the odd label registers t4/s2/s11 (`ftsHeapLabelO 4/5/6`).
-  let regs := (regs.set .x29 (.c 1045961009583835136)).set .x18 (.c 266221387776)
-  let regs := regs.set .x27 (.c 133169152)
+  -- C46/V6: the odd label registers t4/s2/s11 (`ftsHeapLabelO 4/5/6`).
+  let regs := (regs.set .x29 (.c 1045961009583835136)).set .x18 (.c 266221387780)
+  let regs := regs.set .x27 (.c 133169156)
   let regs := (regs.set .x11 (.c 64)).set .x1 (.c (pcOf (retWord k)))
   ⟨⟨regs,[(storeAddr k,.c 0)],storeObl k⟩,mkBin .and chainPC (.c (~~~1#64)),.jump,length k+20,length k+20⟩
 /-- C42: the step-register stub (expand words 88780..88799, called by `jal ra,88780` from every dispatch block, which
@@ -216,15 +216,15 @@ C51: `s4 := 863236`, `s10 := M'` (a 6-word stub at 88980), `s2 := S2' = 0x3dfc08
 `t4 := G'`; on odd coordinates `jal (88960 + 5 ((c - 1) / 2)); nop` (`t6 += 2^19 + 30 * 2^33`).
 C52+Z: the exit `88830: jalr zero,0(ra)` becomes `jal zero,88994` onto `sd zero,905(s0); jalr zero,0(ra)` (88994..88995):
 the leaf header high word of the frame being dispatched (`base + 664`, s0 = `base - 241`) is zeroed once per coordinate
-(the bank routines no longer store it). -/
-def stub : List (BitVec 32) := [0xd3a37,0xc04a0a13,0xf2ab7,0xb05a8a93,0x3100006f,0x13,0x13,0x13,0x13,0xf26b7,0xb0268693,0x2840006f,0x13,0x7c937,0xf8190913,0x1391913,0x7f00db7,0x1004b7,0xf0148493,0x640006f,0xffc30193,0x19863,0xd3337,0xc0430313,0xe14aa06f,0xffb30193,0x19863,0xffc337,0xde030313,0xe00aa06f,0xffa30193,0x19e63,0x2bc0006f,0x13,0x13,0x13,0x13,0xde0aa06f,0xffe30193,0x19863,0xf2337,0xb0230313,0xdccaa06f,0x200006f,0xffc137,0xde010113,0x739b7,0x68198993,0xd99993,0x398993,0x2900006f,0xffd30193,0x19c63,0x73337,0x68130313,0xd31313,0x330313,0xd90aa06f,0xd8caa06f,0xffa7393,0xffb38393,0x38863,0x538393,0x39463,0x500393,0x839393,0x736333,0x809e393,0x736333,0xbf4aa06f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4c99806f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4dd9806f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4f19806f,0xfffb4b13,0x21b1b13,0x21b5b13,0x16eb023,0xfffb4b13,0x21b1b13,0x21b5b13,0xe3cd506f,0xfffb4b13,0x21b5b13,0xf2cd206f,0xfff34313,0x3435313,0xaf5d306f,0xfff54513,0x3455513,0x95cda06f,0xc5f00313,0x1731313,0x1d30313,0xd31313,0xb6330313,0xe31313,0x80030313,0xa05d606f,0xc5f00313,0x1731313,0x1d30313,0xd31313,0xb6330313,0xe31313,0x80030313,0xa89d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0xb09d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0xb89d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0x80030313,0xc05d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0x80030313,0xc81d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xd01d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xd81d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xdfdd606f,0x3a100e93,0x1ae9e93,0xf19e8e93,0xce9e93,0x275e8e93,0xce9e93,0x800e8e93,0xd69ff06f,0x78337,0x130313,0x1331313,0x6f8fb3,0x9c5d606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xae9d606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xc0dd606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xd31d606f,0xc00cd37,0xfd0d13,0x10d1d13,0x3d0d13,0x12d1d13,0x6d0d13,0xcedff06f,0xc00c337,0xf30313,0x1031313,0x330313,0x1231313,0x630313,0xb20aa06f,0x380434a3,0x8067]
+(the bank routines no longer store it). V6: adds `addi t6,t6,4; addi s2,s2,4; addi s11,s11,4` before `jalr` (88995..88998). -/
+def stub : List (BitVec 32) := [0xd3a37,0xc04a0a13,0xf2ab7,0xb05a8a93,0x3100006f,0x13,0x13,0x13,0x13,0xf26b7,0xb0268693,0x2840006f,0x13,0x7c937,0xf8190913,0x1391913,0x7f00db7,0x1004b7,0xf0148493,0x640006f,0xffc30193,0x19863,0xd3337,0xc0430313,0xe14aa06f,0xffb30193,0x19863,0xffc337,0xde030313,0xe00aa06f,0xffa30193,0x19e63,0x2bc0006f,0x13,0x13,0x13,0x13,0xde0aa06f,0xffe30193,0x19863,0xf2337,0xb0230313,0xdccaa06f,0x200006f,0xffc137,0xde010113,0x739b7,0x68198993,0xd99993,0x398993,0x2900006f,0xffd30193,0x19c63,0x73337,0x68130313,0xd31313,0x330313,0xd90aa06f,0xd8caa06f,0xffa7393,0xffb38393,0x38863,0x538393,0x39463,0x500393,0x839393,0x736333,0x809e393,0x736333,0xbf4aa06f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4c99806f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4dd9806f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4f19806f,0xfffb4b13,0x21b1b13,0x21b5b13,0x16eb023,0xfffb4b13,0x21b1b13,0x21b5b13,0xe3cd506f,0xfffb4b13,0x21b5b13,0xf2cd206f,0xfff34313,0x3435313,0xaf5d306f,0xfff54513,0x3455513,0x95cda06f,0xc5f00313,0x1731313,0x1d30313,0xd31313,0xb6330313,0xe31313,0x80030313,0xa05d606f,0xc5f00313,0x1731313,0x1d30313,0xd31313,0xb6330313,0xe31313,0x80030313,0xa89d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0xb09d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0xb89d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0x80030313,0xc05d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0x80030313,0xc81d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xd01d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xd81d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xdfdd606f,0x3a100e93,0x1ae9e93,0xf19e8e93,0xce9e93,0x275e8e93,0xce9e93,0x800e8e93,0xd69ff06f,0x78337,0x130313,0x1331313,0x6f8fb3,0x9c5d606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xae9d606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xc0dd606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xd31d606f,0xc00cd37,0xfd0d13,0x10d1d13,0x3d0d13,0x12d1d13,0x6d0d13,0xcedff06f,0xc00c337,0xf30313,0x1031313,0x330313,0x1231313,0x630313,0xb20aa06f,0x380434a3,0x4f8f93,0x490913,0x4d8d93,0x8067]
 def look (k : Nat) (n : Nat) : Option (BitVec 32) :=
   if start k ≤ n ∧ n < endWord k then (words k)[n-start k]?
-  else if 88780 ≤ n ∧ n < 88996 then stub[n-88780]? else none
+  else if 88780 ≤ n ∧ n < 88999 then stub[n-88780]? else none
 /-- The dispatch path (block, stub, block tail) as a path result: C46: 20 more steps than the block (the 20 stub
 words; the two words after the call now run); C47: 27 (the `jal 88824` and the 7-word stub extension); C52+Z: 29 (the
-exit store and its `jalr`). -/
-def pres (k : Nat) : PRes := ⟨(result k).st,0,false,length k+29+extra k,length k+29+extra k,[],some (result k).pc⟩
+exit store and its `jalr`); V6: 32 (+3 `addi`s for `t6`, `s2`, `s11`). -/
+def pres (k : Nat) : PRes := ⟨(result k).st,0,false,length k+32+extra k,length k+32+extra k,[],some (result k).pc⟩
 theorem checked0 : optBeq (pathAux {} (look 0) [] 96 (pcOf (start 0)) [.jmp] (σK []) []) (pres 0)=true := by decide +kernel
 theorem checked1 : optBeq (pathAux {} (look 1) [] 96 (pcOf (start 1)) [.jmp] (σK []) []) (pres 1)=true := by decide +kernel
 theorem checked2 : optBeq (pathAux {} (look 2) [] 96 (pcOf (start 2)) [.jmp] (σK []) []) (pres 2)=true := by decide +kernel
@@ -309,18 +309,18 @@ theorem result_node (k : Fin 9) (u : MachineState) :
       (u.getMem 0x66010 <<< 33)+BitVec.ofNat 64 (2^64-1045961009583835136-2048*SigGolfCandidate.T3.ftsPair k.val) := by
   fin_cases k <;> rfl
 
-/-- C46: odd coordinates add `0xc0000` (C51: `2^19 + 30 * 2^33 = 0x3C00080000`, a 4-word stub at 88960..). -/
+/-- C46/V6: odd coordinates add `2^19 + 30 * 2^33 + 4`, even coordinates add `4`. -/
 theorem result_leaf (k : Fin 9) (u : MachineState) (h8 : k.val ≠ 8) :
     ((result k.val).toState u).getReg .x31=
       (rawRead k.val u <<< ClaudeWCT.WCT9.ftsSelShift k.val)+((result k.val).toState u).getReg .x15+
-        (if k.val%2=1 then 0x3C00080000#64 else 0#64) := by
+        (if k.val%2=1 then 0x3C00080004#64 else 4#64) := by
   fin_cases k
   all_goals first
     | exact absurd rfl h8
     | simp [result,rawRead,rawWord,rawPosition,Result.toState_getReg,RegFile.get,RegFile.set,mkAdd,addC,mkBin,E.eval,BinOp.eval,BitVec.add_assoc,ClaudeWCT.WCT9.ftsSelShift,SigGolfCandidate.T3.ftsPair]
-/-- C47: coordinate 8's leaf word is reflected: `(raw << 20) - node`. -/
+/-- C47/V6: coordinate 8's leaf word is reflected plus 4: `(raw << 20) - node + 4`. -/
 theorem result_leaf8 (u : MachineState) :
-    ((result 8).toState u).getReg .x31 = (rawRead 8 u <<< 20) - ((result 8).toState u).getReg .x15 := by
+    ((result 8).toState u).getReg .x31 = (rawRead 8 u <<< 20) - ((result 8).toState u).getReg .x15 + 4#64 := by
   simp [result,rawRead,rawWord,rawPosition,Result.toState_getReg,RegFile.get,RegFile.set,mkAdd,addC,mkBin,E.eval,
     BinOp.eval,BitVec.ushiftRight_zero]
 
@@ -411,7 +411,7 @@ theorem look_ok {image : Image} (k : Fin 9) (hcode : CodeAt image (pcOf (start k
 theorem steps (image : Image) (k : Fin 9) (u : MachineState)
     (hcode : CodeAt image (pcOf (start k.val)) (words k.val)) (hstub : CodeAt image (pcOf 88780) stub)
     (hpc : u.pc=pcOf (start k.val)) (h8 : k.val = 8 → u.getReg .x8 = BitVec.ofNat 64 3591) :
-    Steps image u (length k.val+29+extra k.val) (length k.val+29+extra k.val) ((result k.val).toState u) := by
+    Steps image u (length k.val+32+extra k.val) (length k.val+32+extra k.val) ((result k.val).toState u) := by
   have hobl : ∀ o ∈ (pres k.val).st.obl, o.holds u := by
     intro o ho
     change o ∈ (result k.val).st.obl at ho
@@ -498,12 +498,11 @@ theorem result_pc_value (k : Fin 9) (u : MachineState) (rank : Nat)
   exact (result_pc k u).trans ((congrArg (fun x : Word=>((x <<< 8)+0xc0000#64) &&& ~~~1#64) hrank).trans
     ((congrArg (fun x : Word=>x &&& ~~~1#64) he).trans (pcOf_and_not1 _)))
 
-/-- C46: the dispatcher's leaf word (odd coordinates `+ 0xc0000`; C51: `+ 2^19 + 30 * 2^33`, the instance field
-translated by 30). -/
+/-- C46/V6: the dispatcher's leaf word (odd `+ 2^19 + 30 * 2^33 + 4`, even `+ 4`). -/
 theorem leafLow_disp (index k j : Nat) (hk : k < 9) (hj : j < 128) (hi : index < 2 ^ 31) (h8 : k ≠ 8) :
     (BitVec.ofNat 64 j <<< ClaudeWCT.WCT9.ftsSelShift k) + BitVec.ofNat 64 (V3.nodeLow k index) +
-      (if k % 2 = 1 then 0x3C00080000#64 else 0#64) = BitVec.ofNat 64 (V3.leafLow index k j) := by
-  have hc : (if k % 2 = 1 then 0x3C00080000#64 else 0#64) = BitVec.ofNat 64 (257698562048 * (k % 2)) := by
+      (if k % 2 = 1 then 0x3C00080004#64 else 4#64) = BitVec.ofNat 64 (V3.leafLow index k j) := by
+  have hc : (if k % 2 = 1 then 0x3C00080004#64 else 4#64) = BitVec.ofNat 64 (257698562048 * (k % 2) + 4) := by
     rcases Nat.mod_two_eq_zero_or_one k with h | h <;> rw [h] <;> rfl
   rw [hc, W9Drv.shl_ofNat, ← BitVec.ofNat_add, ← BitVec.ofNat_add]
   apply BitVec.eq_of_toNat_eq
@@ -523,20 +522,19 @@ theorem result_leaf_value (k : Fin 9) (u : MachineState) (index : Nat) (raw : Fi
     (hraw : rawRead k.val u=BitVec.ofNat 64 raw.val) :
     ((result k.val).toState u).getReg .x31=BitVec.ofNat 64 (V3.leafLow index k.val raw.val) := by
   by_cases h8 : k.val = 8
-  · -- C47: coordinate 8 is reflected, `(raw << 20) - node`.
+  · -- C47/V6: coordinate 8 is reflected plus 4, `(raw << 20) - node + 4`.
     have hn := result_node_value ⟨8, by decide⟩ u index hi hindex
     dsimp only at hn
     rw [h8] at hraw ⊢
-    rw [result_leaf8, hraw, hn, W9Drv.shl_ofNat]
-    have hj := raw.isLt
-    apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
-    unfold V3.nodeLow V3.leafLow ClaudeWCT.WCT9.ftsNodeLow2 ClaudeWCT.WCT9.ftsLeafLow SigGolfCandidate.T3.ftsBiasN
-    rw [if_pos rfl, Nat.mod_eq_of_lt hj, Nat.mod_eq_of_lt hi]
-    omega
+    rw [result_leaf8, hraw, hn]
+    have hsel := W9Drv.leafLow_sel8 index 8 raw.val rfl raw.isLt hi
+    have hsh : ClaudeWCT.WCT9.ftsSelShift 8 = 20 := rfl
+    have hz : BitVec.ofNat 64 (257698562048 * (8 % 2)) = 0#64 := rfl
+    rw [hsh, hz, BitVec.add_zero] at hsel
+    exact hsel
   have hp := leafLow_disp index k.val raw.val k.isLt raw.isLt hi h8
   exact (result_leaf k u h8).trans ((congrArg₂ (fun a b : Word=>(a <<< ClaudeWCT.WCT9.ftsSelShift k.val)+b+
-    (if k.val%2=1 then 0x3C00080000#64 else 0#64)) hraw (result_node_value k u index hi hindex)).trans hp)
+    (if k.val%2=1 then 0x3C00080004#64 else 4#64)) hraw (result_node_value k u index hi hindex)).trans hp)
 
 
 theorem chain_pre (image : Image) (k : Fin 9) (u : MachineState)

@@ -595,7 +595,7 @@ open SigGolfCandidate.T3 ClaudeWCT.Numerics.SharedFtsCount ClaudeWCT.Numerics.Ca
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 100000
 
-theorem capSet_card_value : capSet.card = 3234163189931668054438188978390848823327232 := by
+theorem capSet_card_value : capSet.card = 3242132056667934696573474639712512464758592 := by
   have h := capSet_card_scaled
   norm_num [count] at h
   omega
@@ -3851,7 +3851,7 @@ theorem chainInput_ok (index coord selected i step : Nat) (high : Bool) (value :
     apply BPB.hdrMarker_ne_digest hx
     unfold tweakMarker WCT9.ftsChainHeader
     rw [WCT9.ftsChainHeaderP_firstByte]
-    omega
+    split_ifs <;> omega
   · intro _; exact SourceQueries.pure_allowed _ _
 theorem chain_ok (index coord selected i start count : Nat) (value : Digest) :
     AllQueriesSatisfy (WCT9.chain index coord selected i start count value) BPB.NotDigestQ := by
@@ -3873,7 +3873,7 @@ theorem chainInputC_ok (index coord selected i step : Nat) (pd : Digest × Diges
       apply BPB.hdrMarker_ne_digest hx
       unfold tweakMarker WCT9.ftsChainHeader
       rw [WCT9.ftsChainHeaderP_firstByte]
-      omega
+      split_ifs <;> omega
     · intro _; exact SourceQueries.pure_allowed _ _
   · rw [WCT9.ftsChainInputC_of_ne h0]
     exact chainInput_ok _ _ _ _ _ _ _
@@ -5836,11 +5836,11 @@ theorem decodeProbe_eq_none {x : HashInput} :
     rintro ⟨q, pd, hq⟩
     exact h q.1.1 q.1.2 q.2 pd hq
 theorem ftsChainHeader_byte0 (index coord selected i step : Nat) :
-    (ftsChainHeader index coord selected i step).toNat % 256 < 4 := by
+    (ftsChainHeader index coord selected i step).toNat % 256 ≤ 4 := by
   rw [ftsChainHeader_toNat, ftsChainLow_byte0]
-  omega
+  split_ifs <;> omega
 theorem decodeProbe_of_hdrBlock {x : HashInput} {h : BitVec 128} (hx : hdrBlock x = bytesLE 16 h)
-    (ht : 4 ≤ h.toNat % 256) : decodeProbe x = none := by
+    (ht : 5 ≤ h.toNat % 256) : decodeProbe x = none := by
   rw [decodeProbe_eq_none]
   intro a p c pd he
   rw [he, hdrBlock_probeInputP] at hx
@@ -5848,13 +5848,17 @@ theorem decodeProbe_of_hdrBlock {x : HashInput} {h : BitVec 128} (hx : hdrBlock 
   have hb := ftsChainHeader_byte0 a.1.val a.2.1.val a.2.2.1.val a.2.2.2.val p.val
   rw [this] at hb
   omega
-/-- C47: coordinate 8's reflected chain words carry the tags (C51) `98..103`. -/
+/-- C47/V6: coordinate 8's reflected chain words carry tags `98..103` (or `96` at `(0, 3)`). -/
 theorem ftsChainHeader_byte1 (index coord selected i step : Nat) (hi : i < 6) :
-    (130 ≤ (ftsChainHeader index coord selected i step).toNat / 256 % 256 ∨
+    ((130 ≤ (ftsChainHeader index coord selected i step).toNat / 256 % 256 ∨
       (98 ≤ (ftsChainHeader index coord selected i step).toNat / 256 % 256 ∧
         (ftsChainHeader index coord selected i step).toNat / 256 % 256 < 104)) ∧
-      2 ≤ (ftsChainHeader index coord selected i step).toNat / 256 % 256 % 8 := by
+      2 ≤ (ftsChainHeader index coord selected i step).toNat / 256 % 256 % 8) ∨
+    ((ftsChainHeader index coord selected i step).toNat / 256 % 256 = 96 ∨
+      (128 ≤ (ftsChainHeader index coord selected i step).toNat / 256 % 256 ∧
+        (ftsChainHeader index coord selected i step).toNat / 256 % 256 % 8 = 0)) := by
   rw [ftsChainHeader_toNat, ftsChainLow_tag, Nat.mod_eq_of_lt (by omega : i < 8)]
+  have := Nat.mod_lt coord (show 0 < 16 by decide)
   split_ifs <;> omega
 /-- C31: tags below 130 (or with tag % 8 below 2) are outside the FTS chain domain. C48g: below 66 (C51: still, the
 reflected coordinate-8 tags are `98..103`). -/

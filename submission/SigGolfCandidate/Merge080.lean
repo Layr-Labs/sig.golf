@@ -2794,8 +2794,8 @@ word is reflected (`child << 20 - index << 33 + 8192`). -/
 def nodeLo7 (c index : Nat) : Nat :=
   if c = 8 then (2^64 - 1045961009583841280) + 2 ^ 33 * index else (2^64 - 1045961009583835136 - 2048 * (c / 2)) + 2 ^ 33 * index
 def leafLo7 (c index j : Nat) : Nat :=
-  if c = 8 then 2 ^ 20 * j + 1045961009583841280 + (2 ^ 64 - 2 ^ 33 * index % 2 ^ 64)
-  else (2^64 - 1045961009583835136 - 2048 * (c / 2) + 257698562048 * (c % 2)) + ClaudeWCT.WCT9.ftsSelMul c * j + 2 ^ 33 * index
+  if c = 8 then 2 ^ 20 * j + 1045961009583841284 + (2 ^ 64 - 2 ^ 33 * index % 2 ^ 64)
+  else (2^64 - 1045961009583835132 - 2048 * (c / 2) + 257698562048 * (c % 2)) + ClaudeWCT.WCT9.ftsSelMul c * j + 2 ^ 33 * index
 /-- Z6 option F: the retained reference image (`signReferenceCode`, the `NewCodeAt` chain, which the certificate does not
 use) keeps its own bias-0 FTS words; the submitted shared code uses `nodeLo7`/`leafLo7` (−2048). -/
 def nodeLo7R (c index : Nat) : Nat := 0 + 65536 * c + 2 ^ 27 * index
@@ -3122,14 +3122,14 @@ namespace ClaudeWCT.W9.Machine.Sign.SharedLeaf
 open SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGolfCandidate.Rv
 open SigGolfCandidate.T3M SigGolfCandidate.T3M.Verify
 def words0 : List (BitVec 32) := bv_list% 32 [0x50eb7,0x200e8e93,0x20eb023,0x20eb423,0x210406f,0x1491393,0x730333,0xeeceb06f,0x730333,0x6eb823,0xebc23,0x90313,0x8030313,0x431313,0x51637,0x60613,0x660633,0x50537,0x20050513,0x8000593,0x73]
-def words1 : List (BitVec 32) := bv_list% 32 [0x50eb7,0x200e8e93,0x197313,0x531313,0x67e37,0xe0e13,0x6e0e33,0xe3303,0x8e3383,0x26eb023,0x27eb423,0x6680406f,0x1a91393,0x730333,0x1fc0406f,0x13,0x730333,0x6eb823,0xebc23,0x90313,0x137393,0x639393,0x135313,0x730333,0x8030313,0x431313,0x51637,0x60613,0x660633,0x50537,0x20050513,0x8000593,0x73]
-def words2 : List (BitVec 32) := bv_list% 32 [0x50eb7,0x200e8e93,0x50e37,0x640e0e13,0xe3303,0x8e3383,0x26eb023,0x27eb423,0x4580406f,0x1491393,0x730333,0x6d10306f,0x13,0x730333,0x6eb823,0xebc23,0x90313,0x8030313,0x431313,0x51637,0x60613,0x660633,0x50537,0x20050513,0x8000593,0x73]
-def words3 : List (BitVec 32) := bv_list% 32 [0x50eb7,0x200e8e93,0x197313,0x531313,0x67e37,0x40e0e13,0x6e0e33,0xe3303,0x8e3383,0x26eb023,0x27eb423,0x2800406f,0x1a91393,0x730333,0x3d50306f,0x13,0x730333,0x6eb823,0xebc23,0x90313,0x137393,0x639393,0x135313,0x730333,0x8030313,0x431313,0x51637,0x60613,0x660633,0x50537,0x20050513,0x8000593,0x73]
-def words4 : List (BitVec 32) := bv_list% 32 [0x50eb7,0x200e8e93,0x50e37,0x680e0e13,0xe3303,0x8e3383,0x26eb023,0x27eb423,0x740406f,0x1491393,0x730333,0xa50306f,0x13,0x730333,0x6eb823,0xebc23,0x90313,0x8030313,0x431313,0x51637,0x60613,0x660633,0x50537,0x20050513,0x8000593,0x73]
-def words5 : List (BitVec 32) := bv_list% 32 [0x50eb7,0x200e8e93,0x197313,0x531313,0x67e37,0x80e0e13,0x6e0e33,0xe3303,0x8e3383,0x26eb023,0x27eb423,0x69d0306f,0x1a91393,0x730333,0x5b00306f,0x13,0x730333,0x6eb823,0xebc23,0x90313,0x137393,0x639393,0x135313,0x730333,0x8030313,0x431313,0x51637,0x60613,0x660633,0x50537,0x20050513,0x8000593,0x73]
-def words6 : List (BitVec 32) := bv_list% 32 [0x50eb7,0x200e8e93,0x50e37,0x6c0e0e13,0xe3303,0x8e3383,0x26eb023,0x27eb423,0x4910306f,0x1491393,0x730333,0x2880306f,0x13,0x730333,0x6eb823,0xebc23,0x90313,0x8030313,0x431313,0x51637,0x60613,0x660633,0x50537,0x20050513,0x8000593,0x73]
-def words7 : List (BitVec 32) := bv_list% 32 [0x50eb7,0x200e8e93,0x197313,0x531313,0x67e37,0xc0e0e13,0x6e0e33,0xe3303,0x8e3383,0x26eb023,0x27eb423,0x2b90306f,0x1a91393,0x730333,0x78d0206f,0x13,0x730333,0x6eb823,0xebc23,0x90313,0x137393,0x639393,0x135313,0x730333,0x8030313,0x431313,0x51637,0x60613,0x660633,0x50537,0x20050513,0x8000593,0x73]
-def words8 : List (BitVec 32) := bv_list% 32 [0x50eb7,0x200e8e93,0x50e37,0x700e0e13,0xe3303,0x8e3383,0x26eb023,0x27eb423,0xad0306f,0x1491393,0x40638333,0x51d0206f,0x13,0x730333,0x6eb823,0xebc23,0x90313,0x137393,0x639393,0x135313,0x730333,0x8030313,0x431313,0x51637,0x60613,0x660633,0x50537,0x20050513,0x8000593,0x73]
+def words1 : List (BitVec 32) := bv_list% 32 [0x50eb7,0x200e8e93,0x197313,0x531313,0x67e37,0xe0e13,0x6e0e33,0xe3303,0x8e3383,0x26eb023,0x27eb423,0x66c0406f,0x1a91393,0x730333,0x1fc0406f,0x13,0x730333,0x6eb823,0xebc23,0x90313,0x137393,0x639393,0x135313,0x730333,0x8030313,0x431313,0x51637,0x60613,0x660633,0x50537,0x20050513,0x8000593,0x73]
+def words2 : List (BitVec 32) := bv_list% 32 [0x50eb7,0x200e8e93,0x50e37,0x640e0e13,0xe3303,0x8e3383,0x26eb023,0x27eb423,0x4600406f,0x1491393,0x730333,0x6d10306f,0x438393,0x730333,0x6eb823,0xebc23,0x90313,0x8030313,0x431313,0x51637,0x60613,0x660633,0x50537,0x20050513,0x8000593,0x73]
+def words3 : List (BitVec 32) := bv_list% 32 [0x50eb7,0x200e8e93,0x197313,0x531313,0x67e37,0x40e0e13,0x6e0e33,0xe3303,0x8e3383,0x26eb023,0x27eb423,0x28c0406f,0x1a91393,0x730333,0x3d50306f,0x438393,0x730333,0x6eb823,0xebc23,0x90313,0x137393,0x639393,0x135313,0x730333,0x8030313,0x431313,0x51637,0x60613,0x660633,0x50537,0x20050513,0x8000593,0x73]
+def words4 : List (BitVec 32) := bv_list% 32 [0x50eb7,0x200e8e93,0x50e37,0x680e0e13,0xe3303,0x8e3383,0x26eb023,0x27eb423,0x840406f,0x1491393,0x730333,0xa50306f,0x13,0x730333,0x6eb823,0xebc23,0x90313,0x8030313,0x431313,0x51637,0x60613,0x660633,0x50537,0x20050513,0x8000593,0x73]
+def words5 : List (BitVec 32) := bv_list% 32 [0x50eb7,0x200e8e93,0x197313,0x531313,0x67e37,0x80e0e13,0x6e0e33,0xe3303,0x8e3383,0x26eb023,0x27eb423,0x6b10306f,0x1a91393,0x730333,0x5b00306f,0x13,0x730333,0x6eb823,0xebc23,0x90313,0x137393,0x639393,0x135313,0x730333,0x8030313,0x431313,0x51637,0x60613,0x660633,0x50537,0x20050513,0x8000593,0x73]
+def words6 : List (BitVec 32) := bv_list% 32 [0x50eb7,0x200e8e93,0x50e37,0x6c0e0e13,0xe3303,0x8e3383,0x26eb023,0x27eb423,0x4a90306f,0x1491393,0x730333,0x2880306f,0x438393,0x730333,0x6eb823,0xebc23,0x90313,0x8030313,0x431313,0x51637,0x60613,0x660633,0x50537,0x20050513,0x8000593,0x73]
+def words7 : List (BitVec 32) := bv_list% 32 [0x50eb7,0x200e8e93,0x197313,0x531313,0x67e37,0xc0e0e13,0x6e0e33,0xe3303,0x8e3383,0x26eb023,0x27eb423,0x2d50306f,0x1a91393,0x730333,0x78d0206f,0x438393,0x730333,0x6eb823,0xebc23,0x90313,0x137393,0x639393,0x135313,0x730333,0x8030313,0x431313,0x51637,0x60613,0x660633,0x50537,0x20050513,0x8000593,0x73]
+def words8 : List (BitVec 32) := bv_list% 32 [0x50eb7,0x200e8e93,0x50e37,0x700e0e13,0xe3303,0x8e3383,0x26eb023,0x27eb423,0xcd0306f,0x1491393,0x40638333,0x51d0206f,0x438393,0x730333,0x6eb823,0xebc23,0x90313,0x137393,0x639393,0x135313,0x730333,0x8030313,0x431313,0x51637,0x60613,0x660633,0x50537,0x20050513,0x8000593,0x73]
 def entry (c : Nat) : Nat := [22780,22970,23192,23394,23616,23818,24040,24242,24464].getD c 0
 def hashPc (c : Nat) : Nat := [22800,23002,23217,23426,23641,23850,24065,24274,24493].getD c 0
 def words (c : Nat) : List (BitVec 32) := [words0,words1,words2,words3,words4,words5,words6,words7,words8].getD c []
@@ -3151,11 +3151,11 @@ def padLoad (c off : Nat) : E := if c=0 then cE 0 else .ld (padAddr c off)
 /-- C47: coordinate 8's leaf word is reflected: `child << 20 - index << 33 + 8192`. C48g: the constants move by
 `-(G - 2048)` (coordinates 0..7) and `+(G - 2048)` (coordinate 8). -/
 def headerE (c : Nat) : E := if c = 8 then
-  mkAdd (.bin .sub (.bin .sll (.reg .x18) (cE 20)) (.bin .sll (.reg .x22) (cE 33))) (cE 1045961009583841280) else mkAdd
+  mkAdd (.bin .sub (.bin .sll (.reg .x18) (cE 20)) (.bin .sll (.reg .x22) (cE 33))) (cE 1045961009583841284) else mkAdd
   (.bin .add (.bin .sll (.reg .x22) (cE 33)) (.bin .sll (.reg .x18) (cE (ClaudeWCT.WCT9.ftsSelShift c))))
-    (cE (2^64-1045961009583835136-2048*(c/2)+257698562048*(c%2)))
+    (cE (2^64-1045961009583835132-2048*(c/2)+257698562048*(c%2)))
 def leafRegs (c : Nat) : List (Reg × E) :=
-  [(.x6,outOffset c),(.x7,if first c then cE (2^64-1045961009583835136-2048*(c/2)) else branchShift 6),
+  [(.x6,outOffset c),(.x7,if first c then cE (2^64-1045961009583835132-2048*(c/2)) else branchShift 6),
    (.x10,cE LEAFW),(.x11,cE 128),(.x12,.bin .add (outOffset c) (cE HEAPW)),
    (.x28,if c=0 then .reg .x28 else padAddr c 0),(.x29,cE LEAFW)]
 def leafMem (c : Nat) : SymMem :=
@@ -3169,14 +3169,15 @@ def cycles (c : Nat) : Nat :=
   (if c=0 then 23 else if c%2=1 then 32 else if c=8 then 29 else 25) +
     (if c%2=1 then (if c=5 then 8 else 7) else if 2 ≤ c%4 ∨ c=8 then 6 else 7)
 def expected (c : Nat) : PRes := pres (leafRegs c) (leafMem c) (leafObl c) (hashPc c) true (cycles c) []
-/-! ### C52: chain 0 at leaf time (the CZ stubs, sign words 27400..28185)
+/-! ### C52/V6: chain 0 at leaf time (the CZ stubs, sign words 27400..28194)
 The leaf code's chain-0 hook (`slli t1,s6,33`, after the pad stores) is `jal zero,czBase c`. The stub stores chain 0's
 step-0 tag word (`chainWord c 0`) at `LEAFW + 16` and `0` at `LEAFW + 24`, sets `t3 := 4 - d0`, then runs the four chain-0
-steps in place on `LEAFW` (`value | tag_s | 0 | P | E1`, output at `LEAFW - 16`, high half kept), each preceded by the
-selected child's capture check (`czChk`), a final check, and returns to the hook site + 1 (`slli t1,s6,33` redone). -/
-def czBase (c : Nat) : Nat := [27400,27487,27574,27661,27749,27836,27924,28011,28099].getD c 0
+steps in place on `LEAFW` (`value | tag_s | 0 | P | E1`, output at `LEAFW - 16`, high half kept; V6: step 3 uses
+`ld t1,16(t4); addi t1,t1,-510; sd t1,16(t4)` to produce `ftsLeafLow`), each preceded by the selected child's capture
+check (`czChk`), a final check, and returns to the hook site + 1 (`slli t1,s6,33` redone). -/
+def czBase (c : Nat) : Nat := [27400,27488,27576,27664,27753,27841,27930,28018,28107].getD c 0
 def czPro (c : Nat) : Nat := if c = 3 ∨ c = 5 ∨ c = 7 then 17 else 16
-def czChk (c s : Nat) : Nat := czBase c + czPro c + 15 * s
+def czChk (c s : Nat) : Nat := czBase c + czPro c + 15 * s + if s = 4 then 1 else 0
 def czSkip (c s : Nat) : Nat := czChk c s + 9
 def czCode : List (BitVec 32) := SigGolfCandidate.T3M.Images.signC52
 def lookZ (c n : Nat) : Option (BitVec 32) := if 27400 ≤ n then czCode[n - 27400]? else look c n
@@ -3194,7 +3195,7 @@ def runCzStp (c s : Nat) : Option PRes := runK c [] (czSkip c s) []
 def runLeafB (c : Nat) : Option PRes := runK c [] (czSkip c 4) []
 def dE0 : E := .bin .sub (cE 4) (.bin .and (.reg .x25) (cE 7))
 def cyclesA (c : Nat) : Nat := [21,28,25,29,25,29,25,29,25].getD c 0
-def cyclesB (c : Nat) : Nat := [27,29,24,29,25,30,24,29,28].getD c 0
+def cyclesB (c : Nat) : Nat := [27,29,25,30,25,30,25,30,29].getD c 0
 def expectedA (c : Nat) : PRes :=
   pres [(.x6, cE 4), (.x7, cE (chainK c 0)), (.x28, dE0), (.x29, cE LEAFW)]
     [mwc (LEAFW+24) (cE 0), mwc (LEAFW+16) (SharedReuse.qEW c 0), mwc (LEAFW+40) (padLoad c 8), mwc (LEAFW+32) (padLoad c 0)]
@@ -3208,10 +3209,15 @@ def expCzChk (c s v : Nat) : PRes :=
       [mwc (slotV c 0 + 8) (ldc (LEAFW + 8)), mwc (slotV c 0) (ldc LEAFW)] (czSkip c s) false 9
       [⟨.ne, .reg .x28, cE s, false⟩, ⟨.ne, .reg .x18, .reg .x24, false⟩]
 def expCzStp (c s : Nat) : PRes :=
-  presK [(.x6, cE s), (.x10, cE LEAFW), (.x11, cE 64), (.x12, cE (LEAFW - 16))]
-    [mwc (LEAFW + 16) (.bin (.st .b 0) (ldc (LEAFW + 16)) (cE s))] (czSkip c s + 5) true 5 []
+  if s = 3 then
+    presK [(.x6, .bin .add (ldc (LEAFW + 16)) (cE (2 ^ 64 - 510))),
+        (.x10, cE LEAFW), (.x11, cE 64), (.x12, cE (LEAFW - 16))]
+      [mwc (LEAFW + 16) (.bin .add (ldc (LEAFW + 16)) (cE (2 ^ 64 - 510)))] (czSkip c s + 6) true 6 []
+  else
+    presK [(.x6, cE s), (.x10, cE LEAFW), (.x11, cE 64), (.x12, cE (LEAFW - 16))]
+      [mwc (LEAFW + 16) (.bin (.st .b 0) (ldc (LEAFW + 16)) (cE s))] (czSkip c s + 5) true 5 []
 def expectedB (c : Nat) : PRes :=
-  presK [(.x6,outOffset c),(.x7,if first c then cE (2^64-1045961009583835136-2048*(c/2)) else branchShift 6),
+  presK [(.x6,outOffset c),(.x7,if first c then cE (2^64-1045961009583835132-2048*(c/2)) else branchShift 6),
       (.x10,cE LEAFW),(.x11,cE 128),(.x12,.bin .add (outOffset c) (cE HEAPW))]
     [mwc (LEAFW+24) (cE 0), mwc (LEAFW+16) (headerE c)] (hashPc c) true (cyclesB c) []
 end ClaudeWCT.W9.Machine.Sign.SharedLeaf
@@ -3255,16 +3261,16 @@ compares run on `s2 - 4, .., s2 - 7, s2 - 2`), any other heap `gp := s2`, back t
 stub at 27393), odd `G'|S2'` (`0x3dfc080000`). -/
 def heapStubPc (c : Nat) : Nat := if c = 8 then 26709 else if c%2=1 then 26627 else 26598
 def heapStubE : List (BitVec 32) := bv_list% 32 [0xffc90193,0x19863,0xd31b7,0xc0418193,0x38067,0xffb90193,0x19863,0xffc1b7,0xde018193,0x38067,0xffa90193,0x19e63,0x43d0006f,0x13,0x13,0x13,0x13,0x13,0xff990193,0x19663,0x4000193,0x38067,0xffe90193,0x19863,0xf21b7,0xb0218193,0x38067,0x90193,0x38067]
-def heapStubO : List (BitVec 32) := bv_list% 32 [0xffc90193,0x19863,0x3d10006f,0x13,0x38067,0xffb90193,0x19a63,0x7c1b7,0xf8118193,0x1319193,0x38067,0xffa90193,0x19663,0x7f001b7,0x38067,0xff990193,0x19863,0x1001b7,0xf0118193,0x38067,0xffe90193,0x19863,0xf21b7,0xb0218193,0x38067,0x17c0006f,0x38067]
+def heapStubO : List (BitVec 32) := bv_list% 32 [0xffc90193,0x19863,0x3d10006f,0x13,0x38067,0xffb90193,0x19a63,0x650106f,0xf8118193,0x1319193,0x38067,0xffa90193,0x19663,0x610106f,0x38067,0xff990193,0x19863,0x1001b7,0xf0118193,0x38067,0xffe90193,0x19863,0xf21b7,0xb0218193,0x38067,0x17c0006f,0x38067]
 /-- C47: the odd stub's fall-through (heap 3) jumps to `kStub` (26747..26751): `gp := K = 0xe7404003` (C51: `S3' =
 0xe6d02003`; the verifier's
 packed coordinate-8 path base `ld s3,64(sp)`), back through `jalr zero,0(t2)`. -/
 def kStubPc : Nat := 26747
 def kStub : List (BitVec 32) := bv_list% 32 [0x731b7,0x68118193,0xd19193,0x318193,0x38067]
-/-- C47: coordinate 8's two-word stub (26709..26746, `t1 = a5'`): compares on `s2 - 2, .., s2 - 6` and stores
-`(lo, hi)` = heap 2 `(a5', 0)`, heaps 3..6 `(929 * 2^50 | 0x1fc0c0000 | 0x7f00000 | 21684, a5')`, else (heap 7)
-`(a5', 21684)`, back through `jalr zero,0(t2)`. C51: `G'`, `S2'` and the link `21688`. -/
-def heapStub8 : List (BitVec 32) := bv_list% 32 [0xffe90193,0x19863,0x653823,0x53c23,0x38067,0xffd90193,0x19c63,0x2550006f,0x13,0x353823,0x653c23,0x38067,0xffc90193,0x19e63,0x7c1b7,0xf8118193,0x1319193,0x353823,0x653c23,0x38067,0xffb90193,0x19a63,0x7f001b7,0x353823,0x653c23,0x38067,0xffa90193,0x19c63,0x51b7,0x4b818193,0x353823,0x653c23,0x38067,0x653823,0x51b7,0x4b818193,0x353c23,0x38067]
+/-- C47/V6: coordinate 8's two-word stub (26709..26746, `t1 = a5'`): compares on `s2 - 2, .., s2 - 6` and stores
+`(lo, hi)` = heap 2 `(a5', 0)`, heaps 3..6 `(G' | 0x3dfc080004 | 0x7f00004 | 21692, a5')`, else (heap 7)
+`(a5', 21692)`, back through `jalr zero,0(t2)` (heaps 4, 5 via `signV6`). -/
+def heapStub8 : List (BitVec 32) := bv_list% 32 [0xffe90193,0x19863,0x653823,0x53c23,0x38067,0xffd90193,0x19c63,0x2550006f,0x13,0x353823,0x653c23,0x38067,0xffc90193,0x19e63,0x7200106f,0xf8118193,0x1319193,0x353823,0x653c23,0x38067,0xffb90193,0x19a63,0x71c0106f,0x353823,0x653c23,0x38067,0xffa90193,0x19c63,0x51b7,0x4bc18193,0x353823,0x653c23,0x38067,0x653823,0x51b7,0x4bc18193,0x353c23,0x38067]
 def heapStub (c : Nat) : List (BitVec 32) := if c = 8 then heapStub8 else if c%2=1 then heapStubO else heapStubE
 /-- C46: the odd packed-node stub of an odd coordinate `c` (`26586 + 3 (c / 2)`): `sub t1,t1,s2; addi t1,t1,-1024;
 jal zero,back` (the node site's `sub t1,t1,s2` is a jump to it). -/
@@ -3274,8 +3280,13 @@ def oddStub3 : List (BitVec 32) := bv_list% 32 [0x41230333,0xc0030313,0xf11fc06f
 def oddStub5 : List (BitVec 32) := bv_list% 32 [0x41230333,0xc0030313,0xda4fd06f]
 def oddStub7 : List (BitVec 32) := bv_list% 32 [0x41230333,0xc0030313,0xc39fd06f]
 def oddStub (c : Nat) : List (BitVec 32) := [oddStub1,oddStub3,oddStub5,oddStub7].getD (c/2) []
-/-- C48g: the node constant site and the `G` label sites jump to their 64-bit constant stubs (`cstubBase..`). -/
-def look (c n : Nat) : Option (BitVec 32) := if cstubBase ≤ n then cstubCode[n - cstubBase]? else
+/-- V6: tail stubs for `0x3dfc080004` / `0x7f00004` in `heapStubO` and `heapStub8` (sign words 28195..28214). -/
+def v6StubPc : Nat := 28195
+def v6Stub : List (BitVec 32) := SigGolfCandidate.T3M.Images.signV6
+/-- C48g/V6: the node constant site and the `G` label sites jump to their 64-bit constant stubs (`cstubBase..`),
+and V6 label tails jump to `v6StubPc..`. -/
+def look (c n : Nat) : Option (BitVec 32) := if v6StubPc ≤ n then v6Stub[n - v6StubPc]? else
+  if cstubBase ≤ n then cstubCode[n - cstubBase]? else
   if c%2=1 ∧ kStubPc ≤ n then kStub[n-kStubPc]? else if heapStubPc c ≤ n then (heapStub c)[n-heapStubPc c]? else if c%2=1 ∧ oddStubPc c ≤ n then (oddStub c)[n-oddStubPc c]? else if labelStubPc c ≤ n then (labelStub c)[n-labelStubPc c]? else if entry c ≤ n then (words c)[n-entry c]? else if c = 0 ∧ c4StubPc ≤ n then c4Stub[n-c4StubPc]? else none
 /-- C46: the label stub's path `p`: heap `4 + p` for `p < 4`, heap 2 for `p = 4` (`p` taken compares, then the hit),
 every other heap `p = 5` (five taken compares, `gp := s2`). -/
@@ -3301,17 +3312,17 @@ def hdrLo (c mode : Nat) : E :=
 /-- C46: the label word `gp` after the label stub's path `p` (`ftsHeapLabelC c` of heap `4 + p` / 2, or `s2`). -/
 def labE (c p : Nat) : E :=
   if p=4 then cE 989954 else if 5≤p then (if c%2=1 then cE 3872399363 else .reg .x18) else if c%2=1 then
-    (if p=0 then cE 1045961009583835136 else if p=1 then cE 266221387776 else if p=2 then cE 133169152 else cE 1048321)
+    (if p=0 then cE 1045961009583835136 else if p=1 then cE 266221387780 else if p=2 then cE 133169156 else cE 1048321)
   else (if p=0 then cE 863236 else if p=1 then cE 16760288 else if p=2 then cE 3459609196449497094 else cE 64)
-/-- C47: coordinate 8's stub path `p` is heap `p + 2`; `gp` ends as `s2 - 2` (heap 2), the swapped label (heaps 3..6)
-or `21684` (heap 7). C51: `21688`. -/
+/-- C47/V6: coordinate 8's stub path `p` is heap `p + 2`; `gp` ends as `s2 - 2` (heap 2), the swapped label (heaps 3..6)
+or `21692` (heap 7). -/
 def labE8 (p : Nat) : E :=
-  if p=0 then .bin .add (.reg .x18) (cE (2^64-2)) else if p=1 then cE 1045961009583835136 else if p=2 then cE 266221387776
-  else if p=3 then cE 133169152 else cE 21688
-/-- C47: the stored `(lo, hi)` of coordinate 8's two-word node on path `p`: `(a5', 0)`, `(label, a5')` (heaps 3..6),
-`(a5', 21684)` (C51: `21688`). -/
+  if p=0 then .bin .add (.reg .x18) (cE (2^64-2)) else if p=1 then cE 1045961009583835136 else if p=2 then cE 266221387780
+  else if p=3 then cE 133169156 else cE 21692
+/-- C47/V6: the stored `(lo, hi)` of coordinate 8's two-word node on path `p`: `(a5', 0)`, `(label, a5')` (heaps 3..6),
+`(a5', 21692)`. -/
 def lo8 (p : Nat) : E := if p=0 ∨ 5≤p then hdrLo 8 1 else labE8 p
-def hi8 (p : Nat) : E := if p=0 then cE 0 else if 5≤p then cE 21688 else hdrLo 8 1
+def hi8 (p : Nat) : E := if p=0 then cE 0 else if 5≤p then cE 21692 else hdrLo 8 1
 def hdrHi (c mode p : Nat) : E := if mode=0 then cE 0 else if c=8 then hi8 p else labE c p
 def hdrLoW (c mode p : Nat) : E := if mode≠0 ∧ c=8 then lo8 p else hdrLo c mode
 def padShift : E := .bin .sll (.bin .add (.bin .srl (.reg .x18) (cE 1)) (cE (2^64-2))) (cE 5)
@@ -3363,8 +3374,8 @@ def branches (c mode p : Nat) : List Br :=
 /-- C46: instructions of the label stub of coordinate `c` on path `p` (no `mul` left: steps = cycles). C51: the even
 heap-6 label `M'` is a 6-word stub (`jal`, build, `jalr`): 14. -/
 def labN (c p : Nat) : Nat :=
-  if c=8 then (if p=0 then 5 else if p=1 then 16 else if p≤3 then 12 else 15) else
-  if p=0 then (if c%2=1 then 12 else 5) else if p=4 then 13 else if 5≤p then (if c%2=1 then 16 else 12) else if c%2=1 then (if p=3 then 11 else 8)
+  if c=8 then (if p=0 then 5 else if p=1 then 16 else if p≤3 then 14 else 15) else
+  if p=0 then (if c%2=1 then 12 else 5) else if p=4 then 13 else if 5≤p then (if c%2=1 then 16 else 12) else if c%2=1 then (if p=3 then 11 else 10)
   else if p=1 then 7 else if p=2 then 14 else 10
 /-- C48g: the node constant stub adds `constC c` (7, or 6 for the 7-word stubs of coordinates 2, 3, 6, 7). -/
 def constC (c : Nat) : Nat := if c < 8 ∧ 2 ≤ c%4 then 6 else 7
@@ -3632,8 +3643,8 @@ namespace ClaudeWCT.W9.Machine.Sign.SharedDigest
 open SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGolfCandidate.Rv
 open SigGolfCandidate.T3M SigGolfCandidate.T3M.Verify
 def base (expand : Bool) : Nat := if expand then 45056 else 22600
-def signWords : List (BitVec 32) := bv_list% 32 [0x993,0x293,0x160337,0x30313,0x2869f063,0x20e37,0x120e0e13,0xe3823,0x13e3c23,0x20537,0x12050513,0x4000593,0x20637,0x16060613,0x80306f,0x20e37,0x160e0e13,0x18e3303,0x3235313,0x3a100393,0x22737c63,0xa13,0x208b7,0x16088893,0xfebab7,0xa8a93,0x8bc83,0x8cdc93,0x3ffcfc93,0x23300313,0x206cf863,0x19a8e33,0xe4303,0x6a0a33,0x8bc03,0x14c5c13,0x3fc7c13,0x18a8e33,0x240e4303,0x6a0a33,0x88bc83,0x26cdc93,0x3ffcfc93,0x23300313,0x1c6cfc63,0x19a8e33,0xe4303,0x6a0a33,0x8bc03,0x1ac5c13,0x3fc7c13,0x18a8e33,0x280e4303,0x6a0a33,0x88bc83,0x8cdc93,0x3ffcfc93,0x23300313,0x1a6cf063,0x19a8e33,0xe4303,0x6a0a33,0x88bc03,0x14c5c13,0x3fc7c13,0x18a8e33,0x240e4303,0x6a0a33,0x88bc83,0x32cdc93,0x3ffcfc93,0x23300313,0x166cf463,0x19a8e33,0xe4303,0x6a0a33,0x88bc03,0x1ac5c13,0x3fc7c13,0x18a8e33,0x280e4303,0x6a0a33,0x108bc83,0x8cdc93,0x3ffcfc93,0x23300313,0x126cf863,0x19a8e33,0xe4303,0x6a0a33,0x108bc03,0x14c5c13,0x3fc7c13,0x18a8e33,0x240e4303,0x6a0a33,0x108bc83,0x26cdc93,0x3ffcfc93,0x23300313,0xe6cfc63,0x19a8e33,0xe4303,0x6a0a33,0x108bc03,0x1ac5c13,0x3fc7c13,0x18a8e33,0x280e4303,0x6a0a33,0x188bc83,0x8cdc93,0x3ffcfc93,0x23300313,0xc6cf063,0x19a8e33,0xe4303,0x6a0a33,0x188bc03,0x14c5c13,0x3fc7c13,0x18a8e33,0x240e4303,0x6a0a33,0x108bc83,0x32cdc93,0x3ffcfc93,0x23300313,0x86cf463,0x19a8e33,0xe4303,0x6a0a33,0x188bc03,0x1ac5c13,0x3fc7c13,0x18a8e33,0x280e4303,0x6a0a33,0x188bc83,0x26cdc93,0x3ffcfc93,0x23300313,0x46cf863,0x19a8e33,0xe4303,0x6a0a33,0x8bc03,0x1c5c13,0x1fc7c13,0x18a8e33,0x420e4303,0x6a0a33,0x2fe00313,0x26a7263,0x20e37,0x160e0e13,0xe3b03,0x21b5b13,0x20e37,0x550e0e13,0x5950306f,0xaf9f406f,0x198993,0xd7dff06f]
-def expandWords : List (BitVec 32) := bv_list% 32 [0x993,0x293,0x160337,0x30313,0x2a69f263,0x20e37,0x120e0e13,0xe3823,0x13e3c23,0x20537,0x12050513,0x4000593,0x20637,0x16060613,0x7552506f,0x208b7,0x16088893,0x188b303,0x3235313,0x3a100393,0x24737e63,0xff9a37,0xb90a0a13,0xa93,0x8bc03,0x8c5c13,0x3ffc7c13,0x23300313,0x226c7e63,0x18a0333,0x34303,0x6a8ab3,0x8bc03,0x14c5c13,0x3fc7c13,0xff9337,0xdd030313,0x1830333,0x34303,0x6a8ab3,0x88bc03,0x26c5c13,0x3ffc7c13,0x23300313,0x1e6c7e63,0x18a0333,0x34303,0x6a8ab3,0x8bc03,0x1ac5c13,0x3fc7c13,0xff9337,0xe1030313,0x1830333,0x34303,0x6a8ab3,0x88bc03,0x8c5c13,0x3ffc7c13,0x23300313,0x1a6c7e63,0x18a0333,0x34303,0x6a8ab3,0x88bc03,0x14c5c13,0x3fc7c13,0xff9337,0xdd030313,0x1830333,0x34303,0x6a8ab3,0x88bc03,0x32c5c13,0x3ffc7c13,0x23300313,0x166c7e63,0x18a0333,0x34303,0x6a8ab3,0x88bc03,0x1ac5c13,0x3fc7c13,0xff9337,0xe1030313,0x1830333,0x34303,0x6a8ab3,0x108bc03,0x8c5c13,0x3ffc7c13,0x23300313,0x126c7e63,0x18a0333,0x34303,0x6a8ab3,0x108bc03,0x14c5c13,0x3fc7c13,0xff9337,0xdd030313,0x1830333,0x34303,0x6a8ab3,0x108bc03,0x26c5c13,0x3ffc7c13,0x23300313,0xe6c7e63,0x18a0333,0x34303,0x6a8ab3,0x108bc03,0x1ac5c13,0x3fc7c13,0xff9337,0xe1030313,0x1830333,0x34303,0x6a8ab3,0x188bc03,0x8c5c13,0x3ffc7c13,0x23300313,0xa6c7e63,0x18a0333,0x34303,0x6a8ab3,0x188bc03,0x14c5c13,0x3fc7c13,0xff9337,0xdd030313,0x1830333,0x34303,0x6a8ab3,0x108bc03,0x32c5c13,0x3ffc7c13,0x23300313,0x66c7e63,0x18a0333,0x34303,0x6a8ab3,0x188bc03,0x1ac5c13,0x3fc7c13,0xff9337,0xe1030313,0x1830333,0x34303,0x6a8ab3,0x188bc03,0x26c5c13,0x3ffc7c13,0x23300313,0x26c7e63,0x18a0333,0x34303,0x6a8ab3,0x8bc03,0x1c5c13,0x1fc7c13,0xff9337,0x1b030313,0x1830333,0x34303,0x6a8ab3,0x2fe00313,0x6af463,0x180006f,0x198993,0xd59ff06f]
+def signWords : List (BitVec 32) := bv_list% 32 [0x993,0x293,0x160337,0x30313,0x2869f063,0x20e37,0x120e0e13,0xe3823,0x13e3c23,0x20537,0x12050513,0x4000593,0x20637,0x16060613,0x80306f,0x20e37,0x160e0e13,0x18e3303,0x3235313,0x3a100393,0x22737c63,0xa13,0x208b7,0x16088893,0xfebab7,0xa8a93,0x8bc83,0x8cdc93,0x3ffcfc93,0x23300313,0x206cf863,0x19a8e33,0xe4303,0x6a0a33,0x8bc03,0x14c5c13,0x3fc7c13,0x18a8e33,0x240e4303,0x6a0a33,0x88bc83,0x26cdc93,0x3ffcfc93,0x23300313,0x1c6cfc63,0x19a8e33,0xe4303,0x6a0a33,0x8bc03,0x1ac5c13,0x3fc7c13,0x18a8e33,0x280e4303,0x6a0a33,0x88bc83,0x8cdc93,0x3ffcfc93,0x23300313,0x1a6cf063,0x19a8e33,0xe4303,0x6a0a33,0x88bc03,0x14c5c13,0x3fc7c13,0x18a8e33,0x240e4303,0x6a0a33,0x88bc83,0x32cdc93,0x3ffcfc93,0x23300313,0x166cf463,0x19a8e33,0xe4303,0x6a0a33,0x88bc03,0x1ac5c13,0x3fc7c13,0x18a8e33,0x280e4303,0x6a0a33,0x108bc83,0x8cdc93,0x3ffcfc93,0x23300313,0x126cf863,0x19a8e33,0xe4303,0x6a0a33,0x108bc03,0x14c5c13,0x3fc7c13,0x18a8e33,0x240e4303,0x6a0a33,0x108bc83,0x26cdc93,0x3ffcfc93,0x23300313,0xe6cfc63,0x19a8e33,0xe4303,0x6a0a33,0x108bc03,0x1ac5c13,0x3fc7c13,0x18a8e33,0x280e4303,0x6a0a33,0x188bc83,0x8cdc93,0x3ffcfc93,0x23300313,0xc6cf063,0x19a8e33,0xe4303,0x6a0a33,0x188bc03,0x14c5c13,0x3fc7c13,0x18a8e33,0x240e4303,0x6a0a33,0x108bc83,0x32cdc93,0x3ffcfc93,0x23300313,0x86cf463,0x19a8e33,0xe4303,0x6a0a33,0x188bc03,0x1ac5c13,0x3fc7c13,0x18a8e33,0x280e4303,0x6a0a33,0x188bc83,0x26cdc93,0x3ffcfc93,0x23300313,0x46cf863,0x19a8e33,0xe4303,0x6a0a33,0x8bc03,0x1c5c13,0x1fc7c13,0x18a8e33,0x420e4303,0x6a0a33,0x2f700313,0x26a7263,0x20e37,0x160e0e13,0xe3b03,0x21b5b13,0x20e37,0x550e0e13,0x5950306f,0xaf9f406f,0x198993,0xd7dff06f]
+def expandWords : List (BitVec 32) := bv_list% 32 [0x993,0x293,0x160337,0x30313,0x2a69f263,0x20e37,0x120e0e13,0xe3823,0x13e3c23,0x20537,0x12050513,0x4000593,0x20637,0x16060613,0x7552506f,0x208b7,0x16088893,0x188b303,0x3235313,0x3a100393,0x24737e63,0xff9a37,0xb90a0a13,0xa93,0x8bc03,0x8c5c13,0x3ffc7c13,0x23300313,0x226c7e63,0x18a0333,0x34303,0x6a8ab3,0x8bc03,0x14c5c13,0x3fc7c13,0xff9337,0xdd030313,0x1830333,0x34303,0x6a8ab3,0x88bc03,0x26c5c13,0x3ffc7c13,0x23300313,0x1e6c7e63,0x18a0333,0x34303,0x6a8ab3,0x8bc03,0x1ac5c13,0x3fc7c13,0xff9337,0xe1030313,0x1830333,0x34303,0x6a8ab3,0x88bc03,0x8c5c13,0x3ffc7c13,0x23300313,0x1a6c7e63,0x18a0333,0x34303,0x6a8ab3,0x88bc03,0x14c5c13,0x3fc7c13,0xff9337,0xdd030313,0x1830333,0x34303,0x6a8ab3,0x88bc03,0x32c5c13,0x3ffc7c13,0x23300313,0x166c7e63,0x18a0333,0x34303,0x6a8ab3,0x88bc03,0x1ac5c13,0x3fc7c13,0xff9337,0xe1030313,0x1830333,0x34303,0x6a8ab3,0x108bc03,0x8c5c13,0x3ffc7c13,0x23300313,0x126c7e63,0x18a0333,0x34303,0x6a8ab3,0x108bc03,0x14c5c13,0x3fc7c13,0xff9337,0xdd030313,0x1830333,0x34303,0x6a8ab3,0x108bc03,0x26c5c13,0x3ffc7c13,0x23300313,0xe6c7e63,0x18a0333,0x34303,0x6a8ab3,0x108bc03,0x1ac5c13,0x3fc7c13,0xff9337,0xe1030313,0x1830333,0x34303,0x6a8ab3,0x188bc03,0x8c5c13,0x3ffc7c13,0x23300313,0xa6c7e63,0x18a0333,0x34303,0x6a8ab3,0x188bc03,0x14c5c13,0x3fc7c13,0xff9337,0xdd030313,0x1830333,0x34303,0x6a8ab3,0x108bc03,0x32c5c13,0x3ffc7c13,0x23300313,0x66c7e63,0x18a0333,0x34303,0x6a8ab3,0x188bc03,0x1ac5c13,0x3fc7c13,0xff9337,0xe1030313,0x1830333,0x34303,0x6a8ab3,0x188bc03,0x26c5c13,0x3ffc7c13,0x23300313,0x26c7e63,0x18a0333,0x34303,0x6a8ab3,0x8bc03,0x1c5c13,0x1fc7c13,0xff9337,0x1b030313,0x1830333,0x34303,0x6a8ab3,0x2f700313,0x6af463,0x180006f,0x198993,0xd59ff06f]
 def words (expand : Bool) : List (BitVec 32) := if expand then expandWords else signWords
  def look (expand : Bool) (n : Nat) : Option (BitVec 32) := if base expand ≤ n then (words expand)[n-base expand]? else none
  def trial (expand : Bool) : Nat := base expand+2
@@ -3679,8 +3690,8 @@ def words (expand : Bool) : List (BitVec 32) := if expand then expandWords else 
      (addrReg expand,if expand then .bin .add (costE k) (cE (tableBase expand+correctionOffset expand k))
        else .bin .add (.reg (tableReg expand)) (costE k))] [] [.valid (fieldAddr (costBit k)) 8] (corrLoad expand k) false (if expand then 7 else 5) []
  def expectedSum (expand : Bool) (k : Nat) : PRes := pres [(sumReg expand,.bin .add (.reg (sumReg expand)) (.reg .x6))] [] [] (field expand (k+1)) false 1 []
- def expectedCap (expand reject : Bool) : PRes := pres [(.x6,cE 766)] [] [] (if reject then next expand else accepted expand) false 2
-   [⟨.geu,.reg (sumReg expand),cE 766,reject⟩]
+ def expectedCap (expand reject : Bool) : PRes := pres [(.x6,cE 759)] [] [] (if reject then next expand else accepted expand) false 2
+   [⟨.geu,.reg (sumReg expand),cE 759,reject⟩]
  def expectedNext (expand : Bool) : PRes := pres [(.x19,.bin .add (.reg .x19) (cE 1))] [] [] (trial expand) false 2 []
  def rankLbuWord (expand : Bool) : BitVec 32 := if expand then 0x00034303 else 0x000e4303
  def corrLbuWord (expand : Bool) (k : Nat) : BitVec 32 :=

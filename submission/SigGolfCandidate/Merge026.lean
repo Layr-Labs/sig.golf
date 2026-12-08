@@ -769,7 +769,7 @@ theorem chainHeader_ne_nodeTweak (lay : Layer) (tree leaf i step : Nat) (hst : s
       generalize (chainHeaderLow lay tree leaf i step).toNat = W at hw hb h0 hb1
       split_ifs at hw <;> omega
     · by_cases h6 : tag = 3 ∧ lay' = 12 ∧ heap = 6
-      · -- C47 (C): coordinate 8's swapped heap 6 has low word `21688`, below every chain word.
+      · -- C47 (C) / V6: coordinate 8's swapped heap 6 has low word `21692`, below every chain word.
         obtain ⟨rfl, rfl, rfl⟩ := h6
         have hl := congrArg tweakLow h
         rw [nodeTweak_fts_low (lay := 12) (by decide) (by decide), if_neg (show ¬ FtsNew 6 by unfold FtsNew; decide),
