@@ -9,7 +9,7 @@ open SigGolfCandidate.T3M SigGolfCandidate.Rv RiscvZkvm.Rv64 SigGolfCandidate.Le
 def off (h : Nat) : Nat := if h=8 then 15 else h
 def src (h : Nat) : E := .un (.ld .bu (if h=8 then 7 else h))
   (.ld (if h=8 then addC (.reg .x16) 8 else .reg .x16))
-def col (h : Nat) : Nat := [0,35,151,278,319,325,331,407,413].getD h 0
+def col (h : Nat) : Nat := [0,35,151,325,319,372,378,407,413].getD h 0
 def im (h : Nat) : Word := BitVec.ofNat 64 (2^64+4*col h-2048)
 def val (h : Nat) : E := .bin .sll (src h) (.c 11#64)
 def code (h : Nat) : List (BitVec 32) :=

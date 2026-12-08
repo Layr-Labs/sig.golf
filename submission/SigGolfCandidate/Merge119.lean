@@ -315,7 +315,7 @@ theorem static_false_of_row_false (q k : Nat) (h : rowInl q k=false) : inl q=fal
 theorem rowInl_lt (q k : Nat) (h : rowInl q k=true) : q<17 := by
   simp [rowInl, inl] at h
   omega
-theorem rowInl_cases (q k : Nat) (h : rowInl q k=true) : q≤2 ∨ 9≤q := by
+theorem rowInl_cases (q k : Nat) (h : rowInl q k=true) : q≤3 ∨ 9≤q := by
   simp [rowInl, inl] at h
   omega
 theorem mx_inl (q : Nat) (hq : inl q=true) : mx q=4 := by
@@ -342,7 +342,7 @@ theorem s8Check_at (q k : Nat) (hq : q<17) (hk : k<nRank q) : s8Check q k=true :
     simp only [inlineCheck,Bool.and_eq_true] at h
     exact h.1.1.1.1
 /-- Shared bodies of the r6 groups (all `dB, dC ≤ 5`) and of #938's non-inline r5 groups (`dB + dC < 3`). -/
-theorem blockCheck_at (q dB dC : Nat) (hq : q<16) (hq3 : 3 ≤ q) (hn : inl q=false) (hB : dB ≤ mx q) (hC : dC ≤ mx q)
+theorem blockCheck_at (q dB dC : Nat) (hq : q<16) (hq3 : 4 ≤ q) (hn : inl q=false) (hB : dB ≤ mx q) (hC : dC ≤ mx q)
     (hBC : q<9 ∨ dB+dC < 3) : blockCheck q dB dC=true := by
   have h := tripleCheck_at q (by omega) hn
   simp only [tripleCheck,Bool.and_eq_true] at h

@@ -103,7 +103,7 @@ theorem groupFactsK (q k : Nat) (hq : q<17) (hk : k<nRank q) : GroupFactsK q k :
       by_cases h16 : q=16
       · subst h16
         simp [rowInl] at hn
-      · refine blockCheck_at q _ _ (by omega) (by by_contra hle; simp [rowInl, show q ≤ 2 by omega] at hn) hs hB hC ?_
+      · refine blockCheck_at q _ _ (by omega) (by by_contra hle; simp [rowInl, show q ≤ 3 by omega] at hn) hs hB hC ?_
         by_cases h9 : q<9
         · exact Or.inl h9
         · right
@@ -1820,7 +1820,7 @@ theorem guard6_fault (g raw : Nat) (hg : g < 9) (hr : raw < 256) (hv : raw6Valid
   by_cases hl : g≠0 ∧ raw<3
   · apply fetch_outside' s
     rw [hpc,cell6_tab g raw (by omega) (by omega),if_pos hl.2]
-    exact r6_wrapped_fault raw ([0,35,151,278,319,325,331,407,413].getD g 0) hl.2 (by interval_cases g <;> simp_all)
+    exact r6_wrapped_fault raw ([0,35,151,325,319,372,378,407,413].getD g 0) hl.2 (by interval_cases g <;> simp_all)
   · have hc := guard6Check_at g raw hg hr
     unfold guard6Check at hc
     rw [hv,Bool.false_or] at hc
