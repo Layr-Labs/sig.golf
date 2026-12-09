@@ -3150,7 +3150,7 @@ def lfKeepK (lay : Nat) : List (Reg × Word) :=
   [(.x9, 0x7fc01), (.x13, 989954), (.x19, 3872399363), (.x20, 863236), (.x26, 3459609196449497094),
    (if lay = 0 then (.x4, BitVec.ofNat 64 s3v) else (.x4, BitVec.ofNat 64 (bufferBias lay))),
    (.x2, BitVec.ofNat 64 0xffbde0)] ++
-  (if lay = 0 then [(.x1, BitVec.ofNat 64 M1c), (.x27, 0x3fe00)] else [(.x1, BitVec.ofNat 64 M1c), (.x24, BitVec.ofNat 64 M2c), (.x6, 0), (.x27, 0x3fe00)])
+  (if lay = 0 then [(.x1, BitVec.ofNat 64 M1c), (.x24, BitVec.ofNat 64 M2c), (.x27, 0x3fe00)] else [(.x1, BitVec.ofNat 64 M1c), (.x24, BitVec.ofNat 64 M2c), (.x6, 0), (.x27, 0x3fe00)])
 def lfK (lay : Nat) : List (Reg × Word) := postLf lay ++ lfKeepK lay
 structure LeafOut (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) (lay : Layer) (ends : List Digest)
     (u : MachineState) : Prop where
@@ -3220,24 +3220,29 @@ theorem land4 (n k : Nat) : n &&& (4 * (2 ^ k - 1)) = 4 * (n / 4 % 2 ^ k) := by
 theorem stabMask_eq (lay : Nat) : stabMask lay = 4 * (2 ^ stabBits lay - 1) := by
   unfold stabMask stabBits; split <;> rfl
 theorem tgtLf0_eval (t : MachineState) (leaf : Nat) (hl : leaf < 4096)
-    (h31 : t.getReg .x31 = BitVec.ofNat 64 (leaf + 2 ^ 12)) :
+    (h31 : t.getReg .x31 = BitVec.ofNat 64 (leaf + 2 ^ 12))
+    (h24 : t.getReg .x24 = BitVec.ofNat 64 M2c) :
     (tgtLf 0).eval t = pcOf (stabW 0 (leaf % 2 ^ stabBits 0)) := by
-  change ((((t.getReg .x31 &&& BitVec.ofNat 64 63) + BitVec.ofNat 64 1117) <<< ((BitVec.ofNat 64 9).toNat % 64)) +
-      BitVec.ofNat 64 320) &&& ~~~(1#64) = BitVec.ofNat 64 (0x1000 + 4 * (142032 + 128 * (leaf % 64)))
-  have hm : (t.getReg .x31 &&& BitVec.ofNat 64 63) = BitVec.ofNat 64 (leaf % 64) := by
-    rw [h31]
+  change ((((t.getReg .x31 &&& t.getReg .x24)) <<< ((BitVec.ofNat 64 7).toNat % 64)) +
+      BitVec.ofNat 64 628) &&& ~~~(1#64) = BitVec.ofNat 64 (0x1000 + 4 * (130205 + 32 * (leaf % 64)))
+  have hm : (t.getReg .x31 &&& t.getReg .x24) = BitVec.ofNat 64 (leaf % 64 + 4096) := by
+    rw [h31, h24]
     apply BitVec.eq_of_toNat_eq
-    rw [toNat_andc _ 63 (by norm_num), BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    rw [BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
     have hmod : (leaf + 2 ^ 12) % 2 ^ 64 = leaf + 2 ^ 12 :=
       Nat.mod_eq_of_lt (by simp only [show (2 : Nat) ^ 12 = 4096 from rfl]; omega)
-    rw [hmod, show (63 : Nat) = 2 ^ 6 - 1 by norm_num, Nat.and_two_pow_sub_one_eq_mod]
-    simp only [show (2 : Nat) ^ 12 = 4096 from rfl, show (2 : Nat) ^ 6 = 64 from rfl]
-    omega
-  rw [hm, ofNat_add_ofNat]
-  have hs : (BitVec.ofNat 64 (leaf % 64 + 1117) <<< ((BitVec.ofNat 64 9).toNat % 64)) + BitVec.ofNat 64 320 =
-      BitVec.ofNat 64 (0x1000 + 4 * (142032 + 128 * (leaf % 64))) := by
+    have hM : M2c % 2 ^ 64 = M2c := by unfold M2c; norm_num
+    rw [hmod, hM]
+    have hr : leaf % 64 + 4096 < 2 ^ 64 := by omega
+    rw [Nat.mod_eq_of_lt hr]
+    have key : ∀ l, l < 4096 → (l + 4096) &&& M2c = l % 64 + 4096 := by decide +kernel
+    simp only [show (2 : Nat) ^ 12 = 4096 from rfl]
+    exact key leaf hl
+  rw [hm]
+  have hs : (BitVec.ofNat 64 (leaf % 64 + 4096) <<< ((BitVec.ofNat 64 7).toNat % 64)) + BitVec.ofNat 64 628 =
+      BitVec.ofNat 64 (0x1000 + 4 * (130205 + 32 * (leaf % 64))) := by
     apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_add, toNat_sll _ 9 (by norm_num), BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    rw [BitVec.toNat_add, toNat_sll _ 7 (by norm_num), BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
     omega
   rw [hs, even_andNot1' _ (by omega)]
 theorem stabBits_le (lay : Layer) : stabBits lay.val ≤ hL lay.val := by fin_cases lay <;> decide +kernel
@@ -3263,11 +3268,11 @@ theorem lfKeepK_keep : (lfKeepK 0).all (fun p => decide (p.1 ∈ keepLfAll 0 ∨
 /-- Campaign T51: the final tail (7 steps, no sum check) stores the leaf label and jumps to the top merkle entry. -/
 theorem leafT_step (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : Nat) (hc : c < nCopy 0) (hidx : index < 2 ^ 31)
     (ends : List Digest) (t : MachineState) (ht : TopLeafReady w pk index c ends t) :
-    ∃ u, Steps image t 7 7 u ∧ LeafOut w pk index 0 ends u := by
+    ∃ u, Steps image t 6 6 u ∧ LeafOut w pk index 0 ends u := by
   obtain ⟨d, hd, hp⟩ := ht.pc
   obtain ⟨u, hu⟩ := spec_run (fusedLeafCheck6_at d hd) t hp ht.glob.1 (by simp [specLf]) (by simp)
   have hst := hu.steps
-  rw [show (specLf 0).steps = 7 from rfl, show (specLf 0).cycles = 7 from rfl] at hst
+  rw [show (specLf 0).steps = 6 from rfl, show (specLf 0).cycles = 6 from rfl] at hst
   refine ⟨u, hst, ?_⟩
   have hku : KnownOK (postLf 0) u := hu.known
   have hkeep := hu.keep
@@ -3285,7 +3290,7 @@ theorem leafT_step (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : Nat) (
   have hlf := leaf_lt index 0
   refine ⟨?_, ?_, ?_, ?_, ht.len, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hu.spc (tgtLf 0) (by simp [specLf])]
-    exact tgtLf0_eval t _ hlf ht.t5
+    exact tgtLf0_eval t _ hlf ht.t5 (ht.keep (.x24, BitVec.ofNat 64 M2c) (by simp [lfKeepK]))
   · have hGu := hu.glob _ w pk ht.glob (RelOK.nil t)
     refine ⟨fun p hp => ?_, hGu.2.1, hGu.2.2.1, hGu.2.2.2.1, hGu.2.2.2.2⟩
     rcases List.mem_append.mp hp with hp | hp
@@ -3955,7 +3960,7 @@ open SigGolfCandidate.T3M.Verify
 open SigGolfCandidate.T3 (Digest Layer route)
 set_option maxHeartbeats 800000
 set_option linter.unusedSimpArgs false
-def topChainRegs : List Reg := [.x10,.x12,.x25,.x3,.x14,.x15,.x24,.x29,.x18]
+def topChainRegs : List Reg := [.x10,.x12,.x25,.x3,.x14,.x15,.x7,.x29,.x18]
 /-- Campaign T51: the top chains write chain 0's terminal 32 bytes at `[15272, 15304)` (c0hi: the high half is
 `end_0` at 15288, the junk low half on the dead L1 leaf-buffer tail), the ends of chains 1..50 from 15320 on, and the
 chain blocks. The leaf tweak `[15304, 15320)` is never written. -/
@@ -3982,7 +3987,7 @@ theorem topLeafKeepK_of (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : N
     (hr : RegsExcept s0 s topChainRegs) : KnownOK (lfKeepK 0) s := by
   intro p hp
   simp [lfKeepK] at hp
-  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals rw [hr.get (by simp [topChainRegs])]
   all_goals try exact he.s3
   all_goals try exact he.ra
@@ -4081,7 +4086,7 @@ def l1Shape : List Nat := [150276,150404,150532,150660,150788,150916,151044,1511
 def finalShape : List Nat := [32029,32541,33053,33565,34077,34589,35101,35613,36125,36637,37149,37661,38173,38685,39197,39709,40221,40733,41245,41757,42269,42781,43293,43805,44317,44829,45341,45853,46365,46877,47389,47901,48413,48925,49437,49949,50461,50973,51485,51997,52509,53021,53533,54045,54557,55069,55581,56093,56605,57117,57629,58141,58653,59165,59677,60189,60701,61213,61725,62237,62749,63261,63773,64285]
 def mkShp (lay ci sh : Nat) : Nat :=
   if lay = 3 then 174852 + 128 * sh else if lay = 2 then 166660 + 128 * sh
-  else if lay = 1 then l1Shape.getD sh 0 else if ci = 0 then 142032 + 128 * sh else finalShape.getD sh 0
+  else if lay = 1 then l1Shape.getD sh 0 else if ci = 0 then 130205 + 32 * sh else finalShape.getD sh 0
 /-- C2: every lower fold writes its packed tweak word from an immediate (`addi gp,t3,K; sd gp,16(a0)`), so it costs
 like the old register-heap levels; the top tree keeps register heaps on its last four levels only (C40: the
 height-9 labels come from s11, ra or the fold's own window/answer pointer). -/
