@@ -18236,37 +18236,58 @@ set_option maxRecDepth 16384
 set_option maxHeartbeats 1000000
 set_option linter.unusedSimpArgs false
 
-/-! ### Packed tables (`t51tables.py`, 1892 bytes = 473 little-endian 32-bit entries)
-Lanes: bits 0..7 score `wc + 4 safe`, 8..13 zero digits, 14..17 `[d_0 = max ∨ d_1 = max]` (r6 only; group-0 correction), 18..21
-`[d_0 + d_1 + d_2 < 3]` (r5 only), 22..30 weight (digit sum; INVALID = weight 256 only).
-`T6C` entries 0..295 = `[INVALID]*40 ++ E6(0..215) ++ [INVALID]*40`, `T5` entries 296..423 (`T5[raw7]`, INVALID for
-`raw7 < 3`, else `E5(127 - raw7)`), `E7` entries 424..472 (`E7[raw7 - 79] = E7(127 - raw7)`, the r7 pair). -/
+/-! ### Stage 2B packed T51 tables (5832 bytes = 1458 little-endian 32-bit entries at `0xFFBA80`)
+Lanes: bits 0..7 score (offset +2 on each of 15 groups g1..g8, q9..q15 -> total +30 offset,
+with top S8/R5 penalties and bonuses folded in), 8..13 zero digits, 14..17 `[d_0 = 5 ∨ d_1 = 5]` (g0 only),
+22..30 weight (digit sum; INVALID = weight 256).
+Layout (1458 entries):
+- 0..255: g0 (`raw < 40` INVALID, else `entry6_g0 (raw - 40)`)
+- 256..511: g1..g8 (`raw < 3 ∨ 219 ≤ raw` INVALID, else `entry6_s8 (raw - 3)`)
+- 512..560: r7 (`entry7 (48 - i)`)
+- 561: 0 (pad)
+- 562 + 128 * j + raw (`j < 7`, `raw < 128`): q = 9 + j (`raw < 3` INVALID, else `entry5 j (127 - raw)`). -/
 def tInvalid : Nat := 256 * 2 ^ 22
 def tScore (m a b c : Nat) : Nat :=
   (if a + 1 = m then 1 else 0) + (if b + 1 = m then 1 else 0) + (if c + 1 = m then 1 else 0) +
     4 * ((if a = m ∧ b = m then 1 else 0) + (if b = m ∧ c = m then 1 else 0))
 def tZeros (a b c : Nat) : Nat := (if a = 0 then 1 else 0) + (if b = 0 then 1 else 0) + (if c = 0 then 1 else 0)
-def entry6 (r : Nat) : Nat :=
+def entry6_g0 (r : Nat) : Nat :=
   (r % 6 + r / 6 % 6 + r / 36) * 2 ^ 22 + (if r % 6 = 5 ∨ r / 6 % 6 = 5 then 2 ^ 14 else 0) +
     tZeros (r % 6) (r / 6 % 6) (r / 36) * 2 ^ 8 + tScore 5 (r % 6) (r / 6 % 6) (r / 36)
-def entry5 (r : Nat) : Nat :=
-  (r % 5 + r / 5 % 5 + r / 25) * 2 ^ 22 + (if r % 5 + r / 5 % 5 + r / 25 < 3 then 2 ^ 18 else 0) +
-    tZeros (r % 5) (r / 5 % 5) (r / 25) * 2 ^ 8 + tScore 4 (r % 5) (r / 5 % 5) (r / 25)
+def entry6_s8 (r : Nat) : Nat :=
+  let a := r % 6; let b := r / 6 % 6; let c := r / 36; let ds := a + b + c
+  ds * 2 ^ 22 + tZeros a b c * 2 ^ 8 +
+    (tScore 5 a b c + 2 + (if ds = 10 then 1 else 0) - 2 * (if ds < 3 then 1 else 0))
+def entry5 (j r : Nat) : Nat :=
+  let a := r % 5; let b := r / 5 % 5; let c := r / 25; let ds := a + b + c
+  ds * 2 ^ 22 + tZeros a b c * 2 ^ 8 +
+    (tScore 4 a b c + 2 + (if ds = 8 then 1 else 0) -
+      (if !WCT9.CanonicalPolicy.r5RowInl j r then 1 else 0) - (if ds = 0 then 1 else 0))
 /-- The r7 pair entry of rank `r = d48 + 7 d49` (`r < 49`). -/
 def entry7 (r : Nat) : Nat :=
   (r % 7 + r / 7) * 2 ^ 22 + ((if r % 7 = 0 then 1 else 0) + (if r / 7 = 0 then 1 else 0)) * 2 ^ 8 +
     ((if r % 7 = 5 then 1 else 0) + (if r / 7 = 5 then 1 else 0) + 4 * (if r % 7 = 6 ∧ r / 7 = 6 then 1 else 0))
-/-- Entry `k` (`k < 473`) of the packed block. -/
+/-- Entry `k` (`k < 1458`) of the packed Stage 2B block. -/
 def tEntry (k : Nat) : Nat :=
-  if k < 40 then tInvalid else if k < 256 then entry6 (k - 40) else if k < 299 then tInvalid
-  else if k < 424 then entry5 (127 - (k - 296)) else entry7 (48 - (k - 424))
-/-- Byte `i` of the 1892-byte block. -/
+  if k < 40 then tInvalid
+  else if k < 256 then entry6_g0 (k - 40)
+  else if k < 259 then tInvalid
+  else if k < 475 then entry6_s8 (k - 259)
+  else if k < 512 then tInvalid
+  else if k < 561 then entry7 (48 - (k - 512))
+  else if k = 561 then 0
+  else
+    let off := k - 562
+    let j := off / 128
+    let raw := off % 128
+    if raw < 3 then tInvalid else entry5 j (127 - raw)
+/-- Byte `i` of the 5832-byte block. -/
 def tByte (i : Nat) : BitVec 8 := BitVec.ofNat 8 (tEntry (i / 4) / 256 ^ (i % 4) % 256)
-/-- The table block at `blk`, as the 473 32-bit words the kernel's `lwu` reads. -/
+/-- The table block at `blk`, as the 1458 32-bit words the kernel's `lwu` reads. -/
 def T51TableW (blk : Nat) (s : MachineState) : Prop :=
-  ∀ f, f < 473 → s.getWord32 (BitVec.ofNat 64 (blk + 4 * f)) = BitVec.ofNat 32 (tEntry f)
+  ∀ f, f < 1458 → s.getWord32 (BitVec.ofNat 64 (blk + 4 * f)) = BitVec.ofNat 32 (tEntry f)
 theorem T51TableW.frame {blk : Nat} {s t : MachineState} {W : Nat → Prop} (h : T51TableW blk s)
-    (hf : Frame s t W) (hb8 : blk % 8 = 0) (hb : blk + 1896 < 2 ^ 64) (hd : ∀ k, k < 237 → ¬ W (blk + 8 * k)) :
+    (hf : Frame s t W) (hb8 : blk % 8 = 0) (hb : blk + 5832 < 2 ^ 64) (hd : ∀ k, k < 729 → ¬ W (blk + 8 * k)) :
     T51TableW blk t := by
   intro f hf'
   have h1 := h f hf'
@@ -18277,11 +18298,10 @@ theorem T51TableW.frame {blk : Nat} {s t : MachineState} {W : Nat → Prop} (h :
   rw [hal] at h1 ⊢
   rw [hf.get (by omega) (hd (f / 2) (by omega))]
   exact h1
-theorem tEntry_lt : ∀ f < 473, tEntry f < 2 ^ 32 := by decide +kernel
-/-- The table block from its 1892 bytes (`tByte`), e.g. the expand data at `0xFF9E00` (`Search.expandData_t51`) or the
-sign data at `0xFFF800` (`Search.signData_t51`). -/
-theorem T51TableW.of_bytes {blk : Nat} {s : MachineState} (hblk : blk % 8 = 0) (hb : blk + 1896 < 2 ^ 64)
-    (h : ∀ i, i < 1892 → s.getByte (BitVec.ofNat 64 (blk + i)) = tByte i) : T51TableW blk s := by
+theorem tEntry_lt : ∀ f < 1458, tEntry f < 2 ^ 32 := by decide +kernel
+/-- The table block from its 5832 bytes (`tByte`) at `0xFFBA80` in both sign and expand. -/
+theorem T51TableW.of_bytes {blk : Nat} {s : MachineState} (hblk : blk % 8 = 0) (hb : blk + 5832 < 2 ^ 64)
+    (h : ∀ i, i < 5832 → s.getByte (BitVec.ofNat 64 (blk + i)) = tByte i) : T51TableW blk s := by
   intro f hf
   have hw : ∀ k, k < 4 → (s.getMem (BitVec.ofNat 64 (blk + 8 * (f / 2)))).toNat / 2 ^ (8 * (4 * (f % 2) + k)) % 256 =
       tEntry f / 256 ^ k % 256 := by
@@ -18314,21 +18334,20 @@ theorem T51TableW.of_bytes {blk : Nat} {s : MachineState} (hblk : blk % 8 = 0) (
   rcases Nat.mod_two_eq_zero_or_one f with hm | hm <;> rw [hm] at h0 h1 h2 h3 ⊢ <;>
     simp only [Nat.mul_zero, Nat.zero_add, Nat.mul_one, Nat.add_zero, pow_zero, Nat.div_one] at h0 h1 h2 h3 ⊢ <;>
     omega
-/-- The table block survives a doubleword copy `src -> dst` (237 doublewords), e.g. the expand's KCOPY
-(`0xFF9E00 -> 0xA0000`, `KCopy.kcopy_spec`). -/
+/-- The table block survives a doubleword copy `src -> dst` (729 doublewords). -/
 theorem T51TableW.of_copy {src dst : Nat} {s t : MachineState} (h : T51TableW src s) (hs8 : src % 8 = 0)
-    (hd8 : dst % 8 = 0) (hs : src + 1896 < 2 ^ 64) (hd : dst + 1896 < 2 ^ 64)
-    (hc : ∀ k, k < 237 → t.getMem (BitVec.ofNat 64 (dst + 8 * k)) = s.getMem (BitVec.ofNat 64 (src + 8 * k))) :
+    (hd8 : dst % 8 = 0) (hs : src + 5832 < 2 ^ 64) (hd : dst + 5832 < 2 ^ 64)
+    (hc : ∀ k, k < 729 → t.getMem (BitVec.ofNat 64 (dst + 8 * k)) = s.getMem (BitVec.ofNat 64 (src + 8 * k))) :
     T51TableW dst t := by
   intro f hf
   have h1 := h f hf
   unfold MachineState.getWord32 at h1 ⊢
-  have hal : ∀ b, b % 8 = 0 → b + 1896 < 2 ^ 64 →
+  have hal : ∀ b, b % 8 = 0 → b + 5832 < 2 ^ 64 →
       alignToDword (BitVec.ofNat 64 (b + 4 * f)) = BitVec.ofNat 64 (b + 8 * (f / 2)) := by
     intro b hb8 hb
     apply BitVec.eq_of_toNat_eq
     rw [alignToDword_toNat, toNat_ofNat_lt (by omega), toNat_ofNat_lt (by omega)]; omega
-  have hbo : ∀ b, b % 8 = 0 → b + 1896 < 2 ^ 64 → byteOffset (BitVec.ofNat 64 (b + 4 * f)) / 4 = f % 2 := by
+  have hbo : ∀ b, b % 8 = 0 → b + 5832 < 2 ^ 64 → byteOffset (BitVec.ofNat 64 (b + 4 * f)) / 4 = f % 2 := by
     intro b hb8 hb
     rw [byteOffset_eq, toNat_ofNat_lt (by omega)]; omega
   rw [hal src hs8 hs, hbo src hs8 hs] at h1
@@ -18340,39 +18359,47 @@ def eP (f : Nat) : Nat := tEntry f / 2 ^ 18 % 16
 def eD (f : Nat) : Nat := tEntry f / 2 ^ 14 % 16
 def eZ (f : Nat) : Nat := tEntry f / 2 ^ 8 % 64
 def eS (f : Nat) : Nat := tEntry f % 256
-theorem tEntry_lanes : ∀ f < 473,
+theorem tEntry_lanes : ∀ f < 1458,
     tEntry f = eW f * 2 ^ 22 + eP f * 2 ^ 18 + eD f * 2 ^ 14 + eZ f * 2 ^ 8 + eS f ∧
-      eW f ≤ 256 ∧ eP f ≤ 1 ∧ eD f ≤ 1 ∧ eZ f ≤ 3 ∧ eS f ≤ 8 := by
+      eW f ≤ 256 ∧ eP f = 0 ∧ eD f ≤ 1 ∧ eZ f ≤ 3 ∧ eS f ≤ 10 := by
   decide +kernel
-/-- r6 entry of rank `r` (`r < 216`): table index `40 + r`. -/
-theorem lanes6 : ∀ r < 216,
+/-- r6 group-0 entry of rank `r` (`r < 216`): table index `40 + r`. -/
+theorem lanes6_g0 : ∀ r < 216,
     eW (40 + r) = r % 6 + r / 6 % 6 + r / 36 ∧ eZ (40 + r) = tZeros (r % 6) (r / 6 % 6) (r / 36) ∧
       eS (40 + r) = tScore 5 (r % 6) (r / 6 % 6) (r / 36) ∧ eD (40 + r) = (if r % 6 = 5 ∨ r / 6 % 6 = 5 then 1 else 0) ∧
       eP (40 + r) = 0 := by
   decide +kernel
-/-- r5 entry of raw field `raw7 ≥ 3` (rank `127 - raw7 < 125`): table index `296 + raw7`. -/
-theorem lanes5 : ∀ raw < 128, 3 ≤ raw →
-    eW (296 + raw) = (127 - raw) % 5 + (127 - raw) / 5 % 5 + (127 - raw) / 25 ∧
-      eZ (296 + raw) = tZeros ((127 - raw) % 5) ((127 - raw) / 5 % 5) ((127 - raw) / 25) ∧
-      eS (296 + raw) = tScore 4 ((127 - raw) % 5) ((127 - raw) / 5 % 5) ((127 - raw) / 25) ∧
-      eP (296 + raw) = (if (127 - raw) % 5 + (127 - raw) / 5 % 5 + (127 - raw) / 25 < 3 then 1 else 0) ∧
-      eD (296 + raw) = 0 := by
+/-- r6 group-1..8 entry of rank `r` (`r < 216`): table index `259 + r`. -/
+theorem lanes6_s8 : ∀ r < 216,
+    eW (259 + r) = r % 6 + r / 6 % 6 + r / 36 ∧ eZ (259 + r) = tZeros (r % 6) (r / 6 % 6) (r / 36) ∧
+      eS (259 + r) + 2 * (if r % 6 + r / 6 % 6 + r / 36 < 3 then 1 else 0) =
+        tScore 5 (r % 6) (r / 6 % 6) (r / 36) + 2 + (if r % 6 + r / 6 % 6 + r / 36 = 10 then 1 else 0) ∧
+      eD (259 + r) = 0 ∧ eP (259 + r) = 0 := by
   decide +kernel
-/-- r7 entry of raw field `raw7 ≥ 79` (rank `k = 127 - raw7 < 49`): table index `345 + raw7`. -/
+/-- r5 entry of group `9 + j` (`j < 7`) and raw field `raw7 ≥ 3` (rank `127 - raw7 < 125`): index `562 + 128*j + raw7`. -/
+theorem lanes5 : ∀ j < 7, ∀ raw < 128, 3 ≤ raw →
+    eW (562 + 128 * j + raw) = (127 - raw) % 5 + (127 - raw) / 5 % 5 + (127 - raw) / 25 ∧
+      eZ (562 + 128 * j + raw) = tZeros ((127 - raw) % 5) ((127 - raw) / 5 % 5) ((127 - raw) / 25) ∧
+      eS (562 + 128 * j + raw) +
+          (if !WCT9.CanonicalPolicy.r5RowInl j (127 - raw) then 1 else 0) +
+          (if (127 - raw) % 5 + (127 - raw) / 5 % 5 + (127 - raw) / 25 = 0 then 1 else 0) =
+        tScore 4 ((127 - raw) % 5) ((127 - raw) / 5 % 5) ((127 - raw) / 25) + 2 +
+          (if (127 - raw) % 5 + (127 - raw) / 5 % 5 + (127 - raw) / 25 = 8 then 1 else 0) ∧
+      eP (562 + 128 * j + raw) = 0 ∧ eD (562 + 128 * j + raw) = 0 := by
+  decide +kernel
+/-- r7 entry of raw field `raw7 ≥ 79` (rank `k = 127 - raw7 < 49`): table index `433 + raw7`. -/
 theorem lanes7 : ∀ raw < 128, 79 ≤ raw →
-    eW (345 + raw) = (127 - raw) % 7 + (127 - raw) / 7 ∧
-      eZ (345 + raw) = (if (127 - raw) % 7 = 0 then 1 else 0) + (if (127 - raw) / 7 = 0 then 1 else 0) ∧
-      eS (345 + raw) = (if (127 - raw) % 7 + 1 = 6 then 1 else 0) + (if (127 - raw) / 7 + 1 = 6 then 1 else 0) +
+    eW (433 + raw) = (127 - raw) % 7 + (127 - raw) / 7 ∧
+      eZ (433 + raw) = (if (127 - raw) % 7 = 0 then 1 else 0) + (if (127 - raw) / 7 = 0 then 1 else 0) ∧
+      eS (433 + raw) = (if (127 - raw) % 7 + 1 = 6 then 1 else 0) + (if (127 - raw) / 7 + 1 = 6 then 1 else 0) +
         4 * (if (127 - raw) % 7 = 6 ∧ (127 - raw) / 7 = 6 then 1 else 0) ∧
-      eP (345 + raw) = 0 ∧ eD (345 + raw) = 0 ∧ (127 - raw) / 7 < 7 := by
+      eP (433 + raw) = 0 ∧ eD (433 + raw) = 0 ∧ (127 - raw) / 7 < 7 := by
   decide +kernel
 theorem e_valid0 : ∀ raw < 256, (eW raw = 256 ↔ raw < 40) := by decide +kernel
-theorem e_valid6 : ∀ raw < 256, (eW (40 + raw) = 256 ↔ 216 ≤ raw) := by decide +kernel
-theorem e_valid6_shift : ∀ raw < 256, (eW (37 + raw) = 256 ↔ raw < 3 ∨ 219 ≤ raw) := by decide +kernel
-theorem e_valid5 : ∀ raw < 128, (eW (296 + raw) = 256 ↔ raw < 3) := by decide +kernel
-theorem e_r6P : ∀ f < 296, eP f = 0 := by decide +kernel
-theorem e_r5D : ∀ f < 473, 296 ≤ f → eD f = 0 := by decide +kernel
-theorem e_d0 : ∀ f < 473, tEntry f / 2 ^ 12 &&& 4 = 4 * eD f := by decide +kernel
+theorem e_valid6_s8 : ∀ raw < 256, (eW (256 + raw) = 256 ↔ raw < 3 ∨ 219 ≤ raw) := by decide +kernel
+theorem e_valid5 : ∀ j < 7, ∀ raw < 128, (eW (562 + 128 * j + raw) = 256 ↔ raw < 3) := by decide +kernel
+theorem e_ge256D : ∀ f < 1458, 256 ≤ f → eD f = 0 := by decide +kernel
+theorem e_d0 : ∀ f < 1458, tEntry f / 2 ^ 12 &&& 4 = 4 * eD f := by decide +kernel
 /-! ### Spec fields vs raw half bits -/
 theorem topCode_testBit (v : Digest) (j : Nat) (hj : j < 64 ∨ 71 ≤ j) :
     (T3.topCode v).testBit j = (v.toNat.testBit j ^^ decide (64 ≤ j ∧ j < 120)) := by
@@ -18571,25 +18598,59 @@ theorem zeros_top (ds : List Nat) (hl : ds.length = 51) :
       (if ds.getD 50 0 = 0 then 1 else 0) := by
   rw [filter_length_sum, hl, sum51]
   simp only [decide_eq_true_eq]
-/-- The T51 dispatch penalty: the penalised r5 rows q = 10, 11, 12. -/
-theorem penalty_top (ds : List Nat) :
-    WCT9.topDispatchPenalty ds =
-      (if ds.getD 30 0 + ds.getD 31 0 + ds.getD 32 0 < 3 then 1 else 0) +
-      (if ds.getD 33 0 + ds.getD 34 0 + ds.getD 35 0 < 3 then 1 else 0) +
-      (if ds.getD 36 0 + ds.getD 37 0 + ds.getD 38 0 < 3 then 1 else 0) := by
-  unfold WCT9.topDispatchPenalty
-  rw [length_filter_range']
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero]
-  norm_num
+/-- Stage 2B top penalties & S8 reward unpacked as explicit sums. -/
+private theorem range'_filter_sum (s n : Nat) (p : Nat → Bool) :
+    ((List.range' s n).filter p).length = ∑ i ∈ Finset.range n, if p (s + i) then 1 else 0 := by
+  induction n generalizing s with
+  | zero => simp
+  | succ n ih =>
+    rw [List.range'_succ, List.filter_cons, Finset.sum_range_succ']
+    simp only [Nat.add_zero]
+    have hsh : (∑ k ∈ Finset.range n, if p (s + (k + 1)) = true then 1 else 0) =
+        ∑ k ∈ Finset.range n, if p ((s + 1) + k) = true then 1 else 0 := by
+      apply Finset.sum_congr rfl; intro k _; rw [show s + (k + 1) = (s + 1) + k by omega]
+    rw [hsh, ← ih (s + 1)]
+    by_cases hp : p s = true <;> simp [hp, Nat.add_comm]
+theorem topS8Penalty_sum (ds : List Nat) :
+    WCT9.CanonicalPolicy.topS8Penalty ds =
+      2 * (∑ g ∈ Finset.range 8, if ds.getD (3 * (g + 1)) 0 + ds.getD (3 * (g + 1) + 1) 0 + ds.getD (3 * (g + 1) + 2) 0 < 3 then 1 else 0) +
+      (∑ j ∈ Finset.range 7, if ds.getD (3 * (9 + j)) 0 + ds.getD (3 * (9 + j) + 1) 0 + ds.getD (3 * (9 + j) + 2) 0 = 0 then 1 else 0) := by
+  unfold WCT9.CanonicalPolicy.topS8Penalty
+  rw [range'_filter_sum, range'_filter_sum]
+  congr 1
+  · congr 1; apply Finset.sum_congr rfl; intro g _
+    simp only [show 1 + g = g + 1 by omega, decide_eq_true_eq]
+  · apply Finset.sum_congr rfl; intro j _
+    simp only [decide_eq_true_eq]
+theorem topS8Reward_sum (ds : List Nat) :
+    WCT9.CanonicalPolicy.topS8Reward ds =
+      (∑ g ∈ Finset.range 8, if ds.getD (3 * (g + 1)) 0 + ds.getD (3 * (g + 1) + 1) 0 + ds.getD (3 * (g + 1) + 2) 0 = 10 then 1 else 0) +
+      (∑ j ∈ Finset.range 7, if ds.getD (3 * (9 + j)) 0 + ds.getD (3 * (9 + j) + 1) 0 + ds.getD (3 * (9 + j) + 2) 0 = 8 then 1 else 0) := by
+  unfold WCT9.CanonicalPolicy.topS8Reward
+  rw [range'_filter_sum, range'_filter_sum]
+  congr 1
+  · apply Finset.sum_congr rfl; intro g _
+    simp only [show 1 + g = g + 1 by omega, decide_eq_true_eq]
+  · apply Finset.sum_congr rfl; intro j _
+    simp only [decide_eq_true_eq]
+theorem topR5Penalty_sum (ds : List Nat) :
+    WCT9.CanonicalPolicy.topR5Penalty ds =
+      ∑ j ∈ Finset.range 7,
+        if !WCT9.CanonicalPolicy.r5RowInl j (ds.getD (3 * (9 + j)) 0 + 5 * ds.getD (3 * (9 + j) + 1) 0 + 25 * ds.getD (3 * (9 + j) + 2) 0)
+        then 1 else 0 := by
+  unfold WCT9.CanonicalPolicy.topR5Penalty
+  rw [range'_filter_sum]
+  apply Finset.sum_congr rfl; intro j _
+  simp only [Nat.add_sub_cancel_left]
 /-! ### Groups in chain order: `j < 9` r6 group `g_j`, `9 ≤ j < 16` r5 group `q_j`, `j = 16` the r7 pair -/
 /-- Table index read for group `j` of a half `v` (the r7 index is meaningful only for `raw7 ≥ 79`). -/
 def gIdx (v : Digest) (j : Nat) : Nat :=
   if j = 0 then v.toNat % 256
-  else if j < 9 then 37 + v.toNat / 2 ^ T3.r6Shift j % 256
-  else if j = 9 then 296 + (v.toNat / 2 ^ 64 % 128 + 1) % 128
-  else if j < 16 then 296 + v.toNat / 2 ^ (7 * j + 1) % 128
-  else 345 + v.toNat / 2 ^ 113 % 128
-theorem gIdx_lt (v : Digest) (j : Nat) : gIdx v j < 473 := by
+  else if j < 9 then 256 + v.toNat / 2 ^ T3.r6Shift j % 256
+  else if j = 9 then 562 + (v.toNat / 2 ^ 64 % 128 + 1) % 128
+  else if j < 16 then 562 + 128 * (j - 9) + v.toNat / 2 ^ (7 * j + 1) % 128
+  else 433 + v.toNat / 2 ^ 113 % 128
+theorem gIdx_lt (v : Digest) (j : Nat) : gIdx v j < 1458 := by
   unfold gIdx; split_ifs <;> omega
 theorem coreDigit_r6g (v : Digest) (j k : Nat) (hj : j < 9) (hk : k < 3) :
     T3.coreDigit 0 v (3 * j + k) = T3.r6Rank v j / 6 ^ k % 6 := by
@@ -18605,12 +18666,12 @@ theorem coreDigit_48 (v : Digest) : T3.coreDigit 0 v 48 = T3.r7Rank v % 7 := by
   unfold T3.coreDigit; simp
 theorem coreDigit_49 (v : Digest) : T3.coreDigit 0 v 49 = T3.r7Rank v / 7 % 7 := by
   unfold T3.coreDigit; simp
-theorem r6Raw_idx (v : Digest) (j : Nat) (h1 : 1 ≤ j) (h8 : j < 9) : gIdx v j = 37 + T3.r6Raw v j := by
+theorem r6Raw_idx (v : Digest) (j : Nat) (h1 : 1 ≤ j) (h8 : j < 9) : gIdx v j = 256 + T3.r6Raw v j := by
   unfold gIdx; rw [if_neg (by omega), if_pos h8, r6Raw_eq v j (by omega)]
-/-- The kernel index of an r6 group is `40 + rank` and its validity is `rank < 216`. -/
+/-- The kernel index of an r6 group and its validity `rank < 216`. -/
 theorem gIdx_r6 (v : Digest) (j : Nat) (hj : j < 9) :
     (T3.r6Valid v j = true ↔ eW (gIdx v j) ≠ 256) ∧
-      (T3.r6Valid v j = true → gIdx v j = 40 + T3.r6Rank v j ∧ T3.r6Rank v j < 216) := by
+      (T3.r6Valid v j = true → gIdx v j = (if j = 0 then 40 else 259) + T3.r6Rank v j ∧ T3.r6Rank v j < 216) := by
   have hr := r6Raw_eq v j (by omega)
   unfold T3.r6Valid T3.r6Rank
   by_cases h0 : j = 0
@@ -18630,7 +18691,7 @@ theorem gIdx_r6 (v : Digest) (j : Nat) (hj : j < 9) :
     have hlt : T3.r6Raw v j < 256 := by rw [hr]; exact Nat.mod_lt _ (by norm_num)
     simp only [hr] at *
     simp only [if_neg h0, decide_eq_true_eq]
-    have he := e_valid6_shift _ hlt
+    have he := e_valid6_s8 _ hlt
     constructor
     · constructor
       · intro h; rw [Ne, he]; omega
@@ -18638,25 +18699,26 @@ theorem gIdx_r6 (v : Digest) (j : Nat) (hj : j < 9) :
     · intro h; constructor <;> omega
 
 theorem gIdx_r5 (v : Digest) (j : Nat) (hj : 9 ≤ j ∧ j < 16) :
-    (T3.r5Rank v j < 125 ↔ eW (gIdx v j) ≠ 256) ∧ gIdx v j = 296 + (127 - T3.r5Rank v j) ∧
+    (T3.r5Rank v j < 125 ↔ eW (gIdx v j) ≠ 256) ∧ gIdx v j = 562 + 128 * (j - 9) + (127 - T3.r5Rank v j) ∧
       T3.r5Rank v j ≤ 127 := by
   by_cases h9 : j = 9
   · subst h9
     have hr := r5Rank9_raw v
     have hlt : (v.toNat / 2 ^ 64 % 128 + 1) % 128 < 128 := Nat.mod_lt _ (by norm_num)
-    have hg : gIdx v 9 = 296 + (v.toNat / 2 ^ 64 % 128 + 1) % 128 := rfl
-    have := e_valid5 _ hlt
+    have hg : gIdx v 9 = 562 + (v.toNat / 2 ^ 64 % 128 + 1) % 128 := rfl
+    have := e_valid5 0 (by norm_num) _ hlt
+    simp only [Nat.mul_zero, Nat.add_zero] at this
     rw [hg, hr]
     refine ⟨⟨fun h => by rw [Ne, this]; omega, fun h => by rw [Ne, this] at h; omega⟩, by omega, by omega⟩
   have hr := r5Rank_eq v j ⟨by omega, by omega⟩
   have hlt : v.toNat / 2 ^ (7 * j + 1) % 128 < 128 := Nat.mod_lt _ (by norm_num)
   unfold gIdx
   simp only [show j ≠ 0 by omega, show ¬ j < 9 by omega, h9, hj.2, if_false, if_true]
-  have := e_valid5 _ hlt
+  have := e_valid5 (j - 9) (by omega) _ hlt
   rw [hr]
   refine ⟨⟨fun h => by rw [Ne, this]; omega, fun h => by rw [Ne, this] at h; omega⟩, by omega, by omega⟩
 theorem gIdx_r7 (v : Digest) :
-    (T3.r7Rank v < 49 ↔ 79 ≤ v.toNat / 2 ^ 113 % 128) ∧ gIdx v 16 = 345 + v.toNat / 2 ^ 113 % 128 ∧
+    (T3.r7Rank v < 49 ↔ 79 ≤ v.toNat / 2 ^ 113 % 128) ∧ gIdx v 16 = 433 + v.toNat / 2 ^ 113 % 128 ∧
       T3.r7Rank v = 127 - v.toNat / 2 ^ 113 % 128 := by
   have hr := r7Rank_eq v
   have hlt : v.toNat / 2 ^ 113 % 128 < 128 := Nat.mod_lt _ (by norm_num)
@@ -18673,16 +18735,20 @@ theorem valid_groups {v : Digest} (hv : T3.topRanksValid v = true) :
 theorem group_lanes {v : Digest} (hv : T3.topRanksValid v = true) (j : Nat) (hj : j < 16) :
     let d := T3.coreDigit 0 v
     let m := T3.maxDigit 0
-    eW (gIdx v j) = d (3 * j) + d (3 * j + 1) + d (3 * j + 2) ∧
-    eZ (gIdx v j) = (if d (3 * j) = 0 then 1 else 0) + (if d (3 * j + 1) = 0 then 1 else 0) +
-      (if d (3 * j + 2) = 0 then 1 else 0) ∧
-    eS (gIdx v j) = (if d (3 * j) + 1 = m (3 * j) then 1 else 0) + (if d (3 * j + 1) + 1 = m (3 * j + 1) then 1 else 0) +
+    let base := (if d (3 * j) + 1 = m (3 * j) then 1 else 0) + (if d (3 * j + 1) + 1 = m (3 * j + 1) then 1 else 0) +
       (if d (3 * j + 2) + 1 = m (3 * j + 2) then 1 else 0) +
       4 * ((if d (3 * j) = m (3 * j) ∧ d (3 * j + 1) = m (3 * j + 1) then 1 else 0) +
-        (if d (3 * j + 1) = m (3 * j + 1) ∧ d (3 * j + 2) = m (3 * j + 2) then 1 else 0)) ∧
-    eP (gIdx v j) = (if 9 ≤ j ∧ d (3 * j) + d (3 * j + 1) + d (3 * j + 2) < 3 then 1 else 0) ∧
-    (j = 0 → eD (gIdx v 0) = if d 0 = 5 ∨ d 1 = 5 then 1 else 0) := by
-  intro d m
+        (if d (3 * j + 1) = m (3 * j + 1) ∧ d (3 * j + 2) = m (3 * j + 2) then 1 else 0))
+    let ds := d (3 * j) + d (3 * j + 1) + d (3 * j + 2)
+    eW (gIdx v j) = ds ∧
+    eZ (gIdx v j) = (if d (3 * j) = 0 then 1 else 0) + (if d (3 * j + 1) = 0 then 1 else 0) +
+      (if d (3 * j + 2) = 0 then 1 else 0) ∧
+    (j = 0 → eS (gIdx v 0) = base ∧ eD (gIdx v 0) = (if d 0 = 5 ∨ d 1 = 5 then 1 else 0)) ∧
+    (1 ≤ j → j < 9 → eS (gIdx v j) + 2 * (if ds < 3 then 1 else 0) = base + 2 + (if ds = 10 then 1 else 0)) ∧
+    (9 ≤ j → eS (gIdx v j) +
+      (if !WCT9.CanonicalPolicy.r5RowInl (j - 9) (d (3 * j) + 5 * d (3 * j + 1) + 25 * d (3 * j + 2)) then 1 else 0) +
+      (if ds = 0 then 1 else 0) = base + 2 + (if ds = 8 then 1 else 0)) := by
+  intro d m base ds
   obtain ⟨h6, h5, _⟩ := valid_groups hv
   by_cases hj9 : j < 9
   · obtain ⟨hidx, hr⟩ := (gIdx_r6 v j hj9).2 (h6 j hj9)
@@ -18694,17 +18760,20 @@ theorem group_lanes {v : Digest} (hv : T3.topRanksValid v = true) (j : Nat) (hj 
     have m1 := maxDigit_r6 (3 * j + 1) (by omega)
     have m2 := maxDigit_r6 (3 * j + 2) (by omega)
     generalize T3.r6Rank v j = r at hidx hr c0 c1 c2
-    obtain ⟨hW, hZ, hS, hD, hP⟩ := lanes6 r hr
     have e36 : r / 6 ^ 2 % 6 = r / 36 := by norm_num; omega
-    refine ⟨?_, ?_, ?_, ?_, fun hj0 => ?_⟩
-    all_goals try (simp only [d, m, c0, c1, c2, m0, m1, m2, hidx, hW, hZ, hS, hP, e36, show ¬ 9 ≤ j by omega,
-      false_and, if_false] <;> first | trivial | rfl | (unfold tScore tZeros; rfl))
-    subst hj0
-    have c0' : T3.coreDigit 0 v 0 = r % 6 := by simpa using c0
-    have hidx' : gIdx v 0 = 40 + r := by simpa using hidx
-    have c1' : T3.coreDigit 0 v 1 = r / 6 % 6 := by simpa using c1
-    simp only [d, c0', c1', hidx', hD]
-  · obtain ⟨hiff, hidx, hle⟩ := gIdx_r5 v j ⟨by omega, hj⟩
+    by_cases hj0 : j = 0
+    · subst hj0
+      simp only [if_true] at hidx
+      obtain ⟨hW, hZ, hS, hD, _⟩ := lanes6_g0 r hr
+      refine ⟨?_, ?_, fun _ => ⟨?_, ?_⟩, fun h1 => by omega, fun h9 => by omega⟩
+      all_goals (simp only [d, m, base, ds, c0, c1, c2, m0, m1, m2, hidx, hW, hZ, hS, hD, e36] <;>
+        first | trivial | rfl | (unfold tScore tZeros; rfl))
+    · simp only [if_neg hj0] at hidx
+      obtain ⟨hW, hZ, hS, _, _⟩ := lanes6_s8 r hr
+      refine ⟨?_, ?_, fun h0 => absurd h0 hj0, fun _ _ => ?_, fun h9 => by omega⟩
+      all_goals (simp only [d, m, base, ds, c0, c1, c2, m0, m1, m2, hidx, hW, hZ, hS, e36] <;>
+        first | trivial | rfl | (unfold tScore tZeros; rfl))
+  · obtain ⟨_, hidx, hle⟩ := gIdx_r5 v j ⟨by omega, hj⟩
     have hr := h5 j (by omega) hj
     have c0 := coreDigit_r5g v j 0 ⟨by omega, hj⟩ (by norm_num)
     have c1 := coreDigit_r5g v j 1 ⟨by omega, hj⟩ (by norm_num)
@@ -18714,13 +18783,14 @@ theorem group_lanes {v : Digest} (hv : T3.topRanksValid v = true) (j : Nat) (hj 
     have m1 := maxDigit_r5 (3 * j + 1) (by omega)
     have m2 := maxDigit_r5 (3 * j + 2) (by omega)
     generalize T3.r5Rank v j = r at hidx hr hle c0 c1 c2
-    obtain ⟨hW, hZ, hS, hP, hD⟩ := lanes5 (127 - r) (by omega) (by omega)
+    obtain ⟨hW, hZ, hS, _, _⟩ := lanes5 (j - 9) (by omega) (127 - r) (by omega) (by omega)
     have e127 : 127 - (127 - r) = r := by omega
     have e25 : r / 5 ^ 2 % 5 = r / 25 := by norm_num; omega
-    rw [e127] at hW hZ hS hP
-    refine ⟨?_, ?_, ?_, ?_, fun hj0 => by omega⟩
-    all_goals (simp only [d, m, c0, c1, c2, m0, m1, m2, hidx, hW, hZ, hS, hP, e25, show 9 ≤ j by omega,
-      true_and] <;> first | trivial | rfl | (unfold tScore tZeros; rfl))
+    have er : r % 5 + 5 * (r / 5 % 5) + 25 * (r / 25) = r := by omega
+    rw [e127] at hW hZ hS
+    refine ⟨?_, ?_, fun h0 => by omega, fun _ h9 => by omega, fun _ => ?_⟩
+    all_goals (simp only [d, m, base, ds, c0, c1, c2, m0, m1, m2, hidx, hW, hZ, hS, e25, er] <;>
+      first | trivial | rfl | (unfold tScore tZeros; rfl))
 /-- Lanes of the r7 pair entry of a valid half. -/
 theorem pair_lanes {v : Digest} (hv : T3.topRanksValid v = true) :
     let d := T3.coreDigit 0 v
@@ -18751,8 +18821,8 @@ def LP (v : Digest) : Nat := ∑ j ∈ Finset.range 17, eP (gIdx v j)
 def LD (v : Digest) : Nat := ∑ j ∈ Finset.range 17, eD (gIdx v j)
 def LZ (v : Digest) : Nat := ∑ j ∈ Finset.range 17, eZ (gIdx v j)
 def LS (v : Digest) : Nat := ∑ j ∈ Finset.range 17, eS (gIdx v j)
-/-- Penalty lanes of the three penalised r5 groups (the kernel's `a1`). -/
-def LPen (v : Digest) : Nat := eP (gIdx v 10) + eP (gIdx v 11) + eP (gIdx v 12)
+/-- Stage 2B constant score offset (`15 * 2 = 30`, loaded into `x11` by `kTot`). -/
+def LPen (_v : Digest) : Nat := 30
 theorem dataDigits_sum_LW {v : Digest} (hv : T3.topRanksValid v = true) : (T3.dataDigits 0 v).sum = LW v := by
   unfold T3.dataDigits LW
   rw [sum_map_range, show T3.dataCount 0 = 50 from rfl, sum50,
@@ -18810,51 +18880,77 @@ theorem zeros_lanes {v : Digest} {ds : List Nat} (h : WCT9.CanonicalPolicy.decod
   rw [Finset.sum_congr rfl hZ, hP]
   unfold LZ
   rw [Finset.sum_range_succ (fun j => eZ (gIdx v j)) 16]
-theorem reward_lanes {v : Digest} {ds : List Nat} (h : WCT9.CanonicalPolicy.decode 0 v = some ds) :
-    WCT9.CanonicalPolicy.reward 0 ds = LS v + 4 * eD (gIdx v 0) + (if 152 - LW v = 4 then 1 else 0) := by
+theorem sum_range16_split (f : Nat → Nat) :
+    ∑ g ∈ Finset.range 16, f g = f 0 + ∑ g ∈ Finset.range 8, f (g + 1) + ∑ j ∈ Finset.range 7, f (9 + j) := by
+  simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
+  ring
+theorem reward_penalty_lanes {v : Digest} {ds : List Nat} (h : WCT9.CanonicalPolicy.decode 0 v = some ds) :
+    LS v + 4 * eD (gIdx v 0) + (if 152 - LW v = 4 then 1 else 0) + WCT9.CanonicalPolicy.dispatchPenalty 0 ds =
+      WCT9.CanonicalPolicy.reward 0 ds + 30 := by
   obtain ⟨hv, _, _, _⟩ := (decode_some_iff v ds).1 h
-  unfold WCT9.CanonicalPolicy.reward
-  have hlr0 : WCT9.CanonicalPolicy.ladderReward 0 ds = 0 := by simp [WCT9.CanonicalPolicy.ladderReward]
-  rw [hlr0, Nat.add_zero]
-  rw [wordCredit_top, savedCopies_top, ds_getD_50' h]
-  have hD := (group_lanes hv 0 (by norm_num)).2.2.2.2 rfl
-  rw [hD, ds_getD_data h 0 (by norm_num), ds_getD_data h 1 (by norm_num)]
-  unfold LS
-  have hS : ∀ j ∈ Finset.range 16, eS (gIdx v j) =
-      ((if ds.getD (3 * j) 0 + 1 = T3.maxDigit 0 (3 * j) then 1 else 0) +
-       (if ds.getD (3 * j + 1) 0 + 1 = T3.maxDigit 0 (3 * j + 1) then 1 else 0) +
-       (if ds.getD (3 * j + 2) 0 + 1 = T3.maxDigit 0 (3 * j + 2) then 1 else 0)) +
-      4 * ((if ds.getD (3 * j) 0 = T3.maxDigit 0 (3 * j) ∧ ds.getD (3 * j + 1) 0 = T3.maxDigit 0 (3 * j + 1)
-          then 1 else 0) +
-       (if ds.getD (3 * j + 1) 0 = T3.maxDigit 0 (3 * j + 1) ∧ ds.getD (3 * j + 2) 0 = T3.maxDigit 0 (3 * j + 2)
-          then 1 else 0)) := by
+  unfold WCT9.CanonicalPolicy.reward WCT9.CanonicalPolicy.dispatchPenalty WCT9.CanonicalPolicy.topDispatchPenalty
+    WCT9.CanonicalPolicy.ladderReward
+  simp only [if_pos rfl]
+  rw [wordCredit_top, savedCopies_top, topR5Penalty_sum, topS8Penalty_sum, topS8Reward_sum, ds_getD_50' h]
+  have h0 := (group_lanes hv 0 (by norm_num)).2.2.1 rfl
+  simp only [Nat.mul_zero, Nat.zero_add] at h0
+  have hD : eD (gIdx v 0) = if ds.getD 0 0 = 5 ∨ ds.getD 1 0 = 5 then 1 else 0 := by
+    rw [h0.2, ds_getD_data h 0 (by norm_num), ds_getD_data h 1 (by norm_num)]
+  have hS0 : eS (gIdx v 0) =
+      (if ds.getD 0 0 + 1 = T3.maxDigit 0 0 then 1 else 0) +
+      (if ds.getD 1 0 + 1 = T3.maxDigit 0 1 then 1 else 0) +
+      (if ds.getD 2 0 + 1 = T3.maxDigit 0 2 then 1 else 0) +
+      4 * ((if ds.getD 0 0 = T3.maxDigit 0 0 ∧ ds.getD 1 0 = T3.maxDigit 0 1 then 1 else 0) +
+        (if ds.getD 1 0 = T3.maxDigit 0 1 ∧ ds.getD 2 0 = T3.maxDigit 0 2 then 1 else 0)) := by
+    rw [h0.1, ds_getD_data h 0 (by norm_num), ds_getD_data h 1 (by norm_num), ds_getD_data h 2 (by norm_num)]
+  have hS18 : ∀ g ∈ Finset.range 8,
+      eS (gIdx v (g + 1)) +
+        2 * (if ds.getD (3 * (g + 1)) 0 + ds.getD (3 * (g + 1) + 1) 0 + ds.getD (3 * (g + 1) + 2) 0 < 3 then 1 else 0) =
+      ((if ds.getD (3 * (g + 1)) 0 + 1 = T3.maxDigit 0 (3 * (g + 1)) then 1 else 0) +
+       (if ds.getD (3 * (g + 1) + 1) 0 + 1 = T3.maxDigit 0 (3 * (g + 1) + 1) then 1 else 0) +
+       (if ds.getD (3 * (g + 1) + 2) 0 + 1 = T3.maxDigit 0 (3 * (g + 1) + 2) then 1 else 0)) +
+      4 * ((if ds.getD (3 * (g + 1)) 0 = T3.maxDigit 0 (3 * (g + 1)) ∧ ds.getD (3 * (g + 1) + 1) 0 = T3.maxDigit 0 (3 * (g + 1) + 1) then 1 else 0) +
+       (if ds.getD (3 * (g + 1) + 1) 0 = T3.maxDigit 0 (3 * (g + 1) + 1) ∧ ds.getD (3 * (g + 1) + 2) 0 = T3.maxDigit 0 (3 * (g + 1) + 2) then 1 else 0)) +
+      2 + (if ds.getD (3 * (g + 1)) 0 + ds.getD (3 * (g + 1) + 1) 0 + ds.getD (3 * (g + 1) + 2) 0 = 10 then 1 else 0) := by
+    intro g hg
+    have hg' := Finset.mem_range.1 hg
+    have hl := (group_lanes hv (g + 1) (by omega)).2.2.2.1 (by omega) (by omega)
+    rw [ds_getD_data h _ (by omega), ds_getD_data h _ (by omega), ds_getD_data h _ (by omega)]
+    exact hl
+  have hS915 : ∀ j ∈ Finset.range 7,
+      eS (gIdx v (9 + j)) +
+        (if !WCT9.CanonicalPolicy.r5RowInl j (ds.getD (3 * (9 + j)) 0 + 5 * ds.getD (3 * (9 + j) + 1) 0 + 25 * ds.getD (3 * (9 + j) + 2) 0) then 1 else 0) +
+        (if ds.getD (3 * (9 + j)) 0 + ds.getD (3 * (9 + j) + 1) 0 + ds.getD (3 * (9 + j) + 2) 0 = 0 then 1 else 0) =
+      ((if ds.getD (3 * (9 + j)) 0 + 1 = T3.maxDigit 0 (3 * (9 + j)) then 1 else 0) +
+       (if ds.getD (3 * (9 + j) + 1) 0 + 1 = T3.maxDigit 0 (3 * (9 + j) + 1) then 1 else 0) +
+       (if ds.getD (3 * (9 + j) + 2) 0 + 1 = T3.maxDigit 0 (3 * (9 + j) + 2) then 1 else 0)) +
+      4 * ((if ds.getD (3 * (9 + j)) 0 = T3.maxDigit 0 (3 * (9 + j)) ∧ ds.getD (3 * (9 + j) + 1) 0 = T3.maxDigit 0 (3 * (9 + j) + 1) then 1 else 0) +
+       (if ds.getD (3 * (9 + j) + 1) 0 = T3.maxDigit 0 (3 * (9 + j) + 1) ∧ ds.getD (3 * (9 + j) + 2) 0 = T3.maxDigit 0 (3 * (9 + j) + 2) then 1 else 0)) +
+      2 + (if ds.getD (3 * (9 + j)) 0 + ds.getD (3 * (9 + j) + 1) 0 + ds.getD (3 * (9 + j) + 2) 0 = 8 then 1 else 0) := by
     intro j hj
     have hj' := Finset.mem_range.1 hj
-    rw [(group_lanes hv j hj').2.2.1, ds_getD_data h _ (by omega), ds_getD_data h _ (by omega),
-      ds_getD_data h _ (by omega)]
+    have hl := (group_lanes hv (9 + j) (by omega)).2.2.2.2 (by omega)
+    rw [show 9 + j - 9 = j by omega] at hl
+    rw [ds_getD_data h _ (by omega), ds_getD_data h _ (by omega), ds_getD_data h _ (by omega)]
+    exact hl
   have hP : eS (gIdx v 16) = (if ds.getD 48 0 + 1 = 6 then 1 else 0) + (if ds.getD 49 0 + 1 = 6 then 1 else 0) +
       4 * (if ds.getD 48 0 = 6 ∧ ds.getD 49 0 = 6 then 1 else 0) := by
     rw [(pair_lanes hv).2.2.1, ds_getD_data h 48 (by norm_num), ds_getD_data h 49 (by norm_num)]
   have e5 : (if 152 - LW v + 1 = 5 then 1 else 0) = (if 152 - LW v = 4 then 1 else 0) := by
     split_ifs <;> omega
-  rw [Finset.sum_range_succ (fun j => eS (gIdx v j)) 16, Finset.sum_congr rfl hS, hP, e5]
-  simp only [Finset.sum_add_distrib, ← Finset.mul_sum]
-  ring
-theorem penalty_lanes {v : Digest} {ds : List Nat} (h : WCT9.CanonicalPolicy.decode 0 v = some ds) :
-    WCT9.dispatchPenalty 0 ds = LPen v := by
-  obtain ⟨hv, _, _, _⟩ := (decode_some_iff v ds).1 h
-  unfold WCT9.dispatchPenalty LPen
-  rw [if_pos rfl, penalty_top]
-  have p10 := (group_lanes hv 10 (by norm_num)).2.2.2.1
-  have p11 := (group_lanes hv 11 (by norm_num)).2.2.2.1
-  have p12 := (group_lanes hv 12 (by norm_num)).2.2.2.1
-  simp only [Nat.reduceMul, Nat.reduceAdd, Nat.reduceLeDiff, true_and] at p10 p11 p12
-  rw [p10, p11, p12]
-  simp only [ds_getD_data h _ (show 30 < 50 by norm_num), ds_getD_data h _ (show 31 < 50 by norm_num),
-    ds_getD_data h _ (show 32 < 50 by norm_num), ds_getD_data h _ (show 33 < 50 by norm_num),
-    ds_getD_data h _ (show 34 < 50 by norm_num), ds_getD_data h _ (show 35 < 50 by norm_num),
-    ds_getD_data h _ (show 36 < 50 by norm_num), ds_getD_data h _ (show 37 < 50 by norm_num),
-    ds_getD_data h _ (show 38 < 50 by norm_num)]
+  have hsum18 := Finset.sum_congr rfl hS18
+  have hsum915 := Finset.sum_congr rfl hS915
+  simp only [Finset.sum_add_distrib, Finset.sum_const, Finset.card_range, smul_eq_mul, ← Finset.mul_sum] at hsum18 hsum915
+  unfold LS
+  rw [Finset.sum_range_succ (fun j => eS (gIdx v j)) 16, sum_range16_split (fun g => eS (gIdx v g)),
+    sum_range16_split (fun g => (if ds.getD (3 * g) 0 + 1 = T3.maxDigit 0 (3 * g) then 1 else 0) +
+      (if ds.getD (3 * g + 1) 0 + 1 = T3.maxDigit 0 (3 * g + 1) then 1 else 0) +
+      (if ds.getD (3 * g + 2) 0 + 1 = T3.maxDigit 0 (3 * g + 2) then 1 else 0)),
+    sum_range16_split (fun g => (if ds.getD (3 * g) 0 = T3.maxDigit 0 (3 * g) ∧ ds.getD (3 * g + 1) 0 = T3.maxDigit 0 (3 * g + 1) then 1 else 0) +
+      (if ds.getD (3 * g + 1) 0 = T3.maxDigit 0 (3 * g + 1) ∧ ds.getD (3 * g + 2) 0 = T3.maxDigit 0 (3 * g + 2) then 1 else 0)),
+    hD, hS0, hP, e5]
+  simp only [Nat.mul_zero, Nat.zero_add, Finset.sum_add_distrib, ite_true] at hS0 ⊢
+  omega
 /-- The kernel's acceptance test of a half `v` at threshold `thr` (Nat form of the machine checks). -/
 def kAcc (v : Digest) (thr : Nat) : Prop :=
   79 ≤ v.toNat / 2 ^ 113 % 128 ∧ LW v ≤ 152 ∧ 152 - LW v < 6 ∧ LZ v + (if 152 - LW v = 0 then 1 else 0) ≤ 7 ∧
@@ -18878,14 +18974,15 @@ theorem producer_some (v : Digest) (f : Nat) (low : Bool) (hf : 2 ≤ f) (ds : L
     obtain ⟨hv, h1, h2, _⟩ := (decode_some_iff v ds').1 hd
     have hr7 : 79 ≤ v.toNat / 2 ^ 113 % 128 := (gIdx_r7 v).1.1 (valid_groups hv).2.2
     simp only [Option.some.injEq]
-    rw [WCT9.CanonicalPolicy.pathReward_top, reward_lanes hd, penalty_lanes hd]
+    rw [WCT9.CanonicalPolicy.pathReward_top]
+    have hrp := reward_penalty_lanes hd
     have hz : WCT9.canonicalZeroBound 0 ds' ↔ LZ v + (if 152 - LW v = 0 then 1 else 0) ≤ 7 := by
       unfold WCT9.canonicalZeroBound WCT9.producerZeroCap; rw [zeros_lanes hd]; simp
     have hrb : WCT9.producerRankBound 0 v := Or.inl rfl
-    unfold kAcc
+    unfold kAcc LPen
     obtain ⟨cl, hcl, hfl⟩ : ∃ cl, (if low = true then 2 else 0) = cl ∧ cl ≤ 2 := ⟨_, rfl, by split_ifs <;> omega⟩
     rw [hcl]
-    generalize (if 152 - LW v = 4 then 1 else 0) = c4
+    generalize (if 152 - LW v = 4 then 1 else 0) = c4 at hrp ⊢
     generalize (if 152 - LW v = 0 then 1 else 0) = c0 at hz
     constructor
     · intro hh
@@ -18913,10 +19010,14 @@ theorem producerDecodeOut_floor {f : Nat} {a : BitVec 256} {ds : List Nat} {low 
         unfold WCT9.CanonicalPolicy.credit
         omega
     · cases hp
-theorem credit_lanes {v : Digest} {ds : List Nat} (h : WCT9.CanonicalPolicy.decode 0 v = some ds) (low : Bool) :
+theorem credit_lanes {v : Digest} {ds : List Nat} (h : WCT9.CanonicalPolicy.decode 0 v = some ds) (low : Bool)
+    (hge : LPen v ≤ LS v + 4 * eD (gIdx v 0) + (if 152 - LW v = 4 then 1 else 0)) :
     WCT9.CanonicalPolicy.credit 0 low ds =
       LS v + 4 * eD (gIdx v 0) + (if 152 - LW v = 4 then 1 else 0) + (if low then 2 else 0) - LPen v := by
-  rw [WCT9.CanonicalPolicy.credit_top, reward_lanes h, penalty_lanes h]
+  rw [WCT9.CanonicalPolicy.credit_top]
+  have hrp := reward_penalty_lanes h
+  unfold LPen at hge ⊢
+  omega
 end SigGolfCandidate.T3M.Search.T51
 end
 end
@@ -19535,22 +19636,64 @@ def rewardTableByte (i : Nat) : BitVec 8 := BitVec.ofNat 8 <|
   else if i<2304 then topLookup 1 (i-2176)
   else if i<2432 then topLookup 2 (i-2304)
   else tailLookup (i-2432)
-def RewardTablesOK (s : MachineState) : Prop :=
-  ∀ i, 1024 ≤ i → i < 2944 → s.getByte (BitVec.ofNat 64 (TOP_DATA+i)) = rewardTableByte i
-theorem RewardTablesOK.frame {s t : MachineState} {W : Nat → Prop} (h : RewardTablesOK s)
-    (hf : Frame s t W) (hd : ∀ i, 1024 ≤ i → i < 2944 → ¬ W ((TOP_DATA+i)/8*8)) : RewardTablesOK t := by
-  intro i hi hj
-  exact (hf.getByte (by unfold TOP_DATA; omega) (hd i hi hj)).trans (h i hi hj)
-/-- Campaign T51: the lower reward tables only (TOP_DATA + 1024..2047); the old top tables at 2048.. are overwritten by
-the T51 packed block in the sign image. -/
+/-- Stage 2B per-group lower LUT score (including `CanonicalPolicy.lowRowInl`). -/
+def lowerScoreS2B (q r : Nat) : Nat :=
+  (if r % 8 = 6 then 1 else 0) + (if r / 8 % 8 = 6 then 1 else 0) +
+  (if r / 64 % 8 = 6 then 1 else 0) + 4 *
+    ((if q = 0 ∧ r % 8 = 7 then 1 else 0) +
+     (if r / 8 % 8 = 7 ∧ (q = 0 ∨ r % 8 = 7) then 1 else 0) +
+     (if r / 64 % 8 = 7 ∧ r / 8 % 8 = 7 then 1 else 0)) +
+  (if q = 0 ∧ r % 8 ≤ 5 then 1 else 0) +
+  (if ClaudeWCT.WCT9.CanonicalPolicy.lowRowInl q r then 1 else 0)
+/-- Slot index (`0..8`) of lower triple `q` (`0..13`) in the 9x512 table at `0xFFA800`. -/
+def lowerSlotS2B (q : Nat) : Nat :=
+  match q with
+  | 0 => 0
+  | 1 => 2
+  | 4 => 3
+  | 7 => 4
+  | 8 => 5
+  | 9 => 6
+  | 11 => 7
+  | 13 => 8
+  | _ => 1
+/-- Representative group index for slot `0..8` of the 9x512 table at `0xFFA800`. -/
+def lowerSlotGroup (slot : Nat) : Nat :=
+  match slot with
+  | 0 => 0
+  | 2 => 1
+  | 3 => 4
+  | 4 => 7
+  | 5 => 8
+  | 6 => 9
+  | 7 => 11
+  | 8 => 13
+  | _ => 2
+def lowerTableByte (i : Nat) : BitVec 8 :=
+  BitVec.ofNat 8 (lowerScoreS2B (lowerSlotGroup (i / 512)) (i % 512))
+theorem lowerScoreS2B_slot (q r : Nat) (hq : q < 14) :
+    lowerScoreS2B (lowerSlotGroup (lowerSlotS2B q)) r = lowerScoreS2B q r := by
+  interval_cases q <;>
+    simp [lowerSlotS2B, lowerSlotGroup, lowerScoreS2B, ClaudeWCT.WCT9.CanonicalPolicy.lowRowInl,
+      ClaudeWCT.WCT9.CanonicalPolicy.lowInlMask]
+/-- Stage 2B unified tables at `0xFFA800..0xFFBA78`: 9x512 lower LUT (`0xFFA800`),
+`floor1` (`0xFFBA00`, 68 B), and `floor2` (`0xFFBA48`, 48 B). -/
 def LowerTablesOK (s : MachineState) : Prop :=
-  ∀ i, 1024 ≤ i → i < 2048 → s.getByte (BitVec.ofNat 64 (TOP_DATA+i)) = rewardTableByte i
+  (∀ i < 4608, s.getByte (BitVec.ofNat 64 (0xFFA800 + i)) = lowerTableByte i) ∧
+  (∀ r < 68, s.getByte (BitVec.ofNat 64 (0xFFBA00 + r)) = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r)) ∧
+  (∀ r < 48, s.getByte (BitVec.ofNat 64 (0xFFBA48 + r)) = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r))
 theorem LowerTablesOK.frame {s t : MachineState} {W : Nat → Prop} (h : LowerTablesOK s)
-    (hf : Frame s t W) (hd : ∀ i, 1024 ≤ i → i < 2048 → ¬ W ((TOP_DATA+i)/8*8)) : LowerTablesOK t := by
-  intro i hi hj
-  exact (hf.getByte (by unfold TOP_DATA; omega) (hd i hi hj)).trans (h i hi hj)
-theorem RewardTablesOK.lower {s : MachineState} (h : RewardTablesOK s) : LowerTablesOK s :=
-  fun i hi hj => h i hi (by omega)
+    (hf : Frame s t W) (hd : ∀ i, 0xFFA800 ≤ i → i < 0xFFBA78 → ¬ W (i / 8 * 8)) : LowerTablesOK t := by
+  refine ⟨fun i hi => (hf.getByte (by omega) (hd (0xFFA800 + i) (by omega) (by omega))).trans (h.1 i hi),
+    fun r hr => (hf.getByte (by omega) (hd (0xFFBA00 + r) (by omega) (by omega))).trans (h.2.1 r hr),
+    fun r hr => (hf.getByte (by omega) (hd (0xFFBA48 + r) (by omega) (by omega))).trans (h.2.2 r hr)⟩
+def RewardTablesOK (s : MachineState) : Prop :=
+  (∀ i, 1024 ≤ i → i < 2944 → s.getByte (BitVec.ofNat 64 (TOP_DATA+i)) = rewardTableByte i) ∧ LowerTablesOK s
+theorem RewardTablesOK.frame {s t : MachineState} {W : Nat → Prop} (h : RewardTablesOK s)
+    (hf : Frame s t W) (hd : ∀ i, 0xFFA800 ≤ i → i < TOP_DATA + 2944 → ¬ W (i / 8 * 8)) : RewardTablesOK t :=
+  ⟨fun i hi hj => (hf.getByte (by unfold TOP_DATA; omega) (hd (TOP_DATA + i) (by unfold TOP_DATA; omega) (by unfold TOP_DATA; omega))).trans (h.1 i hi hj),
+   h.2.frame hf (fun i hi hj => hd i hi (by unfold TOP_DATA; omega))⟩
+theorem RewardTablesOK.lower {s : MachineState} (h : RewardTablesOK s) : LowerTablesOK s := h.2
 instance {s : MachineState} : Coe (RewardTablesOK s) (LowerTablesOK s) := ⟨RewardTablesOK.lower⟩
 def topKind (q : Nat) : Nat := if q=0 then 0 else if q∈penaltyGroups then 1 else 2
 def packedTopScore (v : T3.Digest) : Nat :=
@@ -19564,6 +19707,12 @@ def fastExpandTop : List (BitVec 32) := [0x10005b7,0x80058593,0xa13,0x35513,0x7f
 def fastCode (b : Nat) (top : Bool) : List (BitVec 32) :=
   if b=354 then (if top then fastExpandTop else fastExpandLower)
   else (if top then fastSignTop else fastSignLower)
+def fastSignLowerS2B : List (BitVec 32) := [0xffb5b7,0x58593,0xa13,0x1ff37e13,0xbe0e33,0x800e4a03,0x20058593,0x13,0x935513,0x1ff57e13,0xbe0e33,0xa00e4e83,0x1da0a33,0x1235513,0x1ff57e13,0xbe0e33,0x800e4e83,0x1da0a33,0x1b35513,0x1ff57e13,0xbe0e33,0x800e4e83,0x1da0a33,0x2435513,0x1ff57e13,0xbe0e33,0xc00e4e83,0x1da0a33,0x2d35513,0x1ff57e13,0xbe0e33,0x800e4e83,0x1da0a33,0x3635513,0x1ff57e13,0xbe0e33,0x800e4e83,0x1da0a33,0x3d513,0x1ff57e13,0xbe0e33,0xe00e4e83,0x1da0a33,0x93d513,0x1ff57e13,0xbe0e33,0xe4e83,0x1da0a33,0x123d513,0x1ff57e13,0xbe0e33,0x200e4e83,0x1da0a33,0x1b3d513,0x1ff57e13,0xbe0e33,0x800e4e83,0x1da0a33,0x243d513,0x1ff57e13,0xbe0e33,0x400e4e83,0x1da0a33,0x2d3d513,0x1ff57e13,0xbe0e33,0x800e4e83,0x1da0a33,0x363d513,0x1ff57e13,0xbe0e33,0x600e4e83,0x1da0a33,0x41988e33,0xffae0e13,0x1e3e13,0x1ca0a33,0x880006f,0x1e3e13,0x9e0e13,0x1ca6463,0x7100106f,0xf5cec06f]
+def fastExpandLowerS2B : List (BitVec 32) := [0xffb5b7,0x58593,0xa13,0x1ff37e13,0xbe0e33,0x800e4a03,0x20058593,0x13,0x935513,0x1ff57e13,0xbe0e33,0xa00e4e83,0x1da0a33,0x1235513,0x1ff57e13,0xbe0e33,0x800e4e83,0x1da0a33,0x1b35513,0x1ff57e13,0xbe0e33,0x800e4e83,0x1da0a33,0x2435513,0x1ff57e13,0xbe0e33,0xc00e4e83,0x1da0a33,0x2d35513,0x1ff57e13,0xbe0e33,0x800e4e83,0x1da0a33,0x3635513,0x1ff57e13,0xbe0e33,0x800e4e83,0x1da0a33,0x3d513,0x1ff57e13,0xbe0e33,0xe00e4e83,0x1da0a33,0x93d513,0x1ff57e13,0xbe0e33,0xe4e83,0x1da0a33,0x123d513,0x1ff57e13,0xbe0e33,0x200e4e83,0x1da0a33,0x1b3d513,0x1ff57e13,0xbe0e33,0x800e4e83,0x1da0a33,0x243d513,0x1ff57e13,0xbe0e33,0x400e4e83,0x1da0a33,0x2d3d513,0x1ff57e13,0xbe0e33,0x800e4e83,0x1da0a33,0x363d513,0x1ff57e13,0xbe0e33,0x600e4e83,0x1da0a33,0x41988e33,0xffae0e13,0x1e3e13,0x1ca0a33,0x840006f,0x1e3e13,0x9e0e13,0x1ca6463,0x4c90306f,0xc85d606f]
+def fastCodeLowerS2B (b : Nat) : List (BitVec 32) :=
+  if b = 354 then fastExpandLowerS2B else fastSignLowerS2B
+theorem fastCodeLowerS2B_length (b : Nat) : (fastCodeLowerS2B b).length = 83 := by
+  by_cases hb : b = 354 <;> simp [fastCodeLowerS2B, hb, fastExpandLowerS2B, fastSignLowerS2B]
 def RewardAt (image : Image) (b : Nat) : Prop :=
   CodeAt image (pcOf (base b false)) (fastCode b false) ∧ CodeAt image (pcOf (base b true)) (fastCode b true)
 theorem fastCode_length (b : Nat) (top : Bool) : (fastCode b top).length = if top then 99 else 83 := by
@@ -19679,12 +19828,12 @@ theorem topLookup_le (kind r : Nat) : topLookup kind r ≤ 16 := by
 theorem tailLookup_le (r : Nat) : tailLookup r ≤ 11 := tripleScore_le _ _ _ _
 theorem table_top (s : MachineState) (ht : RewardTablesOK s) (kind r : Nat) (hk : kind<3) (hr : r<128) :
     s.getByte (BitVec.ofNat 64 (TOP_DATA+(2048+128*kind+r))) = BitVec.ofNat 8 (topLookup kind r) := by
-  rw [ht _ (by omega) (by omega)]
+  rw [ht.1 _ (by omega) (by omega)]
   interval_cases kind <;> simp only [rewardTableByte]
   all_goals split_ifs <;> first | omega | congr 2 <;> omega
 theorem table_tail (s : MachineState) (ht : RewardTablesOK s) (r : Nat) (hr : r<512) :
     s.getByte (BitVec.ofNat 64 (TOP_DATA+(2432+r))) = BitVec.ofNat 8 (tailLookup r) := by
-  rw [ht _ (by omega) (by omega)]
+  rw [ht.1 _ (by omega) (by omega)]
   simp only [rewardTableByte]
   split_ifs <;> first | omega | congr 2 <;> omega
 namespace PackedTop
@@ -22966,10 +23115,10 @@ theorem look5_entry {image : Image} {s : MachineState} {pc : Word} {w0 w1 w2 w3 
     (hcy : instructionCycles i0 + (instructionCycles i1 + (instructionCycles i2 + (instructionCycles i3 +
       (instructionCycles i4 + 0)))) = 5)
     (hacc : acc ≠ .x0 ∧ acc ≠ .x28 ∧ acc ≠ .x29) (hsrc : src ≠ .x0)
-    {blk r f : Nat} (ht : T51TableW blk s) (hblk : blk % 8 = 0) (hb : blk + 1896 < 2 ^ 24) (hf : f < 473)
-    (h10 : s.getReg .x10 = BitVec.ofNat 64 (blk + 160))
+    {blk off10 r f : Nat} (ht : T51TableW blk s) (hblk : blk % 8 = 0) (hb : blk + 5832 < 2 ^ 24) (hf : f < 1458)
+    (h10 : s.getReg .x10 = BitVec.ofNat 64 (blk + off10))
     (hbase : op0.eval (s.getReg src) sh &&& mask = BitVec.ofNat 64 (4 * r))
-    (hoff : BitVec.ofNat 64 (4 * r) + BitVec.ofNat 64 (blk + 160) + off = BitVec.ofNat 64 (blk + 4 * f)) :
+    (hoff : BitVec.ofNat 64 (4 * r) + BitVec.ofNat 64 (blk + off10) + off = BitVec.ofNat 64 (blk + 4 * f)) :
     ∃ t, Steps image s 5 5 t ∧ t.pc = s.pc + 20 ∧ t.getReg .x29 = BitVec.ofNat 64 (tEntry f) ∧
       t.getReg acc = s.getReg acc + BitVec.ofNat 64 (tEntry f) ∧ RegsExcept s t [.x28, .x29, acc] ∧
       Frame s t (fun _ => False) := by
@@ -23174,10 +23323,10 @@ theorem look4_entry {image : Image} {s : MachineState} {pc : Word} {w0 w1 w2 w3 
     (hd3 : decodeInstruction w3 = some i3) (hc3 : classify i3 = some (.load .wu rd .x28 off))
     (hcy : instructionCycles i0 + (instructionCycles i1 + (instructionCycles i2 + (instructionCycles i3 + 0))) = 4)
     (hrd : rd ≠ .x0 ∧ rd ≠ .x28) (hsrc : src ≠ .x0)
-    {blk r f : Nat} (ht : T51TableW blk s) (hblk : blk % 8 = 0) (hb : blk + 1896 < 2 ^ 24) (hf : f < 473)
-    (h10 : s.getReg .x10 = BitVec.ofNat 64 (blk + 160))
+    {blk off10 r f : Nat} (ht : T51TableW blk s) (hblk : blk % 8 = 0) (hb : blk + 5832 < 2 ^ 24) (hf : f < 1458)
+    (h10 : s.getReg .x10 = BitVec.ofNat 64 (blk + off10))
     (hbase : op0.eval (s.getReg src) sh &&& mask = BitVec.ofNat 64 (4 * r))
-    (hoff : BitVec.ofNat 64 (4 * r) + BitVec.ofNat 64 (blk + 160) + off = BitVec.ofNat 64 (blk + 4 * f)) :
+    (hoff : BitVec.ofNat 64 (4 * r) + BitVec.ofNat 64 (blk + off10) + off = BitVec.ofNat 64 (blk + 4 * f)) :
     ∃ t, Steps image s 4 4 t ∧ t.pc = s.pc + 16 ∧ t.getReg rd = BitVec.ofNat 64 (tEntry f) ∧
       RegsExcept s t [.x28, rd] ∧ Frame s t (fun _ => False) := by
   have haddr : (op0.eval (s.getReg src) sh &&& mask) + s.getReg .x10 + off = BitVec.ofNat 64 (blk + 4 * f) := by
@@ -23210,15 +23359,15 @@ theorem lookR {image : Image} {s0 s : MachineState} {k : Nat} {w0 w1 w2 w3 w4 : 
     (hacc : acc ≠ .x0 ∧ acc ≠ .x28 ∧ acc ≠ .x29) (hsrc : src ≠ .x0)
     {L : List Reg} (hL : .x28 ∈ L ∧ .x29 ∈ L ∧ acc ∈ L) (h10L : .x10 ∉ L)
     (hR : RegsExcept s0 s L) (hF : Frame s0 s (fun _ => False))
-    {blk r f n : Nat} (ht : T51TableW blk s0) (hblk : blk % 8 = 0) (hb : blk + 1896 < 2 ^ 24) (hf : f < 473)
-    (h10 : s0.getReg .x10 = BitVec.ofNat 64 (blk + 160))
+    {blk off10 r f n : Nat} (ht : T51TableW blk s0) (hblk : blk % 8 = 0) (hb : blk + 5832 < 2 ^ 24) (hf : f < 1458)
+    (h10 : s0.getReg .x10 = BitVec.ofNat 64 (blk + off10))
     (hbase : op0.eval (s.getReg src) sh &&& mask = BitVec.ofNat 64 (4 * r))
-    (hoff : BitVec.ofNat 64 (4 * r) + BitVec.ofNat 64 (blk + 160) + off = BitVec.ofNat 64 (blk + 4 * f))
+    (hoff : BitVec.ofNat 64 (4 * r) + BitVec.ofNat 64 (blk + off10) + off = BitVec.ofNat 64 (blk + 4 * f))
     (hn : s.getReg acc = BitVec.ofNat 64 n) :
     ∃ t, Steps image s 5 5 t ∧ t.pc = pcOf (k + 5) ∧ RegsExcept s0 t L ∧ Frame s0 t (fun _ => False) ∧
       t.getReg acc = BitVec.ofNat 64 (n + tEntry f) ∧ RegsExcept s t [.x28, .x29, acc] := by
   have ht' : T51TableW blk s := ht.frame hF hblk (by omega) (fun _ _ h => h)
-  have h10' : s.getReg .x10 = BitVec.ofNat 64 (blk + 160) := (hR .x10 h10L).trans h10
+  have h10' : s.getReg .x10 = BitVec.ofNat 64 (blk + off10) := (hR .x10 h10L).trans h10
   obtain ⟨t, st, pt, _, gacc, rt, ft⟩ :=
     look5_entry hc hpc hd0 hc0 hd1 hc1 hd2 hc2 hd3 hc3 hd4 hc4 hcy hacc hsrc ht' hblk hb hf h10' hbase hoff
   refine ⟨t, st, ?_, ?_, ?_, ?_, rt⟩
@@ -23245,14 +23394,14 @@ theorem lookW {image : Image} {s0 s : MachineState} {k : Nat} {w0 w1 w2 w3 : Bit
     (hrd : rd ≠ .x0 ∧ rd ≠ .x28) (hsrc : src ≠ .x0)
     {L : List Reg} (hL : .x28 ∈ L ∧ rd ∈ L) (h10L : .x10 ∉ L)
     (hR : RegsExcept s0 s L) (hF : Frame s0 s (fun _ => False))
-    {blk r f : Nat} (ht : T51TableW blk s0) (hblk : blk % 8 = 0) (hb : blk + 1896 < 2 ^ 24) (hf : f < 473)
-    (h10 : s0.getReg .x10 = BitVec.ofNat 64 (blk + 160))
+    {blk off10 r f : Nat} (ht : T51TableW blk s0) (hblk : blk % 8 = 0) (hb : blk + 5832 < 2 ^ 24) (hf : f < 1458)
+    (h10 : s0.getReg .x10 = BitVec.ofNat 64 (blk + off10))
     (hbase : op0.eval (s.getReg src) sh &&& mask = BitVec.ofNat 64 (4 * r))
-    (hoff : BitVec.ofNat 64 (4 * r) + BitVec.ofNat 64 (blk + 160) + off = BitVec.ofNat 64 (blk + 4 * f)) :
+    (hoff : BitVec.ofNat 64 (4 * r) + BitVec.ofNat 64 (blk + off10) + off = BitVec.ofNat 64 (blk + 4 * f)) :
     ∃ t, Steps image s 4 4 t ∧ t.pc = pcOf (k + 4) ∧ RegsExcept s0 t L ∧ Frame s0 t (fun _ => False) ∧
       t.getReg rd = BitVec.ofNat 64 (tEntry f) ∧ RegsExcept s t [.x28, rd] := by
   have ht' : T51TableW blk s := ht.frame hF hblk (by omega) (fun _ _ h => h)
-  have h10' : s.getReg .x10 = BitVec.ofNat 64 (blk + 160) := (hR .x10 h10L).trans h10
+  have h10' : s.getReg .x10 = BitVec.ofNat 64 (blk + off10) := (hR .x10 h10L).trans h10
   obtain ⟨t, st, pt, grd, rt, ft⟩ :=
     look4_entry hc hpc hd0 hc0 hd1 hc1 hd2 hc2 hd3 hc3 hcy hrd hsrc ht' hblk hb hf h10' hbase hoff
   refine ⟨t, st, ?_, ?_, ?_, grd, rt⟩
@@ -23265,8 +23414,8 @@ theorem lookW {image : Image} {s0 s : MachineState} {k : Nat} {w0 w1 w2 w3 : Bit
     · exact hq ▸ hL.1
     · exact hq ▸ hL.2
   · exact (hF.trans ft).mono (fun _ _ h => by simpa using h)
-theorem hoff_eq {blk r f O : Nat} (h : (4 * r + (blk + 160) + O) % 2 ^ 64 = blk + 4 * f) :
-    BitVec.ofNat 64 (4 * r) + BitVec.ofNat 64 (blk + 160) + BitVec.ofNat 64 O = BitVec.ofNat 64 (blk + 4 * f) := by
+theorem hoff_eq {blk off10 r f O : Nat} (h : (4 * r + (blk + off10) + O) % 2 ^ 64 = blk + 4 * f) :
+    BitVec.ofNat 64 (4 * r) + BitVec.ofNat 64 (blk + off10) + BitVec.ofNat 64 O = BitVec.ofNat 64 (blk + 4 * f) := by
   rw [ofNat_add_ofNat, ofNat_add_ofNat]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, h]
@@ -23336,28 +23485,28 @@ structure KInst where
   wU : BitVec 32
   wN : BitVec 32
 def kE2 : List (BitVec 32) := [0xa13,0xe00a93]
-def kG0a : List (BitVec 32) := [0x231e13,0x3fce7e13,0xae0e33,0xf60e6c83]
+def kG0a : List (BitVec 32) := [0x231e13,0x3fce7e13,0xae0e33,0x800e6c83]
 def kG0b : List (BitVec 32) := [0xccde93,0x4efe93,0x1dc8cb3]
-def kLk1 : List (BitVec 32) := [0x635e13,0x3fce7e13,0xae0e33,0xff4e6e83,0x1dc8cb3]
-def kLk2 : List (BitVec 32) := [0xe35e13,0x3fce7e13,0xae0e33,0xff4e6e83,0x1dc8cb3]
-def kLk3 : List (BitVec 32) := [0x1635e13,0x3fce7e13,0xae0e33,0xff4e6e83,0x1dc8cb3]
-def kLk4 : List (BitVec 32) := [0x1e35e13,0x3fce7e13,0xae0e33,0xff4e6e83,0x1dc8cb3]
-def kLk5 : List (BitVec 32) := [0x2635e13,0x3fce7e13,0xae0e33,0xff4e6e83,0x1dc8cb3]
-def kLk6 : List (BitVec 32) := [0x2e35e13,0x3fce7e13,0xae0e33,0xff4e6e83,0x1dc8cb3]
+def kLk1 : List (BitVec 32) := [0x635e13,0x3fce7e13,0xae0e33,0xc00e6e83,0x1dc8cb3]
+def kLk2 : List (BitVec 32) := [0xe35e13,0x3fce7e13,0xae0e33,0xc00e6e83,0x1dc8cb3]
+def kLk3 : List (BitVec 32) := [0x1635e13,0x3fce7e13,0xae0e33,0xc00e6e83,0x1dc8cb3]
+def kLk4 : List (BitVec 32) := [0x1e35e13,0x3fce7e13,0xae0e33,0xc00e6e83,0x1dc8cb3]
+def kLk5 : List (BitVec 32) := [0x2635e13,0x3fce7e13,0xae0e33,0xc00e6e83,0x1dc8cb3]
+def kLk6 : List (BitVec 32) := [0x2e35e13,0x3fce7e13,0xae0e33,0xc00e6e83,0x1dc8cb3]
+def kG7 : List (BitVec 32) := [0x3635e13,0x3fce7e13,0xae0e33,0xc00e6e83,0x1dc8cb3]
+def kG8 : List (BitVec 32) := [0x363de13,0x3fce7e13,0xae0e33,0xc00e6e83,0x1dc8cb3]
 def kR7a : List (BitVec 32) := [0x2f3de13,0x1fce7e13,0x13ce3e93]
-def kR7b : List (BitVec 32) := [0x120e9863]
-def kR7l : List (BitVec 32) := [0xae0e33,0x4c4e6e83,0x1dc8cb3]
-def kT5 : List (BitVec 32) := [0x138f13,0x7ff7f13,0x13]
-def kQ9 : List (BitVec 32) := [0x2f1e13,0x1fce7e13,0xae0e33,0x400e6e83,0x1dc8cb3]
-def kQ10 : List (BitVec 32) := [0x53de13,0x1fce7e13,0xae0e33,0x400e6583]
-def kQ11 : List (BitVec 32) := [0xc3de13,0x1fce7e13,0xae0e33,0x400e6e83,0x1d585b3]
-def kQ12 : List (BitVec 32) := [0x133de13,0x1fce7e13,0xae0e33,0x400e6e83,0x1d585b3]
-def kQ13 : List (BitVec 32) := [0x1a3de13,0x1fce7e13,0xae0e33,0x400e6e83,0x1dc8cb3]
-def kQ14 : List (BitVec 32) := [0x213de13,0x1fce7e13,0xae0e33,0x400e6e83,0x1dc8cb3]
-def kQ15 : List (BitVec 32) := [0x283de13,0x1fce7e13,0xae0e33,0x400e6e83,0x1dc8cb3]
-def kG7 : List (BitVec 32) := [0x3635e13,0x3fce7e13,0xae0e33,0xff4e6e83,0x1dc8cb3]
-def kG8 : List (BitVec 32) := [0x363de13,0x3fce7e13,0xae0e33,0xff4e6e83,0x1dc8cb3]
-def kTot : List (BitVec 32) := [0xbc8cb3,0x125d593,0xf5f593,0x16cde13,0x41c88e33,0x6e3e93]
+def kR7b : List (BitVec 32) := [0x100e9463]
+def kR7l : List (BitVec 32) := [0xae0e33,0xec4e6e83,0x1dc8cb3]
+def kT5 : List (BitVec 32) := [0x138f13,0x7ff7f13,0x7f850513]
+def kQ9 : List (BitVec 32) := [0x2f1e13,0x1fce7e13,0xae0e33,0x8d0e6e83,0x1dc8cb3]
+def kQ10 : List (BitVec 32) := [0x53de13,0x1fce7e13,0xae0e33,0xad0e6583]
+def kQ11 : List (BitVec 32) := [0xc3de13,0x1fce7e13,0xae0e33,0xcd0e6e83,0x1d585b3]
+def kQ12 : List (BitVec 32) := [0x133de13,0x1fce7e13,0xae0e33,0xed0e6e83,0x1d585b3]
+def kQ13 : List (BitVec 32) := [0x1a3de13,0x1fce7e13,0xae0e33,0xd0e6e83,0x1dc8cb3]
+def kQ14 : List (BitVec 32) := [0x213de13,0x1fce7e13,0xae0e33,0x2d0e6e83,0x1dc8cb3]
+def kQ15 : List (BitVec 32) := [0x283de13,0x1fce7e13,0xae0e33,0x4d0e6e83,0x1dc8cb3]
+def kTot : List (BitVec 32) := [0xbc8cb3,0x1e00593,0x80850513,0x16cde13,0x41c88e33,0x6e3e93]
 def kBr101 : List (BitVec 32) := [0x40e8663]
 def kH2a : List (BitVec 32) := [0x8cde93,0x3fefe93,0x1e3f13,0x1ee8eb3,0x8ebe93]
 def kBr107 : List (BitVec 32) := [0x20e8a63]
@@ -23374,8 +23523,8 @@ def kF2a : List (BitVec 32) := [0x8000a13,0x1000a93,0x1063303,0x1863383]
 def kJ127 : List (BitVec 32) := [0xe15ff06f]
 /-- Fine layout of the 129-word kernel (every lookup, every branch and every parameter word its own segment). -/
 def kLF (P : KInst) : Rv.Layout := [(0, [P.w0, P.w1]), (2, kE2), (4, kG0a), (8, kG0b), (11, kLk1), (16, kLk2),
-  (21, kLk3), (26, kLk4), (31, kLk5), (36, kLk6), (41, kR7a), (44, kR7b), (45, kR7l), (48, kT5), (51, kQ9),
-  (56, kQ10), (60, kQ11), (65, kQ12), (70, kQ13), (75, kQ14), (80, kQ15), (85, kG7), (90, kG8), (95, kTot),
+  (21, kLk3), (26, kLk4), (31, kLk5), (36, kLk6), (41, kG7), (46, kG8), (51, kR7a), (54, kR7b), (55, kR7l), (58, kT5),
+  (61, kQ9), (66, kQ10), (70, kQ11), (75, kQ12), (80, kQ13), (85, kQ14), (90, kQ15), (95, kTot),
   (101, kBr101), (102, kH2a), (107, kBr107), (108, kH3a), (113, kBr113), (114, kBrA0), (115, kA1), (116, kLuiT5),
   (117, [P.wCr]), (118, kSdF), (119, [P.wU]), (120, kBrF0), (121, kF1a), (122, kBr122), (123, kF2a), (127, kJ127),
   (128, [P.wN])]
@@ -23387,12 +23536,12 @@ structure T51KAt (image : Image) (P : KInst) : Prop where
   code : CodeAt image (pcOf P.kb) (kCode P)
   kbLt : P.kb + 129 < 2 ^ 40
   blk8 : P.blk % 8 = 0
-  blkLt : P.blk + 1896 < 2 ^ 24
+  blkLt : P.blk + 5832 < 2 ^ 24
   credit8 : P.credit % 8 = 0
   creditLt : P.credit < 2 ^ 24
   creditNe : P.credit ≠ FLAGA
   hE : ∀ s : MachineState, s.pc = pcOf P.kb → ∃ t, Steps image s 2 2 t ∧ t.pc = pcOf (P.kb + 2) ∧
-    t.getReg .x10 = BitVec.ofNat 64 (P.blk + 160) ∧ RegsExcept s t [.x10] ∧ Frame s t (fun _ => False)
+    t.getReg .x10 = BitVec.ofNat 64 (P.blk + 2048) ∧ RegsExcept s t [.x10] ∧ Frame s t (fun _ => False)
   hCr : ∀ s : MachineState, s.pc = pcOf (P.kb + 117) → s.getReg .x30 = BitVec.ofNat 64 0x66000 →
     ∃ t, Steps image s 1 1 t ∧ t.pc = pcOf (P.kb + 118) ∧ t.getMem (BitVec.ofNat 64 P.credit) = s.getReg .x29 ∧
       RegsExcept s t [] ∧ Frame s t (fun A => A = P.credit)
@@ -23513,7 +23662,7 @@ sym_block g0bRun := symRun { noAlias := true } kG0b 0 10
 theorem run_g0b (pc : Word) : symRun { noAlias := true } kG0b pc 10 =
     some ⟨g0bRun.res.st, .c (pc + 4 + 4 + 4), .endOfCode, 3, 3⟩ := by rfl
 theorem g0b_spec {image : Image} {pc : Word} (hc : CodeAt image pc kG0b) (s : MachineState) (hpc : s.pc = pc)
-    {f : Nat} (hf : f < 473) (h25 : s.getReg .x25 = BitVec.ofNat 64 (tEntry f)) :
+    {f : Nat} (hf : f < 1458) (h25 : s.getReg .x25 = BitVec.ofNat 64 (tEntry f)) :
     ∃ t, Steps image s 3 3 t ∧ t.pc = pc + 4 + 4 + 4 ∧ t.getReg .x25 = BitVec.ofNat 64 (tEntry f + 4 * eD f) ∧
       RegsExcept s t [.x25, .x29] ∧ Frame s t (fun _ => False) := by
   refine ⟨_, symRun_sound (run_g0b pc) hc s hpc (by simp [g0bRun.res, rv_simp]), ?_, ?_, ?_, ?_⟩
@@ -23551,42 +23700,49 @@ theorem r7a_spec {image : Image} {pc : Word} (hc : CodeAt image pc kR7a) (s : Ma
   · intro r hr; simp at hr; cases r <;> simp_all [r7aRun.res, rv_simp] <;> rfl
   · intro A _ _; simp [r7aRun.res, rv_simp]
 theorem run_brR7 (pc : Word) : symRun { noAlias := true } kR7b pc 10 =
-    some ⟨SymState.init, .ite .ne (.reg .x29) (.c 0) (.c (pc + BitVec.ofNat 64 304)) (.c (pc + 4)), .branch, 1, 1⟩ := by
+    some ⟨SymState.init, .ite .ne (.reg .x29) (.c 0) (.c (pc + BitVec.ofNat 64 264)) (.c (pc + 4)), .branch, 1, 1⟩ := by
   rfl
 sym_block t5Run := symRun { noAlias := true } kT5 0 10
 theorem run_t5 (pc : Word) : symRun { noAlias := true } kT5 pc 10 =
     some ⟨t5Run.res.st, .c (pc + 4 + 4 + 4), .endOfCode, 3, 3⟩ := by rfl
 theorem t5_spec {image : Image} {pc : Word} (hc : CodeAt image pc kT5) (s : MachineState) (hpc : s.pc = pc)
-    (v : Digest) (h6 : s.getReg .x6 = v.extractLsb' 0 64) (h7 : s.getReg .x7 = v.extractLsb' 64 64) :
+    (v : Digest) (blk : Nat) (h6 : s.getReg .x6 = v.extractLsb' 0 64) (h7 : s.getReg .x7 = v.extractLsb' 64 64)
+    (h10 : s.getReg .x10 = BitVec.ofNat 64 (blk + 2048)) :
     ∃ t, Steps image s 3 3 t ∧ t.pc = pc + 4 + 4 + 4 ∧
       t.getReg .x30 = BitVec.ofNat 64 ((v.toNat / 2 ^ 64 % 128 + 1) % 128) ∧
-      RegsExcept s t [.x28, .x30] ∧ Frame s t (fun _ => False) := by
-  refine ⟨_, symRun_sound (run_t5 pc) hc s hpc (by simp [t5Run.res, rv_simp]), ?_, ?_, ?_, ?_⟩
+      t.getReg .x10 = BitVec.ofNat 64 (blk + 4088) ∧
+      RegsExcept s t [.x10, .x30] ∧ Frame s t (fun _ => False) := by
+  refine ⟨_, symRun_sound (run_t5 pc) hc s hpc (by simp [t5Run.res, rv_simp]), ?_, ?_, ?_, ?_, ?_⟩
   · simp [t5Run.res, rv_simp]
   · simp only [rv_simp, t5Run.res, h6, h7]
     exact t9_val v
+  · simp only [rv_simp, t5Run.res, h10]
+    change BitVec.ofNat 64 (blk + 2048) + BitVec.ofNat 64 2040 = BitVec.ofNat 64 (blk + 4088)
+    rw [ofNat_add_ofNat]
   · intro r hr; simp at hr; cases r <;> simp_all [t5Run.res, rv_simp] <;> rfl
   · intro A _ _; simp [t5Run.res, rv_simp]
 sym_block totRun := symRun { noAlias := true } kTot 0 10
 theorem run_tot (pc : Word) : symRun { noAlias := true } kTot pc 10 =
     some ⟨totRun.res.st, .c (pc + 4 + 4 + 4 + 4 + 4 + 4), .endOfCode, 6, 6⟩ := by rfl
 theorem tot_spec {image : Image} {pc : Word} (hc : CodeAt image pc kTot) (s : MachineState) (hpc : s.pc = pc)
-    {S A : Nat} (hSA : S + A < 2 ^ 64) (h25 : s.getReg .x25 = BitVec.ofNat 64 S)
-    (h11 : s.getReg .x11 = BitVec.ofNat 64 A) (h17 : s.getReg .x17 = BitVec.ofNat 64 152) :
+    {S A blk : Nat} (hSA : S + A < 2 ^ 64) (hblk : blk + 4088 < 2 ^ 64) (h25 : s.getReg .x25 = BitVec.ofNat 64 S)
+    (h11 : s.getReg .x11 = BitVec.ofNat 64 A) (h10 : s.getReg .x10 = BitVec.ofNat 64 (blk + 4088))
+    (h17 : s.getReg .x17 = BitVec.ofNat 64 152) :
     ∃ t, Steps image s 6 6 t ∧ t.pc = pc + 4 + 4 + 4 + 4 + 4 + 4 ∧
-      t.getReg .x25 = BitVec.ofNat 64 (S + A) ∧ t.getReg .x11 = BitVec.ofNat 64 (A / 2 ^ 18 % 16) ∧
+      t.getReg .x25 = BitVec.ofNat 64 (S + A) ∧ t.getReg .x11 = BitVec.ofNat 64 30 ∧
+      t.getReg .x10 = BitVec.ofNat 64 (blk + 2048) ∧
       t.getReg .x28 = BitVec.ofNat 64 152 - BitVec.ofNat 64 ((S + A) / 2 ^ 22) ∧
       t.getReg .x29 = (if (BitVec.ofNat 64 152 - BitVec.ofNat 64 ((S + A) / 2 ^ 22)).ult (BitVec.ofNat 64 6)
         then 1 else 0) ∧
-      RegsExcept s t [.x11, .x25, .x28, .x29] ∧ Frame s t (fun _ => False) := by
-  have hA : A < 2 ^ 64 := by omega
-  refine ⟨_, symRun_sound (run_tot pc) hc s hpc (by simp [totRun.res, rv_simp]), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      RegsExcept s t [.x10, .x11, .x25, .x28, .x29] ∧ Frame s t (fun _ => False) := by
+  refine ⟨_, symRun_sound (run_tot pc) hc s hpc (by simp [totRun.res, rv_simp]), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp [totRun.res, rv_simp]
   · simp only [rv_simp, totRun.res, h25, h11, ofNat_add_ofNat]
-  · simp only [rv_simp, totRun.res, h11, BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod]
-    rw [bv_shr _ _ hA, bv_and_ofNat _ _ (lt_of_le_of_lt (Nat.div_le_self _ _) hA) (by norm_num),
-      show (15 : Nat) = 2 ^ 4 - 1 from rfl, land_mask]
-    norm_num
+  · simp only [rv_simp, totRun.res]
+  · simp only [rv_simp, totRun.res, h10]
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod]
+    omega
   · simp only [rv_simp, totRun.res, h25, h11, h17, ofNat_add_ofNat, BitVec.toNat_ofNat, Nat.reducePow,
       Nat.reduceMod]
     rw [bv_shr _ _ hSA]
@@ -23750,14 +23906,14 @@ theorem lookR3 {image : Image} {s0 s : MachineState} {k : Nat} {w2 w3 w4 : BitVe
     (hacc : acc ≠ .x0 ∧ acc ≠ .x28 ∧ acc ≠ .x29)
     {L : List Reg} (hL : .x28 ∈ L ∧ .x29 ∈ L ∧ acc ∈ L) (h10L : .x10 ∉ L)
     (hR : RegsExcept s0 s L) (hF : Frame s0 s (fun _ => False))
-    {blk r f n : Nat} (ht : T51TableW blk s0) (hblk : blk % 8 = 0) (hb : blk + 1896 < 2 ^ 24) (hf : f < 473)
-    (h10 : s0.getReg .x10 = BitVec.ofNat 64 (blk + 160)) (h28 : s.getReg .x28 = BitVec.ofNat 64 (4 * r))
-    (hoff : BitVec.ofNat 64 (4 * r) + BitVec.ofNat 64 (blk + 160) + off = BitVec.ofNat 64 (blk + 4 * f))
+    {blk off10 r f n : Nat} (ht : T51TableW blk s0) (hblk : blk % 8 = 0) (hb : blk + 5832 < 2 ^ 24) (hf : f < 1458)
+    (h10 : s0.getReg .x10 = BitVec.ofNat 64 (blk + off10)) (h28 : s.getReg .x28 = BitVec.ofNat 64 (4 * r))
+    (hoff : BitVec.ofNat 64 (4 * r) + BitVec.ofNat 64 (blk + off10) + off = BitVec.ofNat 64 (blk + 4 * f))
     (hn : s.getReg acc = BitVec.ofNat 64 n) :
     ∃ t, Steps image s 3 3 t ∧ t.pc = pcOf (k + 3) ∧ RegsExcept s0 t L ∧ Frame s0 t (fun _ => False) ∧
       t.getReg acc = BitVec.ofNat 64 (n + tEntry f) ∧ RegsExcept s t [.x28, .x29, acc] := by
   have ht' : T51TableW blk s := ht.frame hF hblk (by omega) (fun _ _ h => h)
-  have h10' : s.getReg .x10 = BitVec.ofNat 64 (blk + 160) := (hR .x10 h10L).trans h10
+  have h10' : s.getReg .x10 = BitVec.ofNat 64 (blk + off10) := (hR .x10 h10L).trans h10
   have haddr : s.getReg .x28 + s.getReg .x10 + off = BitVec.ofNat 64 (blk + 4 * f) := by rw [h28, h10', hoff]
   have hv : accessValid (s.getReg .x28 + s.getReg .x10 + off) 4 = true := by
     rw [haddr]
@@ -23783,22 +23939,21 @@ theorem lookR3 {image : Image} {s0 s : MachineState} {k : Nat} {w2 w3 w4 : BitVe
     · exact hq ▸ hL.2.2
   · exact (hF.trans ft).mono (fun _ _ h => by simpa using h)
   · rw [gacc, haddr, hw, hn, ofNat_add_ofNat]
-/-- Kernel value of `s9` after the r6 groups g0..g6 (machine order). -/
+/-- Kernel value of `s9` after the r6 groups g0..g8 (machine order). -/
 def kA (v : Digest) : Nat :=
   tEntry (gIdx v 0) + 4 * eD (gIdx v 0) + tEntry (gIdx v 1) + tEntry (gIdx v 2) + tEntry (gIdx v 3) +
-    tEntry (gIdx v 4) + tEntry (gIdx v 5) + tEntry (gIdx v 6)
-/-- Kernel value of `s9` before the penalty merge (machine order) and of `a1` (penalty groups q10..q12). -/
+    tEntry (gIdx v 4) + tEntry (gIdx v 5) + tEntry (gIdx v 6) + tEntry (gIdx v 7) + tEntry (gIdx v 8)
+/-- Kernel value of `s9` before the final merge (machine order) and of `a1` (q10..q12). -/
 def kS9 (v : Digest) : Nat :=
-  kA v + tEntry (gIdx v 16) + tEntry (gIdx v 9) + tEntry (gIdx v 13) + tEntry (gIdx v 14) + tEntry (gIdx v 15) +
-    tEntry (gIdx v 7) + tEntry (gIdx v 8)
+  kA v + tEntry (gIdx v 16) + tEntry (gIdx v 9) + tEntry (gIdx v 13) + tEntry (gIdx v 14) + tEntry (gIdx v 15)
 def kPen (v : Digest) : Nat := tEntry (gIdx v 10) + tEntry (gIdx v 11) + tEntry (gIdx v 12)
-/-- Lookups g0..g6 and the r7 range test (kernel offsets 4..43). -/
+/-- Lookups g0..g8 and the r7 range test (kernel offsets 4..53). -/
 theorem h1a_run {image : Image} {P : KInst} (hK : T51KAt image P) (s0 s : MachineState)
     (hpc : s.pc = pcOf (P.kb + 4)) (v : Digest)
     (h6 : s0.getReg .x6 = v.extractLsb' 0 64) (h7 : s0.getReg .x7 = v.extractLsb' 64 64)
-    (h10 : s0.getReg .x10 = BitVec.ofNat 64 (P.blk + 160)) (ht : T51TableW P.blk s0)
+    (h10 : s0.getReg .x10 = BitVec.ofNat 64 (P.blk + 2048)) (ht : T51TableW P.blk s0)
     (hR0 : RegsExcept s0 s KL) (hF0 : Frame s0 s (fun _ => False)) :
-    ∃ t, Steps image s 40 40 t ∧ t.pc = pcOf (P.kb + 44) ∧
+    ∃ t, Steps image s 50 50 t ∧ t.pc = pcOf (P.kb + 54) ∧
       t.getReg .x25 = BitVec.ofNat 64 (kA v) ∧
       t.getReg .x28 = BitVec.ofNat 64 (4 * (v.toNat / 2 ^ 113 % 128)) ∧
       t.getReg .x29 = (if v.toNat / 2 ^ 113 % 128 < 79 then 1 else 0) ∧
@@ -23812,7 +23967,7 @@ theorem h1a_run {image : Image} {P : KInst} (hK : T51KAt image P) (s0 s : Machin
     (r := v.toNat % 256) (f := gIdx v 0) (gIdx_lt v 0) h10
     (by change (s.getReg .x6 <<< 2) &&& BitVec.ofNat 64 (4 * (2 ^ 8 - 1)) = _
         rw [(hR0 .x6 (by decide)).trans h6, shl2_and_mul4 _ 8 (by norm_num), lo_mod v 8 (by norm_num)] <;> norm_num)
-    (by change _ + _ + BitVec.ofNat 64 18446744073709551456 = BitVec.ofNat 64 (P.blk + 4 * (v.toNat % 256))
+    (by change _ + _ + BitVec.ofNat 64 18446744073709549568 = BitVec.ofNat 64 (P.blk + 4 * (v.toNat % 256))
         exact hoff_eq (by omega))
   obtain ⟨t2, s2, p2, a25_2, x2, f2⟩ := g0b_spec (codeAt_kf hK 3 rfl) t1 (by rw [p1]) (gIdx_lt v 0) a25_1
   have R2 : RegsExcept s0 t2 KL := (R1.trans x2).mono (by decide)
@@ -23823,7 +23978,7 @@ theorem h1a_run {image : Image} {P : KInst} (hK : T51KAt image P) (s0 s : Machin
     (r := v.toNat / 2 ^ (8 * 1) % 256) (f := gIdx v 1) (gIdx_lt v 1) h10
     (by change (t2.getReg .x6 >>> 6) &&& BitVec.ofNat 64 (4 * (2 ^ 8 - 1)) = _
         rw [((R2 .x6 (by decide)).trans h6), shr_and_mul4 _ 6 8 (by norm_num), lo_field v (6 + 2) 8 (by norm_num)] <;> norm_num)
-    (by change _ + _ + BitVec.ofNat 64 18446744073709551604 = BitVec.ofNat 64 (P.blk + 4 * (37 + v.toNat / 2 ^ (8 * 1) % 256))
+    (by change _ + _ + BitVec.ofNat 64 18446744073709550592 = BitVec.ofNat 64 (P.blk + 4 * (256 + v.toNat / 2 ^ (8 * 1) % 256))
         exact hoff_eq (by omega))
     a25_2
   obtain ⟨t4, s4, p4, R4, F4, g4, x4⟩ := lookR (s0 := s0) (k := P.kb + 16) (src := .x6) (acc := .x25) (codeAt_kf hK 5 rfl) p3 (by omega)
@@ -23831,7 +23986,7 @@ theorem h1a_run {image : Image} {P : KInst} (hK : T51KAt image P) (s0 s : Machin
     (r := v.toNat / 2 ^ (8 * 2) % 256) (f := gIdx v 2) (gIdx_lt v 2) h10
     (by change (t3.getReg .x6 >>> 14) &&& BitVec.ofNat 64 (4 * (2 ^ 8 - 1)) = _
         rw [((R3 .x6 (by decide)).trans h6), shr_and_mul4 _ 14 8 (by norm_num), lo_field v (14 + 2) 8 (by norm_num)] <;> norm_num)
-    (by change _ + _ + BitVec.ofNat 64 18446744073709551604 = BitVec.ofNat 64 (P.blk + 4 * (37 + v.toNat / 2 ^ (8 * 2) % 256))
+    (by change _ + _ + BitVec.ofNat 64 18446744073709550592 = BitVec.ofNat 64 (P.blk + 4 * (256 + v.toNat / 2 ^ (8 * 2) % 256))
         exact hoff_eq (by omega))
     g3
   obtain ⟨t5, s5, p5, R5, F5, g5, x5⟩ := lookR (s0 := s0) (k := P.kb + 21) (src := .x6) (acc := .x25) (codeAt_kf hK 6 rfl) p4 (by omega)
@@ -23839,7 +23994,7 @@ theorem h1a_run {image : Image} {P : KInst} (hK : T51KAt image P) (s0 s : Machin
     (r := v.toNat / 2 ^ (8 * 3) % 256) (f := gIdx v 3) (gIdx_lt v 3) h10
     (by change (t4.getReg .x6 >>> 22) &&& BitVec.ofNat 64 (4 * (2 ^ 8 - 1)) = _
         rw [((R4 .x6 (by decide)).trans h6), shr_and_mul4 _ 22 8 (by norm_num), lo_field v (22 + 2) 8 (by norm_num)] <;> norm_num)
-    (by change _ + _ + BitVec.ofNat 64 18446744073709551604 = BitVec.ofNat 64 (P.blk + 4 * (37 + v.toNat / 2 ^ (8 * 3) % 256))
+    (by change _ + _ + BitVec.ofNat 64 18446744073709550592 = BitVec.ofNat 64 (P.blk + 4 * (256 + v.toNat / 2 ^ (8 * 3) % 256))
         exact hoff_eq (by omega))
     g4
   obtain ⟨t6, s6, p6, R6, F6, g6, x6⟩ := lookR (s0 := s0) (k := P.kb + 26) (src := .x6) (acc := .x25) (codeAt_kf hK 7 rfl) p5 (by omega)
@@ -23847,7 +24002,7 @@ theorem h1a_run {image : Image} {P : KInst} (hK : T51KAt image P) (s0 s : Machin
     (r := v.toNat / 2 ^ (8 * 4) % 256) (f := gIdx v 4) (gIdx_lt v 4) h10
     (by change (t5.getReg .x6 >>> 30) &&& BitVec.ofNat 64 (4 * (2 ^ 8 - 1)) = _
         rw [((R5 .x6 (by decide)).trans h6), shr_and_mul4 _ 30 8 (by norm_num), lo_field v (30 + 2) 8 (by norm_num)] <;> norm_num)
-    (by change _ + _ + BitVec.ofNat 64 18446744073709551604 = BitVec.ofNat 64 (P.blk + 4 * (37 + v.toNat / 2 ^ (8 * 4) % 256))
+    (by change _ + _ + BitVec.ofNat 64 18446744073709550592 = BitVec.ofNat 64 (P.blk + 4 * (256 + v.toNat / 2 ^ (8 * 4) % 256))
         exact hoff_eq (by omega))
     g5
   obtain ⟨t7, s7, p7, R7, F7, g7, x7⟩ := lookR (s0 := s0) (k := P.kb + 31) (src := .x6) (acc := .x25) (codeAt_kf hK 8 rfl) p6 (by omega)
@@ -23855,7 +24010,7 @@ theorem h1a_run {image : Image} {P : KInst} (hK : T51KAt image P) (s0 s : Machin
     (r := v.toNat / 2 ^ (8 * 5) % 256) (f := gIdx v 5) (gIdx_lt v 5) h10
     (by change (t6.getReg .x6 >>> 38) &&& BitVec.ofNat 64 (4 * (2 ^ 8 - 1)) = _
         rw [((R6 .x6 (by decide)).trans h6), shr_and_mul4 _ 38 8 (by norm_num), lo_field v (38 + 2) 8 (by norm_num)] <;> norm_num)
-    (by change _ + _ + BitVec.ofNat 64 18446744073709551604 = BitVec.ofNat 64 (P.blk + 4 * (37 + v.toNat / 2 ^ (8 * 5) % 256))
+    (by change _ + _ + BitVec.ofNat 64 18446744073709550592 = BitVec.ofNat 64 (P.blk + 4 * (256 + v.toNat / 2 ^ (8 * 5) % 256))
         exact hoff_eq (by omega))
     g6
   obtain ⟨t8, s8, p8, R8, F8, g8, x8⟩ := lookR (s0 := s0) (k := P.kb + 36) (src := .x6) (acc := .x25) (codeAt_kf hK 9 rfl) p7 (by omega)
@@ -23863,130 +24018,127 @@ theorem h1a_run {image : Image} {P : KInst} (hK : T51KAt image P) (s0 s : Machin
     (r := v.toNat / 2 ^ (8 * 6) % 256) (f := gIdx v 6) (gIdx_lt v 6) h10
     (by change (t7.getReg .x6 >>> 46) &&& BitVec.ofNat 64 (4 * (2 ^ 8 - 1)) = _
         rw [((R7 .x6 (by decide)).trans h6), shr_and_mul4 _ 46 8 (by norm_num), lo_field v (46 + 2) 8 (by norm_num)] <;> norm_num)
-    (by change _ + _ + BitVec.ofNat 64 18446744073709551604 = BitVec.ofNat 64 (P.blk + 4 * (37 + v.toNat / 2 ^ (8 * 6) % 256))
+    (by change _ + _ + BitVec.ofNat 64 18446744073709550592 = BitVec.ofNat 64 (P.blk + 4 * (256 + v.toNat / 2 ^ (8 * 6) % 256))
         exact hoff_eq (by omega))
     g7
-  obtain ⟨t9, s9, p9, x28_9, x29_9, r9, f9⟩ := r7a_spec (codeAt_kf hK 10 rfl) t8 (by rw [p8]) v ((R8 .x7 (by decide)).trans h7)
-  refine ⟨t9, ((((((((s1.trans s2).trans s3).trans s4).trans s5).trans s6).trans s7).trans s8).trans s9).of_eq rfl rfl,
-    by rw [p9, pcOf_3], ?_, x28_9, x29_9, (R8.trans r9).mono (by decide),
-    (F8.trans f9).mono (fun _ _ h => by simpa using h)⟩
-  rw [r9 .x25 (by decide), g8]
+  obtain ⟨t9, s9, p9, R9, F9, g9, x9⟩ := lookR (s0 := s0) (k := P.kb + 41) (src := .x6) (acc := .x25) (codeAt_kf hK 10 rfl) p8 (by omega)
+    rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) R8 F8 ht hblk hbb
+    (r := v.toNat / 2 ^ 56 % 256) (f := gIdx v 7) (gIdx_lt v 7) h10
+    (by change (t8.getReg .x6 >>> 54) &&& BitVec.ofNat 64 (4 * (2 ^ 8 - 1)) = _
+        rw [((R8 .x6 (by decide)).trans h6), shr_and_mul4 _ 54 8 (by norm_num), lo_field v (54 + 2) 8 (by norm_num)] <;> norm_num)
+    (by change _ + _ + BitVec.ofNat 64 18446744073709550592 = BitVec.ofNat 64 (P.blk + 4 * (256 + v.toNat / 2 ^ 56 % 256))
+        exact hoff_eq (by omega))
+    g8
+  obtain ⟨t10, s10, p10, R10, F10, g10, x10⟩ := lookR (s0 := s0) (k := P.kb + 46) (src := .x7) (acc := .x25) (codeAt_kf hK 11 rfl) p9 (by omega)
+    rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) R9 F9 ht hblk hbb
+    (r := v.toNat / 2 ^ 120 % 256) (f := gIdx v 8) (gIdx_lt v 8) h10
+    (by change (t9.getReg .x7 >>> 54) &&& BitVec.ofNat 64 (4 * (2 ^ 8 - 1)) = _
+        rw [((R9 .x7 (by decide)).trans h7), shr_and_mul4 _ 54 8 (by norm_num), hi_field v (54 + 2) 8 (by norm_num)] <;> norm_num)
+    (by change _ + _ + BitVec.ofNat 64 18446744073709550592 = BitVec.ofNat 64 (P.blk + 4 * (256 + v.toNat / 2 ^ 120 % 256))
+        exact hoff_eq (by omega))
+    g9
+  obtain ⟨t11, s11, p11, x28_11, x29_11, r11, f11⟩ := r7a_spec (codeAt_kf hK 12 rfl) t10 (by rw [p10]) v ((R10 .x7 (by decide)).trans h7)
+  refine ⟨t11, ((((((((((s1.trans s2).trans s3).trans s4).trans s5).trans s6).trans s7).trans s8).trans s9).trans s10).trans s11).of_eq rfl rfl,
+    by rw [p11, pcOf_3], ?_, x28_11, x29_11, (R10.trans r11).mono (by decide),
+    (F10.trans f11).mono (fun _ _ h => by simpa using h)⟩
+  rw [r11 .x25 (by decide), g10]
   rfl
-/-- The r7 lookup and the lookups t5, q9..q15, g7, g8 (kernel offsets 45..94), for a valid r7 field. -/
+/-- The r7 lookup and the lookups t5, q9..q15 (kernel offsets 55..94), for a valid r7 field. -/
 theorem h1b_run {image : Image} {P : KInst} (hK : T51KAt image P) (s0 s : MachineState)
-    (hpc : s.pc = pcOf (P.kb + 45)) (v : Digest)
+    (hpc : s.pc = pcOf (P.kb + 55)) (v : Digest)
     (h6 : s0.getReg .x6 = v.extractLsb' 0 64) (h7 : s0.getReg .x7 = v.extractLsb' 64 64)
-    (h10 : s0.getReg .x10 = BitVec.ofNat 64 (P.blk + 160)) (ht : T51TableW P.blk s0)
+    (h10 : s0.getReg .x10 = BitVec.ofNat 64 (P.blk + 2048)) (ht : T51TableW P.blk s0)
     (hR0 : RegsExcept s0 s KL) (hF0 : Frame s0 s (fun _ => False))
     (h25 : s.getReg .x25 = BitVec.ofNat 64 (kA v)) (h28 : s.getReg .x28 = BitVec.ofNat 64 (4 * (v.toNat / 2 ^ 113 % 128))) :
-    ∃ t, Steps image s 50 50 t ∧ t.pc = pcOf (P.kb + 95) ∧
+    ∃ t, Steps image s 40 40 t ∧ t.pc = pcOf (P.kb + 95) ∧
       t.getReg .x25 = BitVec.ofNat 64 (kS9 v) ∧ t.getReg .x11 = BitVec.ofNat 64 (kPen v) ∧
-      RegsExcept s0 t KL ∧ Frame s0 t (fun _ => False) := by
+      t.getReg .x10 = BitVec.ofNat 64 (P.blk + 4088) ∧
+      RegsExcept s0 t (.x10 :: KL) ∧ Frame s0 t (fun _ => False) := by
   have hblk := hK.blk8
   have hbb := hK.blkLt
   have hkb := hK.kbLt
   have hvl : v.toNat < 2 ^ 128 := v.isLt
-  obtain ⟨t1, s1, p1, R1, F1, g1, x1⟩ := lookR3 (s0 := s0) (k := P.kb + 45) (acc := .x25) (codeAt_kf hK 12 rfl) hpc (by omega)
+  obtain ⟨t1, s1, p1, R1, F1, g1, x1⟩ := lookR3 (s0 := s0) (k := P.kb + 55) (acc := .x25) (codeAt_kf hK 14 rfl) hpc (by omega)
     rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) hR0 hF0 ht hblk hbb
     (r := v.toNat / 2 ^ 113 % 128) (f := gIdx v 16) (gIdx_lt v 16) h10 h28
-    (by change _ + _ + BitVec.ofNat 64 1220 = BitVec.ofNat 64 (P.blk + 4 * (345 + v.toNat / 2 ^ 113 % 128))
+    (by change _ + _ + BitVec.ofNat 64 18446744073709551300 = BitVec.ofNat 64 (P.blk + 4 * (433 + v.toNat / 2 ^ 113 % 128))
         exact hoff_eq (by omega))
     h25
-  obtain ⟨t2, s2, p2, a30_2, x2, f2⟩ := t5_spec (codeAt_kf hK 13 rfl) t1 (by rw [p1]) v
-    ((R1 .x6 (by decide)).trans h6) ((R1 .x7 (by decide)).trans h7)
-  have R2 : RegsExcept s0 t2 KL := (R1.trans x2).mono (by decide)
-  have F2 : Frame s0 t2 (fun _ => False) := (F1.trans f2).mono (fun _ _ h => by simpa using h)
-  have p2' : t2.pc = pcOf (P.kb + 51) := by rw [p2, pcOf_3]
+  obtain ⟨t2, s2, p2, a30_2, a10_2, x2, f2⟩ := t5_spec (codeAt_kf hK 15 rfl) t1 (by rw [p1]) v P.blk
+    ((R1 .x6 (by decide)).trans h6) ((R1 .x7 (by decide)).trans h7) ((R1 .x10 (by decide)).trans h10)
+  have R02 : RegsExcept s0 t2 (.x10 :: KL) := (R1.trans x2).mono (by decide)
+  have F02 : Frame s0 t2 (fun _ => False) := (F1.trans f2).mono (fun _ _ h => by simpa using h)
+  have ht2 : T51TableW P.blk t2 := ht.frame F02 hblk (by omega) (fun _ _ h => h)
+  have h7_2 : t2.getReg .x7 = v.extractLsb' 64 64 := (R02 .x7 (by decide)).trans h7
+  have p2' : t2.pc = pcOf (P.kb + 61) := by rw [p2, pcOf_3]
   have a25_2 : t2.getReg .x25 = _ := (x2 .x25 (by decide)).trans g1
-  obtain ⟨t3, s3, p3, R3, F3, g3, x3⟩ := lookR (s0 := s0) (k := P.kb + 51) (src := .x30) (acc := .x25) (codeAt_kf hK 14 rfl) p2' (by omega)
-    rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) R2 F2 ht hblk hbb
-    (r := (v.toNat / 2 ^ 64 % 128 + 1) % 128) (f := gIdx v 9) (gIdx_lt v 9) h10
+  obtain ⟨t3, s3, p3, R3, F3, g3, x3⟩ := lookR (s0 := t2) (k := P.kb + 61) (src := .x30) (acc := .x25) (codeAt_kf hK 16 rfl) p2' (by omega)
+    rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide)
+    (RegsExcept.refl t2 KL) (Frame.refl _ _) ht2 hblk hbb
+    (r := (v.toNat / 2 ^ 64 % 128 + 1) % 128) (f := gIdx v 9) (gIdx_lt v 9) a10_2
     (by change (t2.getReg .x30 <<< 2) &&& BitVec.ofNat 64 (4 * (2 ^ 7 - 1)) = _
         rw [a30_2, shl2_and_mul4 _ 7 (by norm_num), toNat_ofNat_lt (t9_lt v), t9_mod v])
-    (by change _ + _ + BitVec.ofNat 64 1024 = BitVec.ofNat 64 (P.blk + 4 * (296 + (v.toNat / 2 ^ 64 % 128 + 1) % 128))
+    (by change _ + _ + BitVec.ofNat 64 18446744073709549776 = BitVec.ofNat 64 (P.blk + 4 * (562 + (v.toNat / 2 ^ 64 % 128 + 1) % 128))
         exact hoff_eq (by omega))
     a25_2
-  have a30_3 : t3.getReg .x30 = _ := (x3 .x30 (by decide)).trans a30_2
-  obtain ⟨t4, s4, p4, R4, F4, a11_4, x4⟩ := lookW (s0 := s0) (k := P.kb + 56) (src := .x7) (rd := .x11) (codeAt_kf hK 15 rfl) p3 (by omega)
-    rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) R3 F3 ht hblk hbb
-    (r := v.toNat / 2 ^ (7 * 10 + 1) % 128) (f := gIdx v 10) (gIdx_lt v 10) h10
+  obtain ⟨t4, s4, p4, R4, F4, a11_4, x4⟩ := lookW (s0 := t2) (k := P.kb + 66) (src := .x7) (rd := .x11) (codeAt_kf hK 17 rfl) p3 (by omega)
+    rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) R3 F3 ht2 hblk hbb
+    (r := v.toNat / 2 ^ (7 * 10 + 1) % 128) (f := gIdx v 10) (gIdx_lt v 10) a10_2
     (by change (t3.getReg .x7 >>> 5) &&& BitVec.ofNat 64 (4 * (2 ^ 7 - 1)) = _
-        rw [((R3 .x7 (by decide)).trans h7), shr_and_mul4 _ 5 7 (by norm_num), hi_field v (5 + 2) 7 (by norm_num)] <;> norm_num)
-    (by change _ + _ + BitVec.ofNat 64 1024 = BitVec.ofNat 64 (P.blk + 4 * (296 + v.toNat / 2 ^ (7 * 10 + 1) % 128))
+        rw [((R3 .x7 (by decide)).trans h7_2), shr_and_mul4 _ 5 7 (by norm_num), hi_field v (5 + 2) 7 (by norm_num)] <;> norm_num)
+    (by change _ + _ + BitVec.ofNat 64 18446744073709550288 = BitVec.ofNat 64 (P.blk + 4 * (562 + 128 * (10 - 9) + v.toNat / 2 ^ (7 * 10 + 1) % 128))
         exact hoff_eq (by omega))
   have a25_4 : t4.getReg .x25 = _ := (x4 .x25 (by decide)).trans g3
-  have a30_4 : t4.getReg .x30 = _ := (x4 .x30 (by decide)).trans a30_3
-  obtain ⟨t5, s5, p5, R5, F5, g5, x5⟩ := lookR (s0 := s0) (k := P.kb + 60) (src := .x7) (acc := .x11) (codeAt_kf hK 16 rfl) p4 (by omega)
-    rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) R4 F4 ht hblk hbb
-    (r := v.toNat / 2 ^ (7 * 11 + 1) % 128) (f := gIdx v 11) (gIdx_lt v 11) h10
+  obtain ⟨t5, s5, p5, R5, F5, g5, x5⟩ := lookR (s0 := t2) (k := P.kb + 70) (src := .x7) (acc := .x11) (codeAt_kf hK 18 rfl) p4 (by omega)
+    rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) R4 F4 ht2 hblk hbb
+    (r := v.toNat / 2 ^ (7 * 11 + 1) % 128) (f := gIdx v 11) (gIdx_lt v 11) a10_2
     (by change (t4.getReg .x7 >>> 12) &&& BitVec.ofNat 64 (4 * (2 ^ 7 - 1)) = _
-        rw [((R4 .x7 (by decide)).trans h7), shr_and_mul4 _ 12 7 (by norm_num), hi_field v (12 + 2) 7 (by norm_num)] <;> norm_num)
-    (by change _ + _ + BitVec.ofNat 64 1024 = BitVec.ofNat 64 (P.blk + 4 * (296 + v.toNat / 2 ^ (7 * 11 + 1) % 128))
+        rw [((R4 .x7 (by decide)).trans h7_2), shr_and_mul4 _ 12 7 (by norm_num), hi_field v (12 + 2) 7 (by norm_num)] <;> norm_num)
+    (by change _ + _ + BitVec.ofNat 64 18446744073709550800 = BitVec.ofNat 64 (P.blk + 4 * (562 + 128 * (11 - 9) + v.toNat / 2 ^ (7 * 11 + 1) % 128))
         exact hoff_eq (by omega))
     a11_4
   have a25_5 : t5.getReg .x25 = _ := (x5 .x25 (by decide)).trans a25_4
-  have a30_5 : t5.getReg .x30 = _ := (x5 .x30 (by decide)).trans a30_4
-  obtain ⟨t6, s6, p6, R6, F6, g6, x6⟩ := lookR (s0 := s0) (k := P.kb + 65) (src := .x7) (acc := .x11) (codeAt_kf hK 17 rfl) p5 (by omega)
-    rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) R5 F5 ht hblk hbb
-    (r := v.toNat / 2 ^ (7 * 12 + 1) % 128) (f := gIdx v 12) (gIdx_lt v 12) h10
+  obtain ⟨t6, s6, p6, R6, F6, g6, x6⟩ := lookR (s0 := t2) (k := P.kb + 75) (src := .x7) (acc := .x11) (codeAt_kf hK 19 rfl) p5 (by omega)
+    rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) R5 F5 ht2 hblk hbb
+    (r := v.toNat / 2 ^ (7 * 12 + 1) % 128) (f := gIdx v 12) (gIdx_lt v 12) a10_2
     (by change (t5.getReg .x7 >>> 19) &&& BitVec.ofNat 64 (4 * (2 ^ 7 - 1)) = _
-        rw [((R5 .x7 (by decide)).trans h7), shr_and_mul4 _ 19 7 (by norm_num), hi_field v (19 + 2) 7 (by norm_num)] <;> norm_num)
-    (by change _ + _ + BitVec.ofNat 64 1024 = BitVec.ofNat 64 (P.blk + 4 * (296 + v.toNat / 2 ^ (7 * 12 + 1) % 128))
+        rw [((R5 .x7 (by decide)).trans h7_2), shr_and_mul4 _ 19 7 (by norm_num), hi_field v (19 + 2) 7 (by norm_num)] <;> norm_num)
+    (by change _ + _ + BitVec.ofNat 64 18446744073709551312 = BitVec.ofNat 64 (P.blk + 4 * (562 + 128 * (12 - 9) + v.toNat / 2 ^ (7 * 12 + 1) % 128))
         exact hoff_eq (by omega))
     g5
   have a25_6 : t6.getReg .x25 = _ := (x6 .x25 (by decide)).trans a25_5
-  have a30_6 : t6.getReg .x30 = _ := (x6 .x30 (by decide)).trans a30_5
-  obtain ⟨t7, s7, p7, R7, F7, g7, x7⟩ := lookR (s0 := s0) (k := P.kb + 70) (src := .x7) (acc := .x25) (codeAt_kf hK 18 rfl) p6 (by omega)
-    rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) R6 F6 ht hblk hbb
-    (r := v.toNat / 2 ^ (7 * 13 + 1) % 128) (f := gIdx v 13) (gIdx_lt v 13) h10
+  obtain ⟨t7, s7, p7, R7, F7, g7, x7⟩ := lookR (s0 := t2) (k := P.kb + 80) (src := .x7) (acc := .x25) (codeAt_kf hK 20 rfl) p6 (by omega)
+    rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) R6 F6 ht2 hblk hbb
+    (r := v.toNat / 2 ^ (7 * 13 + 1) % 128) (f := gIdx v 13) (gIdx_lt v 13) a10_2
     (by change (t6.getReg .x7 >>> 26) &&& BitVec.ofNat 64 (4 * (2 ^ 7 - 1)) = _
-        rw [((R6 .x7 (by decide)).trans h7), shr_and_mul4 _ 26 7 (by norm_num), hi_field v (26 + 2) 7 (by norm_num)] <;> norm_num)
-    (by change _ + _ + BitVec.ofNat 64 1024 = BitVec.ofNat 64 (P.blk + 4 * (296 + v.toNat / 2 ^ (7 * 13 + 1) % 128))
+        rw [((R6 .x7 (by decide)).trans h7_2), shr_and_mul4 _ 26 7 (by norm_num), hi_field v (26 + 2) 7 (by norm_num)] <;> norm_num)
+    (by change _ + _ + BitVec.ofNat 64 208 = BitVec.ofNat 64 (P.blk + 4 * (562 + 128 * (13 - 9) + v.toNat / 2 ^ (7 * 13 + 1) % 128))
         exact hoff_eq (by omega))
     a25_6
   have a11_7 : t7.getReg .x11 = _ := (x7 .x11 (by decide)).trans g6
-  have a30_7 : t7.getReg .x30 = _ := (x7 .x30 (by decide)).trans a30_6
-  obtain ⟨t8, s8, p8, R8, F8, g8, x8⟩ := lookR (s0 := s0) (k := P.kb + 75) (src := .x7) (acc := .x25) (codeAt_kf hK 19 rfl) p7 (by omega)
-    rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) R7 F7 ht hblk hbb
-    (r := v.toNat / 2 ^ (7 * 14 + 1) % 128) (f := gIdx v 14) (gIdx_lt v 14) h10
+  obtain ⟨t8, s8, p8, R8, F8, g8, x8⟩ := lookR (s0 := t2) (k := P.kb + 85) (src := .x7) (acc := .x25) (codeAt_kf hK 21 rfl) p7 (by omega)
+    rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) R7 F7 ht2 hblk hbb
+    (r := v.toNat / 2 ^ (7 * 14 + 1) % 128) (f := gIdx v 14) (gIdx_lt v 14) a10_2
     (by change (t7.getReg .x7 >>> 33) &&& BitVec.ofNat 64 (4 * (2 ^ 7 - 1)) = _
-        rw [((R7 .x7 (by decide)).trans h7), shr_and_mul4 _ 33 7 (by norm_num), hi_field v (33 + 2) 7 (by norm_num)] <;> norm_num)
-    (by change _ + _ + BitVec.ofNat 64 1024 = BitVec.ofNat 64 (P.blk + 4 * (296 + v.toNat / 2 ^ (7 * 14 + 1) % 128))
+        rw [((R7 .x7 (by decide)).trans h7_2), shr_and_mul4 _ 33 7 (by norm_num), hi_field v (33 + 2) 7 (by norm_num)] <;> norm_num)
+    (by change _ + _ + BitVec.ofNat 64 720 = BitVec.ofNat 64 (P.blk + 4 * (562 + 128 * (14 - 9) + v.toNat / 2 ^ (7 * 14 + 1) % 128))
         exact hoff_eq (by omega))
     g7
   have a11_8 : t8.getReg .x11 = _ := (x8 .x11 (by decide)).trans a11_7
-  have a30_8 : t8.getReg .x30 = _ := (x8 .x30 (by decide)).trans a30_7
-  obtain ⟨t9, s9, p9, R9, F9, g9, x9⟩ := lookR (s0 := s0) (k := P.kb + 80) (src := .x7) (acc := .x25) (codeAt_kf hK 20 rfl) p8 (by omega)
-    rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) R8 F8 ht hblk hbb
-    (r := v.toNat / 2 ^ (7 * 15 + 1) % 128) (f := gIdx v 15) (gIdx_lt v 15) h10
+  obtain ⟨t9, s9, p9, R9, F9, g9, x9⟩ := lookR (s0 := t2) (k := P.kb + 90) (src := .x7) (acc := .x25) (codeAt_kf hK 22 rfl) p8 (by omega)
+    rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) R8 F8 ht2 hblk hbb
+    (r := v.toNat / 2 ^ (7 * 15 + 1) % 128) (f := gIdx v 15) (gIdx_lt v 15) a10_2
     (by change (t8.getReg .x7 >>> 40) &&& BitVec.ofNat 64 (4 * (2 ^ 7 - 1)) = _
-        rw [((R8 .x7 (by decide)).trans h7), shr_and_mul4 _ 40 7 (by norm_num), hi_field v (40 + 2) 7 (by norm_num)] <;> norm_num)
-    (by change _ + _ + BitVec.ofNat 64 1024 = BitVec.ofNat 64 (P.blk + 4 * (296 + v.toNat / 2 ^ (7 * 15 + 1) % 128))
+        rw [((R8 .x7 (by decide)).trans h7_2), shr_and_mul4 _ 40 7 (by norm_num), hi_field v (40 + 2) 7 (by norm_num)] <;> norm_num)
+    (by change _ + _ + BitVec.ofNat 64 1232 = BitVec.ofNat 64 (P.blk + 4 * (562 + 128 * (15 - 9) + v.toNat / 2 ^ (7 * 15 + 1) % 128))
         exact hoff_eq (by omega))
     g8
   have a11_9 : t9.getReg .x11 = _ := (x9 .x11 (by decide)).trans a11_8
-  have a30_9 : t9.getReg .x30 = _ := (x9 .x30 (by decide)).trans a30_8
-  obtain ⟨t10, s10, p10, R10, F10, g10, x10⟩ := lookR (s0 := s0) (k := P.kb + 85) (src := .x6) (acc := .x25) (codeAt_kf hK 21 rfl) p9 (by omega)
-    rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) R9 F9 ht hblk hbb
-    (r := v.toNat / 2 ^ 56 % 256) (f := gIdx v 7) (gIdx_lt v 7) h10
-    (by change (t9.getReg .x6 >>> 54) &&& BitVec.ofNat 64 (4 * (2 ^ 8 - 1)) = _
-        rw [((R9 .x6 (by decide)).trans h6), shr_and_mul4 _ 54 8 (by norm_num), lo_field v (54 + 2) 8 (by norm_num)] <;> norm_num)
-    (by change _ + _ + BitVec.ofNat 64 18446744073709551604 = BitVec.ofNat 64 (P.blk + 4 * (37 + v.toNat / 2 ^ 56 % 256))
-        exact hoff_eq (by omega))
-    g9
-  have a11_10 : t10.getReg .x11 = _ := (x10 .x11 (by decide)).trans a11_9
-  obtain ⟨t11, s11, p11, R11, F11, g11, x11⟩ := lookR (s0 := s0) (k := P.kb + 90) (src := .x7) (acc := .x25) (codeAt_kf hK 22 rfl) p10 (by omega)
-    rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (by decide) (by decide) (by decide) R10 F10 ht hblk hbb
-    (r := v.toNat / 2 ^ 120 % 256) (f := gIdx v 8) (gIdx_lt v 8) h10
-    (by change (t10.getReg .x7 >>> 54) &&& BitVec.ofNat 64 (4 * (2 ^ 8 - 1)) = _
-        rw [((R10 .x7 (by decide)).trans h7), shr_and_mul4 _ 54 8 (by norm_num), hi_field v (54 + 2) 8 (by norm_num)] <;> norm_num)
-    (by change _ + _ + BitVec.ofNat 64 18446744073709551604 = BitVec.ofNat 64 (P.blk + 4 * (37 + v.toNat / 2 ^ 120 % 256))
-        exact hoff_eq (by omega))
-    g10
-  have a11_11 : t11.getReg .x11 = _ := (x11 .x11 (by decide)).trans a11_10
-  refine ⟨t11, ((((((((((s1.trans s2).trans s3).trans s4).trans s5).trans s6).trans s7).trans s8).trans s9).trans s10).trans s11).of_eq rfl rfl, p11, ?_, ?_, R11, F11⟩
-  · rw [g11]; rfl
-  · rw [a11_11]; rfl
+  refine ⟨t9, ((((((((s1.trans s2).trans s3).trans s4).trans s5).trans s6).trans s7).trans s8).trans s9).of_eq rfl rfl,
+    p9, ?_, ?_, (R9 .x10 (by decide)).trans a10_2, (R02.trans R9).mono (by decide),
+    (F02.trans F9).mono (fun _ _ h => by simpa using h)⟩
+  · rw [g9]; rfl
+  · rw [a11_9]; rfl
 end SigGolfCandidate.T3M.Search.T51
 end
 
@@ -24000,32 +24152,27 @@ set_option maxRecDepth 16384
 set_option maxHeartbeats 1000000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
-theorem e_r7P : ∀ f < 473, 424 ≤ f → eP f = 0 := by decide +kernel
-theorem gIdx_r6lt (v : Digest) (j : Nat) (hj : j < 9) : gIdx v j < 296 := by
-  unfold gIdx; split_ifs <;> omega
-theorem gIdx_r5ge (v : Digest) (j : Nat) (hj : 9 ≤ j) : 296 ≤ gIdx v j := by
+theorem gIdx_ge256 (v : Digest) (j : Nat) (hj : 1 ≤ j) : 256 ≤ gIdx v j := by
   unfold gIdx; split_ifs <;> omega
 theorem kLanes (v : Digest) (hr7 : 79 ≤ v.toNat / 2 ^ 113 % 128) :
     kS9 v + kPen v = LW v * 2 ^ 22 + LP v * 2 ^ 18 + LD v * 2 ^ 14 + LZ v * 2 ^ 8 + (LS v + 4 * eD (gIdx v 0)) ∧
-      LP v ≤ 7 ∧ LD v ≤ 9 ∧ LZ v ≤ 51 ∧ LS v + 4 * eD (gIdx v 0) ≤ 140 ∧ LW v ≤ 4352 ∧
-      kPen v / 2 ^ 18 % 16 = LPen v := by
+      LP v = 0 ∧ LD v ≤ 1 ∧ LZ v ≤ 51 ∧ LS v + 4 * eD (gIdx v 0) ≤ 174 ∧ LW v ≤ 4352 := by
   have H : ∀ j < 17, tEntry (gIdx v j) = eW (gIdx v j) * 2 ^ 22 + eP (gIdx v j) * 2 ^ 18 +
-      eD (gIdx v j) * 2 ^ 14 + eZ (gIdx v j) * 2 ^ 8 + eS (gIdx v j) ∧ eW (gIdx v j) ≤ 256 ∧ eP (gIdx v j) ≤ 1 ∧
-      eD (gIdx v j) ≤ 1 ∧ eZ (gIdx v j) ≤ 3 ∧ eS (gIdx v j) ≤ 8 := fun j _ => tEntry_lanes _ (gIdx_lt v j)
-  have P6 : ∀ j < 9, eP (gIdx v j) = 0 := fun j hj => e_r6P _ (gIdx_r6lt v j hj)
-  have P7 : eP (gIdx v 16) = 0 := e_r7P _ (gIdx_lt v 16) (by rw [(gIdx_r7 v).2.1]; omega)
-  have D5 : ∀ j, 9 ≤ j → eD (gIdx v j) = 0 := fun j hj => e_r5D _ (gIdx_lt v j) (gIdx_r5ge v j hj)
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      eD (gIdx v j) * 2 ^ 14 + eZ (gIdx v j) * 2 ^ 8 + eS (gIdx v j) ∧ eW (gIdx v j) ≤ 256 ∧ eP (gIdx v j) = 0 ∧
+      eD (gIdx v j) ≤ 1 ∧ eZ (gIdx v j) ≤ 3 ∧ eS (gIdx v j) ≤ 10 := fun j _ => tEntry_lanes _ (gIdx_lt v j)
+  have D1 : ∀ j, 1 ≤ j → eD (gIdx v j) = 0 := fun j hj => e_ge256D _ (gIdx_lt v j) (gIdx_ge256 v j hj)
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp only [kS9, kA, kPen, LW, LP, LD, LZ, LS, Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
     rw [(H 0 (by norm_num)).1, (H 1 (by norm_num)).1, (H 2 (by norm_num)).1, (H 3 (by norm_num)).1, (H 4 (by norm_num)).1, (H 5 (by norm_num)).1, (H 6 (by norm_num)).1, (H 7 (by norm_num)).1, (H 8 (by norm_num)).1, (H 9 (by norm_num)).1, (H 10 (by norm_num)).1, (H 11 (by norm_num)).1, (H 12 (by norm_num)).1, (H 13 (by norm_num)).1, (H 14 (by norm_num)).1, (H 15 (by norm_num)).1, (H 16 (by norm_num)).1]
     ring
   · simp only [LP, Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
-    have := P6 0 (by norm_num); have := P6 1 (by norm_num); have := P6 2 (by norm_num); have := P6 3 (by norm_num); have := P6 4 (by norm_num); have := P6 5 (by norm_num); have := P6 6 (by norm_num); have := P6 7 (by norm_num); have := P6 8 (by norm_num)
-    have := (H 9 (by norm_num)).2.2.1; have := (H 10 (by norm_num)).2.2.1; have := (H 11 (by norm_num)).2.2.1; have := (H 12 (by norm_num)).2.2.1; have := (H 13 (by norm_num)).2.2.1; have := (H 14 (by norm_num)).2.2.1; have := (H 15 (by norm_num)).2.2.1
-    omega
+    rw [(H 0 (by norm_num)).2.2.1, (H 1 (by norm_num)).2.2.1, (H 2 (by norm_num)).2.2.1, (H 3 (by norm_num)).2.2.1, (H 4 (by norm_num)).2.2.1, (H 5 (by norm_num)).2.2.1, (H 6 (by norm_num)).2.2.1, (H 7 (by norm_num)).2.2.1, (H 8 (by norm_num)).2.2.1, (H 9 (by norm_num)).2.2.1, (H 10 (by norm_num)).2.2.1, (H 11 (by norm_num)).2.2.1, (H 12 (by norm_num)).2.2.1, (H 13 (by norm_num)).2.2.1, (H 14 (by norm_num)).2.2.1, (H 15 (by norm_num)).2.2.1, (H 16 (by norm_num)).2.2.1]
   · simp only [LD, Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
-    have := D5 9 (by norm_num); have := D5 10 (by norm_num); have := D5 11 (by norm_num); have := D5 12 (by norm_num); have := D5 13 (by norm_num); have := D5 14 (by norm_num); have := D5 15 (by norm_num); have := D5 16 (by norm_num)
-    have := (H 0 (by norm_num)).2.2.2.1; have := (H 1 (by norm_num)).2.2.2.1; have := (H 2 (by norm_num)).2.2.2.1; have := (H 3 (by norm_num)).2.2.2.1; have := (H 4 (by norm_num)).2.2.2.1; have := (H 5 (by norm_num)).2.2.2.1; have := (H 6 (by norm_num)).2.2.2.1; have := (H 7 (by norm_num)).2.2.2.1; have := (H 8 (by norm_num)).2.2.2.1
+    have := D1 1 (by norm_num); have := D1 2 (by norm_num); have := D1 3 (by norm_num); have := D1 4 (by norm_num)
+    have := D1 5 (by norm_num); have := D1 6 (by norm_num); have := D1 7 (by norm_num); have := D1 8 (by norm_num)
+    have := D1 9 (by norm_num); have := D1 10 (by norm_num); have := D1 11 (by norm_num); have := D1 12 (by norm_num)
+    have := D1 13 (by norm_num); have := D1 14 (by norm_num); have := D1 15 (by norm_num); have := D1 16 (by norm_num)
+    have := (H 0 (by norm_num)).2.2.2.1
     omega
   · simp only [LZ, Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
     have := (H 0 (by norm_num)).2.2.2.2.1; have := (H 1 (by norm_num)).2.2.2.2.1; have := (H 2 (by norm_num)).2.2.2.2.1; have := (H 3 (by norm_num)).2.2.2.2.1; have := (H 4 (by norm_num)).2.2.2.2.1; have := (H 5 (by norm_num)).2.2.2.2.1; have := (H 6 (by norm_num)).2.2.2.2.1; have := (H 7 (by norm_num)).2.2.2.2.1; have := (H 8 (by norm_num)).2.2.2.2.1; have := (H 9 (by norm_num)).2.2.2.2.1; have := (H 10 (by norm_num)).2.2.2.2.1; have := (H 11 (by norm_num)).2.2.2.2.1; have := (H 12 (by norm_num)).2.2.2.2.1; have := (H 13 (by norm_num)).2.2.2.2.1; have := (H 14 (by norm_num)).2.2.2.2.1; have := (H 15 (by norm_num)).2.2.2.2.1; have := (H 16 (by norm_num)).2.2.2.2.1
@@ -24037,26 +24184,16 @@ theorem kLanes (v : Digest) (hr7 : 79 ≤ v.toNat / 2 ^ 113 % 128) :
   · simp only [LW, Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
     have := (H 0 (by norm_num)).2.1; have := (H 1 (by norm_num)).2.1; have := (H 2 (by norm_num)).2.1; have := (H 3 (by norm_num)).2.1; have := (H 4 (by norm_num)).2.1; have := (H 5 (by norm_num)).2.1; have := (H 6 (by norm_num)).2.1; have := (H 7 (by norm_num)).2.1; have := (H 8 (by norm_num)).2.1; have := (H 9 (by norm_num)).2.1; have := (H 10 (by norm_num)).2.1; have := (H 11 (by norm_num)).2.1; have := (H 12 (by norm_num)).2.1; have := (H 13 (by norm_num)).2.1; have := (H 14 (by norm_num)).2.1; have := (H 15 (by norm_num)).2.1; have := (H 16 (by norm_num)).2.1
     omega
-  · unfold kPen LPen
-    rw [(H 10 (by norm_num)).1, (H 11 (by norm_num)).1, (H 12 (by norm_num)).1]
-    obtain ⟨_, _, p10, _, z10, s10⟩ := H 10 (by norm_num); have d10 := D5 10 (by norm_num)
-    obtain ⟨_, _, p11, _, z11, s11⟩ := H 11 (by norm_num); have d11 := D5 11 (by norm_num)
-    obtain ⟨_, _, p12, _, z12, s12⟩ := H 12 (by norm_num); have d12 := D5 12 (by norm_num)
-    omega
 theorem kSum_lt (v : Digest) (hr7 : 79 ≤ v.toNat / 2 ^ 113 % 128) : kS9 v + kPen v < 2 ^ 62 := by
-  obtain ⟨h, h1, h2, h3, h4, h5, _⟩ := kLanes v hr7; omega
+  obtain ⟨h, h1, h2, h3, h4, h5⟩ := kLanes v hr7; omega
 theorem kSum_W (v : Digest) (hr7 : 79 ≤ v.toNat / 2 ^ 113 % 128) : (kS9 v + kPen v) / 2 ^ 22 = LW v := by
-  obtain ⟨h, h1, h2, h3, h4, h5, _⟩ := kLanes v hr7; omega
+  obtain ⟨h, h1, h2, h3, h4, h5⟩ := kLanes v hr7; omega
 theorem kSum_Z (v : Digest) (hr7 : 79 ≤ v.toNat / 2 ^ 113 % 128) : (kS9 v + kPen v) / 2 ^ 8 % 64 = LZ v := by
-  obtain ⟨h, h1, h2, h3, h4, h5, _⟩ := kLanes v hr7; omega
+  obtain ⟨h, h1, h2, h3, h4, h5⟩ := kLanes v hr7; omega
 theorem kSum_S (v : Digest) (hr7 : 79 ≤ v.toNat / 2 ^ 113 % 128) :
     (kS9 v + kPen v) % 256 = LS v + 4 * eD (gIdx v 0) := by
-  obtain ⟨h, h1, h2, h3, h4, h5, _⟩ := kLanes v hr7; omega
-theorem LPen_le (v : Digest) : LPen v ≤ 3 := by
-  unfold LPen
-  have a := (tEntry_lanes _ (gIdx_lt v 10)).2.2.1; have b := (tEntry_lanes _ (gIdx_lt v 11)).2.2.1
-  have c := (tEntry_lanes _ (gIdx_lt v 12)).2.2.1
-  omega
+  obtain ⟨h, h1, h2, h3, h4, h5⟩ := kLanes v hr7; omega
+theorem LPen_le (v : Digest) : LPen v ≤ 30 := le_refl 30
 /-! ### Branch-condition arithmetic -/
 theorem window_bv (W : Nat) (hW : W < 2 ^ 62) :
     (BitVec.ofNat 64 152 - BitVec.ofNat 64 W).ult (BitVec.ofNat 64 6) = decide (W ≤ 152 ∧ 152 - W < 6) := by
@@ -24110,7 +24247,7 @@ set_option linter.unusedVariables false
 theorem half_run {image : Image} {P : KInst} (hK : T51KAt image P) (s0 : MachineState)
     (hpc : s0.pc = pcOf (P.kb + 4)) (v : Digest)
     (h6 : s0.getReg .x6 = v.extractLsb' 0 64) (h7 : s0.getReg .x7 = v.extractLsb' 64 64)
-    (h10 : s0.getReg .x10 = BitVec.ofNat 64 (P.blk + 160)) (h17 : s0.getReg .x17 = BitVec.ofNat 64 152)
+    (h10 : s0.getReg .x10 = BitVec.ofNat 64 (P.blk + 2048)) (h17 : s0.getReg .x17 = BitVec.ofNat 64 152)
     {thr : Nat} (hthr : thr < 2 ^ 62) (h21 : s0.getReg .x21 = BitVec.ofNat 64 thr) (ht : T51TableW P.blk s0) :
     ∃ k t, Steps image s0 k k t ∧ k ≤ 110 ∧ RegsExcept s0 t KL ∧ Frame s0 t (fun _ => False) ∧
       ((kAcc v thr ∧ k = 110 ∧ t.pc = pcOf (P.kb + 114) ∧
@@ -24118,31 +24255,34 @@ theorem half_run {image : Image} {P : KInst} (hK : T51KAt image P) (s0 : Machine
         t.getReg .x28 = BitVec.ofNat 64 (152 - LW v)) ∨
        (¬ kAcc v thr ∧ t.pc = pcOf (P.kb + 120))) := by
   have hkb := hK.kbLt
+  have hbb := hK.blkLt
   have hFm : ∀ {x y z : MachineState}, Frame x y (fun _ => False) → Frame y z (fun _ => False) →
       Frame x z (fun _ => False) := fun h1 h2 => (h1.trans h2).mono (fun _ _ h => by simpa using h)
   obtain ⟨u1, s1, p1, a25, a28, a29, r1, f1⟩ :=
     h1a_run hK s0 s0 hpc v h6 h7 h10 ht (RegsExcept.refl _ _) (Frame.refl _ _)
-  obtain ⟨u2, s2, p2, r2, f2⟩ := br_spec (run_brR7 _) (codeAt_kf hK 11 rfl) u1 p1
+  obtain ⟨u2, s2, p2, r2, f2⟩ := br_spec (run_brR7 _) (codeAt_kf hK 13 rfl) u1 p1
   simp only [E.eval, CmpOp.eval, a29] at p2
   have r2' : RegsExcept s0 u2 KL := (r1.trans r2).mono (by decide)
   have f2' := hFm f1 f2
   by_cases hr7 : v.toNat / 2 ^ 113 % 128 < 79
-  · refine ⟨41, u2, (s1.trans s2).of_eq rfl rfl, by norm_num, r2', f2',
+  · refine ⟨51, u2, (s1.trans s2).of_eq rfl rfl, by norm_num, r2', f2',
       Or.inr ⟨fun h => by unfold kAcc at h; omega, ?_⟩⟩
-    rw [p2, if_pos hr7, if_pos (by decide), pcOf_n _ 76 _ rfl (by omega)]
+    rw [p2, if_pos hr7, if_pos (by decide), pcOf_n _ 66 _ rfl (by omega)]
   have hr7' : 79 ≤ v.toNat / 2 ^ 113 % 128 := by omega
-  have p2' : u2.pc = pcOf (P.kb + 45) := by
+  have p2' : u2.pc = pcOf (P.kb + 55) := by
     rw [p2, if_neg hr7, if_neg (by decide), pcOf_4]
-  obtain ⟨u3, s3, p3, b25, b11, r3, f3⟩ := h1b_run hK s0 u2 p2' v h6 h7 h10 ht r2' f2'
+  obtain ⟨u3, s3, p3, b25, b11, b10, r3, f3⟩ := h1b_run hK s0 u2 p2' v h6 h7 h10 ht r2' f2'
     (by rw [r2 .x25 (by decide), a25]) (by rw [r2 .x28 (by decide), a28])
   have x17 : u3.getReg .x17 = BitVec.ofNat 64 152 := (r3 .x17 (by decide)).trans h17
   have hK2 := kSum_lt v hr7'
-  obtain ⟨u4, s4, p4, c25, c11, c28, c29, r4, f4⟩ :=
-    tot_spec (codeAt_kf hK 23 rfl) u3 p3 (by omega) b25 b11 x17
+  obtain ⟨u4, s4, p4, c25, c11, c10, c28, c29, r4, f4⟩ :=
+    tot_spec (codeAt_kf hK 23 rfl) u3 p3 (by omega) (by omega) b25 b11 b10 x17
   rw [kSum_W v hr7'] at c28 c29
-  rw [window_bv _ (by have := (kLanes v hr7').2.2.2.2.2.1; omega)] at c29
-  rw [(kLanes v hr7').2.2.2.2.2.2] at c11
-  have r4' : RegsExcept s0 u4 KL := (r3.trans r4).mono (by decide)
+  rw [window_bv _ (by have := (kLanes v hr7').2.2.2.2.2; omega)] at c29
+  have r4' : RegsExcept s0 u4 KL := fun r hr => by
+    by_cases h10r : r = .x10
+    · subst h10r; rw [c10, h10]
+    · exact (r4 r (by simp [KL] at hr ⊢; tauto)).trans (r3 r (by simp [KL] at hr ⊢; tauto))
   have f4' := hFm f3 f4
   have p4' : u4.pc = pcOf (P.kb + 101) := by rw [p4]; simp only [pcOf_4]
   obtain ⟨u5, s5, p5, r5, f5⟩ := br_spec (run_br101 _) (codeAt_kf hK 24 rfl) u4 p4'
@@ -24162,7 +24302,7 @@ theorem half_run {image : Image} {P : KInst} (hK : T51KAt image P) (s0 : Machine
   have d28 : u5.getReg .x28 = BitVec.ofNat 64 (152 - LW v) := by
     rw [r5 .x28 (by decide), c28, bv_sub _ _ hw.1 (by norm_num)]
   have d25 : u5.getReg .x25 = BitVec.ofNat 64 (kS9 v + kPen v) := by rw [r5 .x25 (by decide), c25]
-  have d11 : u5.getReg .x11 = BitVec.ofNat 64 (LPen v) := by rw [r5 .x11 (by decide), c11]
+  have d11 : u5.getReg .x11 = BitVec.ofNat 64 (LPen v) := by rw [r5 .x11 (by decide), c11]; rfl
   obtain ⟨u6, s6, p6, e29, r6, f6⟩ := h2a_spec (codeAt_kf hK 25 rfl) u5 p5' (by omega) (by omega) d25 d28
   rw [kSum_Z v hr7'] at e29
   have p6' : u6.pc = pcOf (P.kb + 107) := by rw [p6]; simp only [pcOf_4]
@@ -24410,7 +24550,7 @@ theorem trial {image : Image} {P : KInst} (hK : T51KAt image P) (u : MachineStat
   have r1 : RegsExcept u w1 [.x10, .x20, .x21] := (r0.trans r1').mono (by decide)
   have f1 := hFm f0 f1'
   have p1' : w1.pc = pcOf (P.kb + 4) := by rw [p1, pcOf_4, pcOf_4]
-  have e10' : w1.getReg .x10 = BitVec.ofNat 64 (P.blk + 160) := (r1' .x10 (by decide)).trans e10
+  have e10' : w1.getReg .x10 = BitVec.ofNat 64 (P.blk + 2048) := (r1' .x10 (by decide)).trans e10
   have ht1 : T51TableW P.blk w1 := ht.frame f1 hblk (by omega) (fun _ _ h => h)
   have w6 : w1.getReg .x6 = (a.extractLsb' 0 128).extractLsb' 0 64 := (r1 .x6 (by decide)).trans h6
   have w7 : w1.getReg .x7 = (a.extractLsb' 0 128).extractLsb' 64 64 := (r1 .x7 (by decide)).trans h7
@@ -24437,8 +24577,8 @@ theorem trial {image : Image} {P : KInst} (hK : T51KAt image P) (u : MachineStat
     · rw [r3 .x7 (by decide), r2 .x7 (by decide), w7, hea]
     · rw [hea]; exact hdec
     · rw [r3 .x28 (by decide), x28, ds_getD_50' hdec]
-    · rw [m1, x29, credit_lanes hdec true, ofNat_add_ofNat]
-      have := hacc.2.2.2.2
+    · have := hacc.2.2.2.2
+      rw [m1, x29, credit_lanes hdec true (by omega), ofNat_add_ofNat]
       apply congrArg (BitVec.ofNat 64)
       simp only [if_true]
       omega
@@ -24469,7 +24609,7 @@ theorem trial {image : Image} {P : KInst} (hK : T51KAt image P) (u : MachineStat
         rw [y6, hF2.get (by norm_num) (fun h => h), hH0]
       have v7 : w3.getReg .x7 = (a.extractLsb' 128 128).extractLsb' 64 64 := by
         rw [y7, hF2.get (by norm_num) (fun h => h), hH8]
-      have v10 : w3.getReg .x10 = BitVec.ofNat 64 (P.blk + 160) := by
+      have v10 : w3.getReg .x10 = BitVec.ofNat 64 (P.blk + 2048) := by
         rw [r3 .x10 (by decide), r2 .x10 (by decide), e10']
       have v17 : w3.getReg .x17 = BitVec.ofNat 64 152 := by rw [r3 .x17 (by decide), r2 .x17 (by decide), w17]
       have ht3 : T51TableW P.blk w3 := ht.frame hF3 hblk (by omega) (fun _ _ h => h)
@@ -24492,8 +24632,8 @@ theorem trial {image : Image} {P : KInst} (hK : T51KAt image P) (u : MachineStat
         · rw [r5 .x7 (by decide), r4 .x7 (by decide), v7, hea]
         · rw [hea]; exact hdec
         · rw [r5 .x28 (by decide), x28, ds_getD_50' hdec]
-        · rw [m1, x29, credit_lanes hdec false, ofNat_add_ofNat]
-          have := hacc2.2.2.2.2
+        · have := hacc2.2.2.2.2
+          rw [m1, x29, credit_lanes hdec false (by omega), ofNat_add_ofNat]
           apply congrArg (BitVec.ofNat 64)
           simp only [Bool.false_eq_true, if_false]
           omega
@@ -26179,18 +26319,14 @@ set_option maxRecDepth 16384
 set_option maxHeartbeats 1000000
 set_option Elab.async false
 
-def score (first : Bool) (r : Nat) : Nat :=
-  (if r % 8 = 6 then 1 else 0) + (if r / 8 % 8 = 6 then 1 else 0) +
-  (if r / 64 % 8 = 6 then 1 else 0) + 4 *
-    ((if first && decide (r % 8 = 7) then 1 else 0) +
-     (if r / 8 % 8 = 7 ∧ (first = true ∨ r % 8 = 7) then 1 else 0) +
-     (if r / 64 % 8 = 7 ∧ r / 8 % 8 = 7 then 1 else 0)) +
-  (if first && decide (r % 8 ≤ 5) then 1 else 0)
+/-- Stage 2B per-group lower LUT score (matches `Reward.lowerScoreS2B`). -/
+abbrev score (q : Nat) (r : Nat) : Nat := Reward.lowerScoreS2B q r
 def shift (q : Nat) : Nat := if q < 7 then 9*q else 64+9*(q-7)
 def rank (v : Digest) (q : Nat) : Nat := v.toNat / 2 ^ shift q % 512
 
-theorem score_bound (first : Bool) (r : Nat) (hr : r < 512) : score first r ≤ 12 := by
-  revert r; cases first <;> decide +kernel
+theorem score_bound (q r : Nat) : score q r ≤ 13 := by
+  unfold score Reward.lowerScoreS2B
+  split_ifs <;> omega
 
 theorem packed_field (n a j : Nat) (hj : j < 3) :
     (n / 2^a % 512) / 2^(3*j) % 8 = n / 2^(a+3*j) % 8 := by
@@ -26218,9 +26354,10 @@ theorem group_reward (ds : List Nat) (q r : Nat) (hq : q < 14)
     (h0 : ds.getD (3*q) 0 = r % 8)
     (h1 : ds.getD (3*q+1) 0 = r/8%8)
     (h2 : ds.getD (3*q+2) 0 = r/64%8) :
-    score (decide (q=0)) r = Reward.reward false ds (3*q) +
+    score q r = Reward.reward false ds (3*q) +
       Reward.reward false ds (3*q+1) + Reward.reward false ds (3*q+2) +
-      (if q = 0 ∧ r % 8 ≤ 5 then 1 else 0) := by
+      (if q = 0 ∧ r % 8 ≤ 5 then 1 else 0) +
+      (if CanonicalPolicy.lowRowInl q r then 1 else 0) := by
   have hprev1 : 3*q+1-1=3*q := by omega
   have hprev2 : 3*q+2-1=3*q+1 := by omega
   simp only [Reward.reward, Reward.credit, Reward.saved, Reward.maximum, Reward.direct,
@@ -26228,7 +26365,7 @@ theorem group_reward (ds : List Nat) (q r : Nat) (hq : q < 14)
     hprev1, hprev2, h0, h1, h2]
   by_cases hq0 : q=0
   · subst q
-    simp only [score, Nat.reduceMul, Nat.reduceAdd, Nat.reduceMod, decide_true,
+    simp only [score, Reward.lowerScoreS2B, Nat.reduceMul, Nat.reduceAdd, Nat.reduceMod, decide_true,
       Bool.true_and, true_or, or_true, and_true, Nat.reduceEqDiff, decide_false,
       Bool.false_or, Bool.true_or, and_false, or_false, not_false_eq_true,
       Nat.zero_mod, not_true_eq_false, Nat.reduceSub]
@@ -26244,7 +26381,7 @@ theorem group_reward (ds : List Nat) (q r : Nat) (hq : q < 14)
     have hm0 : 3*q%3=0 := by omega
     have hm1 : (3*q+1)%3=1 := by omega
     have hm2 : (3*q+2)%3=2 := by omega
-    simp only [score, hq0, hq3, hq31, hq10, hq11, hq20, hq21, hm0, hm1, hm2, false_and, if_false,
+    simp only [score, Reward.lowerScoreS2B, hq0, hq3, hq31, hq10, hq11, hq20, hq21, hm0, hm1, hm2, false_and, if_false,
       decide_false, Bool.false_and, Bool.false_or, Bool.false_eq_true, if_false,
       false_or, or_false, and_false, false_and, and_true, Nat.reduceEqDiff,
       not_false_eq_true, not_true_eq_false, Nat.zero_add, Nat.mul_zero]
@@ -26258,8 +26395,16 @@ theorem sum_groups (f : Nat → Nat) :
     List.sum_append, List.sum_cons, List.sum_nil, Nat.zero_add, Nat.add_zero, Nat.reduceMul, Nat.reduceAdd]
   omega
 
+theorem filter_range_len_eq_sum (n : Nat) (p : Nat → Bool) :
+    ((List.range n).filter p).length = ((List.range n).map (fun q => if p q then 1 else 0)).sum := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.range_succ, List.filter_append, List.length_append, List.map_append, List.sum_append, ih]
+    cases hp : p n <;> simp [hp]
+
 theorem packed_reward (lay : Layer) (hl : lay ≠ 0) (v : Digest) (c : Nat) :
-    ((List.range 14).map (fun q => score (decide (q=0)) (rank v q))).sum +
+    ((List.range 14).map (fun q => score q (rank v q))).sum +
       (if c=6 then 1 else 0) =
       wordCredit lay (lowDigits v ++ [c]) + 4 * savedCopies lay (lowDigits v ++ [c]) +
         CanonicalPolicy.ladderReward lay (lowDigits v ++ [c]) := by
@@ -26273,15 +26418,34 @@ theorem packed_reward (lay : Layer) (hl : lay ≠ 0) (v : Digest) (c : Nat) :
     have hsaved := Reward.saved_layer lay hl (lowDigits v ++ [c])
     simp only [hl, decide_false] at hcredit hsaved
     simp only [hcredit, hsaved]
-  have hlad : CanonicalPolicy.ladderReward lay (lowDigits v ++ [c]) = if rank v 0 % 8 ≤ 5 then 1 else 0 := by
+  have hr_eq : ∀ q < 14,
+      (lowDigits v ++ [c]).getD (3*q) 0 + 8 * (lowDigits v ++ [c]).getD (3*q+1) 0 + 64 * (lowDigits v ++ [c]).getD (3*q+2) 0 =
+        rank v q := by
+    intro q hq
+    have d0 := digits_field v c q 0 hq (by decide)
+    have d1 := digits_field v c q 1 hq (by decide)
+    have d2 := digits_field v c q 2 hq (by decide)
+    have hlt : rank v q < 512 := Nat.mod_lt _ (by decide)
+    simp only [Nat.mul_zero, Nat.add_zero, pow_zero, Nat.div_one, Nat.mul_one, pow_one] at d0 d1 d2
+    rw [d0, d1, d2]
+    norm_num; omega
+  have hlad : CanonicalPolicy.ladderReward lay (lowDigits v ++ [c]) =
+      (if rank v 0 % 8 ≤ 5 then 1 else 0) +
+      ((List.range 14).map (fun q => if CanonicalPolicy.lowRowInl q (rank v q) then 1 else 0)).sum := by
     have h := digits_field v c 0 0 (by decide) (by decide)
     simp only [Nat.mul_zero, Nat.add_zero, pow_zero, Nat.div_one] at h
     unfold CanonicalPolicy.ladderReward
-    rw [h]; simp [hl]
-  have hgr : (List.range 14).map (fun q => score (decide (q=0)) (rank v q)) =
-      (List.range 14).map (fun q => (Reward.reward false (lowDigits v ++ [c]) (3*q) +
+    rw [if_neg hl, h, filter_range_len_eq_sum]
+    apply congrArg (fun x => (if rank v 0 % 8 ≤ 5 then 1 else 0) + x)
+    apply congrArg List.sum
+    apply List.map_congr_left
+    intro q hq
+    rw [hr_eq q (List.mem_range.mp hq)]
+  have hgr : (List.range 14).map (fun q => score q (rank v q)) =
+      (List.range 14).map (fun q => ((Reward.reward false (lowDigits v ++ [c]) (3*q) +
         Reward.reward false (lowDigits v ++ [c]) (3*q+1) + Reward.reward false (lowDigits v ++ [c]) (3*q+2)) +
-        (if q = 0 ∧ rank v q % 8 ≤ 5 then 1 else 0)) := by
+        (if q = 0 ∧ rank v q % 8 ≤ 5 then 1 else 0)) +
+        (if CanonicalPolicy.lowRowInl q (rank v q) then 1 else 0)) := by
     apply List.map_congr_left
     intro q hq
     have hq' : q < 14 := List.mem_range.mp hq
@@ -26297,7 +26461,7 @@ theorem packed_reward (lay : Layer) (hl : lay ≠ 0) (v : Digest) (c : Nat) :
   have hc' : (lowDigits v ++ [c])[42]?.getD 0=c := hc
   have h42 : Reward.reward false (lowDigits v ++ [c]) 42 = if c=6 then 1 else 0 := by
     simp [Reward.reward,Reward.credit,Reward.saved,Reward.direct,Reward.maximum,hc']
-  rw [heq, sum_groups, hgr, List.sum_map_add, hz, hlad, h42]
+  rw [heq, sum_groups, hgr, List.sum_map_add, List.sum_map_add, hz, hlad, h42]
   omega
 
 end SigGolfCandidate.T3M.Search.LowerLUT
@@ -26309,319 +26473,92 @@ set_option maxRecDepth 32768
 set_option maxHeartbeats 1200000
 set_option linter.unusedSimpArgs false
 
-def piece (b o n : Nat) : List (BitVec 32) := ((Reward.fastCode b false).drop o).take n
-
-theorem code_piece {image : Image} {b : Nat} (hb : b=354 ∨ b=543) (hR : Reward.RewardAt image b)
-    (o n : Nat) (ho : o≤83) : CodeAt image (pcOf (Reward.base b false+o)) (piece b o n) := by
-  have hc := hR.1
-  have he : Reward.fastCode b false = (Reward.fastCode b false).take o ++ piece b o n ++
-      ((Reward.fastCode b false).drop o).drop n := by
-    simp only [piece, List.append_assoc, List.take_append_drop]
-  rw [he] at hc
-  have hh := CodeAt.drop_prefix hc
-  have hlen : ((Reward.fastCode b false).take o).length=o := by
-    rw [List.length_take, Reward.fastCode_length]; simp only [Bool.false_eq_true, if_false]
-    omega
-  rw [hlen] at hh
-  convert hh using 1
-  simp only [pcOf, ← BitVec.ofNat_add]
-  congr 1; omega
-
+def piece (b o n : Nat) : List (BitVec 32) := ((Reward.fastCodeLowerS2B b).drop o).take n
 def src (q : Nat) : Reg := if q<7 then .x6 else .x7
 def shrE (q : Nat) : E := .bin .srl (.reg (src q)) (.c (BitVec.ofNat 64 (9*(q%7))))
 def addrE (q : Nat) : E := .bin .add (.bin .and (shrE q) (.c 511)) (.reg .x11)
 def prefixResult (b q : Nat) : Result :=
   ⟨{SymState.init with regs:={RegFile.init with r10:=shrE q,r28:=addrE q}},
     .c (pcOf (Reward.base b false+3+5*q+3)),.endOfCode,3,3⟩
-theorem prefix_run {b : Nat} (hb : b=354 ∨ b=543) (q : Nat) (hq : q<14) :
+theorem prefix_run {b : Nat} (hb : b=354 ∨ b=543) (q : Nat) (hq1 : 1 ≤ q) (hq : q<14) :
     symRun {noAlias:=true} (piece b (3+5*q) 3) (pcOf (Reward.base b false+3+5*q)) 10 =
       some (prefixResult b q) := by
   rcases hb with rfl | rfl <;> interval_cases q <;> kernel_rfl
 
-theorem prefix_spec {image : Image} {b : Nat} (hb : b=354 ∨ b=543) (hR : Reward.RewardAt image b)
-    (s : MachineState) (q : Nat) (hq : q<14) (v : Digest)
-    (hp : s.pc=pcOf (Reward.base b false+3+5*q))
-    (h6 : s.getReg .x6=v.extractLsb' 0 64) (h7 : s.getReg .x7=v.extractLsb' 64 64)
-    (h11 : s.getReg .x11=16775168#64) :
-    ∃ t, Steps image s 3 3 t ∧ t.pc=pcOf (Reward.base b false+3+5*q+3) ∧
-      t.getReg .x28=BitVec.ofNat 64 (rank v q+16775168) ∧
-      RegsExcept s t [.x10,.x28] ∧ Frame s t (fun _=>False) := by
-  refine ⟨_,symRun_sound (prefix_run hb q hq) (by simpa only [Nat.add_assoc] using code_piece hb hR (3+5*q) 3 (by omega)) s hp
-    (by simp [prefixResult,SymState.init,rv_simp]),rfl,?_,?_,?_⟩
-  · simp only [prefixResult,rv_simp,addrE,shrE,E.eval,BinOp.eval,h11]
-    have he : (s.getReg (src q) >>> ((BitVec.ofNat 64 (9*(q%7))).toNat % 64)) &&& 511#64 =
-        BitVec.ofNat 64 (rank v q) := by
-      have hs : (BitVec.ofNat 64 (9*(q%7))).toNat % 64=9*(q%7) := by simp; omega
-      rw [hs]
-      unfold src rank shift
-      by_cases hh : q<7
-      · rw [if_pos hh,if_pos hh,h6]
-        simpa [Nat.mod_eq_of_lt hh] using ext_shr_mask v 0 (9*q) 9 (by omega)
-      · rw [if_neg hh,if_neg hh,h7]
-        have hmod : q%7=q-7 := by omega
-        simpa [hmod] using ext_shr_mask v 64 (9*(q-7)) 9 (by omega)
-    rw [he]
-    exact (BitVec.ofNat_add _ _).symm
-  · intro r hr; cases r <;> simp_all [prefixResult,SymState.init,RegFile.init,rv_simp] <;> rfl
-  · intro A _ _; simp [prefixResult,SymState.init,rv_simp]
+def g0PreResult (b : Nat) : Result :=
+  ⟨{SymState.init with regs:={RegFile.init with r28:=.bin .add (.bin .and (.reg .x6) (.c 511)) (.reg .x11)}},
+    .c (pcOf (Reward.base b false+5)),.endOfCode,2,2⟩
+theorem g0Pre_run {b : Nat} (hb : b=354 ∨ b=543) :
+    symRun {noAlias:=true} (piece b 3 2) (pcOf (Reward.base b false+3)) 10 = some (g0PreResult b) := by
+  rcases hb with rfl | rfl <;> kernel_rfl
 
-theorem score_lookup (first : Bool) (r : Nat) : score first r=Reward.lowerLookup first r := by
-  cases first <;> unfold score Reward.lowerLookup Reward.tripleScore <;>
-    by_cases h0 : r%8=7 <;> by_cases h1 : r/8%8=7 <;> by_cases h2 : r/64%8=7 <;> by_cases h3 : r%8 ≤ 5 <;>
-    simp [h0,h1,h2,h3] <;> omega
+def g0PostResult (b : Nat) : Result :=
+  ⟨{SymState.init with regs:={RegFile.init with r11:=.bin .add (.reg .x11) (.c 512)}},
+    .c (pcOf (Reward.base b false+8)),.endOfCode,2,2⟩
+theorem g0Post_run {b : Nat} (hb : b=354 ∨ b=543) :
+    symRun {noAlias:=true} (piece b 6 2) (pcOf (Reward.base b false+6)) 10 = some (g0PostResult b) := by
+  rcases hb with rfl | rfl <;> kernel_rfl
 
 theorem lookup_table (s : MachineState) (ht : Reward.LowerTablesOK s) (q r : Nat) (hq : q<14) (hr : r<512) :
-    s.getByte (BitVec.ofNat 64 ((if q=0 then 16774144 else 16774656)+r)) =
-      BitVec.ofNat 8 (score (decide (q=0)) r) := by
-  by_cases hq0 : q=0
-  · subst q
-    have hh := ht (1024+r) (by omega) (by omega)
-    simpa [Reward.rewardTableByte,TOP_DATA,show 1024+r<1536 by omega,
-      show 1024+r-1024=r by omega,score_lookup,← Nat.add_assoc] using hh
-  · have hh := ht (1536+r) (by omega) (by omega)
-    simpa [Reward.rewardTableByte,TOP_DATA,hq0,show ¬1536+r<1536 by omega,
-      show 1536+r<2048 by omega,show 1536+r-1536=r by omega,score_lookup,← Nat.add_assoc] using hh
-
+    s.getByte (BitVec.ofNat 64 (0xFFA800 + 512 * Reward.lowerSlotS2B q + r)) =
+      BitVec.ofNat 8 (score q r) := by
+  have hslot : Reward.lowerSlotS2B q < 9 := by interval_cases q <;> decide
+  have hh := ht.1 (512 * Reward.lowerSlotS2B q + r) (by omega)
+  rw [Nat.add_assoc]
+  rw [hh]
+  unfold Reward.lowerTableByte
+  rw [show (512 * Reward.lowerSlotS2B q + r) / 512 = Reward.lowerSlotS2B q by omega,
+    show (512 * Reward.lowerSlotS2B q + r) % 512 = r by omega,
+    Reward.lowerScoreS2B_slot q r hq]
 
 def addResult (b q : Nat) : Result :=
   ⟨{SymState.init with regs:={RegFile.init with r20:=.bin .add (.reg .x20) (.reg .x29)}},
     .c (pcOf (Reward.base b false+3+5*q+5)),.endOfCode,1,1⟩
-theorem add_run {b : Nat} (hb : b=354 ∨ b=543) (q : Nat) (hq : q<14) :
+theorem add_run {b : Nat} (hb : b=354 ∨ b=543) (q : Nat) (hq1 : 1 ≤ q) (hq : q<14) :
     symRun {noAlias:=true} (piece b (3+5*q+4) 1) (pcOf (Reward.base b false+3+5*q+4)) 2 =
       some (addResult b q) := by
   rcases hb with rfl | rfl <;> interval_cases q <;> kernel_rfl
 
-theorem add_spec {image : Image} {b : Nat} (hb : b=354 ∨ b=543) (hR : Reward.RewardAt image b)
-    (s : MachineState) (q : Nat) (hq : q<14) (hp : s.pc=pcOf (Reward.base b false+3+5*q+4)) :
-    ∃ t, Steps image s 1 1 t ∧ t.pc=pcOf (Reward.base b false+3+5*q+5) ∧
-      t.getReg .x20=s.getReg .x20+s.getReg .x29 ∧ RegsExcept s t [.x20] ∧ Frame s t (fun _=>False) := by
-  refine ⟨_,symRun_sound (add_run hb q hq) (by simpa only [Nat.add_assoc] using code_piece hb hR (3+5*q+4) 1 (by omega)) s hp
-    (by simp [addResult,SymState.init,rv_simp]),rfl,?_,?_,?_⟩
-  · simp [addResult,SymState.init,rv_simp]
-  · intro r hr; cases r <;> simp_all [addResult,rv_simp] <;> rfl
-  · intro A _ _; simp [addResult,SymState.init,rv_simp]
+def loadOff (q : Nat) : BitVec 12 :=
+  BitVec.ofNat 12 (match Reward.lowerSlotS2B q with
+    | 1 => 2048
+    | 2 => 2560
+    | 3 => 3072
+    | 4 => 3584
+    | 5 => 0
+    | 6 => 512
+    | 7 => 1024
+    | 8 => 1536
+    | _ => 2048)
 
-def loadOff (q : Nat) : BitVec 12 := BitVec.ofNat 12 (if q=0 then 3072 else 3584)
-theorem load_address (q r : Nat) (_hr : r<512) :
-    BitVec.ofNat 64 (r+16775168) + signExtend12 (loadOff q) =
-      BitVec.ofNat 64 ((if q=0 then 16774144 else 16774656)+r) := by
-  by_cases hq : q=0
-  · simp only [loadOff,hq,if_true]
-    change BitVec.ofNat 64 (r+16775168)+18446744073709550592#64=BitVec.ofNat 64 (16774144+r)
-    rw [BitVec.ofNat_add,BitVec.add_assoc]
-    change BitVec.ofNat 64 r + BitVec.ofNat 64 16774144 = _
-    rw [← BitVec.ofNat_add,Nat.add_comm]
-  · simp only [loadOff,hq,if_false]
-    change BitVec.ofNat 64 (r+16775168)+18446744073709551104#64=BitVec.ofNat 64 (16774656+r)
-    rw [BitVec.ofNat_add,BitVec.add_assoc]
-    change BitVec.ofNat 64 r + BitVec.ofNat 64 16774656 = _
-    rw [← BitVec.ofNat_add,Nat.add_comm]
-
-theorem gadget_spec {image : Image} {b : Nat} (hb : b=354 ∨ b=543) (hR : Reward.RewardAt image b)
-    (s : MachineState) (q : Nat) (hq : q<14) (v : Digest) (ht : Reward.LowerTablesOK s)
-    (hp : s.pc=pcOf (Reward.base b false+3+5*q))
-    (h6 : s.getReg .x6=v.extractLsb' 0 64) (h7 : s.getReg .x7=v.extractLsb' 64 64)
-    (h11 : s.getReg .x11=16775168#64) :
-    ∃ t, Steps image s 5 5 t ∧ t.pc=pcOf (Reward.base b false+3+5*(q+1)) ∧
-      t.getReg .x20=s.getReg .x20+BitVec.ofNat 64 (score (decide (q=0)) (rank v q)) ∧
-      RegsExcept s t [.x10,.x20,.x28,.x29] ∧ Frame s t (fun _=>False) := by
-  obtain ⟨u,su,pu,ux,ru,fu⟩ := prefix_spec hb hR s q hq v hp h6 h7 h11
-  have hr : rank v q<512 := Nat.mod_lt _ (by decide)
-  have hc := code_piece hb hR (3+5*q+3) 1 (by omega)
-  have hcode : piece b (3+5*q+3) 1=[if q=0 then 0xc00e4e83 else 0xe00e4e83] := by
-    rcases hb with rfl | rfl <;> interval_cases q <;> kernel_rfl
-  rw [hcode] at hc
-  have hdec : decodeInstruction (if q=0 then 0xc00e4e83 else 0xe00e4e83) =
-      some (.base (.LBU .x29 .x28 (loadOff q))) := by
-    by_cases hz:q=0 <;> simp only [loadOff,hz,if_true,if_false] <;> rfl
-  have ha : u.getReg .x28+signExtend12 (loadOff q) =
-      BitVec.ofNat 64 ((if q=0 then 16774144 else 16774656)+rank v q) := by rw [ux,load_address q _ hr]
-  have hv : accessValid (u.getReg .x28+signExtend12 (loadOff q)) 1=true := by
-    rw [ha]; simp only [accessValid_iff,MEMORY_BYTES]
-    rw [BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by split_ifs <;> omega)]
-    norm_num
-    split_ifs <;> omega
-  have sl := steps_lbu hc (by simpa only [Nat.add_assoc] using pu) hdec hv
-  have ht' : Reward.LowerTablesOK u := ht.frame fu (by simp)
-  have hm := lookup_table u ht' q (rank v q) hq hr
-  rw [ha,hm] at sl
-  have hw : (BitVec.ofNat 8 (score (decide (q=0)) (rank v q))).zeroExtend 64 =
-      BitVec.ofNat 64 (score (decide (q=0)) (rank v q)) := by
-    apply BitVec.eq_of_toNat_eq
-    simp only [BitVec.zeroExtend_eq_setWidth,BitVec.toNat_setWidth,BitVec.toNat_ofNat]
-    have hbound := score_bound (decide (q=0)) (rank v q) hr
-    norm_num; omega
-  rw [hw] at sl
-  let u1 := (u.setReg .x29 (BitVec.ofNat 64 (score (decide (q=0)) (rank v q)))).setPC (u.pc+4)
-  have pu1 : u1.pc=pcOf (Reward.base b false+3+5*q+4) := by
-    simp only [u1,MachineState.setPC,pu,pcOf_add4]
-  obtain ⟨t,st,pt,tx,rt,ft⟩ := add_spec hb hR u1 q hq pu1
-  have rl : RegsExcept u u1 [.x29] := by
-    intro r hr
-    have hr' : r≠.x29 := by simpa using hr
-    exact MachineState.getReg_setReg_ne _ _ _ _ (Ne.symm hr')
-  have fl : Frame u u1 (fun _=>False) := by intro A _ _; rfl
-  refine ⟨t,(su.trans sl).trans st,?_,?_,((ru.trans rl).trans rt).mono (by decide),
-    ((fu.trans fl).trans ft).mono (by simp)⟩
-  · convert pt using 1 <;> congr 1 <;> omega
-  · rw [tx]
-    change (u.setReg .x29 (BitVec.ofNat 64 (score (decide (q=0)) (rank v q)))).getReg .x20+(u.setReg .x29 (BitVec.ofNat 64 (score (decide (q=0)) (rank v q)))).getReg .x29 = _
-    rw [MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x29 ≠ .x20),
-      MachineState.getReg_setReg_eq (by decide : Reg.x29 ≠ .x0),ru.get (by decide : Reg.x20 ∉ [.x10,.x28])]
-
+theorem load_address (q r : Nat) (hq1 : 1 ≤ q) (hq : q < 14) (_hr : r < 512) :
+    BitVec.ofNat 64 (r + 0xFFB200) + signExtend12 (loadOff q) =
+      BitVec.ofNat 64 (0xFFA800 + 512 * Reward.lowerSlotS2B q + r) := by
+  have hs : (0xFFB200#64 : BitVec 64) + signExtend12 (loadOff q) =
+      BitVec.ofNat 64 (0xFFA800 + 512 * Reward.lowerSlotS2B q) := by
+    interval_cases q <;> decide
+  rw [BitVec.ofNat_add, BitVec.add_assoc, hs, ← BitVec.ofNat_add]
+  congr 1; omega
 
 def partialScore (v : Digest) (n : Nat) : Nat :=
-  ((List.range n).map (fun q=>score (decide (q=0)) (rank v q))).sum
+  ((List.range n).map (fun q => score q (rank v q))).sum
 
-theorem partial_succ (v : Digest) (n : Nat) : partialScore v (n+1)=partialScore v n+score (decide (n=0)) (rank v n) := by
-  simp [partialScore,List.range_succ]
+theorem partial_succ (v : Digest) (n : Nat) : partialScore v (n+1) = partialScore v n + score n (rank v n) := by
+  simp [partialScore, List.range_succ]
 
-theorem partial_bound (v : Digest) (n : Nat) : partialScore v n≤12*n := by
+theorem partial_bound (v : Digest) (n : Nat) : partialScore v n ≤ 13 * n := by
   induction n with
   | zero => simp [partialScore]
   | succ n ih =>
     rw [partial_succ]
-    have hh := score_bound (decide (n=0)) (rank v n) (Nat.mod_lt _ (by decide))
+    have hh := score_bound n (rank v n)
     omega
-
-theorem loop_spec {image : Image} {b : Nat} (hb : b=354 ∨ b=543) (hR : Reward.RewardAt image b)
-    (s : MachineState) (v : Digest) (ht : Reward.LowerTablesOK s)
-    (hp : s.pc=pcOf (Reward.base b false+3))
-    (h6 : s.getReg .x6=v.extractLsb' 0 64) (h7 : s.getReg .x7=v.extractLsb' 64 64)
-    (h11 : s.getReg .x11=16775168#64) (h20 : s.getReg .x20=0) (n : Nat) (hn : n≤14) :
-    ∃ t, Steps image s (5*n) (5*n) t ∧ t.pc=pcOf (Reward.base b false+3+5*n) ∧
-      t.getReg .x20=BitVec.ofNat 64 (partialScore v n) ∧
-      RegsExcept s t [.x10,.x20,.x28,.x29] ∧ Frame s t (fun _=>False) := by
-  induction n with
-  | zero => exact ⟨s,Steps.refl s,by simpa using hp,by simpa [partialScore] using h20,RegsExcept.refl _ _,Frame.refl _ _⟩
-  | succ n ih =>
-    obtain ⟨u,su,pu,ux,ru,fu⟩ := ih (by omega)
-    obtain ⟨t,st,pt,tx,rt,ft⟩ := gadget_spec hb hR u n (by omega) v (ht.frame fu (by simp)) pu
-      ((ru.get (by decide)).trans h6) ((ru.get (by decide)).trans h7) ((ru.get (by decide)).trans h11)
-    refine ⟨t,?_,pt,?_,(ru.trans rt).mono (by decide),(fu.trans ft).mono (by simp)⟩
-    · convert su.trans st using 1 <;> omega
-    · rw [tx,ux,partial_succ,BitVec.ofNat_add]
 
 sym_block lowerInit := symRun {noAlias:=true} (piece 354 0 3) (pcOf (Reward.base 354 false)) 4
 def initResult (b : Nat) : Result := ⟨lowerInit.res.st,.c (pcOf (Reward.base b false+3)),.endOfCode,3,3⟩
 theorem init_run {b : Nat} (hb : b=354 ∨ b=543) :
-    symRun {noAlias:=true} (piece b 0 3) (pcOf (Reward.base b false)) 4=some (initResult b) := by
+    symRun {noAlias:=true} (piece b 0 3) (pcOf (Reward.base b false)) 4 = some (initResult b) := by
   rcases hb with rfl | rfl <;> kernel_rfl
-
-theorem init_spec {image : Image} {b : Nat} (hb : b=354 ∨ b=543) (hR : Reward.RewardAt image b)
-    (s : MachineState) (hp : s.pc=pcOf (Reward.base b false)) :
-    ∃ t, Steps image s 3 3 t ∧ t.pc=pcOf (Reward.base b false+3) ∧
-      t.getReg .x11=16775168#64 ∧ t.getReg .x20=0 ∧
-      RegsExcept s t [.x11,.x20] ∧ Frame s t (fun _=>False) := by
-  refine ⟨_,symRun_sound (init_run hb) (code_piece hb hR 0 3 (by omega)) s hp
-    (by simp [initResult,lowerInit.res,rv_simp]),rfl,?_,?_,?_,?_⟩
-  · simp [initResult,lowerInit.res,rv_simp]
-  · simp [initResult,lowerInit.res,rv_simp]
-  · intro r hr; cases r <;> simp_all [initResult,lowerInit.res,rv_simp] <;> rfl
-  · intro A _ _; simp [initResult,lowerInit.res,rv_simp]
-
-sym_block lowerTail := symRun {noAlias:=true} (piece 354 73 8) (pcOf (Reward.base 354 false+73)) 10
-
-
-
-def tailResult (b : Nat) : Result :=
-  ⟨lowerTail.res.st,.ite .ltu lowerTail.res.st.regs.r20 lowerTail.res.st.regs.r28
-    (.c (pcOf (Reward.base b false+82))) (.c (pcOf (Reward.base b false+81))),.branch,8,8⟩
-theorem tail_run {b : Nat} (hb : b=354 ∨ b=543) :
-    symRun {noAlias:=true} (piece b 73 8) (pcOf (Reward.base b false+73)) 10=some (tailResult b) := by
-  rcases hb with rfl | rfl <;> kernel_rfl
-
-theorem tail_spec {image : Image} {b : Nat} (hb : b=354 ∨ b=543) (hR : Reward.RewardAt image b)
-    (s : MachineState) (lay : Layer) (hl : lay≠0) (a T S : Nat) (ha : a≤168)
-    (hST : S≤T) (hc : T-S<8)
-    (hp : s.pc=pcOf (Reward.base b false+73))
-    (h20 : s.getReg .x20=BitVec.ofNat 64 a) (h8 : s.getReg .x8=BitVec.ofNat 64 lay.val)
-    (h17 : s.getReg .x17=BitVec.ofNat 64 T) (h25 : s.getReg .x25=BitVec.ofNat 64 S) :
-    ∃ t, Steps image s 8 8 t ∧
-      t.pc=pcOf (Reward.base b false+(if ClaudeWCT.WCT9.producerFloor lay≤a+(if T-S=6 then 1 else 0) then 81 else 82)) ∧
-      RegsExcept s t [.x20,.x28] ∧ Frame s t (fun _=>False) := by
-  have hsub : s.getReg .x17-s.getReg .x25=BitVec.ofNat 64 (T-S) := by
-    rw [h17,h25]
-    conv_lhs => lhs; rw [← Nat.sub_add_cancel hST,BitVec.ofNat_add]
-    exact BitVec.add_sub_cancel _ _
-  have hflag := Reward.eq_small (T-S) 6 hc (by decide) (by decide)
-  change (if (BitVec.ofNat 64 (T-S)+18446744073709551610#64).ult 1#64 then 1#64 else 0#64)=
-    BitVec.ofNat 64 (if T-S=6 then 1 else 0) at hflag
-  have hf : (if ((s.getReg .x8+18446744073709551615#64).ult 1#64) then 1#64 else 0#64)+9#64=
-      BitVec.ofNat 64 (ClaudeWCT.WCT9.producerFloor lay) := by
-    simpa [Reward.floorExpr,hl,E.eval,mkAdd_eval,BinOp.eval] using Reward.floorExpr_eval s lay h8
-  have hfBound := Reward.floor_values lay
-  have hscore : lowerTail.res.st.regs.r20.eval s=BitVec.ofNat 64 (a+(if T-S=6 then 1 else 0)) := by
-    change s.getReg .x20+(if ((s.getReg .x17-s.getReg .x25)+18446744073709551610#64).ult 1#64 then 1#64 else 0#64)=_
-    rw [hsub,hflag,h20,BitVec.ofNat_add]
-  have hfloor : lowerTail.res.st.regs.r28.eval s=BitVec.ofNat 64 (ClaudeWCT.WCT9.producerFloor lay) := hf
-  refine ⟨_,symRun_sound (tail_run hb) (code_piece hb hR 73 8 (by omega)) s hp
-    (by simp [tailResult,lowerTail.res,rv_simp]),?_,?_,?_⟩
-  · rw [Result.toState_pc]
-    change (if (lowerTail.res.st.regs.r20.eval s).ult (lowerTail.res.st.regs.r28.eval s)
-      then pcOf (Reward.base b false+82) else pcOf (Reward.base b false+81)) = _
-    rw [hscore,hfloor]
-    simp only [BitVec.ult,BitVec.toNat_ofNat]
-    have hv : a+(if T-S=6 then 1 else 0)<2^64 := by split_ifs <;> omega
-    rw [Nat.mod_eq_of_lt hv,Nat.mod_eq_of_lt (by omega : ClaudeWCT.WCT9.producerFloor lay<2^64)]
-    by_cases h : ClaudeWCT.WCT9.producerFloor lay≤a+(if T-S=6 then 1 else 0)
-    · simp [h,show ¬ a+(if T-S=6 then 1 else 0)<ClaudeWCT.WCT9.producerFloor lay by omega]
-    · simp [h,show a+(if T-S=6 then 1 else 0)<ClaudeWCT.WCT9.producerFloor lay by omega]
-  · intro r hr; cases r <;> simp_all [tailResult,lowerTail.res,rv_simp] <;> rfl
-  · intro A _ _; simp [tailResult,lowerTail.res,rv_simp]
-
-def exitResult (b o : Nat) : Result :=
-  ⟨SymState.init,.c (pcOf (b+(if o=81 then 433 else 468))),.jump,1,1⟩
-theorem exit_run {b o : Nat} (hb : b=354 ∨ b=543) (ho : o=81 ∨ o=82) :
-    symRun {noAlias:=true} (piece b o 1) (pcOf (Reward.base b false+o)) 2=some (exitResult b o) := by
-  rcases hb with rfl | rfl <;> rcases ho with rfl | rfl <;> kernel_rfl
-
-theorem exit_spec {image : Image} {b o : Nat} (hb : b=354 ∨ b=543) (hR : Reward.RewardAt image b)
-    (s : MachineState) (ho : o=81 ∨ o=82) (hp : s.pc=pcOf (Reward.base b false+o)) :
-    ∃ t, Steps image s 1 1 t ∧ t.pc=pcOf (b+(if o=81 then 433 else 468)) ∧
-      RegsExcept s t [] ∧ Frame s t (fun _=>False) := by
-  refine ⟨_,symRun_sound (exit_run hb ho) (code_piece hb hR o 1 (by omega)) s hp
-    (by simp [exitResult,SymState.init,rv_simp]),rfl,?_,?_⟩
-  · intro r hr; cases r <;> simp [exitResult,SymState.init,rv_simp] <;> rfl
-  · intro A _ _; simp [exitResult,SymState.init,rv_simp]
-
-
-theorem lower_spec {image : Image} {b : Nat} (hb : b=354 ∨ b=543) (hR : Reward.RewardAt image b)
-    (s : MachineState) (lay : Layer) (hl : lay≠0) (v : Digest) (ht : Reward.LowerTablesOK s)
-    (hp : s.pc=pcOf (Reward.base b false))
-    (h6 : s.getReg .x6=v.extractLsb' 0 64) (h7 : s.getReg .x7=v.extractLsb' 64 64)
-    (h8 : s.getReg .x8=BitVec.ofNat 64 lay.val)
-    (h17 : s.getReg .x17=BitVec.ofNat 64 (T3.target lay))
-    (h25 : s.getReg .x25=BitVec.ofNat 64 (lowDigits v).sum)
-    (hST : (lowDigits v).sum≤T3.target lay) (hc : T3.target lay-(lowDigits v).sum<8) :
-    ∃ t, Steps image s 82 82 t ∧
-      t.pc=(if ClaudeWCT.WCT9.producerFloor lay+
-          ClaudeWCT.WCT9.dispatchPenalty lay (lowDigits v++[T3.target lay-(lowDigits v).sum])≤
-          ClaudeWCT.WCT9.wordCredit lay (lowDigits v++[T3.target lay-(lowDigits v).sum])+
-          4*ClaudeWCT.WCT9.savedCopies lay (lowDigits v++[T3.target lay-(lowDigits v).sum])+
-          ClaudeWCT.WCT9.CanonicalPolicy.ladderReward lay (lowDigits v++[T3.target lay-(lowDigits v).sum])
-        then pcOf (b+433) else pcOf (b+468)) ∧
-      RegsExcept s t [.x10,.x11,.x20,.x28,.x29] ∧ Frame s t (fun _=>False) := by
-  obtain ⟨u,su,pu,ux11,ux20,ru,fu⟩ := init_spec hb hR s hp
-  obtain ⟨v1,sv,pv,vx,rv,fv⟩ := loop_spec hb hR u v (ht.frame fu (by simp)) pu
-    ((ru.get (by decide)).trans h6) ((ru.get (by decide)).trans h7) ux11 ux20 14 (by omega)
-  have ruv := ru.trans rv
-  obtain ⟨w,sw,pw,rw',fw⟩ := tail_spec hb hR v1 lay hl (partialScore v 14) (T3.target lay) (lowDigits v).sum
-    (by simpa using partial_bound v 14) hST hc (by simpa using pv) vx
-    ((ruv.get (by decide)).trans h8) ((ruv.get (by decide)).trans h17) ((ruv.get (by decide)).trans h25)
-  let good := ClaudeWCT.WCT9.producerFloor lay≤partialScore v 14+(if T3.target lay-(lowDigits v).sum=6 then 1 else 0)
-  obtain ⟨t,st,pt,rt,ft⟩ := exit_spec hb hR w (o:=if good then 81 else 82) (by split_ifs <;> simp) pw
-  refine ⟨t,((su.trans sv).trans sw).trans st,?_,
-    (((ru.trans rv).trans rw').trans rt).mono (by decide),
-    (((fu.trans fv).trans fw).trans ft).mono (by simp)⟩
-  have he := packed_reward lay hl v (T3.target lay-(lowDigits v).sum)
-  change partialScore v 14+(if T3.target lay-(lowDigits v).sum=6 then 1 else 0)=_ at he
-  simp only [ClaudeWCT.WCT9.dispatchPenalty,hl,if_false,Nat.add_zero]
-  rw [← he]
-  by_cases hg : good
-  · simpa only [good,hg,if_true] using pt
-  · simpa only [good,hg,if_false,show (82:Nat)≠81 by decide] using pt
-
 
 end SigGolfCandidate.T3M.Search.LowerLUT
 
@@ -26650,18 +26587,18 @@ theorem code_take_slice {image : Image} {base length : Nat} {words : List (BitVe
   omega
 
 def PrefixAt (image : Image) (b : Nat) : Prop :=
-  CodeAt image (pcOf (Reward.base b false)) ((Reward.fastCode b false).take 77) ∧
+  CodeAt image (pcOf (Reward.base b false)) ((Reward.fastCodeLowerS2B b).take 77) ∧
     CodeAt image (pcOf (Reward.base b true)) ((Reward.fastCode b true).take 95)
 
 theorem lower_slice {image : Image} {b : Nat} (hR : PrefixAt image b)
     (offset count : Nat) (h : offset+count≤77) :
     CodeAt image (pcOf (Reward.base b false+offset)) (LowerLUT.piece b offset count) :=
-  code_take_slice hR.1 (by rw [Reward.fastCode_length];decide) offset count h
+  code_take_slice hR.1 (by rw [Reward.fastCodeLowerS2B_length]; decide) offset count h
 
 theorem top_slice {image : Image} {b : Nat} (hR : PrefixAt image b)
     (offset count : Nat) (h : offset+count≤95) :
     CodeAt image (pcOf (Reward.base b true+offset)) (((Reward.fastCode b true).drop offset).take count) :=
-  code_take_slice hR.2 (by rw [Reward.fastCode_length];decide) offset count h
+  code_take_slice hR.2 (by rw [Reward.fastCode_length]; decide) offset count h
 end SigGolfCandidate.T3M.Search.CanonicalReward
 
 namespace SigGolfCandidate.T3M.Search.CanonicalReward.Lower
@@ -26670,15 +26607,16 @@ open SigGolfCandidate.T3 (Digest Layer)
 open SigGolfCandidate.T3M.Search.LowerLUT
 set_option maxHeartbeats 1200000
 set_option maxRecDepth 32768
+
 theorem prefix_spec {image : Image} {b : Nat} (hb : b=354 ∨ b=543) (hR : CanonicalReward.PrefixAt image b)
-    (s : MachineState) (q : Nat) (hq : q<14) (v : Digest)
+    (s : MachineState) (q : Nat) (hq1 : 1 ≤ q) (hq : q<14) (v : Digest)
     (hp : s.pc=pcOf (Reward.base b false+3+5*q))
     (h6 : s.getReg .x6=v.extractLsb' 0 64) (h7 : s.getReg .x7=v.extractLsb' 64 64)
-    (h11 : s.getReg .x11=16775168#64) :
+    (h11 : s.getReg .x11=0xFFB200#64) :
     ∃ t, Steps image s 3 3 t ∧ t.pc=pcOf (Reward.base b false+3+5*q+3) ∧
-      t.getReg .x28=BitVec.ofNat 64 (rank v q+16775168) ∧
+      t.getReg .x28=BitVec.ofNat 64 (rank v q+0xFFB200) ∧
       RegsExcept s t [.x10,.x28] ∧ Frame s t (fun _=>False) := by
-  refine ⟨_,symRun_sound (prefix_run hb q hq) (by simpa only [Nat.add_assoc] using CanonicalReward.lower_slice hR (3+5*q) 3 (by omega)) s hp
+  refine ⟨_,symRun_sound (prefix_run hb q hq1 hq) (by simpa only [Nat.add_assoc] using CanonicalReward.lower_slice hR (3+5*q) 3 (by omega)) s hp
     (by simp [prefixResult,SymState.init,rv_simp]),rfl,?_,?_,?_⟩
   · simp only [prefixResult,rv_simp,addrE,shrE,E.eval,BinOp.eval,h11]
     have he : (s.getReg (src q) >>> ((BitVec.ofNat 64 (9*(q%7))).toNat % 64)) &&& 511#64 =
@@ -26698,54 +26636,119 @@ theorem prefix_spec {image : Image} {b : Nat} (hb : b=354 ∨ b=543) (hR : Canon
   · intro A _ _; simp [prefixResult,SymState.init,rv_simp]
 
 theorem add_spec {image : Image} {b : Nat} (hb : b=354 ∨ b=543) (hR : CanonicalReward.PrefixAt image b)
-    (s : MachineState) (q : Nat) (hq : q<14) (hp : s.pc=pcOf (Reward.base b false+3+5*q+4)) :
+    (s : MachineState) (q : Nat) (hq1 : 1 ≤ q) (hq : q<14) (hp : s.pc=pcOf (Reward.base b false+3+5*q+4)) :
     ∃ t, Steps image s 1 1 t ∧ t.pc=pcOf (Reward.base b false+3+5*q+5) ∧
       t.getReg .x20=s.getReg .x20+s.getReg .x29 ∧ RegsExcept s t [.x20] ∧ Frame s t (fun _=>False) := by
-  refine ⟨_,symRun_sound (add_run hb q hq) (by simpa only [Nat.add_assoc] using CanonicalReward.lower_slice hR (3+5*q+4) 1 (by omega)) s hp
+  refine ⟨_,symRun_sound (add_run hb q hq1 hq) (by simpa only [Nat.add_assoc] using CanonicalReward.lower_slice hR (3+5*q+4) 1 (by omega)) s hp
     (by simp [addResult,SymState.init,rv_simp]),rfl,?_,?_,?_⟩
   · simp [addResult,SymState.init,rv_simp]
   · intro r hr; cases r <;> simp_all [addResult,rv_simp] <;> rfl
   · intro A _ _; simp [addResult,SymState.init,rv_simp]
 
+theorem gadget0_spec {image : Image} {b : Nat} (hb : b=354 ∨ b=543) (hR : CanonicalReward.PrefixAt image b)
+    (s : MachineState) (v : Digest) (ht : Reward.LowerTablesOK s)
+    (hp : s.pc=pcOf (Reward.base b false+3))
+    (h6 : s.getReg .x6=v.extractLsb' 0 64) (h11 : s.getReg .x11=0xFFB000#64) :
+    ∃ t, Steps image s 5 5 t ∧ t.pc=pcOf (Reward.base b false+8) ∧
+      t.getReg .x11=0xFFB200#64 ∧ t.getReg .x20=BitVec.ofNat 64 (score 0 (rank v 0)) ∧
+      RegsExcept s t [.x11,.x20,.x28] ∧ Frame s t (fun _=>False) := by
+  have hpre : ∃ u, Steps image s 2 2 u ∧ u.pc=pcOf (Reward.base b false+5) ∧
+      u.getReg .x28=BitVec.ofNat 64 (rank v 0+0xFFB000) ∧
+      RegsExcept s u [.x28] ∧ Frame s u (fun _=>False) := by
+    refine ⟨_,symRun_sound (g0Pre_run hb) (CanonicalReward.lower_slice hR 3 2 (by decide)) s hp
+      (by simp [g0PreResult,SymState.init,rv_simp]),rfl,?_,?_,?_⟩
+    · simp only [g0PreResult,rv_simp,E.eval,BinOp.eval,h6,h11]
+      have he : (v.extractLsb' 0 64) &&& 511#64 = BitVec.ofNat 64 (rank v 0) := by
+        simpa [rank, shift] using ext_shr_mask v 0 0 9 (by decide)
+      rw [he]
+      exact (BitVec.ofNat_add _ _).symm
+    · intro r hr; cases r <;> simp_all [g0PreResult,SymState.init,RegFile.init,rv_simp] <;> rfl
+    · intro A _ _; simp [g0PreResult,SymState.init,rv_simp]
+  obtain ⟨u,su,pu,ux,ru,fu⟩ := hpre
+  have hr : rank v 0 < 512 := Nat.mod_lt _ (by decide)
+  have hc := CanonicalReward.lower_slice hR 5 1 (by decide)
+  have hcode : piece b 5 1 = [0x800e4a03] := by rcases hb with rfl | rfl <;> kernel_rfl
+  rw [hcode] at hc
+  have hdec : decodeInstruction (0x800e4a03 : BitVec 32) = some (.base (.LBU .x20 .x28 (BitVec.ofNat 12 2048))) := rfl
+  have ha : u.getReg .x28 + signExtend12 (BitVec.ofNat 12 2048) = BitVec.ofNat 64 (0xFFA800 + rank v 0) := by
+    rw [ux, BitVec.ofNat_add, BitVec.add_assoc]
+    change BitVec.ofNat 64 (rank v 0) + BitVec.ofNat 64 0xFFA800 = _
+    rw [← BitVec.ofNat_add, Nat.add_comm]
+  have hv : accessValid (u.getReg .x28 + signExtend12 (BitVec.ofNat 12 2048)) 1 = true := by
+    rw [ha]; simp only [accessValid_iff, MEMORY_BYTES, BitVec.toNat_ofNat]
+    rw [Nat.mod_eq_of_lt (by omega)]; omega
+  have sl := steps_lbu hc pu hdec hv
+  have ht' : Reward.LowerTablesOK u := ht.frame fu (by simp)
+  have hm := lookup_table u ht' 0 (rank v 0) (by decide) hr
+  simp only [Reward.lowerSlotS2B, Nat.mul_zero, Nat.add_zero] at hm
+  rw [ha, hm] at sl
+  have hw : (BitVec.ofNat 8 (score 0 (rank v 0))).zeroExtend 64 = BitVec.ofNat 64 (score 0 (rank v 0)) := by
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.zeroExtend_eq_setWidth, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+    have hbound := score_bound 0 (rank v 0)
+    norm_num; omega
+  rw [hw] at sl
+  let u1 := (u.setReg .x20 (BitVec.ofNat 64 (score 0 (rank v 0)))).setPC (u.pc + 4)
+  have pu1 : u1.pc = pcOf (Reward.base b false + 6) := by
+    simp only [u1, MachineState.setPC, pu, pcOf_add4]
+  have rl : RegsExcept u u1 [.x20] := by
+    intro r hr; have hr' : r ≠ .x20 := by simpa using hr
+    exact MachineState.getReg_setReg_ne _ _ _ _ (Ne.symm hr')
+  have fl : Frame u u1 (fun _ => False) := by intro A _ _; rfl
+  have hpost : ∃ t, Steps image u1 2 2 t ∧ t.pc = pcOf (Reward.base b false + 8) ∧
+      t.getReg .x11 = u1.getReg .x11 + 512#64 ∧ RegsExcept u1 t [.x11] ∧ Frame u1 t (fun _ => False) := by
+    refine ⟨_, symRun_sound (g0Post_run hb) (CanonicalReward.lower_slice hR 6 2 (by decide)) u1 pu1
+      (by simp [g0PostResult, SymState.init, rv_simp]), rfl, ?_, ?_, ?_⟩
+    · simp [g0PostResult, SymState.init, rv_simp]
+    · intro r hr; cases r <;> simp_all [g0PostResult, SymState.init, RegFile.init, rv_simp] <;> rfl
+    · intro A _ _; simp [g0PostResult, SymState.init, rv_simp]
+  obtain ⟨t, st, pt, tx11, rt, ft⟩ := hpost
+  refine ⟨t, (su.trans sl).trans st, pt, ?_, ?_, ((ru.trans rl).trans rt).mono (by decide),
+    ((fu.trans fl).trans ft).mono (by simp)⟩
+  · rw [tx11, rl.get (by decide), ru.get (by decide), h11]; rfl
+  · rw [rt.get (by decide)]
+    change (u.setReg .x20 (BitVec.ofNat 64 (score 0 (rank v 0)))).getReg .x20 = _
+    rw [MachineState.getReg_setReg_eq (by decide : Reg.x20 ≠ .x0)]
+
 theorem gadget_spec {image : Image} {b : Nat} (hb : b=354 ∨ b=543) (hR : CanonicalReward.PrefixAt image b)
-    (s : MachineState) (q : Nat) (hq : q<14) (v : Digest) (ht : Reward.LowerTablesOK s)
+    (s : MachineState) (q : Nat) (hq1 : 1 ≤ q) (hq : q<14) (v : Digest) (ht : Reward.LowerTablesOK s)
     (hp : s.pc=pcOf (Reward.base b false+3+5*q))
     (h6 : s.getReg .x6=v.extractLsb' 0 64) (h7 : s.getReg .x7=v.extractLsb' 64 64)
-    (h11 : s.getReg .x11=16775168#64) :
+    (h11 : s.getReg .x11=0xFFB200#64) :
     ∃ t, Steps image s 5 5 t ∧ t.pc=pcOf (Reward.base b false+3+5*(q+1)) ∧
-      t.getReg .x20=s.getReg .x20+BitVec.ofNat 64 (score (decide (q=0)) (rank v q)) ∧
+      t.getReg .x20=s.getReg .x20+BitVec.ofNat 64 (score q (rank v q)) ∧
       RegsExcept s t [.x10,.x20,.x28,.x29] ∧ Frame s t (fun _=>False) := by
-  obtain ⟨u,su,pu,ux,ru,fu⟩ := prefix_spec hb hR s q hq v hp h6 h7 h11
+  obtain ⟨u,su,pu,ux,ru,fu⟩ := prefix_spec hb hR s q hq1 hq v hp h6 h7 h11
   have hr : rank v q<512 := Nat.mod_lt _ (by decide)
   have hc := CanonicalReward.lower_slice hR (3+5*q+3) 1 (by omega)
-  have hcode : piece b (3+5*q+3) 1=[if q=0 then 0xc00e4e83 else 0xe00e4e83] := by
+  have hcode : piece b (3+5*q+3) 1 = [(Reward.fastExpandLowerS2B.drop (3+5*q+3)).headD 0] := by
     rcases hb with rfl | rfl <;> interval_cases q <;> kernel_rfl
   rw [hcode] at hc
-  have hdec : decodeInstruction (if q=0 then 0xc00e4e83 else 0xe00e4e83) =
+  have hdec : decodeInstruction ((Reward.fastExpandLowerS2B.drop (3+5*q+3)).headD 0) =
       some (.base (.LBU .x29 .x28 (loadOff q))) := by
-    by_cases hz:q=0 <;> simp only [loadOff,hz,if_true,if_false] <;> rfl
+    interval_cases q <;> kernel_rfl
   have ha : u.getReg .x28+signExtend12 (loadOff q) =
-      BitVec.ofNat 64 ((if q=0 then 16774144 else 16774656)+rank v q) := by rw [ux,load_address q _ hr]
+      BitVec.ofNat 64 (0xFFA800 + 512 * Reward.lowerSlotS2B q + rank v q) := by
+    rw [ux, load_address q _ hq1 hq hr]
+  have hslot : Reward.lowerSlotS2B q < 9 := by interval_cases q <;> decide
   have hv : accessValid (u.getReg .x28+signExtend12 (loadOff q)) 1=true := by
-    rw [ha]; simp only [accessValid_iff,MEMORY_BYTES]
-    rw [BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by split_ifs <;> omega)]
-    norm_num
-    split_ifs <;> omega
+    rw [ha]; simp only [accessValid_iff,MEMORY_BYTES,BitVec.toNat_ofNat]
+    rw [Nat.mod_eq_of_lt (by omega)]; omega
   have sl := steps_lbu hc (by simpa only [Nat.add_assoc] using pu) hdec hv
   have ht' : Reward.LowerTablesOK u := ht.frame fu (by simp)
   have hm := lookup_table u ht' q (rank v q) hq hr
   rw [ha,hm] at sl
-  have hw : (BitVec.ofNat 8 (score (decide (q=0)) (rank v q))).zeroExtend 64 =
-      BitVec.ofNat 64 (score (decide (q=0)) (rank v q)) := by
+  have hw : (BitVec.ofNat 8 (score q (rank v q))).zeroExtend 64 =
+      BitVec.ofNat 64 (score q (rank v q)) := by
     apply BitVec.eq_of_toNat_eq
     simp only [BitVec.zeroExtend_eq_setWidth,BitVec.toNat_setWidth,BitVec.toNat_ofNat]
-    have hbound := score_bound (decide (q=0)) (rank v q) hr
+    have hbound := score_bound q (rank v q)
     norm_num; omega
   rw [hw] at sl
-  let u1 := (u.setReg .x29 (BitVec.ofNat 64 (score (decide (q=0)) (rank v q)))).setPC (u.pc+4)
+  let u1 := (u.setReg .x29 (BitVec.ofNat 64 (score q (rank v q)))).setPC (u.pc+4)
   have pu1 : u1.pc=pcOf (Reward.base b false+3+5*q+4) := by
     simp only [u1,MachineState.setPC,pu,pcOf_add4]
-  obtain ⟨t,st,pt,tx,rt,ft⟩ := add_spec hb hR u1 q hq pu1
+  obtain ⟨t,st,pt,tx,rt,ft⟩ := add_spec hb hR u1 q hq1 hq pu1
   have rl : RegsExcept u u1 [.x29] := by
     intro r hr
     have hr' : r≠.x29 := by simpa using hr
@@ -26755,33 +26758,52 @@ theorem gadget_spec {image : Image} {b : Nat} (hb : b=354 ∨ b=543) (hR : Canon
     ((fu.trans fl).trans ft).mono (by simp)⟩
   · convert pt using 1 <;> congr 1 <;> omega
   · rw [tx]
-    change (u.setReg .x29 (BitVec.ofNat 64 (score (decide (q=0)) (rank v q)))).getReg .x20+(u.setReg .x29 (BitVec.ofNat 64 (score (decide (q=0)) (rank v q)))).getReg .x29 = _
+    change (u.setReg .x29 (BitVec.ofNat 64 (score q (rank v q)))).getReg .x20+(u.setReg .x29 (BitVec.ofNat 64 (score q (rank v q)))).getReg .x29 = _
     rw [MachineState.getReg_setReg_ne _ _ _ _ (by decide : Reg.x29 ≠ .x20),
       MachineState.getReg_setReg_eq (by decide : Reg.x29 ≠ .x0),ru.get (by decide : Reg.x20 ∉ [.x10,.x28])]
 
+theorem loop_tail {image : Image} {b : Nat} (hb : b=354 ∨ b=543) (hR : CanonicalReward.PrefixAt image b)
+    (s : MachineState) (v : Digest) (ht : Reward.LowerTablesOK s)
+    (hp : s.pc=pcOf (Reward.base b false+8))
+    (h6 : s.getReg .x6=v.extractLsb' 0 64) (h7 : s.getReg .x7=v.extractLsb' 64 64)
+    (h11 : s.getReg .x11=0xFFB200#64) (h20 : s.getReg .x20=BitVec.ofNat 64 (partialScore v 1))
+    (m : Nat) (hm : m≤13) :
+    ∃ t, Steps image s (5*m) (5*m) t ∧ t.pc=pcOf (Reward.base b false+3+5*(m+1)) ∧
+      t.getReg .x20=BitVec.ofNat 64 (partialScore v (m+1)) ∧
+      RegsExcept s t [.x10,.x20,.x28,.x29] ∧ Frame s t (fun _=>False) := by
+  induction m with
+  | zero => exact ⟨s,Steps.refl s,by simpa using hp,h20,RegsExcept.refl _ _,Frame.refl _ _⟩
+  | succ m ih =>
+    obtain ⟨u,su,pu,ux,ru,fu⟩ := ih (by omega)
+    obtain ⟨t,st,pt,tx,rt,ft⟩ := gadget_spec hb hR u (m+1) (by omega) (by omega) v (ht.frame fu (by simp)) pu
+      ((ru.get (by decide)).trans h6) ((ru.get (by decide)).trans h7) ((ru.get (by decide)).trans h11)
+    refine ⟨t,?_,pt,?_,(ru.trans rt).mono (by decide),(fu.trans ft).mono (by simp)⟩
+    · convert su.trans st using 1 <;> omega
+    · rw [tx, ux, ← BitVec.ofNat_add, ← partial_succ]
 
 theorem loop_spec {image : Image} {b : Nat} (hb : b=354 ∨ b=543) (hR : CanonicalReward.PrefixAt image b)
     (s : MachineState) (v : Digest) (ht : Reward.LowerTablesOK s)
     (hp : s.pc=pcOf (Reward.base b false+3))
     (h6 : s.getReg .x6=v.extractLsb' 0 64) (h7 : s.getReg .x7=v.extractLsb' 64 64)
-    (h11 : s.getReg .x11=16775168#64) (h20 : s.getReg .x20=0) (n : Nat) (hn : n≤14) :
+    (h11 : s.getReg .x11=0xFFB000#64) (h20 : s.getReg .x20=0) (n : Nat) (hn : n≤14) :
     ∃ t, Steps image s (5*n) (5*n) t ∧ t.pc=pcOf (Reward.base b false+3+5*n) ∧
       t.getReg .x20=BitVec.ofNat 64 (partialScore v n) ∧
-      RegsExcept s t [.x10,.x20,.x28,.x29] ∧ Frame s t (fun _=>False) := by
-  induction n with
+      RegsExcept s t [.x10,.x11,.x20,.x28,.x29] ∧ Frame s t (fun _=>False) := by
+  cases n with
   | zero => exact ⟨s,Steps.refl s,by simpa using hp,by simpa [partialScore] using h20,RegsExcept.refl _ _,Frame.refl _ _⟩
-  | succ n ih =>
-    obtain ⟨u,su,pu,ux,ru,fu⟩ := ih (by omega)
-    obtain ⟨t,st,pt,tx,rt,ft⟩ := gadget_spec hb hR u n (by omega) v (ht.frame fu (by simp)) pu
-      ((ru.get (by decide)).trans h6) ((ru.get (by decide)).trans h7) ((ru.get (by decide)).trans h11)
-    refine ⟨t,?_,pt,?_,(ru.trans rt).mono (by decide),(fu.trans ft).mono (by simp)⟩
-    · convert su.trans st using 1 <;> omega
-    · rw [tx,ux,partial_succ,BitVec.ofNat_add]
+  | succ m =>
+    obtain ⟨u,su,pu,u11,u20,ru,fu⟩ := gadget0_spec hb hR s v ht hp h6 h11
+    have hu20 : u.getReg .x20 = BitVec.ofNat 64 (partialScore v 1) := by
+      simpa [partialScore, List.range_succ] using u20
+    obtain ⟨t,st,pt,t20,rt,ft⟩ := loop_tail hb hR u v (ht.frame fu (by simp)) pu
+      ((ru.get (by decide)).trans h6) ((ru.get (by decide)).trans h7) u11 hu20 m (by omega)
+    refine ⟨t,?_,pt,t20,(ru.trans rt).mono (by decide),(fu.trans ft).mono (by simp)⟩
+    convert su.trans st using 1 <;> omega
 
 theorem init_spec {image : Image} {b : Nat} (hb : b=354 ∨ b=543) (hR : CanonicalReward.PrefixAt image b)
     (s : MachineState) (hp : s.pc=pcOf (Reward.base b false)) :
     ∃ t, Steps image s 3 3 t ∧ t.pc=pcOf (Reward.base b false+3) ∧
-      t.getReg .x11=16775168#64 ∧ t.getReg .x20=0 ∧
+      t.getReg .x11=0xFFB000#64 ∧ t.getReg .x20=0 ∧
       RegsExcept s t [.x11,.x20] ∧ Frame s t (fun _=>False) := by
   refine ⟨_,symRun_sound (init_run hb) (CanonicalReward.lower_slice hR 0 3 (by omega)) s hp
     (by simp [initResult,lowerInit.res,rv_simp]),rfl,?_,?_,?_,?_⟩
@@ -28610,11 +28632,11 @@ set_option linter.unusedSimpArgs false
 /-- Sign instance: `K_ENTRY` 1798, `U_ENTRY` 26241 (split jump at 21342 to 26361), block 0xFFF800 (TOP_DATA + 2048),
 credit 0x66018, reject continuation 1011 (`b + 468`, b = 543). -/
 def signInst : KInst :=
-  ⟨1798, 26241, 26361, 0, 0xFFF800, 0x66018, 1011, 0x1000537, 0x8a050513, 0x1df3c23, 0x4111706f, 0x9b4ff06f⟩
-/-- Expand instance: `K_ENTRY` 54176, `U_ENTRY` 90000 (contiguous unpacker), RAM block 0xA0000, credit 0x66040,
+  ⟨1798, 26241, 26361, 0, 0xFFBA80, 0x66018, 1011, 0x00ffc537, 0x28050513, 0x1df3c23, 0x4111706f, 0x9b4ff06f⟩
+/-- Expand instance: `K_ENTRY` 54176, `U_ENTRY` 90000 (contiguous unpacker), unified block 0xFFBA80, credit 0x66040,
 reject continuation 822 (`b + 468`, b = 354). -/
 def expandInst : KInst :=
-  ⟨54176, 90000, 90120, 0, 0xA0000, 0x66040, 822, 0xa0537, 0xa050513, 0x5df3023, 0x5e52206f, 0xc59cb06f⟩
+  ⟨54176, 90000, 90120, 0, 0xFFBA80, 0x66040, 822, 0x00ffc537, 0x28050513, 0x5df3023, 0x5e52206f, 0xc59cb06f⟩
 def jal1 (n : Nat) : List (BitVec 32) := [BitVec.ofNat 32 n]
 theorem jump_hook {image : Image} {w : BitVec 32} {k t : Nat} {off : Nat}
     (hrun : ∀ pc : Word, symRun { noAlias := true } [w] pc 10 = some ⟨SymState.init, .c (pc + BitVec.ofNat 64 off), .jump, 1, 1⟩)
@@ -28629,24 +28651,24 @@ theorem jump_hook {image : Image} {w : BitVec 32} {k t : Nat} {off : Nat}
   apply BitVec.eq_of_toNat_eq
   simp only [pcOf, BitVec.toNat_add, BitVec.toNat_ofNat]
   omega
-sym_block eSRun := symRun { noAlias := true } [(0x1000537 : BitVec 32), 0x8a050513] 0 10
-sym_block eERun := symRun { noAlias := true } [(0xa0537 : BitVec 32), 0xa050513] 0 10
-theorem run_eS (pc : Word) : symRun { noAlias := true } [(0x1000537 : BitVec 32), 0x8a050513] pc 10 =
+sym_block eSRun := symRun { noAlias := true } [(0x00ffc537 : BitVec 32), 0x28050513] 0 10
+sym_block eERun := symRun { noAlias := true } [(0x00ffc537 : BitVec 32), 0x28050513] 0 10
+theorem run_eS (pc : Word) : symRun { noAlias := true } [(0x00ffc537 : BitVec 32), 0x28050513] pc 10 =
     some ⟨eSRun.res.st, .c (pc + 4 + 4), .endOfCode, 2, 2⟩ := by rfl
-theorem run_eE (pc : Word) : symRun { noAlias := true } [(0xa0537 : BitVec 32), 0xa050513] pc 10 =
+theorem run_eE (pc : Word) : symRun { noAlias := true } [(0x00ffc537 : BitVec 32), 0x28050513] pc 10 =
     some ⟨eERun.res.st, .c (pc + 4 + 4), .endOfCode, 2, 2⟩ := by rfl
-theorem sign_hE {image : Image} (hc : CodeAt image (pcOf 1798) [(0x1000537 : BitVec 32), 0x8a050513]) :
+theorem sign_hE {image : Image} (hc : CodeAt image (pcOf 1798) [(0x00ffc537 : BitVec 32), 0x28050513]) :
     ∀ s : MachineState, s.pc = pcOf 1798 → ∃ t, Steps image s 2 2 t ∧ t.pc = pcOf (1798 + 2) ∧
-      t.getReg .x10 = BitVec.ofNat 64 (0xFFF800 + 160) ∧ RegsExcept s t [.x10] ∧ Frame s t (fun _ => False) := by
+      t.getReg .x10 = BitVec.ofNat 64 (0xFFBA80 + 2048) ∧ RegsExcept s t [.x10] ∧ Frame s t (fun _ => False) := by
   intro s hs
   refine ⟨_, symRun_sound (run_eS _) hc s hs (by simp [eSRun.res, rv_simp]), ?_, ?_, ?_, ?_⟩
   · simp only [rv_simp, pcOf_4, pcOf_4']
   · simp only [rv_simp, eSRun.res] <;> rfl
   · intro r hr; simp at hr; cases r <;> simp_all [eSRun.res, rv_simp] <;> rfl
   · intro A _ _; simp [eSRun.res, rv_simp]
-theorem expand_hE {image : Image} (hc : CodeAt image (pcOf 54176) [(0xa0537 : BitVec 32), 0xa050513]) :
+theorem expand_hE {image : Image} (hc : CodeAt image (pcOf 54176) [(0x00ffc537 : BitVec 32), 0x28050513]) :
     ∀ s : MachineState, s.pc = pcOf 54176 → ∃ t, Steps image s 2 2 t ∧ t.pc = pcOf (54176 + 2) ∧
-      t.getReg .x10 = BitVec.ofNat 64 (0xA0000 + 160) ∧ RegsExcept s t [.x10] ∧ Frame s t (fun _ => False) := by
+      t.getReg .x10 = BitVec.ofNat 64 (0xFFBA80 + 2048) ∧ RegsExcept s t [.x10] ∧ Frame s t (fun _ => False) := by
   intro s hs
   refine ⟨_, symRun_sound (run_eE _) hc s hs (by simp [eERun.res, rv_simp]), ?_, ?_, ?_, ?_⟩
   · simp only [rv_simp, pcOf_4, pcOf_4']
@@ -31223,7 +31245,7 @@ theorem lower_spec {image : Image} (hK : KernAt image 543 (Code image)) (s : Mac
     (hm8 : s.getMem (BitVec.ofNat 64 (EOUT+8))=L.extractLsb' 64 64)
     (T S floor : Nat) (h17 : s.getReg .x17=BitVec.ofNat 64 T)
     (h25 : s.getReg .x25=BitVec.ofNat 64 S) (hST : S≤T) (hc : T-S<8)
-    (hf : floor<24) (hm : s.getMem (0x66010#64)=BitVec.ofNat 64 floor)
+    (hf : floor<27) (hm : s.getMem (0x66010#64)=BitVec.ofNat 64 floor)
     (lay : Layer) (hl : lay≠0) (h8 : s.getReg .x8=BitVec.ofNat 64 lay.val) :
     ∃ k t, Steps image s k k t ∧ k≤100 ∧
       t.pc=(if floor≤partialScore v 14+(if T-S=6 then 1 else 0)+(if T3.lowerEarn L then ClaudeWCT.WCT9.CanonicalPolicy.lowerBonus lay else 0)
@@ -31299,10 +31321,10 @@ theorem lower_spec_credit {image : Image} (hK : KernAt image 543 (Code image)) (
     (hm8 : s.getMem (BitVec.ofNat 64 (EOUT+8))=L.extractLsb' 64 64)
     (T S floor : Nat) (h17 : s.getReg .x17=BitVec.ofNat 64 T)
     (h25 : s.getReg .x25=BitVec.ofNat 64 S) (hST : S≤T) (hc : T-S<8)
-    (hf : floor<24) (hm : s.getMem (0x66010#64)=BitVec.ofNat 64 floor)
+    (hf : floor<27) (hm : s.getMem (0x66010#64)=BitVec.ofNat 64 floor)
     (h8 : s.getReg .x8=BitVec.ofNat 64 lay.val) :
     let low := decide (T3.lowerEarn L)
-    let good := floor+WCT9.dispatchPenalty lay (lowDigits v++[T-S])≤pathReward lay low (lowDigits v++[T-S])
+    let good := floor+WCT9.CanonicalPolicy.dispatchPenalty lay (lowDigits v++[T-S])≤pathReward lay low (lowDigits v++[T-S])
     ∃ k t, Steps image s k k t ∧ k≤100 ∧
       t.pc=(if good then pcOf 976 else pcOf 1011) ∧
       (good → t.getMem (0x66018#64)=BitVec.ofNat 64 (credit lay low (lowDigits v++[T-S]))) ∧
@@ -31312,10 +31334,10 @@ theorem lower_spec_credit {image : Image} (hK : KernAt image 543 (Code image)) (
   have e := lower_reward lay hl v T S (decide (T3.lowerEarn L))
   have e' : (if T3.lowerEarn L then lowerBonus lay else 0)=(if decide (T3.lowerEarn L) then lowerBonus lay else 0) := by
     by_cases hs : T3.lowerEarn L <;> simp [hs]
-  have hg : (floor+WCT9.dispatchPenalty lay (lowDigits v++[T-S])≤
+  have hg : (floor+WCT9.CanonicalPolicy.dispatchPenalty lay (lowDigits v++[T-S])≤
       pathReward lay (decide (T3.lowerEarn L)) (lowDigits v++[T-S]))↔
       floor≤credit lay (decide (T3.lowerEarn L)) (lowDigits v++[T-S]) := by
-    simp [credit,WCT9.dispatchPenalty,hl]
+    simp [credit,WCT9.CanonicalPolicy.dispatchPenalty,hl]
   rw [e',e] at h
   simpa only [hg] using h
 
@@ -31349,7 +31371,7 @@ theorem length_filter_range (n : Nat) (p : Nat → Prop) [DecidablePred p] :
     by_cases h : p n <;> simp [h]
 /-- Path-aware producer reward test (`low` = the LOW half was selected). -/
 def rewardOK (lay : Layer) (floor : Nat) (low : Bool) (ds : List Nat) : Prop :=
-  floor + WCT9.dispatchPenalty lay ds ≤ WCT9.CanonicalPolicy.pathReward lay low ds
+  floor + WCT9.CanonicalPolicy.dispatchPenalty lay ds ≤ WCT9.CanonicalPolicy.pathReward lay low ds
 instance (lay : Layer) (floor : Nat) (low : Bool) (ds : List Nat) : Decidable (rewardOK lay floor low ds) := by
   unfold rewardOK; infer_instance
 theorem reward_credit_le {lay : Layer} {floor : Nat} {low : Bool} {ds : List Nat}
@@ -31434,11 +31456,11 @@ structure CsPre (b : Nat) (A : CsArgs) (s : MachineState) : Prop where
   /-- T51: only the lower reward tables (a `RewardTablesOK` coerces). -/
   reward : Reward.LowerTablesOK s
   zt : ZeroCap.ZtOK b s
-  floorLt : A.floor<24
+  floorLt : A.floor<27
   floorTop : A.lay=0 → A.floor=LocalRouteMachineHelpers.rootFloor A.leaf
   floorMem : A.lay≠0 → s.getMem (0x66010#64)=BitVec.ofNat 64 A.floor
-  /-- T51: the packed top tables (sign block 0xFFF800 = TOP_DATA + 2048) for the top search. -/
-  t51table : A.lay=0 → T51.T51TableW 0xFFF800 s
+  /-- Stage 2B T51: the packed top tables at `0xFFBA80` for the top search. -/
+  t51table : A.lay=0 → T51.T51TableW 0xFFBA80 s
 structure CsInv (b : Nat) (A : CsArgs) (s0 : MachineState) (i : Nat) (t : MachineState) : Prop where
   pc : t.pc = pcOf (capBase b)
   hi : i ≤ capLimit A.lay.val
@@ -31624,7 +31646,7 @@ theorem TrialSt.cf {A : CsArgs} {s0 u : MachineState} {i : Nat} {flag : Nat}
   ht.frame hu.frame (by intro j hj hj'; unfold CsW CanonicalHooks.CreditW DigW TOP_DATA ENC EOUT DIGITS FLAG; omega)
 theorem TrialSt.reward {A : CsArgs} {s0 u : MachineState} {i : Nat}
     (hu : TrialSt b A s0 i u) (ht : Reward.LowerTablesOK s0) : Reward.LowerTablesOK u :=
-  ht.frame hu.frame (by intro j hj hj'; unfold CsW CanonicalHooks.CreditW DigW TOP_DATA ENC EOUT DIGITS FLAG; omega)
+  ht.frame hu.frame (by intro j hj hj'; unfold CsW CanonicalHooks.CreditW DigW ENC EOUT DIGITS FLAG; omega)
 theorem TrialSt.zt {A : CsArgs} {s0 u : MachineState} {i : Nat} {b' : Nat} (hb' : b' = 354 ∨ b' = 543)
     (hu : TrialSt b A s0 i u) (ht : ZeroCap.ZtOK b' s0) : ZeroCap.ZtOK b' u :=
   ht.frame hu.frame (by
@@ -31909,7 +31931,7 @@ theorem cs_loop {A : CsArgs} {s0 : MachineState} (hK : KernAt image 543 (Canonic
           by_cases hok : (lowDigits v++[T3.target (WCT9.CanonicalPolicy.normalLayer A.lay)-(lowDigits v).sum]).count 0≤5 ∧ Rank.rankOK v
           · rw [if_pos hok] at p8
             have hTables : Reward.LowerTablesOK t8 := hpre.reward.frame hT8.frame
-              (by intro j hj hj'; unfold CsW CanonicalHooks.CreditW DigW TOP_DATA ENC EOUT DIGITS FLAG; omega)
+              (by intro j hj hj'; unfold CsW CanonicalHooks.CreditW DigW ENC EOUT DIGITS FLAG; omega)
             obtain ⟨kR,tR,sR,kRle,pR,mR,rR,fR⟩ := CanonicalHooks.lower_spec_credit hK t8 A.lay hlz v hTables p8
               (by rw [r8.get (by decide),r7.get (by decide),r6.get (by decide),h6s])
               (by rw [r8.get (by decide),r7.get (by decide),r6.get (by decide),h7s])

@@ -25,7 +25,7 @@ theorem top_pre (index : Nat) (hi : index<2^31) (pair : Digest×Digest)
   have hl : (route index 0).1=index/2^19 := by
     change index/2^19%2^12=index/2^19
     exact Nat.mod_eq_of_lt (by omega)
-  have hf : ClaudeWCT.WCT9.Policy75Safe23.threshold 0 (OuterSigning.requiredCredit index) < 24 := by
+  have hf : ClaudeWCT.WCT9.Policy75Safe23.threshold 0 (OuterSigning.requiredCredit index) < 27 := by
     rw [ClaudeWCT.WCT9.Policy75Safe23.threshold_top]
     have hb := OuterSigning.requiredCredit_bounds index
     omega
@@ -110,7 +110,7 @@ theorem top_tail {im : Image} (hc : TopTailSteps im)
 
 theorem top_residual_small (index : Nat) {low : Bool} {ds : List Nat}
     (h : ClaudeWCT.WCT9.Policy75Safe23.threshold 0 (OuterSigning.requiredCredit index) ≤ CanonicalPolicy.credit 0 low ds) :
-    routeResidual index (OuterSigning.requiredCredit index) 0 low ds<58 := by
+    routeResidual index (OuterSigning.requiredCredit index) 0 low ds<68 := by
   rw [ClaudeWCT.WCT9.Policy75Safe23.threshold_top] at h
   unfold routeResidual CanonicalPolicy.nextResidual
   omega
@@ -122,7 +122,7 @@ structure TopReady (index : Nat) (p : PreparedRoots) (forest : Digest×Digest) (
   pc : t.pc=pcOf 22240
   layer : t.getReg .x8=1
   residual : t.getMem (0x66008#64)=BitVec.ofNat 64 (routeResidual index (OuterSigning.requiredCredit index) 0 low ds)
-  small : routeResidual index (OuterSigning.requiredCredit index) 0 low ds<58
+  small : routeResidual index (OuterSigning.requiredCredit index) 0 low ds<68
   hints : t.getMem (0x66000#64)=0
   c32 : ∃ c<2^32,t.getMem (BitVec.ofNat 64 (SigGolfCandidate.T3M.Sign.ENC+32))=BitVec.ofNat 64 c
   stable : Stable index p forest t
@@ -204,7 +204,7 @@ theorem lower_stage {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
         (route index lay).2 (route index lay).1 (.pair (messageAt p forest lay).1 (messageAt p forest lay).2) 0 (searchLimit lay))
       (LowerStagePost im lay index residual hints p forest s) := by
   have hln : 1≤lay.val ∧ lay.val≤3 := by have := lay.isLt;have : lay.val≠0 := fun h=>hl (Fin.ext h);omega
-  obtain ⟨a,ka,ca,sa,hca,ha⟩ := ht.setup s hp lay.val index residual hints hln hi hr h8 hstable.indexMem hrm hhm
+  obtain ⟨a,ka,ca,sa,hca,ha⟩ := ht.setup s hp lay.val index residual hints hln hi hr h8 hstable.indexMem hrm hhm hstable.tables.reward
   have haf : Frame s a (LowerWrites lay) := ha.frame.mono (fun _ _=>lowerSetupWrites_subset lay)
   have hsta : Stable index p forest a := hstable.frame (haf.mono (fun _ _=>lowerWrites_subset lay hl)) ha.regs (by decide)
   have hac : ∃ c<2^32,a.getMem (BitVec.ofNat 64 (SigGolfCandidate.T3M.Sign.ENC+32))=BitVec.ofNat 64 c := by
@@ -275,8 +275,8 @@ def Choices.r3 (a : Choices) (index : Nat) := routeResidual index (a.r2 index) 2
 
 #check Choices.r3
 
-def Choices.hints (a : Choices) (index : Nat) := 576*ClaudeWCT.WCT9.Policy75Safe23.threshold 1 (a.r1 index) +
-  24*ClaudeWCT.WCT9.Policy75Safe23.threshold 2 (a.r2 index) + ClaudeWCT.WCT9.Policy75Safe23.threshold 3 (a.r3 index)
+def Choices.hints (a : Choices) (index : Nat) := 729*ClaudeWCT.WCT9.Policy75Safe23.threshold 1 (a.r1 index) +
+  27*ClaudeWCT.WCT9.Policy75Safe23.threshold 2 (a.r2 index) + ClaudeWCT.WCT9.Policy75Safe23.threshold 3 (a.r3 index)
 
 #check Choices.hints
 
@@ -285,17 +285,17 @@ def prefixSearch (index : Nat) (p : PreparedRoots) (forest : Digest×Digest) : T
     (.pair (ClaudeWCT.WCT9.topPair 1 p.one.levels).1 (ClaudeWCT.WCT9.topPair 1 p.one.levels).2) 0 (searchLimit 0) | pure none
   let r1 := routeResidual index (OuterSigning.requiredCredit index) 0 l0 d0
   let f1 := ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r1
-  if f1≥17 then return none
+  if f1≥21 then return none
   let some (c1,d1,l1) ← CanonicalPolicy.layerCounterSearchAt 1 f1 (route index 1).2 (route index 1).1
     (.pair (ClaudeWCT.WCT9.topPair 2 p.two.levels).1 (ClaudeWCT.WCT9.topPair 2 p.two.levels).2) 0 (searchLimit 1) | pure none
   let r2 := routeResidual index r1 1 l1 d1
   let f2 := ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r2
-  if f2≥24 then return none
+  if f2≥27 then return none
   let some (c2,d2,l2) ← CanonicalPolicy.layerCounterSearchAt 2 f2 (route index 2).2 (route index 2).1
     (.pair (ClaudeWCT.WCT9.topPair 3 p.three.levels).1 (ClaudeWCT.WCT9.topPair 3 p.three.levels).2) 0 (searchLimit 2) | pure none
   let r3 := routeResidual index r2 2 l2 d2
   let f3 := ClaudeWCT.WCT9.Policy75Safe23.threshold 3 r3
-  if f3≥24 then return none
+  if f3≥27 then return none
   let some (c3,d3,l3) ← CanonicalPolicy.layerCounterSearchAt 3 f3 (route index 3).2 (route index 3).1
     (.pair forest.1 forest.2) 0 (searchLimit 3) | pure none
   pure (some ⟨c0,c1,c2,c3,d0,d1,d2,d3,l0,l1,l2,l3⟩)
@@ -325,7 +325,7 @@ structure PrefixReady (index : Nat) (p : PreparedRoots) (forest : Digest×Digest
   credit : routeResidual index (a.r3 index) 3 a.l3 a.d3=0
   frame : Frame s t WorkWrites
   /-- N7g: the hint digits are in range (`f1 < 16`, `f2, f3 < 24`), so the hint is `< 12288` (mod-R pack). -/
-  hintsLt : (a.hints index)<12288
+  hintsLt : (a.hints index)<16384
   hintsOK : ClaudeWCT.W9.T3M.SharedCodec.HintOK (a.hints index)
 
 #check PrefixReady
@@ -356,7 +356,7 @@ theorem prefix_good {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
     change TopReady index p forest l0 d0 s t0 at h0
     let r1 := routeResidual index (OuterSigning.requiredCredit index) 0 l0 d0
     let f1 := ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r1
-    have hf1 : f1<17 := (floor_small 1 (by decide) r1 h0.small).2 rfl
+    have hf1 : f1<21 := (floor_small 1 (by decide) r1 h0.small).2 rfl
     dsimp only [f1,r1] at hf1
     simp only [if_neg (Nat.not_le.mpr hf1)]
     have H1 := lower_stage hs hlower hltail 1 (by decide) index r1 0 hi h0.small p forest t0
@@ -370,13 +370,13 @@ theorem prefix_good {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
       change LowerReady 1 index r1 0 p forest l1 d1 t0 t1 at h1
       let r2 := routeResidual index r1 1 l1 d1
       let f2 := ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r2
-      have hr2 : r2<42 := (next_stage_bound index 1 (by decide) r1 h0.small l1 d1 h1.floor).1 (by decide)
-      have hf2 : f2<24 := (floor_small 2 (by decide) r2 hr2).1
-      have hints1 : t1.getMem (0x66000#64)=BitVec.ofNat 64 (576*f1) := by simpa [SharedHints.hintWeight] using h1.hints
+      have hr2 : r2<48 := (next_stage_bound index 1 (by decide) r1 h0.small l1 d1 h1.floor).1 (by decide)
+      have hf2 : f2<27 := (floor_small 2 (by decide) r2 hr2).1
+      have hints1 : t1.getMem (0x66000#64)=BitVec.ofNat 64 (729*f1) := by simpa [SharedHints.hintWeight] using h1.hints
       have saved1 : SavedTop d0 t1 := h0.saved.frame h1.frame (lowerWrites_saved 1)
       dsimp only [f2,r2,r1] at hf2
       simp only [if_neg (Nat.not_le.mpr hf2)]
-      have H2 := lower_stage hs hlower hltail 2 (by decide) index r2 (576*f1) hi hr2 p forest t1
+      have H2 := lower_stage hs hlower hltail 2 (by decide) index r2 (729*f1) hi hr2 p forest t1
         h1.pc h1.layer h1.stable h1.residualMem hints1 h1.c32
       refine (TBSim.bind H2 (W₂:=(Canonical.csCost 3+723)+30) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=(Canonical.csCost 2+723)+((Canonical.csCost 3+723)+30)) (by omega) (fun _ _ h=>h)
       intro r2out t2 h2
@@ -384,19 +384,19 @@ theorem prefix_good {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
       | none => exact (TBSim.pure (a:=none) (s:=t2) (Q:=PrefixPost im index p forest s) h2).mono (by omega) (fun _ _ h=>h)
       | some a2 =>
         obtain ⟨c2,d2,l2⟩ := a2
-        change LowerReady 2 index r2 (576*f1) p forest l2 d2 t1 t2 at h2
+        change LowerReady 2 index r2 (729*f1) p forest l2 d2 t1 t2 at h2
         let r3 := routeResidual index r2 2 l2 d2
         let f3 := ClaudeWCT.WCT9.Policy75Safe23.threshold 3 r3
-        have hr3 : r3<24 := (next_stage_bound index 2 (by decide) r2 hr2 l2 d2 h2.floor).1 (by decide)
-        have hf3 : f3<24 := (floor_small 3 (by decide) r3 hr3).1
-        have hints2 : t2.getMem (0x66000#64)=BitVec.ofNat 64 (576*f1+24*f2) := by simpa [SharedHints.hintWeight] using h2.hints
+        have hr3 : r3<27 := (next_stage_bound index 2 (by decide) r2 hr2 l2 d2 h2.floor).1 (by decide)
+        have hf3 : f3<27 := (floor_small 3 (by decide) r3 hr3).1
+        have hints2 : t2.getMem (0x66000#64)=BitVec.ofNat 64 (729*f1+27*f2) := by simpa [SharedHints.hintWeight] using h2.hints
         have saved2 : SavedTop d0 t2 := saved1.frame h2.frame (lowerWrites_saved 2)
         have one1 : PiecesStored 1 (preparedPieces 1 (route index 1).1 p.one d1) t1 := ⟨h1.values,h1.path⟩
         have one2 := one1.frame_lower (current:=2) (by decide) (by decide) (by decide)
           (prepared_length 1 (by decide) _ _ _).1 (prepared_length 1 (by decide) _ _ _).2 h2.frame
         dsimp only [f3,r3,r2,r1] at hf3
         simp only [if_neg (Nat.not_le.mpr hf3)]
-        have H3 := lower_stage hs hlower hltail 3 (by decide) index r3 (576*f1+24*f2) hi hr3 p forest t2
+        have H3 := lower_stage hs hlower hltail 3 (by decide) index r3 (729*f1+27*f2) hi hr3 p forest t2
           h2.pc h2.layer h2.stable h2.residualMem hints2 h2.c32
         refine (TBSim.bind H3 (W₂:=30) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=(Canonical.csCost 3+723)+30) (by omega) (fun _ _ h=>h)
         intro r3out t3 h3
@@ -404,7 +404,7 @@ theorem prefix_good {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
         | none => exact (TBSim.pure (a:=none) (s:=t3) (Q:=PrefixPost im index p forest s) h3).mono (by omega) (fun _ _ h=>h)
         | some a3 =>
           obtain ⟨c3,d3,l3⟩ := a3
-          change LowerReady 3 index r3 (576*f1+24*f2) p forest l3 d3 t2 t3 at h3
+          change LowerReady 3 index r3 (729*f1+27*f2) p forest l3 d3 t2 t3 at h3
           have hz : routeResidual index r3 3 l3 d3=0 :=
             (next_stage_bound index 3 (by decide) r3 hr3 l3 d3 h3.floor).2 rfl
           have saved3 : SavedTop d0 t3 := saved2.frame h3.frame (lowerWrites_saved 3)
@@ -422,7 +422,7 @@ theorem prefix_good {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
           · exact two3.frame_finish (by decide) (prepared_length 2 (by decide) _ _ _).1 (prepared_length 2 (by decide) _ _ _).2 ht.frame
           · exact three3.frame_finish (by decide) (prepared_length 3 (by decide) _ _ _).1 (prepared_length 3 (by decide) _ _ _).2 ht.frame
           · have hm := (ht.frame.get (A:=0x66000) (by decide) (by unfold SigGolfCandidate.T3M.Sign.DIGITS;omega)).trans h3.hints
-            change t.getMem (0x66000#64)=BitVec.ofNat 64 (576*f1+24*f2+f3)
+            change t.getMem (0x66000#64)=BitVec.ofNat 64 (729*f1+27*f2+f3)
             simpa [SharedHints.hintWeight] using hm
           · have hm := (ht.frame.get (A:=0x66008) (by decide) (by unfold SigGolfCandidate.T3M.Sign.DIGITS;omega)).trans h3.residualMem
             change t.getMem (0x66008#64)=BitVec.ofNat 64 0
@@ -519,7 +519,7 @@ structure Completed (index : Nat) (p : PreparedRoots) (a : Choices) (top : T3.Pi
   hints : t.getMem (0x66000#64)=BitVec.ofNat 64 (a.hints index)
   residual : t.getMem (0x66008#64)=0
   credit : routeResidual index (a.r3 index) 3 a.l3 a.d3=0
-  hintsLt : (a.hints index)<12288
+  hintsLt : (a.hints index)<16384
   hintsOK : ClaudeWCT.W9.T3M.SharedCodec.HintOK (a.hints index)
 
 #check Completed

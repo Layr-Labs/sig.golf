@@ -14,7 +14,7 @@ open ClaudeWCT.W9.Machine.Expand ClaudeWCT.W9.Machine.Expand.SharedCompactMain
 def work : Nat := 5181+OuterForestHalted.work
 
 theorem continue_search {sk : BitVec 256} {s0 s : MachineState} {pk : Digest} {b : SharedCodec.CBytes}
-    (initial : InitialMemory b pk s0) (hh:(SharedCodec.sigDecC b).policyHints.toNat<12288)
+    (initial : InitialMemory b pk s0) (hh:(SharedCodec.sigDecC b).policyHints.toNat<16384)
     {r : Option (BitVec 32 × HashOutput)} (hs : SharedFront.Searched s0 b r s) :
     TBSim OuterImages.expandImage sk s work
       (match r with | none=>pure none | some (counter,output)=>OuterForestSuffix.forestProgram output b counter pk) OuterForestHalt.Post := by

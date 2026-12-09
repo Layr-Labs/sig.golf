@@ -1177,7 +1177,13 @@ def credits (w : Word) : Nat :=
 def copies (w : Word) : Nat :=
   (∑ g : Fin 9, tcopies 6 (decide (g.val = 0)) (w.1 g).val) + (∑ j : Fin 7, tcopies 5 false (w.2.1 j).val) +
     pcopies w.2.2.val
-def penalty (w : Word) : Nat := ∑ j : Fin 7, ind (pen j = true ∧ tsum 5 (w.2.1 j).val < 3)
+def penalty (w : Word) : Nat :=
+  (∑ j : Fin 7, ind (!ClaudeWCT.WCT9.CanonicalPolicy.r5RowInl j.val (w.2.1 j).val)) +
+  2 * (∑ g : Fin 9, if g.val = 0 then 0 else ind (tsum 6 (w.1 g).val < 3)) +
+  (∑ j : Fin 7, ind (tsum 5 (w.2.1 j).val = 0))
+def s8Reward (w : Word) : Nat :=
+  (∑ g : Fin 9, if g.val = 0 then 0 else ind (tsum 6 (w.1 g).val = 10)) +
+  (∑ j : Fin 7, ind (tsum 5 (w.2.1 j).val = 8))
 
 
 theorem topCredit_encode (w : Word) :

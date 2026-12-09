@@ -11,14 +11,14 @@ open ClaudeWCT.W9.Machine.Expand.SharedCompactMain
 theorem expandN_source (message : SigGolfCandidate.T3.Message) (pk : Digest) (b : SharedCodec.CBytes)
     (hfill : SharedForest.fillTopSignature (SharedCodec.sigDecC b) 0=SharedCodec.sigDecC b) :
     OuterExpand.expandN message pk (SharedCodec.sigDecC b)=
-      if (SharedCodec.sigDecC b).policyHints.toNat ≥ 12288 then pure none else
+      if (SharedCodec.sigDecC b).policyHints.toNat ≥ 16384 then pure none else
         SharedForest.sharedDigestSearch (SharedCodec.sigDecC b).rho message 0 ((11*2^17)) >>= fun result=>
           match result with
           | none => pure none
           | some (counter,output)=>OuterForestSuffix.forestProgram output b counter pk := by
   unfold OuterExpand.expandN
   rw [hfill]
-  by_cases bad:(SharedCodec.sigDecC b).policyHints.toNat ≥ 12288
+  by_cases bad:(SharedCodec.sigDecC b).policyHints.toNat ≥ 16384
   · simp only [bad,ite_true]
   rw [if_neg bad,if_neg bad]
   apply congrArg (fun k=>SharedForest.sharedDigestSearch (SharedCodec.sigDecC b).rho message 0 ((11*2^17)) >>= k)

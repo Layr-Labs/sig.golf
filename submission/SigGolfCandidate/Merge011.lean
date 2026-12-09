@@ -1054,11 +1054,37 @@ has the same lower digit layout and this exact target. -/
 def normalLayer (lay : Layer) : Layer := if lay = 0 then 0 else 1
 def decode (lay : Layer) (answer : Digest) : Option (List Nat) :=
   SigGolfCandidate.T3.decode (normalLayer lay) answer
-/-- R1 (soispoke f25ef952, N7g): the chain-0 ladder reward of a lower layer. Verify no longer executes
-`addi a2,tp,752` in the 64 chain-0 ladder tails; a chain-0 walk passes that word exactly when it takes at least two
-steps, i.e. digit 0 is at most 5 (lower `maxDigit` 7). One cycle, lower layers only. -/
+/-- Stage 2B: per-triple bitmasks of inlined lower rows (`active = [1,4,7,8,9,11,13]`). -/
+def lowInlMask : List Nat := [0, 13144492538003884704429766859331721136193200316844950395548381351680712127766191029615175128474550747202537353000469771260204302346265932291824228059054080, 0, 0, 12178758869697859032113072706703643565793757287038090651415147081759901713086243128140423969490005529651362898002075577962857782509960689497224576088670208, 0, 0, 13351940458964591130219695624447988503511719228974180730305920007900168409385203172987635723324589528652743435240897299138920774020993631345458349420314624, 12828610344733679715115189313401274644514580820690992269159160290160458513727037135424378043750517772090580328046738566519497612957142461212792197637734400, 12402222335196902317105973123340407667918413384047963872181411766228568851745391588043788002316759716779503824723990382449654674183819310058672524619677696, 0, 13072612731694031985287122229279726510739969368478411424453799606739522834852527284738016838098927887080624023303193665526345237955414983439357165267058688, 0, 8938538619961635752100931709376081759568576070558919401231641012732084037680989607818989074137650984814493426800747338496550816856289139824985669546016768]
+def lowRowInl (t k : Nat) : Bool := (lowInlMask.getD t 0).testBit k
+/-- Stage 2B: per-group bitmasks of inlined top r5 rows (`j = 0..6` for `q = 9..15`). -/
+def r5InlMask : List Nat := [42535294597465385440808330525984842240, 42535295865117270153950556437253944080, 42535251497344977678558686118436298752, 42535251497344977678558686118436298752, 42535295865117307932920700027889777560, 42535295825503226685013029169053827070, 42535294597465385293234377936308429312]
+def r5RowInl (j k : Nat) : Bool := (r5InlMask.getD j 0).testBit k
+/-- Stage 2B: non-inlined top r5 row penalty (1 cycle per non-inlined row in `q = 9..15`). -/
+def topR5Penalty (digits : List Nat) : Nat :=
+  ((List.range' 9 7).filter fun q =>
+    !r5RowInl (q - 9) (digits.getD (3 * q) 0 + 5 * digits.getD (3 * q + 1) 0 + 25 * digits.getD (3 * q + 2) 0)).length
+/-- Stage 2B: top S8 low-digit-sum penalty (`2` for r6 `q=1..8` with sum `< 3`, `1` for r5 `q=9..15` with sum `= 0`). -/
+def topS8Penalty (digits : List Nat) : Nat :=
+  2 * ((List.range' 1 8).filter fun q =>
+    decide (digits.getD (3 * q) 0 + digits.getD (3 * q + 1) 0 + digits.getD (3 * q + 2) 0 < 3)).length +
+  ((List.range' 9 7).filter fun q =>
+    decide (digits.getD (3 * q) 0 + digits.getD (3 * q + 1) 0 + digits.getD (3 * q + 2) 0 = 0)).length
+/-- Stage 2B: top S8 high-digit-sum reward (`1` for r6 `q=1..8` with sum `= 10`, `1` for r5 `q=9..15` with sum `= 8`). -/
+def topS8Reward (digits : List Nat) : Nat :=
+  ((List.range' 1 8).filter fun q =>
+    decide (digits.getD (3 * q) 0 + digits.getD (3 * q + 1) 0 + digits.getD (3 * q + 2) 0 = 10)).length +
+  ((List.range' 9 7).filter fun q =>
+    decide (digits.getD (3 * q) 0 + digits.getD (3 * q + 1) 0 + digits.getD (3 * q + 2) 0 = 8)).length
+def topDispatchPenalty (digits : List Nat) : Nat := topR5Penalty digits + topS8Penalty digits
+def dispatchPenalty (lay : Layer) (digits : List Nat) : Nat := if lay = 0 then topDispatchPenalty digits else 0
+/-- Stage 2B ladder/inline reward: on top (`lay = 0`) equals `topS8Reward`;
+on lower layers equals `[d_0 ≤ 5]` plus the count of inlined lower triples `t < 14`. -/
 def ladderReward (lay : Layer) (digits : List Nat) : Nat :=
-  if lay ≠ 0 ∧ digits.getD 0 0 ≤ 5 then 1 else 0
+  if lay = 0 then topS8Reward digits
+  else (if digits.getD 0 0 ≤ 5 then 1 else 0) +
+    ((List.range 14).filter fun t =>
+      lowRowInl t (digits.getD (3 * t) 0 + 8 * digits.getD (3 * t + 1) 0 + 64 * digits.getD (3 * t + 2) 0)).length
 /-- Word reward (credited instructions) of a decoded word, independent of the selected half
 (R1: plus `ladderReward`). -/
 def reward (lay : Layer) (digits : List Nat) : Nat :=

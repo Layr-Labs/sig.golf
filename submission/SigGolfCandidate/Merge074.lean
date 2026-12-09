@@ -326,19 +326,18 @@ theorem u4_spec (s : MachineState) (hpc : s.pc = pcOf 60930) (h28 : s.getReg .x2
     t3n [h28]
     rfl
 
-/-- Y5: the decode's value on the index code `r` (the symbolic result of `cDec`). -/
+/-- Stage 2B: the decode's value on the index code `r` (the symbolic result of `cDec`). -/
 def decVal (v : Word) : Word :=
-  let q := rv64_divu v 15#64
-  let i3 := rv64_remu v 15#64
-  let i2 := rv64_remu q 6#64
-  let i1 := rv64_divu q 6#64
-  let b (c : Bool) : Word := if c then 1#64 else 0#64
-  let f (x : Word) (n : Word) := b (x.ult n) ^^^ 1#64
-  let a2 := ((f i2 1#64) <<< 2) + ((f i2 2#64) <<< 1) + ((f i2 3#64) <<< 1) + ((f i2 4#64) <<< 1) + ((f i2 5#64) <<< 1) + 6#64
-  let a1 := (f i1 1#64 + ((f i1 1#64) <<< 2)) + ((0#64 - f i1 2#64) &&& 3#64) + ((f i1 3#64) <<< 1) + 6#64
-  let a3 := (i3 - (b (i3.ult 1#64) <<< 1)) + 8#64
-  let a3 := a3 + (b (a3.ult 10#64) ^^^ 1#64)
-  (a3 + a2 * 24#64) + a1 * 576#64
+  let q := rv64_divu v 18#64
+  let i3 := rv64_remu v 18#64
+  let i2 := rv64_remu q 5#64
+  let i1 := rv64_divu q 5#64
+  let b (c : Bool) : Word := if c = true then 1#64 else 0#64
+  let step (acc x k d : Word) : Word := acc + ((b (x.ult k) - 1#64) &&& d)
+  let a3 := (i3 - b (i3.ult 1#64)) + 9#64
+  let a2 := step (step (step (((b (i2.ult 1#64) - 1#64) &&& 5#64) + 8#64) i2 2#64 3#64) i2 3#64 3#64) i2 4#64 2#64
+  let a1 := step (step (((b (i1.ult 1#64) - 1#64) &&& 4#64) + 10#64) i1 2#64 3#64) i1 3#64 3#64
+  (a3 + a2 * 27#64) + a1 * 729#64
 
 theorem decVal_table : ∀ r : Fin 360,
     decVal (BitVec.ofNat 64 r.val) = BitVec.ofNat 64 (ClaudeWCT.W9.T3M.SharedCodec.packH r.val) := by decide +kernel
@@ -368,11 +367,11 @@ theorem dec_spec (s : MachineState) (hpc : s.pc = pcOf 88000) (r : Nat) (hr : r 
 
 theorem h_spec (s : MachineState) (hpc : s.pc = pcOf 54644) :
     ∃ t, Steps Images.expandImage s 3 3 t ∧
-      t.pc = (if (s.getReg .x6).toNat < 12288 then pcOf 54648 else pcOf 54647) ∧
+      t.pc = (if (s.getReg .x6).toNat < 16384 then pcOf 54648 else pcOf 54647) ∧
       RegsExcept s t [.x7] ∧ ∀ A, t.getMem A = s.getMem A := by
   refine ⟨_, symRun_sound eH codeAt_H s hpc trivial, ?_, ?_, fun A => rfl⟩
   · simp only [Result.toState_pc, eH.res, E.eval, BinOp.eval, CmpOp.eval]
-    by_cases h : (s.getReg .x6).toNat < 12288
+    by_cases h : (s.getReg .x6).toNat < 16384
     · rw [if_pos h]; simp [BitVec.ult, h]
     · rw [if_neg h]; simp [BitVec.ult, h]
   · intro r hr
@@ -1213,7 +1212,7 @@ theorem nOfM_eq {M : Word → Word} {b : T1C.CBytes} (h : SigMem M b) : nOfM M =
   rw [e0, e1, digest_split, xR_xOfB h]
   norm_num
 
-theorem packH_lt (t : Nat) (ht : t < 360) : SharedCodec.packH t < 12288 := by
+theorem packH_lt (t : Nat) (ht : t < 360) : SharedCodec.packH t < 16384 := by
   have := SharedCodec.packH_le_9671 t ht; omega
 
 theorem hint_eq {M : Word → Word} {b : T1C.CBytes} (h : SigMem M b) :
@@ -1223,7 +1222,7 @@ theorem hint_eq {M : Word → Word} {b : T1C.CBytes} (h : SigMem M b) :
   unfold T1C.hints
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show SharedCodec.packH (T1C.nOfB b % 360) < 2 ^ 16 by omega)]
 
-theorem hint_lt {M : Word → Word} {b : T1C.CBytes} (h : SigMem M b) : (T1C.hints b).toNat < 12288 := by
+theorem hint_lt {M : Word → Word} {b : T1C.CBytes} (h : SigMem M b) : (T1C.hints b).toNat < 16384 := by
   have hl := packH_lt (T1C.nOfB b % 360) (Nat.mod_lt _ (by norm_num))
   unfold T1C.hints
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show SharedCodec.packH (T1C.nOfB b % 360) < 2 ^ 16 by omega)]
@@ -2147,40 +2146,93 @@ theorem signLegacyData_flag : signLegacyData.getD 631 0 = BitVec.ofNat 8 1 := si
 theorem signData_flag : signData.getD (82048 + 631) 0 = BitVec.ofNat 8 1 := by
   rw [signData, show 82048 + 631 = 128 + (81920 + 631) by omega, getD_prefixed _ _ _ _ signZtData_length,
     getD_prefixed _ _ _ _ signPrefixData_length]; exact signLegacyData_flag
-private theorem sign_lower_check :
-    (signLegacyData.drop 1024).take 1024 =
-      List.ofFn (fun j : Fin 1024 => Reward.rewardTableByte (1024 + j.val)) := by
+/-! ### Stage 2B unified data block `s2bBlob` (`0xFFA800..0xFFD200`, 42 × 256 = 10,752 B) shared by sign & expand -/
+def s2bChunks : List (List (BitVec 8)) := [s2bData_0, s2bData_1, s2bData_2, s2bData_3, s2bData_4, s2bData_5, s2bData_6, s2bData_7, s2bData_8, s2bData_9, s2bData_10, s2bData_11, s2bData_12, s2bData_13, s2bData_14, s2bData_15, s2bData_16, s2bData_17, s2bData_18, s2bData_19, s2bData_20, s2bData_21, s2bData_22, s2bData_23, s2bData_24, s2bData_25, s2bData_26, s2bData_27, s2bData_28, s2bData_29, s2bData_30, s2bData_31, s2bData_32, s2bData_33, s2bData_34, s2bData_35, s2bData_36, s2bData_37, s2bData_38, s2bData_39, s2bData_40, s2bData_41]
+def s2bBlob : List (BitVec 8) := s2bChunks.flatten
+theorem s2bBlob_length : s2bBlob.length = 10752 := by
+  rw [s2bBlob, s2bChunks, List.length_flatten]; decide +kernel
+private theorem signPre248_length : ([signPrefix_0, signPrefix_1, signPrefix_2, signPrefix_3, signPrefix_4, signPrefix_5, signPrefix_6, signPrefix_7, signPrefix_8, signPrefix_9, signPrefix_10, signPrefix_11, signPrefix_12, signPrefix_13, signPrefix_14, signPrefix_15, signPrefix_16, signPrefix_17, signPrefix_18, signPrefix_19, signPrefix_20, signPrefix_21, signPrefix_22, signPrefix_23, signPrefix_24, signPrefix_25, signPrefix_26, signPrefix_27, signPrefix_28, signPrefix_29, signPrefix_30, signPrefix_31, signPrefix_32, signPrefix_33, signPrefix_34, signPrefix_35, signPrefix_36, signPrefix_37, signPrefix_38, signPrefix_39, signPrefix_40, signPrefix_41, signPrefix_42, signPrefix_43, signPrefix_44, signPrefix_45, signPrefix_46, signPrefix_47, signPrefix_48, signPrefix_49, signPrefix_50, signPrefix_51, signPrefix_52, signPrefix_53, signPrefix_54, signPrefix_55, signPrefix_56, signPrefix_57, signPrefix_58, signPrefix_59, signPrefix_60, signPrefix_61, signPrefix_62, signPrefix_63, signPrefix_64, signPrefix_65, signPrefix_66, signPrefix_67, signPrefix_68, signPrefix_69, signPrefix_70, signPrefix_71, signPrefix_72, signPrefix_73, signPrefix_74, signPrefix_75, signPrefix_76, signPrefix_77, signPrefix_78, signPrefix_79, signPrefix_80, signPrefix_81, signPrefix_82, signPrefix_83, signPrefix_84, signPrefix_85, signPrefix_86, signPrefix_87, signPrefix_88, signPrefix_89, signPrefix_90, signPrefix_91, signPrefix_92, signPrefix_93, signPrefix_94, signPrefix_95, signPrefix_96, signPrefix_97, signPrefix_98, signPrefix_99, signPrefix_100, signPrefix_101, signPrefix_102, signPrefix_103, signPrefix_104, signPrefix_105, signPrefix_106, signPrefix_107, signPrefix_108, signPrefix_109, signPrefix_110, signPrefix_111, signPrefix_112, signPrefix_113, signPrefix_114, signPrefix_115, signPrefix_116, signPrefix_117, signPrefix_118, signPrefix_119, signPrefix_120, signPrefix_121, signPrefix_122, signPrefix_123, signPrefix_124, signPrefix_125, signPrefix_126, signPrefix_127, signPrefix_128, signPrefix_129, signPrefix_130, signPrefix_131, signPrefix_132, signPrefix_133, signPrefix_134, signPrefix_135, signPrefix_136, signPrefix_137, signPrefix_138, signPrefix_139, signPrefix_140, signPrefix_141, signPrefix_142, signPrefix_143, signPrefix_144, signPrefix_145, signPrefix_146, signPrefix_147, signPrefix_148, signPrefix_149, signPrefix_150, signPrefix_151, signPrefix_152, signPrefix_153, signPrefix_154, signPrefix_155, signPrefix_156, signPrefix_157, signPrefix_158, signPrefix_159, signPrefix_160, signPrefix_161, signPrefix_162, signPrefix_163, signPrefix_164, signPrefix_165, signPrefix_166, signPrefix_167, signPrefix_168, signPrefix_169, signPrefix_170, signPrefix_171, signPrefix_172, signPrefix_173, signPrefix_174, signPrefix_175, signPrefix_176, signPrefix_177, signPrefix_178, signPrefix_179, signPrefix_180, signPrefix_181, signPrefix_182, signPrefix_183, signPrefix_184, signPrefix_185, signPrefix_186, signPrefix_187, signPrefix_188, signPrefix_189, signPrefix_190, signPrefix_191, signPrefix_192, signPrefix_193, signPrefix_194, signPrefix_195, signPrefix_196, signPrefix_197, signPrefix_198, signPrefix_199, signPrefix_200, signPrefix_201, signPrefix_202, signPrefix_203, signPrefix_204, signPrefix_205, signPrefix_206, signPrefix_207, signPrefix_208, signPrefix_209, signPrefix_210, signPrefix_211, signPrefix_212, signPrefix_213, signPrefix_214, signPrefix_215, signPrefix_216, signPrefix_217, signPrefix_218, signPrefix_219, signPrefix_220, signPrefix_221, signPrefix_222, signPrefix_223, signPrefix_224, signPrefix_225, signPrefix_226, signPrefix_227, signPrefix_228, signPrefix_229, signPrefix_230, signPrefix_231, signPrefix_232, signPrefix_233, signPrefix_234, signPrefix_235, signPrefix_236, signPrefix_237, signPrefix_238, signPrefix_239, signPrefix_240, signPrefix_241, signPrefix_242, signPrefix_243, signPrefix_244, signPrefix_245, signPrefix_246, signPrefix_247] : List (List (BitVec 8))).flatten.length = 63488 := by
+  rw [List.length_flatten]; decide +kernel
+private theorem expandPre20_length : ([expandPrefix_0, expandPrefix_1, expandPrefix_2, expandPrefix_3, expandPrefix_4, expandPrefix_5, expandPrefix_6, expandPrefix_7, expandPrefix_8, expandPrefix_9, expandPrefix_10, expandPrefix_11, expandPrefix_12, expandPrefix_13, expandPrefix_14, expandPrefix_15, expandPrefix_16, expandPrefix_17, expandPrefix_18, expandPrefix_19] : List (List (BitVec 8))).flatten.length = 5120 := by
+  rw [List.length_flatten]; decide +kernel
+theorem signPrefixData_s2b (i : Nat) (hi : i < 10752) : signPrefixData.getD (63488 + i) 0 = s2bBlob.getD i 0 := by
+  have heq : signPrefixData = ([signPrefix_0, signPrefix_1, signPrefix_2, signPrefix_3, signPrefix_4, signPrefix_5, signPrefix_6, signPrefix_7, signPrefix_8, signPrefix_9, signPrefix_10, signPrefix_11, signPrefix_12, signPrefix_13, signPrefix_14, signPrefix_15, signPrefix_16, signPrefix_17, signPrefix_18, signPrefix_19, signPrefix_20, signPrefix_21, signPrefix_22, signPrefix_23, signPrefix_24, signPrefix_25, signPrefix_26, signPrefix_27, signPrefix_28, signPrefix_29, signPrefix_30, signPrefix_31, signPrefix_32, signPrefix_33, signPrefix_34, signPrefix_35, signPrefix_36, signPrefix_37, signPrefix_38, signPrefix_39, signPrefix_40, signPrefix_41, signPrefix_42, signPrefix_43, signPrefix_44, signPrefix_45, signPrefix_46, signPrefix_47, signPrefix_48, signPrefix_49, signPrefix_50, signPrefix_51, signPrefix_52, signPrefix_53, signPrefix_54, signPrefix_55, signPrefix_56, signPrefix_57, signPrefix_58, signPrefix_59, signPrefix_60, signPrefix_61, signPrefix_62, signPrefix_63, signPrefix_64, signPrefix_65, signPrefix_66, signPrefix_67, signPrefix_68, signPrefix_69, signPrefix_70, signPrefix_71, signPrefix_72, signPrefix_73, signPrefix_74, signPrefix_75, signPrefix_76, signPrefix_77, signPrefix_78, signPrefix_79, signPrefix_80, signPrefix_81, signPrefix_82, signPrefix_83, signPrefix_84, signPrefix_85, signPrefix_86, signPrefix_87, signPrefix_88, signPrefix_89, signPrefix_90, signPrefix_91, signPrefix_92, signPrefix_93, signPrefix_94, signPrefix_95, signPrefix_96, signPrefix_97, signPrefix_98, signPrefix_99, signPrefix_100, signPrefix_101, signPrefix_102, signPrefix_103, signPrefix_104, signPrefix_105, signPrefix_106, signPrefix_107, signPrefix_108, signPrefix_109, signPrefix_110, signPrefix_111, signPrefix_112, signPrefix_113, signPrefix_114, signPrefix_115, signPrefix_116, signPrefix_117, signPrefix_118, signPrefix_119, signPrefix_120, signPrefix_121, signPrefix_122, signPrefix_123, signPrefix_124, signPrefix_125, signPrefix_126, signPrefix_127, signPrefix_128, signPrefix_129, signPrefix_130, signPrefix_131, signPrefix_132, signPrefix_133, signPrefix_134, signPrefix_135, signPrefix_136, signPrefix_137, signPrefix_138, signPrefix_139, signPrefix_140, signPrefix_141, signPrefix_142, signPrefix_143, signPrefix_144, signPrefix_145, signPrefix_146, signPrefix_147, signPrefix_148, signPrefix_149, signPrefix_150, signPrefix_151, signPrefix_152, signPrefix_153, signPrefix_154, signPrefix_155, signPrefix_156, signPrefix_157, signPrefix_158, signPrefix_159, signPrefix_160, signPrefix_161, signPrefix_162, signPrefix_163, signPrefix_164, signPrefix_165, signPrefix_166, signPrefix_167, signPrefix_168, signPrefix_169, signPrefix_170, signPrefix_171, signPrefix_172, signPrefix_173, signPrefix_174, signPrefix_175, signPrefix_176, signPrefix_177, signPrefix_178, signPrefix_179, signPrefix_180, signPrefix_181, signPrefix_182, signPrefix_183, signPrefix_184, signPrefix_185, signPrefix_186, signPrefix_187, signPrefix_188, signPrefix_189, signPrefix_190, signPrefix_191, signPrefix_192, signPrefix_193, signPrefix_194, signPrefix_195, signPrefix_196, signPrefix_197, signPrefix_198, signPrefix_199, signPrefix_200, signPrefix_201, signPrefix_202, signPrefix_203, signPrefix_204, signPrefix_205, signPrefix_206, signPrefix_207, signPrefix_208, signPrefix_209, signPrefix_210, signPrefix_211, signPrefix_212, signPrefix_213, signPrefix_214, signPrefix_215, signPrefix_216, signPrefix_217, signPrefix_218, signPrefix_219, signPrefix_220, signPrefix_221, signPrefix_222, signPrefix_223, signPrefix_224, signPrefix_225, signPrefix_226, signPrefix_227, signPrefix_228, signPrefix_229, signPrefix_230, signPrefix_231, signPrefix_232, signPrefix_233, signPrefix_234, signPrefix_235, signPrefix_236, signPrefix_237, signPrefix_238, signPrefix_239, signPrefix_240, signPrefix_241, signPrefix_242, signPrefix_243, signPrefix_244, signPrefix_245, signPrefix_246, signPrefix_247] : List (List (BitVec 8))).flatten ++ s2bBlob ++
+      ([signPrefix_290, signPrefix_291, signPrefix_292, signPrefix_293, signPrefix_294, signPrefix_295, signPrefix_296, signPrefix_297, signPrefix_298, signPrefix_299, signPrefix_300, signPrefix_301, signPrefix_302, signPrefix_303, signPrefix_304, signPrefix_305, signPrefix_306, signPrefix_307, signPrefix_308, signPrefix_309, signPrefix_310, signPrefix_311, signPrefix_312, signPrefix_313, signPrefix_314, signPrefix_315, signPrefix_316, signPrefix_317, signPrefix_318, signPrefix_319] : List (List (BitVec 8))).flatten := by
+    simp only [signPrefixData, s2bBlob, s2bChunks, List.flatten_cons, List.flatten_nil, List.append_nil, List.append_assoc,
+      signPrefix_248, signPrefix_249, signPrefix_250, signPrefix_251, signPrefix_252, signPrefix_253, signPrefix_254, signPrefix_255, signPrefix_256, signPrefix_257, signPrefix_258, signPrefix_259, signPrefix_260, signPrefix_261, signPrefix_262, signPrefix_263, signPrefix_264, signPrefix_265, signPrefix_266, signPrefix_267, signPrefix_268, signPrefix_269, signPrefix_270, signPrefix_271, signPrefix_272, signPrefix_273, signPrefix_274, signPrefix_275, signPrefix_276, signPrefix_277, signPrefix_278, signPrefix_279, signPrefix_280, signPrefix_281, signPrefix_282, signPrefix_283, signPrefix_284, signPrefix_285, signPrefix_286, signPrefix_287, signPrefix_288, signPrefix_289]
+  rw [heq, List.append_assoc, getD_prefixed _ _ _ _ signPre248_length, List.getD_eq_getElem?_getD,
+    List.getElem?_append_left (by rw [s2bBlob_length]; exact hi), ← List.getD_eq_getElem?_getD]
+theorem expandPrefixData_s2b (i : Nat) (hi : i < 10752) : expandPrefixData.getD (5120 + i) 0 = s2bBlob.getD i 0 := by
+  have heq : expandPrefixData = ([expandPrefix_0, expandPrefix_1, expandPrefix_2, expandPrefix_3, expandPrefix_4, expandPrefix_5, expandPrefix_6, expandPrefix_7, expandPrefix_8, expandPrefix_9, expandPrefix_10, expandPrefix_11, expandPrefix_12, expandPrefix_13, expandPrefix_14, expandPrefix_15, expandPrefix_16, expandPrefix_17, expandPrefix_18, expandPrefix_19] : List (List (BitVec 8))).flatten ++ s2bBlob ++
+      ([expandPrefix_62, expandPrefix_63, expandPrefix_64, expandPrefix_65, expandPrefix_66, expandPrefix_67, expandPrefix_68, expandPrefix_69, expandPrefix_70, expandPrefix_71, expandPrefix_72, expandPrefix_73, expandPrefix_74, expandPrefix_75, expandPrefix_76, expandPrefix_77, expandPrefix_78, expandPrefix_79, expandPrefix_80, expandPrefix_81, expandPrefix_82, expandPrefix_83, expandPrefix_84, expandPrefix_85, expandPrefix_86, expandPrefix_87, expandPrefix_88, expandPrefix_89, expandPrefix_90, expandPrefix_91] : List (List (BitVec 8))).flatten := by
+    simp only [expandPrefixData, s2bBlob, s2bChunks, List.flatten_cons, List.flatten_nil, List.append_nil, List.append_assoc,
+      expandPrefix_20, expandPrefix_21, expandPrefix_22, expandPrefix_23, expandPrefix_24, expandPrefix_25, expandPrefix_26, expandPrefix_27, expandPrefix_28, expandPrefix_29, expandPrefix_30, expandPrefix_31, expandPrefix_32, expandPrefix_33, expandPrefix_34, expandPrefix_35, expandPrefix_36, expandPrefix_37, expandPrefix_38, expandPrefix_39, expandPrefix_40, expandPrefix_41, expandPrefix_42, expandPrefix_43, expandPrefix_44, expandPrefix_45, expandPrefix_46, expandPrefix_47, expandPrefix_48, expandPrefix_49, expandPrefix_50, expandPrefix_51, expandPrefix_52, expandPrefix_53, expandPrefix_54, expandPrefix_55, expandPrefix_56, expandPrefix_57, expandPrefix_58, expandPrefix_59, expandPrefix_60, expandPrefix_61]
+  rw [heq, List.append_assoc, getD_prefixed _ _ _ _ expandPre20_length, List.getD_eq_getElem?_getD,
+    List.getElem?_append_left (by rw [s2bBlob_length]; exact hi), ← List.getD_eq_getElem?_getD]
+theorem signData_s2b (i : Nat) (hi : i < 10752) : signData.getD (63616 + i) 0 = s2bBlob.getD i 0 := by
+  rw [signData, show 63616 + i = 128 + (63488 + i) by omega, getD_prefixed _ _ _ _ signZtData_length,
+    List.getD_eq_getElem?_getD, List.getElem?_append_left (by rw [signPrefixData_length]; omega),
+    ← List.getD_eq_getElem?_getD]
+  exact signPrefixData_s2b i hi
+theorem expandData_s2b (i : Nat) (hi : i < 10752) : expandData.getD (7408 + i) 0 = s2bBlob.getD i 0 := by
+  rw [expandData, List.append_assoc, show 7408 + i = 128 + (2160 + (5120 + i)) by omega,
+    getD_prefixed _ _ _ _ expandZtData_length, getD_prefixed _ _ _ _ expandSharedData_length,
+    List.getD_eq_getElem?_getD, List.getElem?_append_left (by rw [expandPrefixData_length]; omega),
+    ← List.getD_eq_getElem?_getD]
+  exact expandPrefixData_s2b i hi
+private theorem s2b_lower9_check :
+    (s2bBlob.drop 0).take 4608 = List.ofFn (fun j : Fin 4608 => Reward.lowerTableByte (0 + j.val)) := by
   decide +kernel
-theorem signLegacyData_lowerReward (i : Nat) (hi : 1024 ≤ i) (hj : i < 2048) :
-    signLegacyData.getD i 0 = Reward.rewardTableByte i := by
-  have h := getD_slice_of_eq signLegacyData 1024 1024 Reward.rewardTableByte sign_lower_check (i-1024) (by omega)
-  simpa only [Nat.add_sub_of_le hi] using h
-theorem signData_lowerReward (i : Nat) (hi : 1024 ≤ i) (hj : i < 2048) :
-    signData.getD (82048+i) 0 = Reward.rewardTableByte i := by
-  rw [signData, show 82048 + i = 128 + (81920 + i) by omega, getD_prefixed _ _ _ _ signZtData_length,
-    getD_prefixed _ _ _ _ signPrefixData_length]; exact signLegacyData_lowerReward i hi hj
-private theorem sign_t51_check :
-    (signLegacyData.drop 2048).take 1892 = List.ofFn (fun j : Fin 1892 => T51.tByte (2048 + j.val - 2048)) := by
+private theorem s2b_floor1_check :
+    (s2bBlob.drop 4608).take 68 =
+      List.ofFn (fun j : Fin 68 => BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 (4608 + j.val - 4608))) := by
   decide +kernel
-/-- The T51 packed table block in the sign image (TOP_DATA + 2048 = 0xFFF800). -/
-theorem signLegacyData_t51 (i : Nat) (hi : i < 1892) : signLegacyData.getD (2048 + i) 0 = T51.tByte i := by
-  have h := getD_slice_of_eq signLegacyData 2048 1892 (fun j => T51.tByte (j - 2048)) sign_t51_check i hi
-  rw [h, Nat.add_sub_cancel_left]
-theorem signData_t51 (i : Nat) (hi : i < 1892) : signData.getD (82048 + 2048 + i) 0 = T51.tByte i := by
-  rw [signData, show 82048 + 2048 + i = 128 + (81920 + (2048 + i)) by omega, getD_prefixed _ _ _ _ signZtData_length,
-    getD_prefixed _ _ _ _ signPrefixData_length]; exact signLegacyData_t51 i hi
-/-! ### Campaign T51 expand-data fact: the 1892-byte T51 packed block at `0xFF9E00 = DB0 + 4848` (expand data offset
-4848 = 128 Zt + 2160 shared + 2560 into the prefix data), the source of the expand's KCOPY (-> RAM `0xA0000`). -/
-private theorem expand_t51_check :
-    ((expandPrefixData ++ expandLegacyData).drop 2560).take 1892 =
-      List.ofFn (fun j : Fin 1892 => T51.tByte (2560 + j.val - 2560)) := by
+private theorem s2b_floor2_check :
+    (s2bBlob.drop 4680).take 48 =
+      List.ofFn (fun j : Fin 48 => BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 (4680 + j.val - 4680))) := by
   decide +kernel
-theorem expandData_t51 (i : Nat) (hi : i < 1892) : expandData.getD (4848 + i) 0 = T51.tByte i := by
-  rw [expandData, List.append_assoc, show 4848 + i = 128 + (2160 + (2560 + i)) from by omega,
-    getD_prefixed _ _ _ _ expandZtData_length, getD_prefixed _ _ _ _ expandSharedData_length]
-  have h := getD_slice_of_eq (expandPrefixData ++ expandLegacyData) 2560 1892 (fun j => T51.tByte (j - 2560))
-    expand_t51_check i hi
-  rw [h, Nat.add_sub_cancel_left]
+private theorem s2b_t51_check :
+    (s2bBlob.drop 4736).take 5832 = List.ofFn (fun j : Fin 5832 => T51.tByte (4736 + j.val - 4736)) := by
+  decide +kernel
+theorem s2bBlob_lower9 (i : Nat) (hi : i < 4608) : s2bBlob.getD i 0 = Reward.lowerTableByte i := by
+  simpa using getD_slice_of_eq s2bBlob 0 4608 Reward.lowerTableByte s2b_lower9_check i hi
+theorem s2bBlob_floor1 (r : Nat) (hr : r < 68) :
+    s2bBlob.getD (4608 + r) 0 = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r) := by
+  have h := getD_slice_of_eq s2bBlob 4608 68 (fun j => BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 (j - 4608))) s2b_floor1_check r hr
+  simpa only [Nat.add_sub_cancel_left] using h
+theorem s2bBlob_floor2 (r : Nat) (hr : r < 48) :
+    s2bBlob.getD (4680 + r) 0 = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r) := by
+  have h := getD_slice_of_eq s2bBlob 4680 48 (fun j => BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 (j - 4680))) s2b_floor2_check r hr
+  simpa only [Nat.add_sub_cancel_left] using h
+theorem s2bBlob_t51 (i : Nat) (hi : i < 5832) : s2bBlob.getD (4736 + i) 0 = T51.tByte i := by
+  have h := getD_slice_of_eq s2bBlob 4736 5832 (fun j => T51.tByte (j - 4736)) s2b_t51_check i hi
+  simpa only [Nat.add_sub_cancel_left] using h
+theorem signData_lower9 (i : Nat) (hi : i < 4608) : signData.getD (63616 + i) 0 = Reward.lowerTableByte i :=
+  (signData_s2b i (by omega)).trans (s2bBlob_lower9 i hi)
+theorem signData_floor1 (r : Nat) (hr : r < 68) :
+    signData.getD (68224 + r) 0 = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r) := by
+  rw [show 68224 + r = 63616 + (4608 + r) by omega]
+  exact (signData_s2b (4608 + r) (by omega)).trans (s2bBlob_floor1 r hr)
+theorem signData_floor2 (r : Nat) (hr : r < 48) :
+    signData.getD (68296 + r) 0 = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r) := by
+  rw [show 68296 + r = 63616 + (4680 + r) by omega]
+  exact (signData_s2b (4680 + r) (by omega)).trans (s2bBlob_floor2 r hr)
+theorem signData_t51 (i : Nat) (hi : i < 5832) : signData.getD (68352 + i) 0 = T51.tByte i := by
+  rw [show 68352 + i = 63616 + (4736 + i) by omega]
+  exact (signData_s2b (4736 + i) (by omega)).trans (s2bBlob_t51 i hi)
+theorem expandData_lower9 (i : Nat) (hi : i < 4608) : expandData.getD (7408 + i) 0 = Reward.lowerTableByte i :=
+  (expandData_s2b i (by omega)).trans (s2bBlob_lower9 i hi)
+theorem expandData_floor1 (r : Nat) (hr : r < 68) :
+    expandData.getD (12016 + r) 0 = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r) := by
+  rw [show 12016 + r = 7408 + (4608 + r) by omega]
+  exact (expandData_s2b (4608 + r) (by omega)).trans (s2bBlob_floor1 r hr)
+theorem expandData_floor2 (r : Nat) (hr : r < 48) :
+    expandData.getD (12088 + r) 0 = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r) := by
+  rw [show 12088 + r = 7408 + (4680 + r) by omega]
+  exact (expandData_s2b (4680 + r) (by omega)).trans (s2bBlob_floor2 r hr)
+theorem expandData_t51 (i : Nat) (hi : i < 5832) : expandData.getD (12144 + i) 0 = T51.tByte i := by
+  rw [show 12144 + i = 7408 + (4736 + i) by omega]
+  exact (expandData_s2b (4736 + i) (by omega)).trans (s2bBlob_t51 i hi)
 
 end SigGolfCandidate.T3M.Search
 end

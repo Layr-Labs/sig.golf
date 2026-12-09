@@ -37,10 +37,10 @@ theorem V_layers (secret : BitVec 256) (z : ENNReal) (hz : 1 ≤ z)
     obtain ⟨ds0, l0⟩ := dl0
     have hd0' := decoder_spec hd0
     have hraw1 := Policy75Safe23.accepted_top_residual_pool (OuterSigning.requiredCredit index) hd0'
-    have hres1 : routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0<58 := by unfold routeResidual;omega
-    have hp1 : Policy75Safe23.threshold 1 (routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0) < 17 :=
+    have hres1 : routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0<68 := by unfold routeResidual;omega
+    have hp1 : Policy75Safe23.threshold 1 (routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0) < 21 :=
       Policy75Safe23.lower_one_floor_lt ⟨routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0, hres1⟩
-    simp only [show ¬ (Policy75Safe23.threshold 1 (routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0) ≥ 17) by omega, ↓reduceIte]
+    simp only [show ¬ (Policy75Safe23.threshold 1 (routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0) ≥ 21) by omega, ↓reduceIte]
     apply V_layerSearch_bind (secret := secret) (z := z) (lay := 1)
       (weight := fun dl => z^168 * E.two (routeResidual index (routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0) 1 dl.2 dl.1))
     · intro rc _
@@ -48,13 +48,13 @@ theorem V_layers (secret : BitVec 256) (z : ENNReal) (hz : 1 ≤ z)
     · intro rc hr counter1 hc1 answer1 dl1 hd1
       obtain ⟨ds1, l1⟩ := dl1
       have hd1' := decoder_spec hd1
-      have hres2 : routeResidual index (routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0) 1 l1 ds1 < 42 :=
+      have hres2 : routeResidual index (routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0) 1 l1 ds1 < 48 :=
         by
         have hraw2 := Policy75Safe23.accepted_one_residual ⟨routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0, hres1⟩ hd1'
         simp only [routeResidual] at hraw2 ⊢;omega
-      have hp2 : Policy75Safe23.threshold 2 (routeResidual index (routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0) 1 l1 ds1) ≤ 19 :=
+      have hp2 : Policy75Safe23.threshold 2 (routeResidual index (routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0) 1 l1 ds1) ≤ 21 :=
         (Policy75Safe23.lower_two_progress ⟨routeResidual index (routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0) 1 l1 ds1, hres2⟩).1
-      simp only [show ¬ (Policy75Safe23.threshold 2 (routeResidual index (routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0) 1 l1 ds1) ≥ 24) by omega,
+      simp only [show ¬ (Policy75Safe23.threshold 2 (routeResidual index (routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0) 1 l1 ds1) ≥ 27) by omega,
         ↓reduceIte]
       apply V_layerSearch_bind (secret := secret) (z := z) (lay := 2)
         (weight := fun dl => z^168 * E.three
@@ -64,14 +64,14 @@ theorem V_layers (secret : BitVec 256) (z : ENNReal) (hz : 1 ≤ z)
       · intro rc hr counter2 hc2 answer2 dl2 hd2
         obtain ⟨ds2, l2⟩ := dl2
         have hd2' := decoder_spec hd2
-        have hres3 : routeResidual index (routeResidual index (routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0) 1 l1 ds1) 2 l2 ds2 < 24 :=
+        have hres3 : routeResidual index (routeResidual index (routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0) 1 l1 ds1) 2 l2 ds2 < 27 :=
           by
           have hraw3 := Policy75Safe23.accepted_two_residual ⟨routeResidual index (routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0) 1 l1 ds1, hres2⟩ hd2'
           simp only [routeResidual] at hraw3 ⊢;omega
         have hp3 := Policy75Safe23.lower_three_progress _ hres3
         have hp3' := Policy75Safe23.lowerThreeFloor_le _ hres3
         simp only [show ¬ (Policy75Safe23.threshold 3
-            (routeResidual index (routeResidual index (routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0) 1 l1 ds1) 2 l2 ds2) ≥ 24) by omega,
+            (routeResidual index (routeResidual index (routeResidual index (OuterSigning.requiredCredit index) 0 l0 ds0) 1 l1 ds1) 2 l2 ds2) ≥ 27) by omega,
           ↓reduceIte]
         apply V_layerSearch_bind (secret := secret) (z := z) (lay := 3) (weight := fun _ => z^168)
         · intro rc _
@@ -105,7 +105,7 @@ theorem V_layers (secret : BitVec 256) (z : ENNReal) (hz : 1 ≤ z)
   · exact hfresh
 
 /-- `Tables.shift1_checked` over the 12 layer-1 masks (`s1 ≤ 2`). -/
-theorem shift1_12 (mask r : Nat) (hm : mask<12) (hr : r<58) :
+theorem shift1_12 (mask r : Nat) (hm : mask<12) (hr : r<68) :
     (Checks.row1 mask)[r]?.getD 0 = (Checks.row1 (mask%4))[r-mask/4]?.getD 0 := by
   have h := (List.all_eq_true.mp Tables.shift1_checked) mask (List.mem_range.mpr hm)
   have hh := (List.all_eq_true.mp h) r (List.mem_range.mpr hr)
@@ -114,29 +114,29 @@ theorem shift1_12 (mask r : Nat) (hm : mask<12) (hr : r<58) :
 noncomputable def initialValue (pool s1 s2 s3 : Nat) : ENNReal :=
   (OuterRootNumerics.initialAt pool (4*s1+2*s2+s3) : ENNReal)/ClaudeWCT.Numerics.CanonicalCompression.scale
 
-theorem root_step (pool s1 s2 s3 : Nat) (hlo : 72 ≤ pool) (hhi : pool ≤ 75)
+theorem root_step (pool s1 s2 s3 : Nat) (hlo : 83 ≤ pool) (hhi : pool ≤ 86)
     (hs1 : s1 ≤ 2) (hs2 : s2 ≤ 1) (hs3 : s3 ≤ 1) :
     1 ≤ initialValue pool s1 s2 s3 ∧
     ((ClaudeWCT.Numerics.CanonicalCompression.zNum : ENNReal)/ClaudeWCT.Numerics.CanonicalCompression.zDen) *
-      (acceptedWeight (decoder 0 (max 16 (pool-57)))
+      (acceptedWeight (decoder 0 (max 16 (pool-67)))
         (fun dl => oneValue s2 s3 (CanonicalPolicy.nextResidual pool 0 dl.2 dl.1-s1)) +
-       failMass (decoder 0 (max 16 (pool-57))) * initialValue pool s1 s2 s3)  ≤  initialValue pool s1 s2 s3 := by
-  have hf : 16 ≤ max 16 (pool-57) := Nat.le_max_left _ _
-  have h := decoder_recurrence 220 (decoder 0 (max 16 (pool-57))) (dcredit 0)
-    ClaudeWCT.Numerics.TopZero.topAcceptedHistogram (max 16 (pool-57)) pool
+       failMass (decoder 0 (max 16 (pool-67))) * initialValue pool s1 s2 s3)  ≤  initialValue pool s1 s2 s3 := by
+  have hf : 16 ≤ max 16 (pool-67) := Nat.le_max_left _ _
+  have h := decoder_recurrence 220 (decoder 0 (max 16 (pool-67))) (dcredit 0)
+    ClaudeWCT.Numerics.TopZero.topAcceptedHistogram (max 16 (pool-67)) pool
     ClaudeWCT.Numerics.CanonicalCompression.topDen (Checks.row1 (4*s1+2*s2+s3))
     (OuterRootNumerics.initialAt pool (4*s1+2*s2+s3)) (by decide)
     (fun a dl hd => top_decoder_credit_lt (by omega) hd)
     (by decide +kernel) (selected_top_probability_floor _ hf)
     (OuterRootNumerics.root_check_at pool _ hlo hhi (by omega))
-  have he : acceptedWeight (decoder 0 (max 16 (pool-57)))
+  have he : acceptedWeight (decoder 0 (max 16 (pool-67)))
       (fun dl => ((Checks.row1 (4*s1+2*s2+s3))[pool-dcredit 0 dl]?.getD 0 : ENNReal)/ClaudeWCT.Numerics.CanonicalCompression.scale) =
-      acceptedWeight (decoder 0 (max 16 (pool-57)))
+      acceptedWeight (decoder 0 (max 16 (pool-67)))
       (fun dl => oneValue s2 s3 (CanonicalPolicy.nextResidual pool 0 dl.2 dl.1-s1)) := by
     apply acceptedWeight_congr_on
     intro answer dl hd
     have hh := Policy75Safe23.accepted_top_residual_pool pool (decoder_spec hd)
-    have hres : pool-dcredit 0 dl<58 := hh
+    have hres : pool-dcredit 0 dl<68 := hh
     have hm : (4*s1+2*s2+s3)%4=2*s2+s3 := by omega
     have hdiv : (4*s1+2*s2+s3)/4=s1 := by omega
     rw [shift1_12 (4*s1+2*s2+s3) _ (by omega) hres,hm,hdiv]

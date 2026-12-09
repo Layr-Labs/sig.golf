@@ -14,7 +14,7 @@ open ClaudeWCT.W9.Machine.Expand ClaudeWCT.W9.Machine.Expand.SharedCompactMain
 theorem cleared_front {s0 s:MachineState} {output:HashOutput} {b:SharedCodec.CBytes}
     {counter:BitVec 32} {pk:Digest}
     (initial:InitialMemory b pk s0) (hin:SharedCompact.InflatedAt s b)
-    (hh:(SharedCodec.sigDecC b).policyHints.toNat<12288)
+    (hh:(SharedCodec.sigDecC b).policyHints.toNat<16384)
     (hhmem:s.getMem 0x66000=BitVec.ofNat 64 (SharedCodec.sigDecC b).policyHints.toNat)
     (hs:Frame s0 s SharedFront.SearchWrites)
     (hsetup:∀A,A=0x59B0 ∨ A=0x59B8 ∨ A=0x59C0 ∨ A=0x59C8 → s.getMem (BitVec.ofNat 64 A)=0)
@@ -41,7 +41,7 @@ theorem cleared_front {s0 s:MachineState} {output:HashOutput} {b:SharedCodec.CBy
 theorem accepted_front {s0 s:MachineState} {output:HashOutput} {b:SharedCodec.CBytes}
     {counter:BitVec 32} {pk:Digest}
     (initial:InitialMemory b pk s0) (hin:SharedCompact.InflatedAt s b)
-    (hh:(SharedCodec.sigDecC b).policyHints.toNat<12288)
+    (hh:(SharedCodec.sigDecC b).policyHints.toNat<16384)
     (hhmem:s.getMem 0x66000=BitVec.ofNat 64 (SharedCodec.sigDecC b).policyHints.toNat)
     (hs:Frame s0 s SharedFront.SearchWrites)
     (hsetup:∀A,A=0x59B0 ∨ A=0x59B8 ∨ A=0x59C0 ∨ A=0x59C8 → s.getMem (BitVec.ofNat 64 A)=0)

@@ -27,11 +27,11 @@ set_option linter.constructorNameAsVariable false
 set_option linter.unusedSimpArgs false
 
 /-- The canonical statistic `32712 * zeros + 141 * weight + score`. -/
-def canonS : GStat := ⟨fun g r => tstat 6 (decide (g.val = 0)) false r, fun j r => tstat 5 false (pen j) r, pstat⟩
+def canonS : GStat := ⟨fun g r => tstat6 (decide (g.val = 0)) r, fun j r => tstat5 j r, pstat⟩
 theorem canonS_eval (w : «Word») : canonS.eval w = SigGolfResearch.T51Top.stat w := rfl
 
 /-- Zero counts below 8. -/
-def cutExp : Nat := 32712 * 8
+def cutExp : Nat := 38976 * 8
 def packedT (free : Bool) : Nat := packedG cutExp canonS free
 attribute [irreducible] packedT
 
@@ -51,7 +51,7 @@ coefficients of the credits `12 ..< 138` form one window of 126 radix-`B` digits
 def pairsL : List (Nat × Nat) :=
   ((List.range 6).flatMap fun d => (List.range 8).map fun z => (d, z)).filter
     fun pr => decide (pr.2 + ind (pr.1 = 0) ≤ 7)
-def pos (pr : Nat × Nat) (c : Nat) : Nat := 32712 * pr.2 + 141 * (152 - pr.1) + (c + 3 - ind (pr.1 = 4))
+def pos (pr : Nat × Nat) (c : Nat) : Nat := 38976 * pr.2 + 168 * (152 - pr.1) + (c + 30 - ind (pr.1 = 4))
 def winLen : Nat := 126
 def window (p : Nat) (pr : Nat × Nat) : Nat := (p >>> (128 * pos pr 12)) % B ^ winLen
 def windows (free : Bool) : List Nat := pairsL.map (window (packedT free))
@@ -85,7 +85,7 @@ theorem pos_add (pr : Nat × Nat) (i : Nat) : pos pr (12 + i) = pos pr 12 + i :=
 theorem pos_lt (d z : Nat) (hpr : (d, z) ∈ pairsL) (c : Nat) (hc : c < 138) : pos (d, z) c < cutExp := by
   obtain ⟨h1, h2, h3⟩ := (mem_pairsL d z).mp hpr
   have hi := ind_le (d = 4)
-  show 32712 * z + 141 * (152 - d) + (c + 3 - ind (d = 4)) < 32712 * 8
+  show 38976 * z + 168 * (152 - d) + (c + 30 - ind (d = 4)) < 38976 * 8
   omega
 
 theorem sum_map_map_congr {α β : Type} (l : List α) (f : α → β) (g : β → Nat) (h : α → Nat)
@@ -109,7 +109,7 @@ theorem histAt_eq (free : Bool) (i : Nat) (hi : i < winLen) :
 
 /-- The model predicate of an accepted top word of credit `c` (no path bonus). -/
 def accepts (c : Nat) (w : «Word») : Prop :=
-  147 ≤ SigGolfResearch.T51Top.weight w ∧ SigGolfResearch.T51Top.weight w ≤ 152 ∧ SigGolfResearch.T51Top.zeros w + ind (SigGolfResearch.T51Top.weight w = 152) ≤ 7 ∧ SigGolfResearch.T51Top.score w + ind (SigGolfResearch.T51Top.weight w = 148) = c + 3
+  147 ≤ SigGolfResearch.T51Top.weight w ∧ SigGolfResearch.T51Top.weight w ≤ 152 ∧ SigGolfResearch.T51Top.zeros w + ind (SigGolfResearch.T51Top.weight w = 152) ≤ 7 ∧ SigGolfResearch.T51Top.score w + ind (SigGolfResearch.T51Top.weight w = 148) = c + 30
 def Qc (free : Bool) (c : Nat) (w : «Word») : Prop := (free = true → isFree w) ∧ accepts c w
 instance (free : Bool) (c : Nat) : DecidablePred (Qc free c) := fun w => by unfold Qc accepts; infer_instance
 
@@ -135,7 +135,7 @@ theorem fiber_eq (free : Bool) (c : Nat) (hc2 : c < 138) (d z : Nat) (hd : d < 6
   have hw := weight_le w
   unfold Qc accepts Sk
   rw [Prod.mk.injEq]
-  show _ ↔ _ ∧ SigGolfResearch.T51Top.stat w = 32712 * z + 141 * (152 - d) + (c + 3 - ind (d = 4))
+  show _ ↔ _ ∧ SigGolfResearch.T51Top.stat w = 38976 * z + 168 * (152 - d) + (c + 30 - ind (d = 4))
   rcases ind_cases (d = 4) with ⟨i4, e4⟩ | ⟨i4, e4⟩ <;> rw [e4] <;>
   rcases ind_cases (d = 0) with ⟨i0, e0⟩ | ⟨i0, e0⟩ <;> rw [e0] at hz7 <;>
   rcases ind_cases (SigGolfResearch.T51Top.weight w = 152) with ⟨i3, e3⟩ | ⟨i3, e3⟩ <;> rw [e3] <;>
@@ -191,9 +191,9 @@ set_option maxHeartbeats 4000000
 
 /-- Accepted top words (digit sum 152, zeros `≤ 7`, the checksum included) by credit `c ≥ 12` (reward - penalty, no
 path bonus). -/
-def topCountsT51 : List (Nat × Nat) := [(12,229422744315677625956884431363989),(13,373366367435532868890245256619134),(14,571404616176976902492946760976038),(15,827875674929964943170650834997466),(16,1141940228531676081371408376597889),(17,1506523563371124109799061161322526),(18,1907727235961469130025537497156057),(19,2325535011954626580529728614872844),(20,2735913589629744625320672412046241),(21,3113171115363979385189631461277700),(22,3432202122673243400133284652025820),(23,3671364839078079014874733412270921),(24,3815377843816683370556200596322877),(25,3856585583036085048495769070475836),(26,3794936799484314271168484023760576),(27,3637975477467931621099726287822997),(28,3400068260618406898007183078472438),(29,3099991948884401435690821601623982),(30,2758412008329867120888836165375163),(31,2396313082796977183848344384807205),(32,2033289136405986506513393542580628),(33,1685609305370973455474183424109288),(34,1365427434225287595723527662872892),(35,1080958313386102206506022835823683),(36,836533048095671822543380546117000),(37,632864332563931540389394191953677),(38,468008750652997035448087631818200),(39,338338494618364229065773984682952),(40,239135054784264584145770717610936),(41,165210225149556536123984617115001),(42,111543924009957793029367870261741),(43,73605433266289080037909317231236),(44,47465460953688051482011338307925),(45,29897738180599907058173548666906),(46,18391888820399473829225224451065),(47,11050693105675549422198287427184),(48,6481915884724992691065219346554),(49,3709174024993528191980077512133),(50,2070989439452237600396416282338),(51,1128143137028504336506195334225),(52,598857243672947826876794991063),(53,309654803468988607389588692044),(54,156063782726181304681957340501),(55,76583700498038393019644329415),(56,36526969213690294513566352471),(57,16948380970302682667304325152),(58,7653380181945929901245644479),(59,3352309430364175787975898645),(60,1423386779480332522149740288),(61,587748873098241691425146591),(62,235270643075359560708796428),(63,90804137878969951146188189),(64,33978940839565761240307626),(65,12352629946696959651851362),(66,4306401022394068480534451),(67,1442538940095881445340952),(68,471659779247495719668423),(69,147852036155870763691004),(70,43672393731101486059523),(71,12609482021494900948039),(72,3545641609240553733692),(73,911321134588956528971),(74,224614503792540313007),(75,56540318889174244403),(76,12619647507582436930),(77,2479819028486668782),(78,546120549135174746),(79,109620685285910004),(80,16000249651839764),(81,2904149570095592),(82,544373267134158),(83,44340455540268),(84,4767115931634),(85,1367670346336),(86,121038590736),(87,875923776),(88,322545216)]
+def topCountsT51 : List (Nat × Nat) := [(12,115225540634462261598371439034158),(13,198017440725868910884016679103513),(14,320379289565555430923452165726605),(15,490796162067577317894516611636512),(16,715315811572842363385944280955507),(17,995906793441716327526905941886786),(18,1329094645015258817621120491841048),(19,1705187964161644181314095162355917),(20,2108346790212162630310874787721083),(21,2517583994299053692274960430708636),(22,2908602280444483057231559955621019),(23,3256238995269470519616993220749127),(24,3537188067781322044135087958650514),(25,3732576831869441148733572331294029),(26,3829988552709793831648788011102328),(27,3824659744693805167038870578539520),(28,3719728686255293774462039642356403),(29,3525531589522068483440873823723568),(30,3258097953435309607836273820400515),(31,2937139680335330963576976361418275),(32,2583860461847570731008759957313502),(33,2218872638446023805059579859137915),(34,1860470382007814504472239992183742),(35,1523434598344115593189621535253110),(36,1218421602115612827748225113361828),(37,951888524952504960471298079267125),(38,726459343413268332480452819264886),(39,541597478594615295287153119951398),(40,394429074565745541138141697862709),(41,280581148647345484977289297465982),(42,194938810883697083345486761007421),(43,132259081505646080942540668500925),(44,87611815463479333302461171174269),(45,56652142261513258612957570459393),(46,35749980383847899167194356037875),(47,22009765946200247181845602909308),(48,13215836204403232650122764002333),(49,7736676477295913419994772577047),(50,4413845090776309059277303485502),(51,2452955150452402193553603509827),(52,1327275066213465740262011685607),(53,698869279508641030536808730002),(54,357881086797681179312992892487),(55,178121698835486006311237044533),(56,86105519775676547476415334644),(57,40396946229485040759845061922),(58,18378768819635183170946067787),(59,8101417084517547890874191577),(60,3456689001042070938382170842),(61,1426094569180378553363082568),(62,568265380779247251493884041),(63,218450971300247512365570563),(64,80898376326162623468887866),(65,28818180669158543525126877),(66,9861176886961529167849856),(67,3235624154032922400496459),(68,1015738384306548745525142),(69,304531095229873716134228),(70,87049139701081385442889),(71,23639178090091391876673),(72,6078017413017200280678),(73,1479177271263083231381),(74,339215378607100036332),(75,72535321874905368352),(76,14505785347009560807),(77,2723369562710255314),(78,462793017823034482),(79,70942398981228998),(80,10433917333894120),(81,1319401390194910),(82,130662192043376),(83,13738142712174),(84,1153260608570),(85,42798407806),(86,2382961896),(87,52081120),(88,128800)]
 /-- The same restricted to words whose LOW half is not forced (r6 group 8 rank `≥ 61`). -/
-def topFreeCountsT51 : List (Nat × Nat) := [(12,207454476189495829449769988313214),(13,337073190558744144831041288797184),(14,514988693819882279320233273520434),(15,744813348849137140818734052331285),(16,1025456093508350968532989851497157),(17,1350219494154410855431668392846328),(18,1706336130925530001402981190618227),(19,2075664689015769740554613618030127),(20,2436623180299029992455536645165204),(21,2766342844452308990600585728652019),(22,3042698198565089690212783256925117),(23,3246854242128333476141662469493477),(24,3365791861336730356310365737701343),(25,3393373041844950813661519225155240),(26,3330249477269868244271997676762987),(27,3183756576495890015760075984128901),(28,2967142309202459027342269779389696),(29,2697390466602038099597825814112738),(30,2392967104788346655694244521845553),(31,2072413000361585071907912277383789),(32,1752854468995075862986871798230068),(33,1448356762070170065232260083958204),(34,1169275510464211960414462542455859),(35,922449309139698396556878880040532),(36,711304045037256795143505606399012),(37,536134931738701221651940443212675),(38,394966821233533537599850952626235),(39,284413165315205962854841541167882),(40,200206927240748250550372764467454),(41,137738752551932964912567066598957),(42,92595915433103195523703648250816),(43,60830398987260953489911778122296),(44,39047198772700721913753534282577),(45,24478689148203370859908087019961),(46,14984562932203209305566436786277),(47,8957757878867054864935230593654),(48,5226729391476235990667045475779),(49,2974694320352055848654455143136),(50,1651550038696345213213560990598),(51,894403281984189620723729569744),(52,471907882468531863291494052064),(53,242478576384255240506907670731),(54,121406257345496126856780638861),(55,59170665571515668450394231731),(56,28022007359613724279424602516),(57,12905754131857247121631123257),(58,5782665326747850590990409009),(59,2512497868118299414063160166),(60,1057798393134141107122616945),(61,432896143207057403941222596),(62,171673395339474189640178767),(63,65615413621829050473677291),(64,24299722677586516747037134),(65,8737673994657222889062143),(66,3011743905242779991354453),(67,996722910340133310413222),(68,321686387110574125403359),(69,99493463649181396167606),(70,28974465402786095739051),(71,8236609824615566220931),(72,2278794220287494303409),(73,575993974388547763607),(74,139356931417219795440),(75,34394688864084393236),(76,7524036894280314557),(77,1445298863565029434),(78,310552086408190586),(79,60878492146256477),(80,8668383335304136),(81,1527709169944433),(82,276470051230037),(83,21506398739587),(84,2262807172199),(85,632269329531),(86,53349576343),(87,358154160),(88,125007120)]
+def topFreeCountsT51 : List (Nat × Nat) := [(12,103833503617349071783843862792548),(13,178273525167697670964075516260991),(14,288138288259093583128099970198904),(15,440906639619148889802860939525988),(16,641810239608662475588943910682940),(17,892369129986630462459314609415770),(18,1189193117487419227923866943505397),(19,1523327688044049376726838951532972),(20,1880364897138442424035252249807193),(21,2241392048949890468531358571589206),(22,2584681352108608017380879237725254),(23,2887905935621079555152203609978789),(24,3130577321077826116659862207475775),(25,3296324014635765415416731916714118),(26,3374649071576210262124549337649565),(27,3361931303678687571228259559132912),(28,3261569853841032295188180376991496),(29,3083282976158992596082463504828195),(30,2841709039647918820270384141004477),(31,2554579657873479649219725907624806),(32,2240759280402423272036842405553739),(33,1918407514999064559926261737522261),(34,1603480656781055607737249897567729),(35,1308719079940952984946152927711347),(36,1043157788418579196643145296432918),(37,812110827240965259016910051450572),(38,617537246014737946711099744151982),(39,458665159257181079937908133946207),(40,332735108955055134326958845322104),(41,235744012707259833323469219307947),(42,163107301799834659363024045052168),(43,110187512241913012878653194167947),(44,72667202992871117914260892218944),(45,46773103834112566481283255437182),(46,29376020957687439432208847071479),(47,17997031024140869450254806707207),(48,10751689737244350440621627098458),(49,6261216137462935673177572715304),(50,3552761353809291187626672374222),(51,1963369817595266219117346967120),(52,1056213310694588807291663053385),(53,552808877055116530564988912810),(54,281326874994096355789499005454),(55,139117412114903341697842996530),(56,66800481355917540215517415510),(57,31121853293071686481943742542),(58,14056497613843911146224035366),(59,6149362007915640145860506886),(60,2603101302997715553494189776),(61,1065079974860986821331783242),(62,420740205509926939010556683),(63,160270498456308982375399576),(64,58785218131213600628471896),(65,20729870034343730253735863),(66,7017877358820645482978663),(67,2276683066076775617412949),(68,706149378293506038753679),(69,209018144059483879406848),(70,58935006376737113773715),(71,15772487370869862781345),(72,3992755619833617769742),(73,955573082632656310890),(74,215216610420181052028),(75,45142496524960199666),(76,8843456615552250150),(77,1622999125799163232),(78,269045539946392245),(79,40201332742514399),(80,5747185916589365),(81,701455129357556),(82,67175494193479),(83,6850389573327),(84,540520724737),(85,18822938498),(86,1039217200),(87,19534550),(88,38080)]
 
 theorem histCheck_all : histCheck topCountsT51 false = true := by decide +kernel
 theorem histCheck_free : histCheck topFreeCountsT51 true = true := by decide +kernel
@@ -201,7 +201,7 @@ theorem histCheck_free : histCheck topFreeCountsT51 true = true := by decide +ke
 
 /-- `|C_L∖B|`: canonical top words that are LOW-good (credit ≥ 12, i.e. floor 14 with the LOW bonus 2) and whose LOW
 half is not forced. -/
-def freeCountT51 : Nat := 50123369299388187513966973276437463
+def freeCountT51 : Nat := 50510818393592737945908233880892456
 theorem freeCountT51_hist : ((List.range' 14 124).map (histW topFreeCountsT51)).sum = freeCountT51 := by
   decide +kernel
 theorem topCountsT51_lt : ∀ e ∈ topCountsT51, e.1 < 138 := by decide
@@ -323,30 +323,75 @@ theorem savedCopies_encode (w : «Word») (chk : Nat) :
         · exact ⟨h1, h3⟩
       · rintro ⟨h1, h2⟩; exact ⟨h1, Or.inr (Or.inr ⟨by omega, by omega, by omega, h2⟩)⟩
 
+theorem range'_filter_eq_sum (s n : Nat) (p : Nat → Bool) :
+    ((List.range' s n).filter p).length = ∑ i : Fin n, if p (s + i.val) then 1 else 0 := by
+  induction n generalizing s with
+  | zero => simp
+  | succ n ih =>
+    rw [List.range'_succ, List.filter_cons, Fin.sum_univ_succ]
+    simp only [Fin.val_zero, Nat.add_zero, Fin.val_succ]
+    have hsh : (∑ x : Fin n, if p (s + (x.val + 1)) = true then 1 else 0) =
+        ∑ x : Fin n, if p ((s + 1) + x.val) = true then 1 else 0 := by
+      apply Finset.sum_congr rfl; intro x _; rw [show s + (x.val + 1) = (s + 1) + x.val by omega]
+    rw [hsh, ← ih (s + 1)]
+    by_cases hp : p s = true <;> simp [hp, Nat.add_comm]
+
+theorem blk5_rank (w : «Word») (j : Fin 7) :
+    dg 5 (w.2.1 j).val 0 + 5 * dg 5 (w.2.1 j).val 1 + 25 * dg 5 (w.2.1 j).val 2 = (w.2.1 j).val := by
+  have h := (w.2.1 j).isLt
+  unfold dg; norm_num; omega
+
 theorem penalty_encode (w : «Word») (chk : Nat) :
-    topDispatchPenalty (dataDigits 0 (encode w) ++ [chk]) = penalty w := by
-  unfold topDispatchPenalty
-  rw [filter_range_length, show 17 = 9 + (7 + 1) by rfl, Finset.sum_range_add, Finset.sum_range_add,
-    Finset.sum_range, Finset.sum_range, Finset.sum_range_one]
-  have h0 : (∑ g : Fin 9, ind ((g.val = 10 ∨ g.val = 11 ∨ g.val = 12) ∧
-      (dataDigits 0 (encode w) ++ [chk]).getD (3 * g.val) 0 + (dataDigits 0 (encode w) ++ [chk]).getD (3 * g.val + 1) 0 +
-        (dataDigits 0 (encode w) ++ [chk]).getD (3 * g.val + 2) 0 < 3)) = 0 := by
-    apply Finset.sum_eq_zero; intro g _; apply ind_neg; have := g.isLt; omega
-  have h16 : ind ((9 + (7 + 0) = 10 ∨ 9 + (7 + 0) = 11 ∨ 9 + (7 + 0) = 12) ∧
-      (dataDigits 0 (encode w) ++ [chk]).getD (3 * (9 + (7 + 0))) 0 +
-        (dataDigits 0 (encode w) ++ [chk]).getD (3 * (9 + (7 + 0)) + 1) 0 +
-        (dataDigits 0 (encode w) ++ [chk]).getD (3 * (9 + (7 + 0)) + 2) 0 < 3) = 0 := by
-    apply ind_neg; omega
-  rw [h0, h16, Nat.zero_add, Nat.add_zero]
-  unfold penalty
-  apply Finset.sum_congr rfl; intro j _
-  obtain ⟨a0, a1, a2, -, -, -⟩ := blk5 w chk j
-  rw [a0, a1, a2]
-  apply ind_congr
-  unfold pen tsum
-  have := j.isLt
-  simp only [decide_eq_true_eq]
-  omega
+    CanonicalPolicy.topDispatchPenalty (dataDigits 0 (encode w) ++ [chk]) = penalty w := by
+  unfold CanonicalPolicy.topDispatchPenalty CanonicalPolicy.topR5Penalty CanonicalPolicy.topS8Penalty penalty
+  rw [range'_filter_eq_sum, range'_filter_eq_sum, range'_filter_eq_sum]
+  have hR5 : (∑ j : Fin 7, if !CanonicalPolicy.r5RowInl (9 + j.val - 9)
+      ((dataDigits 0 (encode w) ++ [chk]).getD (3 * (9 + j.val)) 0 +
+        5 * (dataDigits 0 (encode w) ++ [chk]).getD (3 * (9 + j.val) + 1) 0 +
+        25 * (dataDigits 0 (encode w) ++ [chk]).getD (3 * (9 + j.val) + 2) 0) then 1 else 0) =
+      ∑ j : Fin 7, ind (!CanonicalPolicy.r5RowInl j.val (w.2.1 j).val) := by
+    apply Finset.sum_congr rfl; intro j _
+    obtain ⟨a0, a1, a2, -, -, -⟩ := blk5 w chk j
+    rw [a0, a1, a2, blk5_rank w j, show 9 + j.val - 9 = j.val by omega]; rfl
+  have h6 : (∑ g : Fin 8, if decide ((dataDigits 0 (encode w) ++ [chk]).getD (3 * (1 + g.val)) 0 +
+      (dataDigits 0 (encode w) ++ [chk]).getD (3 * (1 + g.val) + 1) 0 +
+      (dataDigits 0 (encode w) ++ [chk]).getD (3 * (1 + g.val) + 2) 0 < 3) then 1 else 0) =
+      ∑ g : Fin 9, if g.val = 0 then 0 else ind (tsum 6 (w.1 g).val < 3) := by
+    symm
+    rw [Fin.sum_univ_succ]
+    simp only [Fin.val_zero, if_true, Nat.zero_add, Fin.val_succ, Nat.succ_ne_zero, if_false]
+    apply Finset.sum_congr rfl; intro g _
+    obtain ⟨a0, a1, a2, -, -, -⟩ := blk6 w chk g.succ
+    simp only [Fin.val_succ] at a0 a1 a2
+    rw [show 1 + g.val = g.val + 1 by omega, a0, a1, a2]
+    simp only [decide_eq_true_eq, ind, tsum]; exact ite_congr rfl (fun _ => rfl) (fun _ => rfl)
+  have h5 : (∑ j : Fin 7, if decide ((dataDigits 0 (encode w) ++ [chk]).getD (3 * (9 + j.val)) 0 +
+      (dataDigits 0 (encode w) ++ [chk]).getD (3 * (9 + j.val) + 1) 0 +
+      (dataDigits 0 (encode w) ++ [chk]).getD (3 * (9 + j.val) + 2) 0 = 0) then 1 else 0) =
+      ∑ j : Fin 7, ind (tsum 5 (w.2.1 j).val = 0) := by
+    apply Finset.sum_congr rfl; intro j _
+    obtain ⟨a0, a1, a2, -, -, -⟩ := blk5 w chk j
+    rw [a0, a1, a2]
+    simp only [decide_eq_true_eq, ind, tsum]; exact ite_congr rfl (fun _ => rfl) (fun _ => rfl)
+  rw [hR5, h6, h5]; omega
+
+theorem s8Reward_encode (w : «Word») (chk : Nat) :
+    CanonicalPolicy.topS8Reward (dataDigits 0 (encode w) ++ [chk]) = s8Reward w := by
+  unfold CanonicalPolicy.topS8Reward s8Reward
+  rw [range'_filter_eq_sum, range'_filter_eq_sum]
+  congr 1
+  · symm
+    rw [Fin.sum_univ_succ]
+    simp only [Fin.val_zero, if_true, Nat.zero_add, Fin.val_succ, Nat.succ_ne_zero, if_false]
+    apply Finset.sum_congr rfl; intro g _
+    obtain ⟨a0, a1, a2, -, -, -⟩ := blk6 w chk g.succ
+    simp only [Fin.val_succ] at a0 a1 a2
+    rw [show 1 + g.val = g.val + 1 by omega, a0, a1, a2]
+    simp only [decide_eq_true_eq, ind, tsum]; exact ite_congr rfl (fun _ => rfl) (fun _ => rfl)
+  · apply Finset.sum_congr rfl; intro j _
+    obtain ⟨a0, a1, a2, -, -, -⟩ := blk5 w chk j
+    rw [a0, a1, a2]
+    simp only [decide_eq_true_eq, ind, tsum]; exact ite_congr rfl (fun _ => rfl) (fun _ => rfl)
 
 theorem zeros_encode (w : «Word») (chk : Nat) :
     ((dataDigits 0 (encode w) ++ [chk]).filter (· = 0)).length = SigGolfResearch.T51Top.zeros w + ind (chk = 0) := by
@@ -371,16 +416,32 @@ theorem zeros_encode (w : «Word») (chk : Nat) :
       rw [e0, e1]
   · unfold ind; by_cases h : chk = 0 <;> simp [h]
 
-theorem score_penalty (w : «Word») : SigGolfResearch.T51Top.score w + penalty w = credits w + 4 * copies w + 3 := by
-  have hb (j : Fin 7) : (if pen j = true then ind (3 ≤ tsum 5 (w.2.1 j).val) else 0) +
-      ind (pen j = true ∧ tsum 5 (w.2.1 j).val < 3) = ind (pen j = true) := by
-    unfold ind; by_cases hp : pen j = true <;> by_cases ht : 3 ≤ tsum 5 (w.2.1 j).val <;> simp [hp, ht] <;> omega
-  have h3 : (∑ j : Fin 7, ind (pen j = true)) = 3 := by decide
-  have hs := Finset.sum_congr rfl (fun j (_ : j ∈ (univ : Finset (Fin 7))) => hb j)
-  rw [Finset.sum_add_distrib, h3] at hs
-  unfold score credits copies penalty tscore pscore
-  simp only [Finset.sum_add_distrib, ← Finset.mul_sum, Bool.false_eq_true, ↓reduceIte, Nat.add_zero,
-    Finset.sum_const_zero] at hs ⊢
+theorem score_penalty (w : «Word») :
+    SigGolfResearch.T51Top.score w + penalty w = credits w + 4 * copies w + s8Reward w + 30 := by
+  have h6 (g : Fin 9) : tscore6 (decide (g.val = 0)) (w.1 g).val +
+      2 * (if g.val = 0 then 0 else ind (tsum 6 (w.1 g).val < 3)) =
+      tcredit 6 (w.1 g).val + 4 * tcopies 6 (decide (g.val = 0)) (w.1 g).val +
+        (if g.val = 0 then 0 else ind (tsum 6 (w.1 g).val = 10)) + (if g.val = 0 then 0 else 2) := by
+    by_cases hg : g.val = 0
+    · simp [tscore6, hg]
+    · simp only [tscore6, hg, decide_false, Bool.false_eq_true, if_false]
+      have h1 := ind_le (tsum 6 (w.1 g).val < 3)
+      have h2 := ind_le (tsum 6 (w.1 g).val = 10)
+      omega
+  have h5 (j : Fin 7) : tscore5 j (w.2.1 j).val +
+      ind (!CanonicalPolicy.r5RowInl j.val (w.2.1 j).val) + ind (tsum 5 (w.2.1 j).val = 0) =
+      tcredit 5 (w.2.1 j).val + 4 * tcopies 5 false (w.2.1 j).val + ind (tsum 5 (w.2.1 j).val = 8) + 2 := by
+    unfold tscore5
+    have h1 := ind_le (!CanonicalPolicy.r5RowInl j.val (w.2.1 j).val)
+    have h2 := ind_le (tsum 5 (w.2.1 j).val = 0)
+    have h3 := ind_le (tsum 5 (w.2.1 j).val = 8)
+    omega
+  have hs6 := Finset.sum_congr rfl (fun g (_ : g ∈ (univ : Finset (Fin 9))) => h6 g)
+  have hs5 := Finset.sum_congr rfl (fun j (_ : j ∈ (univ : Finset (Fin 7))) => h5 j)
+  have hc6 : (∑ g : Fin 9, if g.val = 0 then 0 else 2) = 16 := by decide
+  have hc5 : (∑ _j : Fin 7, 2) = 14 := by decide
+  simp only [Finset.sum_add_distrib, ← Finset.mul_sum, hc6, hc5] at hs6 hs5
+  unfold score credits copies penalty s8Reward pscore
   omega
 
 /-! ### The canonical top producer (no path bonus) on model words -/
@@ -408,25 +469,23 @@ theorem acc_valid (c : Nat) (v : Digest) (h : acc c v) : topRanksValid v = true 
 set_option debug.skipKernelTC false
 private theorem acc_top_some (c : Nat) (v : Digest) (ds : List Nat)
     (hd : decode 0 v = some ds) :
-    acc c v ↔ topDispatchPenalty ds ≤ wordCredit 0 ds + 4 * savedCopies 0 ds ∧
+    acc c v ↔ CanonicalPolicy.topDispatchPenalty ds ≤ wordCredit 0 ds + 4 * savedCopies 0 ds + CanonicalPolicy.topS8Reward ds ∧
       (ds.filter (· = 0)).length ≤ 7 ∧
-      wordCredit 0 ds + 4 * savedCopies 0 ds - topDispatchPenalty ds = c := by
+      wordCredit 0 ds + 4 * savedCopies 0 ds + CanonicalPolicy.topS8Reward ds - CanonicalPolicy.topDispatchPenalty ds = c := by
   unfold acc CanonicalPolicy.producerDecodeAt
   rw [decode_canonical_top, hd]
   simp only [CanonicalPolicy.pathReward, CanonicalPolicy.reward,
     CanonicalPolicy.pathBonus_false, Nat.add_zero, CanonicalPolicy.credit,
-    dispatchPenalty, if_true, canonicalZeroBound, producerZeroCap, producerRankBound,
-    true_or, and_true]
-  have hlr : CanonicalPolicy.ladderReward 0 ds = 0 := by simp [CanonicalPolicy.ladderReward]
-  rw [hlr, Nat.add_zero]
+    CanonicalPolicy.dispatchPenalty, CanonicalPolicy.ladderReward, if_true,
+    canonicalZeroBound, producerZeroCap, producerRankBound, true_or, and_true]
   split_ifs <;> simp_all
 private theorem acc_top_none (c : Nat) (v : Digest) (hd : decode 0 v = none) : ¬ acc c v := by
   unfold acc CanonicalPolicy.producerDecodeAt
   rw [decode_canonical_top, hd]
   simp
-private theorem acc_arithmetic (p cr cp z s b c : Nat) (hs : s + p = cr + 4*cp + 3) :
-    (p ≤ cr + b + 4*cp ∧ z ≤ 7 ∧ cr + b + 4*cp - p = c) ↔
-      z ≤ 7 ∧ s + b = c + 3 := by omega
+private theorem acc_arithmetic (p cr cp sr z s b c : Nat) (hs : s + p = cr + 4 * cp + sr + 30) :
+    (p ≤ cr + b + 4 * cp + sr ∧ z ≤ 7 ∧ cr + b + 4 * cp + sr - p = c) ↔
+      z ≤ 7 ∧ s + b = c + 30 := by omega
 
 theorem acc_encode_iff (c : Nat) (w : «Word») : acc c (encode w) ↔ accepts c w := by
   by_cases hdec : 147 ≤ weight w ∧ weight w ≤ 152
@@ -434,10 +493,10 @@ theorem acc_encode_iff (c : Nat) (w : «Word») : acc c (encode w) ↔ accepts c
     have hd : decode 0 (encode w) = some (dataDigits 0 (encode w) ++ [chk]) := by
       simpa only [if_pos hdec] using decode_top_encode w
     rw [acc_top_some c (encode w) _ hd]
-    rw [zeros_encode w chk, wordCredit_encode w chk, penalty_encode w chk, savedCopies_encode w chk]
+    rw [zeros_encode w chk, wordCredit_encode w chk, penalty_encode w chk, savedCopies_encode w chk, s8Reward_encode w chk]
     have e1 : ind (chk + 1 = 5) = ind (weight w = 148) := ind_congr (by dsimp [chk]; omega)
     have e2 : ind (chk = 0) = ind (weight w = 152) := ind_congr (by dsimp [chk]; omega)
-    rw [e1, e2, acc_arithmetic _ _ _ _ _ _ _ (score_penalty w)]
+    rw [e1, e2, acc_arithmetic _ _ _ _ _ _ _ _ (score_penalty w)]
     exact ⟨fun h => ⟨hdec.1,hdec.2,h.1,h.2⟩,fun h => ⟨h.2.2.1,h.2.2.2⟩⟩
   · have hd : decode 0 (encode w) = none := by simpa only [if_neg hdec] using decode_top_encode w
     have ha := acc_top_none c (encode w) hd
@@ -709,7 +768,7 @@ def topAcceptedHistogram : List (Nat × Nat) :=
   topCounts.flatMap fun e => [(e.1 + 2, e.2 * 2 ^ 128), (e.1, e.2 * topHighW)]
 
 /-- Exact upward-rounded initial bound for the revised top-copy law at pool 72, top floor 18 (Z7: R1 law and f25ef952 L1/L2 floors). -/
-def initialBound : Nat := 366942643904593431787406997148413147551
+def initialBound : Nat := 365724064754548064897300540051763556977
 
 /-- T51 fixed sign cost (PINNED P12, measured): 4 + 112142 + 16 top family pairs + 152 + 12 = 112326 compressions. -/
 def fixedSignCost : Nat := 112326

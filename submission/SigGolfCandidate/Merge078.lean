@@ -1598,7 +1598,7 @@ theorem dec_reject_nc (m : Message) (pk : PublicKey) (b : SharedCodec.CBytes) (h
 /-- DEC, rejecting: a hint `≥ 12288` (on N7g exactly a non-canonical field, `policyHints_sigDecC_ge_iff`) sends the
 expander to word 354 after 302 steps (word 0, the pre-pass, then DEC's 84). -/
 theorem dec_reject (m : Message) (pk : PublicKey) (b : SharedCodec.CBytes)
-    (hh : 12288 ≤ (SharedCodec.sigDecC b).policyHints.toNat) :
+    (hh : 16384 ≤ (SharedCodec.sigDecC b).policyHints.toNat) :
     ∃ u, Steps Images.expandImage (w9init Images.expandImage m pk b) 302 302 u ∧ u.pc = pcOf 354 :=
   dec_reject_nc m pk b (by
     rw [SharedCodec.policyHints_sigDecC_ge_iff, SharedCodec.R_mul_360] at hh

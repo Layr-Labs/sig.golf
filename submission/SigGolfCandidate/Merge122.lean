@@ -111,7 +111,7 @@ open SigGolfCandidate.T3
 namespace LCtx
 variable {P : SigGolfCandidate.Legacy.Hash → Prop}
 def lowP (c : LCtx) : M (List Digest) := (List.range' 0 42).foldlM c.chainF [] >>= fun e => c.chainF e 42
-def lowCost (c : LCtx) : Nat := c.chainsCost 0 42 + chainCost 42 c.ck
+def lowCost (c : LCtx) : Nat := c.chainsCost 0 42 + c.chainCost 42
 theorem lower_good (c : LCtx) (hc : c.ok) (hi0 : c.i0 = 0) (hko : c.koff = 0) (hck : c.ck < 8) (hRanks : ∀ j, j < 42 → c.headOK j)
     (hM : ∀ j, c.msbOK j) {s0 : MachineState}
     (hk : ∀ p ∈ c.known, s0.getReg p.1 = p.2) (h0 : c.Orig0 s0)
@@ -123,7 +123,7 @@ theorem lower_good (c : LCtx) (hc : c.ok) (hi0 : c.i0 = 0) (hko : c.koff = 0) (h
   rw [Verify.ccM_bind]
   have H := c.chains_good hc hk h0 (fun _ => hko) 42 (by omega) (fun j _ hj => hRanks j hj) (fun j _ _ => hM j)
     (fun e => Verify.ccM (c.chainF e 42) K)
-    (N + 40) (C + chainCost 42 c.ck) (A + chainCost 42 c.ck) Q
+    (N + 40) (C + c.chainCost 42) (A + c.chainCost 42) Q
     (fun ends t ht => c.ck_good hc hk h0 (fun _ => hko) hck K N C A Q hK ends t ht) 42 0 (by omega) (by omega) [] s hs
   refine H.mono (by omega) ?_ (fun hq => ⟨hq, ?_⟩)
   · unfold lowCost; omega
@@ -131,7 +131,7 @@ theorem lower_good (c : LCtx) (hc : c.ok) (hi0 : c.i0 = 0) (hko : c.koff = 0) (h
 /-- M0 (A0, P2c): every reachable lower checksum landing outside the window (data sum `s` in `0..294` outside `194..201`)
 is a zero word, or outside the code (`s ≤ 2`). -/
 def lowerGuardCheck (s : Nat) : Bool :=
-  decide (194 ≤ s ∧ s ≤ 201) || decide (s < 3) || Nonbinary.zeroAt (512 * s - 1252)
+  decide (194 ≤ s ∧ s ≤ 201) || decide (s < 3) || Nonbinary.zeroAt (512 * s - 1201)
 set_option maxRecDepth 100000 in
 theorem lowerGuardAll : (List.range 295).all lowerGuardCheck = true := by decide +kernel
 theorem ckSlot_fault (ck : Nat) (hs : ckSum ck ≤ 294) (hout : ¬ (194 ≤ ckSum ck ∧ ckSum ck ≤ 201))
@@ -142,7 +142,7 @@ theorem ckSlot_fault (ck : Nat) (hs : ckSum ck ≤ 294) (hout : ¬ (194 ≤ ckSu
     unfold pcOf ckSlot
     rw [BitVec.toNat_ofNat]
     omega
-  · have hz : Nonbinary.zeroAt (512 * ckSum ck - 1252) = true := by
+  · have hz : Nonbinary.zeroAt (512 * ckSum ck - 1201) = true := by
       have hc := List.all_eq_true.mp lowerGuardAll (ckSum ck) (List.mem_range.mpr (by omega))
       unfold lowerGuardCheck at hc
       simp only [Bool.or_eq_true, decide_eq_true_eq] at hc
@@ -150,7 +150,7 @@ theorem ckSlot_fault (ck : Nat) (hs : ckSum ck ≤ 294) (hout : ¬ (194 ≤ ckSu
       · exact absurd hc hout
       · omega
       · exact hc
-    have hsl : ckSlot ck = 512 * ckSum ck - 1252 := by unfold ckSlot; omega
+    have hsl : ckSlot ck = 512 * ckSum ck - 1201 := by unfold ckSlot; omega
     rw [hsl] at hpc
     exact Nonbinary.fetch_zero_word (by omega) hz t hpc
 /-- M0 (A0, P2c): a lower word whose data sum is outside the window runs its 42 rank-checked chains and faults at the
@@ -942,7 +942,7 @@ theorem lctx_rank_eq (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (lay : Layer) (
 theorem lctx_headOK (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (lay : Layer) (a : BitVec 256)
     (hgood : ClaudeWCT.WCT9.lowerRankGood (ansD a)) (i : Nat) (hi : i < 42) :
     (lctxOf w index lay a).headOK i := by
-  intro _ _
+  intro _
   rw [lctx_rank_eq w index lay a (i / 3) (by omega)]
   exact hgood ⟨i / 3, by omega⟩
 def guardedChainsP {β : Type} (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (lay : Layer)
@@ -1065,25 +1065,56 @@ theorem zSum_eq_wordCredit (c : LCtx) (lay : Layer) (hlay : lay ≠ 0) (D : List
   have hn := LCtx.chainCount_lower lay hlay
   have hw : ∀ i, maxDigit lay i = 7 := fun i => by simp [maxDigit, hlay]
   have hsum : c.zSum 0 43 = ((List.range' 0 43).map fun j => if c.dig j = 6 then 1 else 0).sum +
-      ((List.range' 0 43).map fun j => if j = 0 ∧ c.dig j < 6 then 1 else 0).sum := by
+      (((List.range' 0 43).map fun j => if j = 0 ∧ c.dig j < 6 then 1 else 0).sum +
+       ((List.range' 0 43).map fun j => if c.inlChain j then 1 else 0).sum) := by
     unfold LCtx.zSum LCtx.zc
-    exact sum_map_add' (fun j => if c.dig j = 6 then 1 else 0) (fun j => if j = 0 ∧ c.dig j < 6 then 1 else 0) _
-  have hlad : ((List.range' 0 43).map fun j => if j = 0 ∧ c.dig j < 6 then 1 else 0).sum =
-      ClaudeWCT.WCT9.CanonicalPolicy.ladderReward lay D := by
+    rw [sum_map_add' (fun j => (if c.dig j = 6 then 1 else 0) + (if j = 0 ∧ c.dig j < 6 then 1 else 0))
+          (fun j => if c.inlChain j then 1 else 0),
+        sum_map_add' (fun j => if c.dig j = 6 then 1 else 0) (fun j => if j = 0 ∧ c.dig j < 6 then 1 else 0)]
+    omega
+  have hc0 : ((List.range' 0 43).map fun j => if j = 0 ∧ c.dig j < 6 then 1 else 0).sum =
+      if D.getD 0 0 ≤ 5 then 1 else 0 := by
     have hr : List.range' 0 43 = 0 :: List.range' 1 42 := rfl
     have h0 : ((List.range' 1 42).map fun j => if j = 0 ∧ c.dig j < 6 then 1 else 0) =
         (List.range' 1 42).map fun _ => 0 := by
-      apply List.map_congr_left
-      intro j hj
-      have := (List.mem_range'_1.mp hj).1
-      rw [if_neg (by omega)]
+      apply List.map_congr_left; intro j hj; have := (List.mem_range'_1.mp hj).1; rw [if_neg (by omega)]
     have hz : ((List.range' 1 42).map fun (_ : Nat) => (0 : Nat)).sum = 0 := by simp
-    rw [hr, List.map_cons, List.sum_cons, h0, hz, Nat.add_zero]
-    unfold ClaudeWCT.WCT9.CanonicalPolicy.ladderReward
-    rw [← hD 0 (by omega)]
+    rw [hr, List.map_cons, List.sum_cons, h0, hz, Nat.add_zero, ← hD 0 (by omega)]
     by_cases h5 : c.dig 0 ≤ 5
-    · rw [if_pos ⟨rfl, by omega⟩, if_pos ⟨hlay, h5⟩]
-    · rw [if_neg (fun h => h5 (by omega)), if_neg (fun h => h5 h.2)]
+    · rw [if_pos ⟨rfl, by omega⟩, if_pos h5]
+    · rw [if_neg (fun h => h5 (by omega)), if_neg h5]
+  have hinl : ((List.range' 0 43).map fun j => if c.inlChain j then 1 else 0).sum =
+      ((List.range 14).filter fun t => ClaudeWCT.WCT9.CanonicalPolicy.lowRowInl t
+        (D.getD (3 * t) 0 + 8 * D.getD (3 * t + 1) 0 + 64 * D.getD (3 * t + 2) 0)).length := by
+    have hr43 : List.range' 0 43 = List.range' 0 42 ++ [42] := by decide
+    rw [hr43, List.map_append, List.sum_append]
+    have h42 : (([42]).map fun j => if c.inlChain j then 1 else 0).sum = 0 := by simp [LCtx.inlChain]
+    rw [h42, Nat.add_zero]
+    have htrip : ∀ n, ((List.range' 0 (3 * n)).map fun j => if c.inlChain j then 1 else 0).sum =
+        ((List.range n).map fun t => if 3 * t ≠ 42 ∧ lowRowInl t (c.kOf t) = true then 1 else 0).sum := by
+      intro n; induction n with
+      | zero => simp
+      | succ n ih =>
+        rw [show 3 * (n + 1) = 3 * n + 3 by ring, ← List.range'_append_1, List.map_append, List.sum_append, ih,
+            List.range_succ, List.map_append, List.sum_append]
+        simp only [Nat.zero_add, List.range'_succ, List.range'_zero, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
+          LCtx.inlChain, show (3*n)%3=0 by omega, show (3*n+1)%3≠0 by omega, show (3*n+2)%3≠0 by omega,
+          show (3*n)/3=n by omega, true_and, false_and, decide_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte, Nat.add_zero]
+        by_cases h42' : 3 * n = 42
+        · simp [h42']
+        · simp only [h42', ne_eq, not_false_eq_true, decide_true, Bool.true_and, true_and]
+    rw [show (42 : Nat) = 3 * 14 from rfl, htrip 14]
+    rw [List.range_eq_range', count_range'_eq (fun t => if 3 * t ≠ 42 ∧ lowRowInl t (c.kOf t) = true then 1 else 0)
+          (fun t => 3 * t ≠ 42 ∧ lowRowInl t (c.kOf t) = true) (fun _ => rfl)]
+    apply congrArg List.length; apply List.filter_congr; intro t ht
+    have ht' := (List.mem_range'_1.mp ht).2
+    have hk : c.kOf t = D.getD (3 * t) 0 + 8 * D.getD (3 * t + 1) 0 + 64 * D.getD (3 * t + 2) 0 := by
+      unfold LCtx.kOf; rw [hD (3*t) (by omega), hD (3*t+1) (by omega), hD (3*t+2) (by omega)]
+    simp [show 3 * t ≠ 42 by omega, hk, lowRowInl]
+  have hlad : ((List.range' 0 43).map fun j => if j = 0 ∧ c.dig j < 6 then 1 else 0).sum +
+      ((List.range' 0 43).map fun j => if c.inlChain j then 1 else 0).sum =
+      ClaudeWCT.WCT9.CanonicalPolicy.ladderReward lay D := by
+    rw [hc0, hinl]; unfold ClaudeWCT.WCT9.CanonicalPolicy.ladderReward; rw [if_neg hlay]
   have hwc : ((List.range' 0 43).map fun j => if c.dig j = 6 then 1 else 0).sum =
       ClaudeWCT.WCT9.wordCredit lay D := by
     unfold ClaudeWCT.WCT9.wordCredit
@@ -1341,7 +1372,7 @@ theorem layer_good_low (floors : Layer → Nat) (hbound : ∀ lay, floors lay �
         have hd1 : L.d1.toNat = (ansD (selectedView a)).toNat / 2 ^ 64 := (ansD_hi (selectedView a)).symm
         have hlt := (ansD (selectedView a)).isLt
         have hranks : ∀ i, i < 3 * j → L.headOK i := by
-          intro i hi _ _
+          intro i hi _
           rw [lctxCk_rank_eq w index lay (selectedView a) ck _ (by omega)]
           exact (hjp (i / 3) (by omega)).1
         have hm17 : (6 < j ∨ (j = 6 ∧ ¬ (ansD (selectedView a)).toNat / 2 ^ 63 % 2 = 1)) → L.d0.toNat < 2 ^ 63 := by
@@ -1444,12 +1475,12 @@ theorem layer_good_low (floors : Layer → Nat) (hbound : ∀ lay, floors lay �
               apply hcf
               rw [hqsaved] at hh
               by_cases hsp : T3.lowerEarn (ansD a)
-              · simp [ClaudeWCT.WCT9.dispatchPenalty,ClaudeWCT.WCT9.CanonicalPolicy.pathReward,
+              · simp [ClaudeWCT.WCT9.CanonicalPolicy.dispatchPenalty,ClaudeWCT.WCT9.CanonicalPolicy.pathReward,
                   ClaudeWCT.WCT9.CanonicalPolicy.pathBonus,ClaudeWCT.WCT9.CanonicalPolicy.reward,
                   ClaudeWCT.WCT9.lowSelected,hlay,hsp] at hh
                 simp only [hsp,if_true,if_false]
                 omega
-              · simp [ClaudeWCT.WCT9.dispatchPenalty,ClaudeWCT.WCT9.CanonicalPolicy.pathReward,
+              · simp [ClaudeWCT.WCT9.CanonicalPolicy.dispatchPenalty,ClaudeWCT.WCT9.CanonicalPolicy.pathReward,
                   ClaudeWCT.WCT9.CanonicalPolicy.pathBonus,ClaudeWCT.WCT9.CanonicalPolicy.reward,
                   ClaudeWCT.WCT9.lowSelected,hlay,hsp] at hh
                 simp only [hsp,if_true,if_false]
@@ -1460,7 +1491,7 @@ theorem layer_good_low (floors : Layer → Nat) (hbound : ∀ lay, floors lay �
               rw [lctx_rank_eq w index lay (selectedView a) _ hj]
               exact ClaudeWCT.WCT9.lowerFirstBad_bad (ansD (selectedView a)) hgood
             have hranks : ∀ i, i < 3 * ClaudeWCT.WCT9.lowerFirstBad (ansD (selectedView a)) → L.headOK i := by
-              intro i hi _ _
+              intro i hi _
               rw [lctx_rank_eq w index lay (selectedView a) _ (by omega)]
               exact ClaudeWCT.WCT9.lowerFirstBad_before (ansD (selectedView a)) hgood (i / 3) (by omega)
             have hpref := L.chains_prefix_fault (P := HashOkBy floors high) hLok rfl rfl hkn hO0 _ hj hbad hranks
@@ -1512,7 +1543,7 @@ theorem layer_good_low (floors : Layer → Nat) (hbound : ∀ lay, floors lay �
               rw [lctx_rank_eq w index lay (selectedView a) _ hj]
               exact ClaudeWCT.WCT9.lowerFirstBad_bad (ansD (selectedView a)) hgood
             have hranks : ∀ i, i < 3 * ClaudeWCT.WCT9.lowerFirstBad (ansD (selectedView a)) → L.headOK i := by
-              intro i hi _ _
+              intro i hi _
               rw [lctx_rank_eq w index lay (selectedView a) _ (by omega)]
               exact ClaudeWCT.WCT9.lowerFirstBad_before (ansD (selectedView a)) hgood (i / 3) (by omega)
             have hpref := L.chains_prefix_fault (P := HashOkBy floors high) hLok rfl rfl hkn hO0 _ hj hbad hranks
@@ -3554,14 +3585,14 @@ theorem top_leaf_tail (P : Hash → Prop) (w : ClaudeWCT.W9.T3M.WBytes) (pk : Di
     (he : TopEntry (writeHash t a) (T3.TopChoice.read (ClaudeWCT.W9.T3M.wtopHigh w) a) (trPc 0 c) s0)
     (Q : Prop) (hQ : Q) (ends : List Digest) (z : MachineState)
     (hz : (nctxOf w index (T3.TopChoice.read (ClaudeWCT.W9.T3M.wtopHigh w) a) (trPc 0 c)).TopOut s0 ends z) :
-    GoodQP P z 76 261 Q (259 - ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1)
+    GoodQP P z 76 261 Q (260 - ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1)
       (ccM (ClaudeWCT.WCT9.leafHashW 0 (route index 0).2 (route index 0).1 (ClaudeWCT.W9.T3M.wtopLeafPad w)
         (ClaudeWCT.W9.T3M.wleafHigh w 0) ends >>= merkleP w index 0)
         (fun r => kFin pk (some r))) := by
   obtain ⟨hr, hfz, hlen, hend, hpc, htail⟩ := hz
   have hregs : RegsExcept s0 z topChainRegs := by
     intro r hrn
-    have h24 : r ≠ .x7 := by intro hh; subst hh; exact hrn (by decide +kernel)
+    have h24 : r ≠ .x24 := by intro hh; subst hh; exact hrn (by decide +kernel)
     have h29 : r ≠ .x29 := by intro hh; subst hh; exact hrn (by decide +kernel)
     have h18 : r ≠ .x18 := by intro hh; subst hh; exact hrn (by decide +kernel)
     exact hr r (fun hh => hrn ((by decide +kernel : chainRegs ⊆ topChainRegs) hh)) h24 h29 h18
@@ -3588,7 +3619,7 @@ theorem top_leaf_tail (P : Hash → Prop) (w : ClaudeWCT.W9.T3M.WBytes) (pk : Di
   refine this.mono ?_ ?_ (fun h => ⟨h, ?_⟩)
   · simp [mkFuel_vals]
   · simp [mkCyc_vals]
-  · change 7 + mkCycAt 0 (route index 0).1 + 6 ≤ 259 - ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1
+  · change 7 + mkCycAt 0 (route index 0).1 + 7 ≤ 260 - ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1
     rw [hc]
     omega
 
@@ -3599,8 +3630,8 @@ top merkle copy is one cycle shorter). -/
 theorem top_after_hash (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay ≤ 301) (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : Nat) (hc : c < nCopy 0) (hidx : index < 2 ^ 31)
     (t : MachineState) (hpre : BC.EncPre w pk index 0 c t) (Q : Prop) (hQ : Q) (q : Query) (hq : EncQ 0 q)
     (a : BitVec 256) (hqs : queryPathSave 0 q = ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1) :
-    GoodQP (fun hash => hash q = a ∧ HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w) hash) (writeHash t a) 2370 2688 Q
-      (1300 - floors 0)
+    GoodQP (fun hash => hash q = a ∧ HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w) hash) (writeHash t a) 2370 2704 Q
+      (1304 - floors 0)
       (ccM (ClaudeWCT.W9.T3M.topLayerP w index (T3.TopChoice.read (ClaudeWCT.W9.T3M.wtopHigh w) a)) (kFin pk)) := by
   have hfloor := hbound 0
   let saved := ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1
@@ -3622,7 +3653,8 @@ theorem top_after_hash (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay
   have hEnc : Nonbinary.NCtx.Encoded0 v s0 := ⟨he.lo, he.hi, he.mask, h18⟩
   have hmask : s0.getMem 0xffbdf0#64 = 522240#64 := hD.mask6
   have hck := nctx_ck w index v (trPc 0 c)
-  have hcc : L.chainsCost 0 51 ≤ 2341 := L.chainsCost_any hds
+  have hcc : L.chainsCost 0 51 ≤ 2344 := L.chainsCost_any hds
+  have hov16 : L.ov 0 16 ≤ 84 := L.ov_le 16 (le_refl _)
   cases hdec : T3.decode 0 v with
   | some ds =>
     obtain ⟨-, hrv, ⟨hs1, hs2⟩, rfl⟩ := ClaudeWCT.WCT9.decode_top_some hdec
@@ -3636,8 +3668,8 @@ theorem top_after_hash (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay
     rw [ClaudeWCT.W9.T3M.topLayerP_of_decode w index hdec, ccM_map, layerP_eq, ccM_bind, chainsP_top_eq,
       ← nctx_prefix_eq w index v (trPc 0 c) _ 51 (le_refl _) (fun j hj => hdig j hj)]
     have hg0 := nctx_group0 w index v (trPc 0 c) _ s0 he (hval 0 (by omega))
-    have body : GoodQP (HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) (writeHash t a) 2370 2688 Q
-        (L.chainsCost 0 51 + 328 + Verify.Nonbinary.selCost (ClaudeWCT.W9.T3M.wtopHigh w) a - saved)
+    have body : GoodQP (HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) (writeHash t a) 2370 2704 Q
+        (L.chainsCost 0 51 + L.ov 0 16 + 268 + Verify.Nonbinary.selCost (ClaudeWCT.W9.T3M.wtopHigh w) a - saved)
         (ccM ((List.range' 0 51).foldlM L.chainF [])
           (fun ends => ccM (ClaudeWCT.WCT9.leafHashW 0 (route index 0).2 (route index 0).1 (ClaudeWCT.W9.T3M.wtopLeafPad w)
             (ClaudeWCT.W9.T3M.wleafHigh w 0) ends >>= merkleP w index 0)
@@ -3645,28 +3677,34 @@ theorem top_after_hash (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay
       have H := L.top_full (P := HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) hLok hds hck hkn hO hEnc hf hmask hval hin
         (fun ends => ccM (ClaudeWCT.WCT9.leafHashW 0 (route index 0).2 (route index 0).1 (ClaudeWCT.W9.T3M.wtopLeafPad w)
             (ClaudeWCT.W9.T3M.wleafHigh w 0) ends >>= merkleP w index 0)
-          (fun r => kFin pk (some r))) 76 261 (259 - saved) Q
+          (fun r => kFin pk (some r))) 76 261 (260 - saved) Q
         (fun ends z hz => top_leaf_tail (HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) w pk index c hc hidx t s0 a hpre he Q hQ ends z hz)
         s0 hg0
       have H2 := GoodQP.steps st0 H
       refine H2.mono ?_ ?_ (fun h => ⟨h, ?_⟩) <;> omega
-    by_cases hcr : L.chainsCost 0 51 + Verify.Nonbinary.selCost (ClaudeWCT.W9.T3M.wtopHigh w) a ≤ 972 + saved - floors 0
+    by_cases hcr : L.chainsCost 0 51 + L.ov 0 16 + Verify.Nonbinary.selCost (ClaudeWCT.W9.T3M.wtopHigh w) a ≤ 1036 + saved - floors 0
     · exact (body.mono (le_refl _) (le_refl _) (fun h => ⟨h, by omega⟩)).pre_mono (fun _ h => h.2)
     · refine GoodQP.of_false_pre body ?_
       rintro hash ⟨hea, hok⟩
       have h7 := hok 0 q hq (dataDigits 0 v ++ [T3.target 0 - (dataDigits 0 v).sum]) (by rw [hea]; exact hdec)
       rw [hqs] at h7
       have hlr0 : ClaudeWCT.WCT9.CanonicalPolicy.ladderReward 0
-          (dataDigits 0 v ++ [T3.target 0 - (dataDigits 0 v).sum]) = 0 := by
+          (dataDigits 0 v ++ [T3.target 0 - (dataDigits 0 v).sum]) =
+          ClaudeWCT.WCT9.CanonicalPolicy.topS8Reward (dataDigits 0 v ++ [T3.target 0 - (dataDigits 0 v).sum]) := by
         simp [ClaudeWCT.WCT9.CanonicalPolicy.ladderReward]
-      simp only [ClaudeWCT.WCT9.CanonicalPolicy.pathReward, ClaudeWCT.WCT9.CanonicalPolicy.reward, hea, hlr0,
-        Nat.add_zero] at h7
+      have hdp0 : ClaudeWCT.WCT9.CanonicalPolicy.dispatchPenalty 0
+          (dataDigits 0 v ++ [T3.target 0 - (dataDigits 0 v).sum]) =
+          ClaudeWCT.WCT9.CanonicalPolicy.topR5Penalty (dataDigits 0 v ++ [T3.target 0 - (dataDigits 0 v).sum]) +
+          ClaudeWCT.WCT9.CanonicalPolicy.topS8Penalty (dataDigits 0 v ++ [T3.target 0 - (dataDigits 0 v).sum]) := by
+        simp [ClaudeWCT.WCT9.CanonicalPolicy.dispatchPenalty, ClaudeWCT.WCT9.CanonicalPolicy.topDispatchPenalty]
+      simp only [ClaudeWCT.WCT9.CanonicalPolicy.pathReward, ClaudeWCT.WCT9.CanonicalPolicy.reward, hea, hlr0, hdp0] at h7
       rw [ClaudeWCT.WCT9.wordCredit_top hdec] at h7
       have hbalance := L.chainsCost_accepted hds v _ hdec (fun i hi => hdig i hi)
+      have hovbal := L.ov_source hds _ (fun i hi => hdig i hi)
       exact hcr (by omega)
   | none =>
     refine GoodQP.pre_mono (P := HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) ?_ (fun _ h => h.2)
-    refine Nonbinary.NCtx.goodQ_vacuous (A := 0) ?_ Q (1300 - floors 0)
+    refine Nonbinary.NCtx.goodQ_vacuous (A := 0) ?_ Q (1304 - floors 0)
     rw [ClaudeWCT.W9.T3M.topLayerP_of_decode_none w index hdec, ccM_map]
     simp only [kFin_none]
     have hv' : v.toNat < 2 ^ T3.encodedBits 0 := by simpa [T3.encodedBits] using v.isLt
@@ -3687,7 +3725,7 @@ theorem top_after_hash (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay
       have H := L.top_bad_ck (P := HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) hLok hds hkn hO hEnc hf hmask hall
         hout' (fun _ => pure (false, 0)) (fun _ => rfl) False 0 s0 hg0
       have hm := chainsCost_mono L 50 (by omega)
-      have hov := Nonbinary.NCtx.ov_le 16 (le_refl _)
+      have hov := L.ov_le 16 (le_refl _)
       exact (GoodQP.steps st0 H).mono (by omega) (by omega) (fun h => h.elim)
     · obtain ⟨j, hj, hjmin, hjbad⟩ := first_invalid v hall
       by_cases hj0 : j = 0
@@ -3704,7 +3742,7 @@ theorem top_after_hash (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay
         have H := L.top_bad_group (P := HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) hLok hds hkn hO hEnc hf hmask
           j (by omega) (by omega) hjmin hjbad (fun _ => pure (false, 0)) (fun _ => rfl) False 0 s0 hg0
         have hm := chainsCost_mono L (3 * j) (by omega)
-        have hov := Nonbinary.NCtx.ov_le j (by omega)
+        have hov := L.ov_le j (by omega)
         exact (GoodQP.steps st0 H).mono (by omega) (by omega) (fun h => h.elim)
 
 end SigGolfCandidate.T3M
@@ -3723,10 +3761,10 @@ leaf tweak high-word store. Configuration (1)+(2): target 146 (accepted chains 9
 top-half selector (worst path 7 instead of 4, the honest LOW path's 3 cycles are credited by the top path bonus):
 1292 -> 1286, fuel/cycles +3. d6b head (img-v4/v6): HIGH path 6 instead of 7, top bonus 2: 1286 -> 1285. -/
 def topFuel : Nat := 4 + 1 + 2370
-def topCyc : Nat := 4 + 8 + 2688
+def topCyc : Nat := 4 + 8 + 2704
 /-- C41: the top head lost its `slli s7,t6,5` (4 -> 3 steps; `topCyc`/`topFuel` keep the old upper bounds).
 C48c: the r7-pair checksum dispatch lost its `slli` (top base 1305 -> 1304). -/
-def topCycA (floors : T3.Layer → Nat) : Nat := 3 + 8 + (1300 - floors 0)
+def topCycA (floors : T3.Layer → Nat) : Nat := 3 + 8 + (1304 - floors 0)
 theorem top_layer_good (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay ≤ 301) (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) (hidx : index < 2 ^ 31) (Q : Prop) (hQ : Q)
     (M : ClaudeWCT.WCT9.LayerMsg) (s : MachineState) (hs : LayerIn w pk index 0 M s) :
     GoodQP (HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) s topFuel topCyc Q (topCycA floors)
@@ -3783,17 +3821,17 @@ def lFuel : Nat → Nat
   | 0 => 7
   | 1 => topFuel
   | n + 2 => layerFuel (n + 1) + mkFuel (n + 1) + lFuel (n + 1)
-theorem lCyc_4 : lCyc 4 = 12369 := by decide +kernel
+theorem lCyc_4 : lCyc 4 = 12385 := by decide +kernel
 /-- Stage 2: floor-free constant 5303 (stage 1: 5334; C2 −13, C3 −7). Configuration (1)+(2): 5295 (top −9 + 3); d6b 5295; tail+q16 5293; L3 tp link 5292. C47 (B): L3 head `xori` 5288. C48c: top checksum dispatch 5287. -/
 theorem lCycA_4 (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay ≤ 301) :
-    lCycA floors 4 = 5283 - ((List.finRange 4).map floors).sum := by
+    lCycA floors 4 = 5287 - ((List.finRange 4).map floors).sum := by
   have h0 := hbound 0
   have h1 := hbound 1
   have h2 := hbound 2
   have h3 := hbound 3
   change (1173 - floors 3) + 151 + ((1167 - floors 2) + 151 +
-    ((1167 - floors 1) + 163 + (3 + 8 + (1300 - floors 0)))) =
-      5283 - (floors 0 + (floors 1 + (floors 2 + (floors 3 + 0))))
+    ((1167 - floors 1) + 163 + (3 + 8 + (1304 - floors 0)))) =
+      5287 - (floors 0 + (floors 1 + (floors 2 + (floors 3 + 0))))
   omega
 theorem lFuel_4 : lFuel 4 = 7729 := by decide +kernel
 theorem layers_good (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay ≤ 301) (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) (hidx : index < 2 ^ 31) (Q : Prop) (hQ : Q) :

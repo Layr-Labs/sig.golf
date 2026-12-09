@@ -125,7 +125,7 @@ def signPoolTailCode : List (BitVec 32) := [0x3f97313,0x7e7f0e37,0xffee0e13,0xbe
   0xae1e13,0x3fee0e13,0x6e5e33,0x1e7e13,0x6e1e13,0x1c30333,0x6e37,0x666e0e13,0xbe1e13,0x333e0e13,0xbe1e13,0x199e0e13,
   0xae1e13,0x260e0e13,0x6e5e33,0x1e7e13,0x6e1e13,0x1c30333,0xfc037313,0x695e13,0x3fe7e13,0x1c30333,0x6e66fe37,
   0xeeee0e13,0xbe1e13,0x333e0e13,0xbe1e13,0x3bbe0e13,0xae1e13,0x2eee0e13,0x6e5e33,0x1e7e13,0x635313,0x1c30333,
-  0x40600333,0x4b30313,0x66e37,0x6e3423,0xde9fb06f]
+  0x40600333,0x5630313,0x66e37,0x6e3423,0xde9fb06f]
 sym_block signPoolJump := symRun {noAlias:=true} signPoolCode (pcOf 1970) 20
 sym_block signPoolBlock := symRun {noAlias:=true} signPoolTailCode (pcOf 26415) 60
 /-- The value stored at `0x66008` by the sign pool block. -/
@@ -134,14 +134,14 @@ def signPoolValue : E := match signPoolBlock.res.st.mem with
   | _ => .c 0
 theorem signPool_only : onlyReg .x18 signPoolValue = true := by decide +kernel
 theorem signPool_checked : ∀ n : Fin 4096, signPoolValue.eval (regState (BitVec.ofNat 64 n.val)) =
-    BitVec.ofNat 64 (75-CanonicalPolicy.topPathSave n.val) := by decide +kernel
+    BitVec.ofNat 64 (86-CanonicalPolicy.topPathSave n.val) := by decide +kernel
 
 theorem signPool_steps {im : Image} (hc : CodeAt im (pcOf 1970) signPoolCode)
     (ht : CodeAt im (pcOf 26415) signPoolTailCode)
     (s : MachineState) (hp : s.pc=pcOf 1970) (leaf : Nat) (hl : leaf<4096)
     (h18 : s.getReg .x18=BitVec.ofNat 64 leaf) :
     ∃ t, Steps im s 47 47 t ∧ t.pc=pcOf 22230 ∧
-      t.getMem 0x66008=BitVec.ofNat 64 (75-CanonicalPolicy.topPathSave leaf) ∧
+      t.getMem 0x66008=BitVec.ofNat 64 (86-CanonicalPolicy.topPathSave leaf) ∧
       RegsExcept s t [.x6,.x28] ∧ Frame s t (fun A=>A=0x66008) := by
   let u := signPoolJump.res.toState s
   have su : Steps im s 1 1 u := symRun_sound signPoolJump hc s hp (by simp [signPoolJump.res,rv_simp])
@@ -152,7 +152,7 @@ theorem signPool_steps {im : Image} (hc : CodeAt im (pcOf 1970) signPoolCode)
   refine ⟨t,su.trans st,rfl,?_,(ru.trans rt).mono (by simp),?_⟩
   · have hv : t.getMem 0x66008 = signPoolValue.eval u := rfl
     rw [hv]
-    exact leaf_value (f:=fun n=>75-CanonicalPolicy.topPathSave n) (by decide) signPool_only signPool_checked
+    exact leaf_value (f:=fun n=>86-CanonicalPolicy.topPathSave n) (by decide) signPool_only signPool_checked
       u leaf hl ((ru.get (by simp)).trans h18)
   · intro A ha hn
     have hA : BitVec.ofNat 64 A ≠ 0x66008#64 := by
@@ -178,7 +178,7 @@ def expandPoolBodyCode : List (BitVec 32) := [0x3fe7a93,0x7e7f0a37,0xffea0a13,0x
   0x7ffa0a13,0xaa1a13,0x3fea0a13,0x15a5a33,0x1a7a13,0x6a1a13,0x14a8ab3,0x6a37,0x666a0a13,0xba1a13,0x333a0a13,
   0xba1a13,0x199a0a13,0xaa1a13,0x260a0a13,0x15a5a33,0x1a7a13,0x6a1a13,0x14a8ab3,0xfc0afa93,0x6e5a13,0x3fa7a13,
   0x14a8ab3,0x6e66fa37,0xeeea0a13,0xba1a13,0x333a0a13,0xba1a13,0x3bba0a13,0xaa1a13,0x2eea0a13,0x15a5a33,0x1a7a13,
-  0x6ada93,0x14a8ab3,0x41500ab3,0x4ba8a93,0x66e37,0xe3a03,0xf54d706f]
+  0x6ada93,0x14a8ab3,0x41500ab3,0x56a8a93,0x66e37,0xe3a03,0xf54d706f]
 def expandPoolTailCode : List (BitVec 32) := expandLeafCode ++ expandPoolBodyCode
 sym_block expandPoolJump := symRun {noAlias:=true} expandPoolCode (pcOf 54324) 20
 sym_block expandLeaf := symRun {noAlias:=true} expandLeafCode (pcOf 88400) 10
@@ -186,7 +186,7 @@ sym_block expandPoolBlock := symRun {noAlias:=true} expandPoolBodyCode (pcOf 884
 theorem expandPool_only : onlyReg .x28 (expandPoolBlock.res.st.regs.get .x21) = true := by decide +kernel
 theorem expandPool_checked : ∀ n : Fin 4096,
     (expandPoolBlock.res.st.regs.get .x21).eval (regState (BitVec.ofNat 64 n.val)) =
-      BitVec.ofNat 64 (75-CanonicalPolicy.topPathSave n.val) := by decide +kernel
+      BitVec.ofNat 64 (86-CanonicalPolicy.topPathSave n.val) := by decide +kernel
 theorem root_word (index : Nat) (hi : index<2^31) :
     BitVec.ofNat 64 index >>> 19 = BitVec.ofNat 64 (index/2^19) := by
   apply BitVec.eq_of_toNat_eq
@@ -198,7 +198,7 @@ theorem expandPool_steps {im : Image} (hc : CodeAt im (pcOf 54324) expandPoolCod
     (s : MachineState) (hp : s.pc=pcOf 54324) (index H : Nat) (hi : index<2^31)
     (hmidx : s.getMem 0x20550=BitVec.ofNat 64 index) (hm : s.getMem 0x66000=BitVec.ofNat 64 H) :
     ∃ t, Steps im s 50 50 t ∧ t.pc=pcOf 46933 ∧
-      t.getReg .x21=BitVec.ofNat 64 (75-CanonicalPolicy.topPathSave (index/2^19)) ∧
+      t.getReg .x21=BitVec.ofNat 64 (86-CanonicalPolicy.topPathSave (index/2^19)) ∧
       t.getReg .x20=BitVec.ofNat 64 H ∧ RegsExcept s t [.x20,.x21,.x28] ∧ Frame s t (fun _=>False) := by
   obtain ⟨hl,hb⟩ := codeAt_split ht
   have hb' : CodeAt im (pcOf 88403) expandPoolBodyCode := hb
@@ -219,7 +219,7 @@ theorem expandPool_steps {im : Image} (hc : CodeAt im (pcOf 54324) expandPoolCod
     exact root_word index hi
   refine ⟨t,(su.trans sv).trans st,rfl,?_,?_,((ru.trans rv).trans rt).mono (by simp),?_⟩
   · rw [Result.toState_getReg]
-    exact leaf_value (f:=fun n=>75-CanonicalPolicy.topPathSave n) (by decide) expandPool_only expandPool_checked
+    exact leaf_value (f:=fun n=>86-CanonicalPolicy.topPathSave n) (by decide) expandPool_only expandPool_checked
       v (index/2^19) (by omega) hv28
   · simpa [t,v,u,expandPoolBlock.res,expandLeaf.res,expandPoolJump.res,rv_simp] using hm
   · intro A ha hn;rfl

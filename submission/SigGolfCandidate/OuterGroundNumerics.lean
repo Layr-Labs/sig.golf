@@ -6,29 +6,29 @@ set_option exponentiation.threshold 10000000
 namespace OuterGroundNumerics
 open ClaudeWCT.Numerics.CanonicalCompression ClaudeWCT.Numerics.TopZero
 def initial72_0 : Nat := ClaudeWCT.Numerics.LocalRoute.Tables.initial72_0
-theorem check72_0 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 72 ClaudeWCT.Numerics.LocalRoute.Tables.row1_0 initial72_0=true := by decide +kernel
+theorem check72_0 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 83 ClaudeWCT.Numerics.LocalRoute.Tables.row1_0 initial72_0=true := by decide +kernel
 def initial72_1 : Nat := ClaudeWCT.Numerics.LocalRoute.Tables.initial72_1
-theorem check72_1 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 72 ClaudeWCT.Numerics.LocalRoute.Tables.row1_1 initial72_1=true := by decide +kernel
+theorem check72_1 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 83 ClaudeWCT.Numerics.LocalRoute.Tables.row1_1 initial72_1=true := by decide +kernel
 def initial72_2 : Nat := ClaudeWCT.Numerics.LocalRoute.Tables.initial72_2
-theorem check72_2 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 72 ClaudeWCT.Numerics.LocalRoute.Tables.row1_2 initial72_2=true := by decide +kernel
+theorem check72_2 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 83 ClaudeWCT.Numerics.LocalRoute.Tables.row1_2 initial72_2=true := by decide +kernel
 def initial72_3 : Nat := ClaudeWCT.Numerics.LocalRoute.Tables.initial72_3
-theorem check72_3 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 72 ClaudeWCT.Numerics.LocalRoute.Tables.row1_3 initial72_3=true := by decide +kernel
+theorem check72_3 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 83 ClaudeWCT.Numerics.LocalRoute.Tables.row1_3 initial72_3=true := by decide +kernel
 def initial72_4 : Nat := ClaudeWCT.Numerics.LocalRoute.Tables.initial72_4
-theorem check72_4 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 72 ClaudeWCT.Numerics.LocalRoute.Tables.row1_4 initial72_4=true := by decide +kernel
+theorem check72_4 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 83 ClaudeWCT.Numerics.LocalRoute.Tables.row1_4 initial72_4=true := by decide +kernel
 def initial72_5 : Nat := ClaudeWCT.Numerics.LocalRoute.Tables.initial72_5
-theorem check72_5 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 72 ClaudeWCT.Numerics.LocalRoute.Tables.row1_5 initial72_5=true := by decide +kernel
+theorem check72_5 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 83 ClaudeWCT.Numerics.LocalRoute.Tables.row1_5 initial72_5=true := by decide +kernel
 def initial72_6 : Nat := ClaudeWCT.Numerics.LocalRoute.Tables.initial72_6
-theorem check72_6 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 72 ClaudeWCT.Numerics.LocalRoute.Tables.row1_6 initial72_6=true := by decide +kernel
+theorem check72_6 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 83 ClaudeWCT.Numerics.LocalRoute.Tables.row1_6 initial72_6=true := by decide +kernel
 def initial72_7 : Nat := ClaudeWCT.Numerics.LocalRoute.Tables.initial72_7
-theorem check72_7 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 72 ClaudeWCT.Numerics.LocalRoute.Tables.row1_7 initial72_7=true := by decide +kernel
+theorem check72_7 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 83 ClaudeWCT.Numerics.LocalRoute.Tables.row1_7 initial72_7=true := by decide +kernel
 def initial72_8 : Nat := ClaudeWCT.Numerics.LocalRoute.Tables.initial72_8
-theorem check72_8 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 72 ClaudeWCT.Numerics.LocalRoute.Tables.row1_8 initial72_8=true := by decide +kernel
+theorem check72_8 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 83 ClaudeWCT.Numerics.LocalRoute.Tables.row1_8 initial72_8=true := by decide +kernel
 def initial72_9 : Nat := ClaudeWCT.Numerics.LocalRoute.Tables.initial72_9
-theorem check72_9 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 72 ClaudeWCT.Numerics.LocalRoute.Tables.row1_9 initial72_9=true := by decide +kernel
+theorem check72_9 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 83 ClaudeWCT.Numerics.LocalRoute.Tables.row1_9 initial72_9=true := by decide +kernel
 def initial72_10 : Nat := ClaudeWCT.Numerics.LocalRoute.Tables.initial72_10
-theorem check72_10 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 72 ClaudeWCT.Numerics.LocalRoute.Tables.row1_10 initial72_10=true := by decide +kernel
+theorem check72_10 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 83 ClaudeWCT.Numerics.LocalRoute.Tables.row1_10 initial72_10=true := by decide +kernel
 def initial72_11 : Nat := ClaudeWCT.Numerics.LocalRoute.Tables.initial72_11
-theorem check72_11 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 72 ClaudeWCT.Numerics.LocalRoute.Tables.row1_11 initial72_11=true := by decide +kernel
+theorem check72_11 : recurrenceCheck topDen ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 16 83 ClaudeWCT.Numerics.LocalRoute.Tables.row1_11 initial72_11=true := by decide +kernel
 def mean74 : Nat := ClaudeWCT.Numerics.LocalRoute.Tables.meanInitial
 /-- Top save 3/2/1/0 (pools 72/73/74/75) weights 924/1996/1044/132 of 4096 and layer-1 save weights 2/66/60 of 128
 over the 12 masks; `2097152 = 4096*128*4`. The name `mean74` is kept for its users (root pool 75). -/

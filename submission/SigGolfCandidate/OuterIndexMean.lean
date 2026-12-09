@@ -10,7 +10,7 @@ namespace OuterIndexMean
 open Finset ClaudeWCT.Numerics
 
 def meanInitial : Nat := OuterGroundNumerics.mean74
-def initialF (rootSave s1 s2 s3 : Nat) : Nat := OuterRootNumerics.initialAt (75-rootSave) (4*s1+2*s2+s3)
+def initialF (rootSave s1 s2 s3 : Nat) : Nat := OuterRootNumerics.initialAt (86-rootSave) (4*s1+2*s2+s3)
 def indexInitial (index : Nat) : Nat := LocalRouteUniform.evalIndex initialF index
 
 /-- Root saves 0/1/2/3 carry weights 132/1044/1996/924 (of 4096), layer-1 saves 0/1/2 weights 2/66/60

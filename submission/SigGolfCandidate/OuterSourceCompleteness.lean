@@ -25,12 +25,12 @@ theorem searchPreparedLayers_complete (answers : Answers) (hgood : ContextGood a
     (.pair (topPair 1 prepared.one.levels).1 (topPair 1 prepared.one.levels).2)
     (searchLimit 0) 0 c0 d0 l0 (by decide) hs0).2.2.2
   let r1 := routeResidual index (OuterSigning.requiredCredit index) 0 l0 d0
-  have hr1 : r1<58 := by
+  have hr1 : r1<68 := by
     have hraw := Policy75Safe23.accepted_top_residual_pool (OuterSigning.requiredCredit index) hd0
-    change CanonicalPolicy.nextResidual (OuterSigning.requiredCredit index) 0 l0 d0 - LocalRoute.ownSave index 1 < 58
+    change CanonicalPolicy.nextResidual (OuterSigning.requiredCredit index) 0 l0 d0 - LocalRoute.ownSave index 1 < 68
     omega
-  have hf1' : Policy75Safe23.threshold 1 r1<17 := Policy75Safe23.lower_one_floor_lt ⟨r1,hr1⟩
-  have hf1 : Policy75Safe23.threshold 1 r1<19 := by omega
+  have hf1' : Policy75Safe23.threshold 1 r1<21 := Policy75Safe23.lower_one_floor_lt ⟨r1,hr1⟩
+  have hf1 : Policy75Safe23.threshold 1 r1<22 := by omega
   obtain ⟨⟨c1,d1,l1⟩,hs1⟩ := context_good_at_route answers hgood index hi 1
     (Policy75Safe23.threshold 1 r1) (by simpa only [show (1:Layer)≠0 by decide, show (1:Layer)≠3 by decide, if_false] using hf1)
     (topPair 2 prepared.two.levels).1 (topPair 2 prepared.two.levels).2
@@ -39,14 +39,14 @@ theorem searchPreparedLayers_complete (answers : Answers) (hgood : ContextGood a
     (.pair (topPair 2 prepared.two.levels).1 (topPair 2 prepared.two.levels).2)
     (searchLimit 1) 0 c1 d1 l1 (by decide) hs1).2.2.2
   let r2 := routeResidual index r1 1 l1 d1
-  have hr2 : r2<42 := by
+  have hr2 : r2<48 := by
     have hraw := Policy75Safe23.accepted_one_residual ⟨r1,hr1⟩ hd1
-    change CanonicalPolicy.nextResidual r1 1 l1 d1 < 42 at hraw
-    change CanonicalPolicy.nextResidual r1 1 l1 d1 - LocalRoute.ownSave index 2 < 42
+    change CanonicalPolicy.nextResidual r1 1 l1 d1 < 48 at hraw
+    change CanonicalPolicy.nextResidual r1 1 l1 d1 - LocalRoute.ownSave index 2 < 48
     omega
-  have hf2 : Policy75Safe23.threshold 2 r2<19 := by
+  have hf2 : Policy75Safe23.threshold 2 r2<22 := by
     have h := Policy75Safe23.lower_two_floor_le ⟨r2,hr2⟩
-    change Policy75Safe23.threshold 2 r2≤18 at h
+    change Policy75Safe23.threshold 2 r2≤21 at h
     omega
   obtain ⟨⟨c2,d2,l2⟩,hs2⟩ := context_good_at_route answers hgood index hi 2
     (Policy75Safe23.threshold 2 r2) (by simpa only [show (2:Layer)≠0 by decide, show (2:Layer)≠3 by decide, if_false] using hf2)
@@ -56,18 +56,18 @@ theorem searchPreparedLayers_complete (answers : Answers) (hgood : ContextGood a
     (.pair (topPair 3 prepared.three.levels).1 (topPair 3 prepared.three.levels).2)
     (searchLimit 2) 0 c2 d2 l2 (by decide) hs2).2.2.2
   let r3 := routeResidual index r2 2 l2 d2
-  have hr3 : r3<24 := by
+  have hr3 : r3<27 := by
     have hraw := Policy75Safe23.accepted_two_residual ⟨r2,hr2⟩ hd2
-    change CanonicalPolicy.nextResidual r2 2 l2 d2 < 24 at hraw
-    change CanonicalPolicy.nextResidual r2 2 l2 d2 - LocalRoute.ownSave index 3 < 24
+    change CanonicalPolicy.nextResidual r2 2 l2 d2 < 27 at hraw
+    change CanonicalPolicy.nextResidual r2 2 l2 d2 - LocalRoute.ownSave index 3 < 27
     omega
-  have hf3 : Policy75Safe23.threshold 3 r3<24 := by
+  have hf3 : Policy75Safe23.threshold 3 r3<27 := by
     rw [Policy75Safe23.lower_three_progress r3 hr3]; have := Policy75Safe23.lowerThreeFloor_le r3 hr3; omega
   obtain ⟨⟨c3,d3,l3⟩,hs3⟩ := context_good_at_route answers hgood index hi 3
     (Policy75Safe23.threshold 3 r3) (by simpa only [show (3:Layer)≠0 by decide, if_false, if_true] using hf3) forest.1 forest.2
-  have hn1 : ¬Policy75Safe23.threshold 1 r1≥17 := by omega
-  have hn2 : ¬Policy75Safe23.threshold 2 r2≥24 := by omega
-  have hn3 : ¬Policy75Safe23.threshold 3 r3≥24 := by omega
+  have hn1 : ¬Policy75Safe23.threshold 1 r1≥21 := by omega
+  have hn2 : ¬Policy75Safe23.threshold 2 r2≥27 := by omega
+  have hn3 : ¬Policy75Safe23.threshold 3 r3≥27 := by omega
   dsimp only [f0,r1,r2,r3] at hs0 hs1 hs2 hs3 hn1 hn2 hn3
   simp only [OuterSigning.searchPreparedLayers,
     evalWithAnswerFn_bind,hs0,hn1,if_false,hs1,hn2,hs2,hn3,hs3,evalWithAnswerFn_pure]

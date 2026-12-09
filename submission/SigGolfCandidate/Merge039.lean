@@ -437,39 +437,43 @@ def copies (first : Bool) (d : Triple8) : Nat :=
   (if first && decide ((d 0).val = 7) then 1 else 0) +
   (if (d 1).val = 7 ∧ (first = true ∨ (d 0).val = 7) then 1 else 0) +
   (if (d 1).val = 7 ∧ (d 2).val = 7 then 1 else 0)
-/-- N7g (R1): the first rank field (digits 0..2) also earns the chain-0 ladder reward `[d0 ≤ 5]`
-(`CanonicalPolicy.ladderReward`). -/
-def score3 (first : Bool) (d : Triple8) : Nat :=
-  NonbinaryTop.CreditCounting.credit8 d + 4 * copies first d + (if first && decide ((d 0).val ≤ 5) then 1 else 0)
+/-- Stage 2B: lower triple score including `[q = 0 ∧ d0 ≤ 5]` and `CanonicalPolicy.lowRowInl q (rank d)`. -/
+def score3 (q : Nat) (d : Triple8) : Nat :=
+  NonbinaryTop.CreditCounting.credit8 d + 4 * copies (decide (q = 0)) d +
+    (if q = 0 ∧ (d 0).val ≤ 5 then 1 else 0) +
+    (if ClaudeWCT.WCT9.CanonicalPolicy.lowRowInl q (rank d) then 1 else 0)
 def zeros3 (d : Triple8) : Nat := ∑ i : Fin 3, if (d i).val = 0 then 1 else 0
 def weight (w : «Word») : Nat := (∑ q : Fin 14, tripleSum8 (w.1 q).val) + w.2.val
 def score (w : «Word») : Nat :=
-  (∑ q : Fin 14, score3 (decide (q.val = 0)) (w.1 q).val) + if w.2.val = 6 then 1 else 0
+  (∑ q : Fin 14, score3 q.val (w.1 q).val) + if w.2.val = 6 then 1 else 0
 def zeros (w : «Word») : Nat :=
   (∑ q : Fin 14, zeros3 (w.1 q).val) + if w.2.val = 0 then 1 else 0
-def stat3 (first : Bool) (d : Triple8) : Nat :=
-  65536 * zeros3 d + 128 * tripleSum8 d + score3 first d
+def stat3 (q : Nat) (d : Triple8) : Nat :=
+  65536 * zeros3 d + 128 * tripleSum8 d + score3 q d
 def stat1 (d : Fin 8) : Nat :=
   65536 * (if d.val = 0 then 1 else 0) + 128 * d.val + if d.val = 6 then 1 else 0
 def stat (w : «Word») : Nat :=
-  (∑ q : Fin 14, stat3 (decide (q.val = 0)) (w.1 q).val) + stat1 w.2
+  (∑ q : Fin 14, stat3 q.val (w.1 q).val) + stat1 w.2
 
 theorem stat_eq (w : «Word») : stat w = 65536 * zeros w + 128 * weight w + score w := by
   simp only [stat, stat3, stat1, zeros, weight, score, Finset.sum_add_distrib, ← Finset.mul_sum]
   ring
 
-theorem score3_le (first : Bool) (d : Triple8) :
-    score3 first d ≤ 8 + if first then 5 else 0 := by
-  revert first d
+theorem score3_le (q : Fin 14) (d : Triple8) :
+    score3 q.val d ≤ 8 + (if q.val = 0 then 4 else 0) +
+      (if ClaudeWCT.WCT9.CanonicalPolicy.lowInlMask.getD q.val 0 ≠ 0 then 1 else 0) := by
+  revert q d
   decide +kernel
 
-theorem score_le (w : «Word») : score w ≤ 118 := by
-  have hs : (∑ q : Fin 14, score3 (decide (q.val = 0)) (w.1 q).val) ≤
-      ∑ q : Fin 14, (8 + if q.val = 0 then 5 else 0) := by
+theorem score_le (w : «Word») : score w ≤ 124 := by
+  have hs : (∑ q : Fin 14, score3 q.val (w.1 q).val) ≤
+      ∑ q : Fin 14, (8 + (if q.val = 0 then 4 else 0) +
+        (if ClaudeWCT.WCT9.CanonicalPolicy.lowInlMask.getD q.val 0 ≠ 0 then 1 else 0)) := by
     apply Finset.sum_le_sum
     intro q _
-    simpa using score3_le (decide (q.val = 0)) (w.1 q).val
-  have hb : (∑ q : Fin 14, (8 + if q.val = 0 then 5 else 0)) = 117 := by decide +kernel
+    exact score3_le q (w.1 q).val
+  have hb : (∑ q : Fin 14, (8 + (if q.val = 0 then 4 else 0) +
+      (if ClaudeWCT.WCT9.CanonicalPolicy.lowInlMask.getD q.val 0 ≠ 0 then 1 else 0))) = 123 := by decide +kernel
   rw [hb] at hs
   unfold score
   split_ifs <;> omega
@@ -503,30 +507,47 @@ theorem word_card_small : Fintype.card «Word» < radix - 1 := by
   norm_num [Fintype.card_prod, Fintype.card_fun, radix, Triple8] at hc ⊢
   omega
 
-def group (y : Nat) (first : Bool) (k : Nat) : Nat :=
-  ∑ d : Atom k, y ^ stat3 first d.val
+def group (y : Nat) (q : Nat) (k : Nat) : Nat :=
+  ∑ d : Atom k, y ^ stat3 q d.val
 def tail (y : Nat) : Nat := ∑ d : Fin 8, y ^ stat1 d
+
+theorem group_inact (y q : Nat) (hq0 : q ≠ 0)
+    (hm : ClaudeWCT.WCT9.CanonicalPolicy.lowInlMask.getD q 0 = 0) :
+    group y q 3 = group y 2 3 := by
+  unfold group
+  apply Finset.sum_congr rfl
+  intro d _
+  have h2 : ClaudeWCT.WCT9.CanonicalPolicy.lowInlMask.getD 2 0 = 0 := by decide
+  simp only [stat3, score3, ClaudeWCT.WCT9.CanonicalPolicy.lowRowInl, hq0, show (2 : Nat) ≠ 0 by decide, hm, h2, decide_false, false_and, ite_false]
 
 theorem weighted_words (y : Nat) :
     (∑ w : «Word», y ^ stat w) =
-      group y true 3 * group y false 5 ^ 2 * group y false 3 ^ 11 * tail y := by
+      group y 0 3 * group y 1 5 * group y 8 5 *
+      group y 4 3 * group y 7 3 * group y 9 3 * group y 11 3 * group y 13 3 *
+      group y 2 3 ^ 6 * tail y := by
   rw [Fintype.sum_prod_type]
   simp only [stat, pow_add]
   rw [← Finset.sum_mul_sum]
   have h : (∑ f : ∀ q : Fin 14, Atom (rankFloor q),
-      y ^ (∑ q : Fin 14, stat3 (decide (q.val = 0)) (f q).val)) =
-      ∏ q : Fin 14, group y (decide (q.val = 0)) (rankFloor q) := by
+      y ^ (∑ q : Fin 14, stat3 q.val (f q).val)) =
+      ∏ q : Fin 14, group y q.val (rankFloor q) := by
     simpa only [group, ← Finset.prod_pow_eq_pow_sum] using
       (Fintype.prod_sum fun (q : Fin 14) (d : Atom (rankFloor q)) =>
-        y ^ stat3 (decide (q.val = 0)) d.val).symm
+        y ^ stat3 q.val d.val).symm
   rw [h]
-  change (∏ q : Fin 14, group y (decide (q.val = 0)) (rankFloor q)) * tail y = _
-  norm_num [Fin.prod_univ_succ, rankFloor]
-  ring_nf
-  simp
+  change (∏ q : Fin 14, group y q.val (rankFloor q)) * tail y = _
+  simp only [Fin.prod_univ_succ, Fin.val_zero, Fin.val_succ, Fin.prod_univ_zero, mul_one, rankFloor]
+  norm_num only
+  simp only [or_self, or_true, or_false, ite_true, ite_false]
+  rw [group_inact y 3 (by decide) (by decide), group_inact y 5 (by decide) (by decide),
+    group_inact y 6 (by decide) (by decide), group_inact y 10 (by decide) (by decide),
+    group_inact y 12 (by decide) (by decide)]
+  ring
 
 def packedAt (y : Nat) : Nat :=
-  group y true 3 * group y false 5 ^ 2 * group y false 3 ^ 11 * tail y
+  group y 0 3 * group y 1 5 * group y 8 5 *
+  group y 4 3 * group y 7 3 * group y 9 3 * group y 11 3 * group y 13 3 *
+  group y 2 3 ^ 6 * tail y
 
 theorem weighted_words_at (y : Nat) :
     (∑ w : «Word», y^stat w) = packedAt y := weighted_words y
@@ -601,8 +622,8 @@ set_option maxRecDepth 1000000
 set_option exponentiation.threshold 10000000
 set_option Elab.async false
 
-def count201 : Nat := 55570472570810960414576583030880241
-def count202 : Nat := 45032610889299281552886727350208003
+def count201 : Nat := 57968467601824547924385835607235676
+def count202 : Nat := 46006762253882491079781167391445084
 
 theorem exact_201 : count 201 10 = count201 := by decide +kernel
 theorem card_201 :
@@ -884,14 +905,15 @@ theorem savedCopies_digits (lay : Layer) (hl : lay ≠ 0) (w : «Word») :
   rw [ht, Nat.add_zero, List.map_flatten, List.sum_flatten]
   simp only [List.map_map, List.map_ofFn, Function.comp_def, copyFlag_block lay hl, List.sum_ofFn]
 
-/-- N7g (R1): the lower score carries the ladder term `[d0 ≤ 5]` (digit 0 = `(w.1 0).val 0`). -/
+/-- Stage 2B: the lower score carries `[d0 ≤ 5]` and the inlined triple count (`CanonicalPolicy.lowRowInl`). -/
 theorem digits_effectiveScore (lay : Layer) (hl : lay ≠ 0) (w : «Word») :
     (digits w).count 6 + 4 * ClaudeWCT.WCT9.savedCopies lay (digits w) +
-      (if ((w.1 0).val 0).val ≤ 5 then 1 else 0) = score w := by
+      (if ((w.1 0).val 0).val ≤ 5 then 1 else 0) +
+      (∑ q : Fin 14, if ClaudeWCT.WCT9.CanonicalPolicy.lowRowInl q.val (rank (w.1 q).val) then 1 else 0) = score w := by
   rw [digits_count, savedCopies_digits lay hl]
   unfold score score3 NonbinaryTop.CreditCounting.credit8
   simp only [Finset.sum_add_distrib, ← Finset.mul_sum]
-  have hlad : (∑ q : Fin 14, (if (decide (q.val = 0) && decide (((w.1 q).val 0).val ≤ 5)) = true then 1 else 0)) =
+  have hlad : (∑ q : Fin 14, (if q.val = 0 ∧ ((w.1 q).val 0).val ≤ 5 then 1 else 0)) =
       if ((w.1 0).val 0).val ≤ 5 then 1 else 0 := by
     rw [Fin.sum_univ_succ]
     simp
@@ -963,11 +985,12 @@ theorem lowerDigitsS1_encode (w : «Word») :
 
 theorem lowerProducerAccept_encode_aux (lay : Layer) (w : «Word»)
     (hw : weight w = target lay) (hz : zeros w ≤ 5)
-    (hc : ClaudeWCT.WCT9.producerFloor lay + 1 ≤ score w)
+    (hc : ClaudeWCT.WCT9.producerFloor lay + 8 ≤ score w)
     (hsum : (digits w).sum = weight w)
     (hzero : (digits w).count 0 = zeros w)
     (hscore : (digits w).count 6 + 4 * ClaudeWCT.WCT9.savedCopies lay (digits w) +
-      (if ((w.1 0).val 0).val ≤ 5 then 1 else 0) = score w) :
+      (if ((w.1 0).val 0).val ≤ 5 then 1 else 0) +
+      (∑ q : Fin 14, if ClaudeWCT.WCT9.CanonicalPolicy.lowRowInl q.val (rank (w.1 q).val) then 1 else 0) = score w) :
     lowerProducerAccept lay (encode w).toNat := by
   have hsum' : (List.ofFn (fun i : Fin 42 => (dataDigit w i).val)).sum + w.2.val = target lay := by
     simpa only [digits, List.sum_append, List.sum_cons, List.sum_nil, Nat.add_zero] using hsum.trans hw
@@ -992,22 +1015,31 @@ theorem lowerProducerAccept_encode_aux (lay : Layer) (w : «Word»)
       exact hz
   · rw [hd]
     have hle : (if ((w.1 0).val 0).val ≤ 5 then 1 else 0) ≤ 1 := by split <;> omega
+    have hinl : (∑ q : Fin 14, if ClaudeWCT.WCT9.CanonicalPolicy.lowRowInl q.val (rank (w.1 q).val) then 1 else 0) ≤ 7 := by
+      have hsub : ∀ q : Fin 14, (if ClaudeWCT.WCT9.CanonicalPolicy.lowRowInl q.val (rank (w.1 q).val) then 1 else 0) ≤
+          (if ClaudeWCT.WCT9.CanonicalPolicy.lowInlMask.getD q.val 0 ≠ 0 then 1 else 0) := by
+        intro q
+        by_cases hm : ClaudeWCT.WCT9.CanonicalPolicy.lowInlMask.getD q.val 0 = 0
+        · simp only [ClaudeWCT.WCT9.CanonicalPolicy.lowRowInl, hm, Nat.zero_testBit, Bool.false_eq_true, ite_false, ne_eq, not_true_eq_false, le_refl]
+        · simp only [hm, ne_eq, not_false_eq_true, if_true]; split_ifs <;> omega
+      have hb : (∑ q : Fin 14, if ClaudeWCT.WCT9.CanonicalPolicy.lowInlMask.getD q.val 0 ≠ 0 then 1 else 0) = 7 := by decide
+      exact (Finset.sum_le_sum fun q _ => hsub q).trans_eq hb
     omega
 
 theorem lowerProducerAccept_encode (lay : Layer) (hl : lay ≠ 0) (w : «Word»)
     (hw : weight w = target lay) (hz : zeros w ≤ 5)
-    (hc : ClaudeWCT.WCT9.producerFloor lay + 1 ≤ score w) :
+    (hc : ClaudeWCT.WCT9.producerFloor lay + 8 ≤ score w) :
     lowerProducerAccept lay (encode w).toNat :=
   lowerProducerAccept_encode_aux lay w hw hz hc (digits_sum w) (digits_zeros w)
     (digits_effectiveScore lay hl w)
 
 theorem card_lowerProducerAccept_model (lay : Layer) (hl : lay ≠ 0) :
-    count (target lay) (ClaudeWCT.WCT9.producerFloor lay + 1) ≤
+    count (target lay) (ClaudeWCT.WCT9.producerFloor lay + 8) ≤
       (Finset.univ.filter fun v : BitVec 128 => lowerProducerAccept lay v.toNat).card := by
   classical
   have hT : 0 < target lay ∧ target lay ≤ 301 := by fin_cases lay <;> decide +kernel
-  have hf : ClaudeWCT.WCT9.producerFloor lay + 1 ≤ 128 := by fin_cases lay <;> decide
-  rw [← card_model (target lay) (ClaudeWCT.WCT9.producerFloor lay + 1) hT hf]
+  have hf : ClaudeWCT.WCT9.producerFloor lay + 8 ≤ 128 := by fin_cases lay <;> decide
+  rw [← card_model (target lay) (ClaudeWCT.WCT9.producerFloor lay + 8) hT hf]
   apply Finset.card_le_card_of_injOn encode
   · intro w hw
     simp only [Finset.mem_coe, mem_filter, mem_univ, true_and] at hw ⊢
@@ -1068,7 +1100,7 @@ theorem accepted_topGood {floor : Nat} (hf : 14 ≤ floor) {P : List Nat → Pro
   have hd' : CanonicalPolicy.producerDecodeAt 0 CanonicalPolicy.topFloor true value = some ds := by
     unfold CanonicalPolicy.producerDecodeAt
     simp only [hs.1]
-    have hc : CanonicalPolicy.topFloor + dispatchPenalty 0 ds ≤ CanonicalPolicy.pathReward 0 true ds := by
+    have hc : CanonicalPolicy.topFloor + CanonicalPolicy.dispatchPenalty 0 ds ≤ CanonicalPolicy.pathReward 0 true ds := by
       have := hs.2.1
       simp only [CanonicalPolicy.pathReward_top, if_true, if_false, Bool.false_eq_true] at this ⊢
       unfold CanonicalPolicy.topFloor
@@ -1117,7 +1149,7 @@ open ClaudeWCT.WCT9
 theorem accepted_decode_iff (lay : Layer) (floor : Nat) (P : List Nat → Prop) (value : Digest) :
     accepted lay floor P value ↔ ∃ digits,
       CanonicalPolicy.decode lay value = some digits ∧
-      floor + dispatchPenalty lay digits ≤ CanonicalPolicy.reward lay digits ∧
+      floor + CanonicalPolicy.dispatchPenalty lay digits ≤ CanonicalPolicy.reward lay digits ∧
       canonicalZeroBound lay digits ∧ producerRankBound lay value ∧ P digits := by
   unfold accepted CanonicalPolicy.producerDecodeAt
   simp only [CanonicalPolicy.pathReward, CanonicalPolicy.pathBonus_false, Nat.add_zero]
@@ -1138,7 +1170,7 @@ theorem accepted_lower_eq_one (lay : Layer) (hl : lay ≠ 0) (floor : Nat)
   simp only [accepted_decode_iff]
   fin_cases lay <;>
     simp_all [CanonicalPolicy.decode, CanonicalPolicy.normalLayer, CanonicalPolicy.reward, CanonicalPolicy.ladderReward,
-      dispatchPenalty, wordCredit, savedCopies, safeZeroCopy, canonicalZeroBound, producerZeroCap, producerRankBound,
+      CanonicalPolicy.dispatchPenalty, wordCredit, savedCopies, safeZeroCopy, canonicalZeroBound, producerZeroCap, producerRankBound,
       chainCount, maxDigit]
 end ClaudeWCT.W9.T3.ProducerV5.Canonical
 
@@ -1304,19 +1336,41 @@ theorem reward_lower_model (w : SigGolfResearch.LowerEffectiveCounting.«Word»)
     CanonicalPolicy.reward 1 (digits w) = score w := by
   have h := digits_getD w 0 (by decide)
   simp only [show (0:Nat) < 42 from by decide, dite_true] at h
-  have hlad : CanonicalPolicy.ladderReward 1 (digits w) = if ((w.1 0).val 0).val ≤ 5 then 1 else 0 := by
+  have htr : ∀ q : Fin 14,
+      (digits w).getD (3 * q.val) 0 + 8 * (digits w).getD (3 * q.val + 1) 0 + 64 * (digits w).getD (3 * q.val + 2) 0 =
+        rank (w.1 q).val := by
+    intro q
+    have hq := q.isLt
+    have d0 := digits_getD w (3 * q.val) (by omega)
+    have d1 := digits_getD w (3 * q.val + 1) (by omega)
+    have d2 := digits_getD w (3 * q.val + 2) (by omega)
+    simp only [show 3 * q.val < 42 by omega, show 3 * q.val + 1 < 42 by omega,
+      show 3 * q.val + 2 < 42 by omega, dite_true] at d0 d1 d2
+    rw [d0, d1, d2]
+    have s0 : dataDigit w ⟨3 * q.val, by omega⟩ = (w.1 q).val 0 := dataDigit_slot w q 0
+    have s1 : dataDigit w ⟨3 * q.val + 1, by omega⟩ = (w.1 q).val 1 := dataDigit_slot w q 1
+    have s2 : dataDigit w ⟨3 * q.val + 2, by omega⟩ = (w.1 q).val 2 := dataDigit_slot w q 2
+    rw [s0, s1, s2]; rfl
+  have hlad : CanonicalPolicy.ladderReward 1 (digits w) =
+      (if ((w.1 0).val 0).val ≤ 5 then 1 else 0) +
+      (∑ q : Fin 14, if CanonicalPolicy.lowRowInl q.val (rank (w.1 q).val) then 1 else 0) := by
     unfold CanonicalPolicy.ladderReward
-    rw [h]
-    simp only [ne_eq, one_ne_zero, not_false_eq_true, true_and]
-    rfl
+    rw [if_neg (by decide : (1 : Layer) ≠ 0), h]
+    congr 1
+    rw [filter_length_eq_sum]
+    have hr : List.range 14 = List.ofFn (fun q : Fin 14 => q.val) := by decide
+    rw [hr, List.map_ofFn, List.sum_ofFn]
+    apply Finset.sum_congr rfl
+    intro q _
+    simp only [Function.comp_def, htr q]
   unfold CanonicalPolicy.reward
-  rw [wordCredit_lower _ (by decide) _ (digits_length w), hlad]
+  rw [wordCredit_lower _ (by decide) _ (digits_length w), hlad, ← Nat.add_assoc]
   exact digits_effectiveScore _ (by decide) w
 
 theorem credit_lower_model (w : SigGolfResearch.LowerEffectiveCounting.«Word») :
     CanonicalPolicy.credit 1 false (digits w) = score w := by
   simp only [CanonicalPolicy.credit, CanonicalPolicy.pathReward, CanonicalPolicy.pathBonus_false, Nat.add_zero,
-    reward_lower_model, dispatchPenalty,
+    reward_lower_model, CanonicalPolicy.dispatchPenalty,
     show (1 : Layer) ≠ 0 by decide, if_false, Nat.sub_zero]
 
 theorem accepted_lower_model (floor : Nat) (P : List Nat → Prop) (v : Digest) :
@@ -1332,7 +1386,7 @@ theorem accepted_lower_model (floor : Nat) (P : List Nat → Prop) (v : Digest) 
         ClaudeWCT.Numerics.LowerRank.rankFloor] using hr
     obtain ⟨w, he, hds, hw⟩ := decode_lower_model hd' hr'
     rw [← hds] at hf hz hP
-    simp only [dispatchPenalty, show (1 : Layer) ≠ 0 by decide, if_false, Nat.add_zero,
+    simp only [CanonicalPolicy.dispatchPenalty, show (1 : Layer) ≠ 0 by decide, if_false, Nat.add_zero,
       reward_lower_model] at hf
     simp only [canonicalZeroBound, producerZeroCap, show (1 : Layer) ≠ 0 by decide, if_false,
       filter_zero_count, digits_zeros] at hz
@@ -1340,7 +1394,7 @@ theorem accepted_lower_model (floor : Nat) (P : List Nat → Prop) (v : Digest) 
   · rintro ⟨w, he, hw, hf, hz, hP⟩
     subst v
     refine ⟨digits w, decode_encode_201 w hw, ?_, ?_, ?_, hP⟩
-    · simpa only [dispatchPenalty, show (1 : Layer) ≠ 0 by decide, if_false,
+    · simpa only [CanonicalPolicy.dispatchPenalty, show (1 : Layer) ≠ 0 by decide, if_false,
         Nat.add_zero, reward_lower_model] using hf
     · simpa only [canonicalZeroBound, producerZeroCap, show (1 : Layer) ≠ 0 by decide, if_false,
         filter_zero_count, digits_zeros] using hz
@@ -1403,7 +1457,7 @@ theorem credit_lower_eq_one (lay : Layer) (hl : lay ≠ 0) (ds : List Nat) :
     CanonicalPolicy.credit lay false ds = CanonicalPolicy.credit 1 false ds := by
   fin_cases lay <;> simp_all [CanonicalPolicy.credit, CanonicalPolicy.pathReward, CanonicalPolicy.pathBonus_false,
     CanonicalPolicy.reward, CanonicalPolicy.ladderReward,
-    dispatchPenalty, wordCredit, savedCopies, safeZeroCopy, chainCount, maxDigit]
+    CanonicalPolicy.dispatchPenalty, wordCredit, savedCopies, safeZeroCopy, chainCount, maxDigit]
 
 theorem accepted_lower_credit_eq_one (lay : Layer) (hl : lay ≠ 0) (floor credit : Nat) (v : Digest) :
     accepted lay floor (fun ds => CanonicalPolicy.credit lay false ds = credit) v ↔
@@ -1430,14 +1484,14 @@ theorem selected_lower_credit_card (lay : Layer) (hl : lay ≠ 0) (floor credit 
   exact selected_lower_card lay hl floor _ _ (accepted_lower_credit_card_all lay hl floor credit hf)
 
 theorem accepted_lower_credit_le (lay : Layer) (hl : lay ≠ 0) {floor credit : Nat} {v : Digest}
-    (h : accepted lay floor (fun ds => CanonicalPolicy.credit lay false ds = credit) v) : credit ≤ 118 := by
+    (h : accepted lay floor (fun ds => CanonicalPolicy.credit lay false ds = credit) v) : credit ≤ 124 := by
   have h1 := (accepted_lower_credit_eq_one lay hl floor credit v).mp h
   obtain ⟨w, _, _, _, _, hc⟩ := (accepted_lower_model floor _ v).mp h1
   rw [credit_lower_model] at hc
   exact hc ▸ SigGolfResearch.LowerEffectiveCounting.score_le w
 
 theorem selected_lower_credit_card_zero_of_gt (lay : Layer) (hl : lay ≠ 0)
-    (floor credit : Nat) (hc : 118 < credit) :
+    (floor credit : Nat) (hc : 124 < credit) :
     (univ.filter fun answer : HashOutput => accepted lay floor
       (fun ds => CanonicalPolicy.credit lay false ds = credit) (encodingAnswer lay answer)).card = 0 := by
   apply Finset.card_eq_zero.mpr
@@ -1458,7 +1512,7 @@ theorem producerDecodeAt_floor_zero {lay : Layer} {floor : Nat} {low : Bool} {va
   have hs := CanonicalPolicy.producerDecodeAt_spec h
   unfold CanonicalPolicy.producerDecodeAt
   simp only [hs.1]
-  have hp : dispatchPenalty lay ds ≤ CanonicalPolicy.reward lay ds := by
+  have hp : CanonicalPolicy.dispatchPenalty lay ds ≤ CanonicalPolicy.reward lay ds := by
     have h1 := hs.2.1
     by_cases hl : lay = 0
     · subst hl
@@ -1467,7 +1521,7 @@ theorem producerDecodeAt_floor_zero {lay : Layer} {floor : Nat} {low : Bool} {va
       · simp at h1; omega
       · have := htop rfl rfl
         simp at h1; omega
-    · simp only [dispatchPenalty, if_neg hl]; omega
+    · simp only [CanonicalPolicy.dispatchPenalty, if_neg hl]; omega
   rw [if_pos ⟨by simpa [CanonicalPolicy.pathReward] using hp, hs.2.2.1, hs.2.2.2⟩]
 
 theorem producerDecodeAt_lower_credit_lt (lay : Layer) (hl : lay ≠ 0)
@@ -1497,7 +1551,7 @@ set_option maxRecDepth 100000
 theorem producerDecodeAt_eq_some_iff (lay : Layer) (floor : Nat) (low : Bool) (v : Digest) (ds : List Nat) :
     CanonicalPolicy.producerDecodeAt lay floor low v = some ds ↔
       CanonicalPolicy.decode lay v = some ds ∧
-      floor + dispatchPenalty lay ds ≤ CanonicalPolicy.pathReward lay low ds ∧
+      floor + CanonicalPolicy.dispatchPenalty lay ds ≤ CanonicalPolicy.pathReward lay low ds ∧
       canonicalZeroBound lay ds ∧ producerRankBound lay v := by
   constructor
   · exact CanonicalPolicy.producerDecodeAt_spec
@@ -1513,7 +1567,7 @@ theorem producerDecodeAt_lower_true (lay : Layer) (hl : lay ≠ 0) (floor : Nat)
     simp [CanonicalPolicy.pathReward, CanonicalPolicy.pathBonus, hl]
   have e2 (ds : List Nat) : CanonicalPolicy.pathReward lay false ds = CanonicalPolicy.reward lay ds := by
     simp [CanonicalPolicy.pathReward, CanonicalPolicy.pathBonus]
-  have e3 (ds : List Nat) : dispatchPenalty lay ds = 0 := by simp [dispatchPenalty, hl]
+  have e3 (ds : List Nat) : CanonicalPolicy.dispatchPenalty lay ds = 0 := by simp [CanonicalPolicy.dispatchPenalty, hl]
   cases h : CanonicalPolicy.producerDecodeAt lay (floor - CanonicalPolicy.lowerBonus lay) false v with
   | some ds =>
       have hs := (producerDecodeAt_eq_some_iff _ _ _ _ _).mp h

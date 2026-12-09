@@ -14,7 +14,7 @@ theorem verified (answers : Answers) (message : Message) (pk : Digest)
     (he : evalWithAnswerFn answers (OuterExpand.expandN message pk sig) = some (out,w,ns5)) :
     evalWithAnswerFn answers (OuterVerifySource.verify message pk w ns5) = true := by
   unfold OuterExpand.expandN at he
-  by_cases hh : sig.policyHints.toNat ≥ 12288
+  by_cases hh : sig.policyHints.toNat ≥ 16384
   · simp only [hh, if_true, evalWithAnswerFn_pure, reduceCtorEq] at he
   simp only [hh, if_false, evalWithAnswerFn_bind] at he
   let sig0 := fillTopSignature sig 0

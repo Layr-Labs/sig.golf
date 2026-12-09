@@ -22,7 +22,7 @@ set_option maxHeartbeats 2000000
 set_option maxRecDepth 100000
 set_option linter.unusedSimpArgs false
 /-- `46905`: `t3 := mem[0x66000]` (policy hints), `t4 := 24` (radix; Y5), branch on the layer (v6: `s0-3`). -/
-def firstCode : List (BitVec 32) := bv_list% 32 [0x66e37,0xe0e13,0xe3e03,0x1800e93,0xffd40f13,0xf0c63]
+def firstCode : List (BitVec 32) := bv_list% 32 [0x66e37,0xe0e13,0xe3e03,0x1b00e93,0xffd40f13,0xf0c63]
 sym_block first := symRun {noAlias:=true} firstCode (pcOf 46905) 20
 def middleCode : List (BitVec 32) := bv_list% 32 [0x3de5e33,0xffe40f13,0xf0663]
 sym_block middle := symRun {noAlias:=true} middleCode (pcOf 46911) 20
@@ -41,21 +41,21 @@ structure Code (im : Image) : Prop where
   remainder : CodeAt im (pcOf 46916) remainderCode
   lowerCredit : CodeAt im (pcOf 46918) lowerCreditCode
   topCredit : CodeAt im (pcOf 46924) topCreditCode
-theorem rem23 (n : Nat) (hn : n<2^64) : rv64_remu (BitVec.ofNat 64 n) 24#64=BitVec.ofNat 64 (n%24) := by
+theorem rem23 (n : Nat) (hn : n<2^64) : rv64_remu (BitVec.ofNat 64 n) 27#64=BitVec.ofNat 64 (n%27) := by
   apply BitVec.eq_of_toNat_eq
   simp [rv64_remu,BitVec.toNat_umod,BitVec.toNat_ofNat,Nat.mod_eq_of_lt hn,
-    Nat.mod_eq_of_lt (show n%24<2^64 by omega)]
+    Nat.mod_eq_of_lt (show n%27<2^64 by omega)]
   omega
-theorem div23 (n : Nat) (hn : n<2^64) : rv64_divu (BitVec.ofNat 64 n) 24#64=BitVec.ofNat 64 (n/24) := by
+theorem div23 (n : Nat) (hn : n<2^64) : rv64_divu (BitVec.ofNat 64 n) 27#64=BitVec.ofNat 64 (n/27) := by
   apply BitVec.eq_of_toNat_eq
   simp [rv64_divu,BitVec.toNat_udiv,BitVec.toNat_ofNat,Nat.mod_eq_of_lt hn,
-    Nat.mod_eq_of_lt (show n/24<2^64 by omega)]
+    Nat.mod_eq_of_lt (show n/27<2^64 by omega)]
   omega
 theorem floor1_steps {im : Image} (hc : Code im) (s : MachineState) (hp : s.pc=pcOf 46905)
-    (hints : Nat) (hh : hints<12288) (h8 : s.getReg .x8=1)
+    (hints : Nat) (hh : hints<16384) (h8 : s.getReg .x8=1)
     (hm : s.getMem (0x66000#64)=BitVec.ofNat 64 hints) :
     ∃ t,Steps im s 11 17 t ∧ t.pc=pcOf 43027 ∧
-      t.getReg .x28=BitVec.ofNat 64 (hints/576%24) ∧
+      t.getReg .x28=BitVec.ofNat 64 (hints/729%27) ∧
       RegsExcept s t [.x28,.x29,.x30] ∧ Frame s t (fun _=>False) := by
   let s1:=first.res.toState s
   have st1 : Steps im s 6 6 s1 := symRun_sound first hc.first s hp (by simp [first.res,rv_simp])
@@ -66,15 +66,15 @@ theorem floor1_steps {im : Image} (hc : Code im) (s : MachineState) (hp : s.pc=p
   refine ⟨s3,st1.trans (st2.trans (st3)),?_,?_,?_,?_⟩
   · simp [s1, first.res, s2, middle.res, s3, last.res,rv_simp,h8]
   · simp [s1, first.res, s2, middle.res, s3, last.res,rv_simp,hm]
-    simp only [div23 hints (by omega),div23 (hints/24) (by omega),rem23 hints (by omega),rem23 (hints/24) (by omega)]
+    simp only [div23 hints (by omega),div23 (hints/27) (by omega),rem23 hints (by omega),rem23 (hints/27) (by omega)]
     try (congr 1; omega)
   · intro r hr; cases r <;> simp at hr <;> rfl
   · intro A ha hn;rfl
 theorem floor2_steps {im : Image} (hc : Code im) (s : MachineState) (hp : s.pc=pcOf 46905)
-    (hints : Nat) (hh : hints<12288) (h8 : s.getReg .x8=2)
+    (hints : Nat) (hh : hints<16384) (h8 : s.getReg .x8=2)
     (hm : s.getMem (0x66000#64)=BitVec.ofNat 64 hints) :
     ∃ t,Steps im s 11 17 t ∧ t.pc=pcOf 43027 ∧
-      t.getReg .x28=BitVec.ofNat 64 (hints/24%24) ∧
+      t.getReg .x28=BitVec.ofNat 64 (hints/27%27) ∧
       RegsExcept s t [.x28,.x29,.x30] ∧ Frame s t (fun _=>False) := by
   let s1:=first.res.toState s
   have st1 : Steps im s 6 6 s1 := symRun_sound first hc.first s hp (by simp [first.res,rv_simp])
@@ -85,14 +85,14 @@ theorem floor2_steps {im : Image} (hc : Code im) (s : MachineState) (hp : s.pc=p
   refine ⟨s3,st1.trans (st2.trans (st3)),?_,?_,?_,?_⟩
   · simp [s1, first.res, s2, middle.res, s3, remainder.res,rv_simp,h8]
   · simp [s1, first.res, s2, middle.res, s3, remainder.res,rv_simp,hm]
-    simp only [div23 hints (by omega),div23 (hints/24) (by omega),rem23 hints (by omega),rem23 (hints/24) (by omega)]
+    simp only [div23 hints (by omega),div23 (hints/27) (by omega),rem23 hints (by omega),rem23 (hints/27) (by omega)]
   · intro r hr; cases r <;> simp at hr <;> rfl
   · intro A ha hn;rfl
 theorem floor3_steps {im : Image} (hc : Code im) (s : MachineState) (hp : s.pc=pcOf 46905)
-    (hints : Nat) (hh : hints<12288) (h8 : s.getReg .x8=3)
+    (hints : Nat) (hh : hints<16384) (h8 : s.getReg .x8=3)
     (hm : s.getMem (0x66000#64)=BitVec.ofNat 64 hints) :
     ∃ t,Steps im s 8 11 t ∧ t.pc=pcOf 43027 ∧
-      t.getReg .x28=BitVec.ofNat 64 (hints%24) ∧
+      t.getReg .x28=BitVec.ofNat 64 (hints%27) ∧
       RegsExcept s t [.x28,.x29,.x30] ∧ Frame s t (fun _=>False) := by
   let s1:=first.res.toState s
   have st1 : Steps im s 6 6 s1 := symRun_sound first hc.first s hp (by simp [first.res,rv_simp])
@@ -101,7 +101,7 @@ theorem floor3_steps {im : Image} (hc : Code im) (s : MachineState) (hp : s.pc=p
   refine ⟨s2,st1.trans (st2),?_,?_,?_,?_⟩
   · simp [s1, first.res, s2, remainder.res,rv_simp,h8]
   · simp [s1, first.res, s2, remainder.res,rv_simp,hm]
-    simp only [div23 hints (by omega),div23 (hints/24) (by omega),rem23 hints (by omega),rem23 (hints/24) (by omega)]
+    simp only [div23 hints (by omega),div23 (hints/27) (by omega),rem23 hints (by omega),rem23 (hints/27) (by omega)]
   · intro r hr; cases r <;> simp at hr <;> rfl
   · intro A ha hn;rfl
 def lowerPrepCode : List (BitVec 32) := bv_list% 32 [0x66e37,0xe0e13,0x341e93,0x1de0e33]
@@ -206,7 +206,7 @@ def CreditW (lay : Layer) (A : Nat) : Prop := A=creditAddr lay ∧ 0x66040≤A �
 /-- Floors read from the policy hints (Y5 mixed radix `529·f1 + 23·f2 + f3`); the top floor is 18. Agrees with
 `Research.V7Composed198Gate.hintFloor` (`CanonicalPolicy.topFloor = 16`). -/
 def hintFloor (leaf : Nat) (hints : BitVec 16) (lay : Layer) : Nat :=
-  if lay=0 then max 16 (LocalRouteMachineHelpers.poolForLeaf leaf-57) else hints.toNat/24^(3-lay.val)%24
+  if lay=0 then max 16 (LocalRouteMachineHelpers.poolForLeaf leaf-67) else hints.toNat/27^(3-lay.val)%27
 theorem creditAddr_lt (lay : Layer) : creditAddr lay<2^64 := by
   have := lay.isLt;unfold creditAddr;omega
 theorem creditAddr_mem (lay : Layer) : CreditW lay (creditAddr lay) := by
@@ -215,14 +215,14 @@ theorem creditAddr_mem (lay : Layer) : CreditW lay (creditAddr lay) := by
   omega
 theorem creditW_zero {X : Nat} (h : CreditW 0 X) : X=0x66040 := by
   rcases h with ⟨h,_⟩; rw [h]; rfl
-theorem hintFloor_lt (leaf : Nat) (hints : BitVec 16) (lay : Layer) : hintFloor leaf hints lay<24 := by
+theorem hintFloor_lt (leaf : Nat) (hints : BitVec 16) (lay : Layer) : hintFloor leaf hints lay<27 := by
   unfold hintFloor
   split_ifs
   · unfold LocalRouteMachineHelpers.poolForLeaf
     omega
   · exact Nat.mod_lt _ (by decide)
 theorem hintFloor_top (leaf : Nat) (hints : BitVec 16) :
-    hintFloor leaf hints 0=max 16 (LocalRouteMachineHelpers.poolForLeaf leaf-57) := by
+    hintFloor leaf hints 0=max 16 (LocalRouteMachineHelpers.poolForLeaf leaf-67) := by
   simp only [hintFloor, if_pos rfl, if_true]
 theorem hintFloor_source (index : Nat) (hints : BitVec 16) (lay : Layer) :
     hintFloor (T3.route index lay).1 hints lay = SigGolfCandidate.Research.SharedForest.hintFloor index hints lay := by
@@ -343,7 +343,7 @@ set_option maxRecDepth 32768
 
 theorem floor_steps {leaf : Nat} {image : Image} (hC : SharedCounterHooks.Code image) (s : MachineState)
     (hp : s.pc=pcOf 46905) (lay : Layer) (hl : lay≠0) (hints : BitVec 16)
-    (hh : hints.toNat<12288) (h8 : s.getReg .x8=BitVec.ofNat 64 lay.val)
+    (hh : hints.toNat<16384) (h8 : s.getReg .x8=BitVec.ofNat 64 lay.val)
     (hm : s.getMem (0x66000#64)=BitVec.ofNat 64 hints.toNat) :
     ∃ t n c, c≤17 ∧ Steps image s n c t ∧ t.pc=pcOf 43027 ∧
       t.getReg .x28=BitVec.ofNat 64 (hintFloor leaf hints lay) ∧
@@ -366,7 +366,7 @@ theorem lower_spec {leaf : Nat} {image : Image} (hK : KernAt image 354 (Code ima
     (hm8 : s.getMem (BitVec.ofNat 64 (EOUT+8))=L.extractLsb' 64 64)
     (T S floor : Nat) (h17 : s.getReg .x17=BitVec.ofNat 64 T)
     (h25 : s.getReg .x25=BitVec.ofNat 64 S) (hST : S≤T) (hc : T-S<8)
-    (hints : BitVec 16) (hh : hints.toNat<12288) (h8 : s.getReg .x8=BitVec.ofNat 64 lay.val)
+    (hints : BitVec 16) (hh : hints.toNat<16384) (h8 : s.getReg .x8=BitVec.ofNat 64 lay.val)
     (hm : s.getMem (0x66000#64)=BitVec.ofNat 64 hints.toNat) (hf : floor=hintFloor leaf hints lay) :
     let a := partialScore v 14+(if T-S=6 then 1 else 0)+(if T3.lowerEarn L then WCT9.CanonicalPolicy.lowerBonus lay else 0)
     ∃ t n c, c≤(if floor≤a then 113 else 107) ∧ Steps image s n c t ∧
@@ -383,7 +383,7 @@ theorem lower_spec {leaf : Nat} {image : Image} (hK : KernAt image 354 (Code ima
   have hlow : 1≤lay.val ∧ lay.val≤3 := by have := lay.isLt; have hn : lay.val≠0 := fun h=>hl (Fin.ext h);omega
   obtain ⟨u,su,pu,ux11,ux20,ru,fu⟩ := CanonicalReward.Lower.init_spec (Or.inl rfl) hC.scoring s hp
   obtain ⟨v1,sv,pv,vx,rv,fv⟩ := CanonicalReward.Lower.loop_spec (Or.inl rfl) hC.scoring u v
-    (ht.frame fu (by simp)) pu ((ru.get (by decide)).trans h6) ((ru.get (by decide)).trans h7) ux11 ux20 14 (by omega)
+    (ht.lower.frame fu (by simp)) pu ((ru.get (by decide)).trans h6) ((ru.get (by decide)).trans h7) ux11 ux20 14 (by omega)
   have had : CodeAt image (pcOf 43020) lowerAddCode := by
     have h := CanonicalReward.lower_slice hC.scoring 73 4 (by decide)
     convert h using 1 <;> rfl
@@ -449,10 +449,10 @@ theorem lower_spec_credit {leaf : Nat} {image : Image} (hK : KernAt image 354 (C
     (hm8 : s.getMem (BitVec.ofNat 64 (EOUT+8))=L.extractLsb' 64 64)
     (T S floor : Nat) (h17 : s.getReg .x17=BitVec.ofNat 64 T)
     (h25 : s.getReg .x25=BitVec.ofNat 64 S) (hST : S≤T) (hc : T-S<8)
-    (hints : BitVec 16) (hh : hints.toNat<12288) (h8 : s.getReg .x8=BitVec.ofNat 64 lay.val)
+    (hints : BitVec 16) (hh : hints.toNat<16384) (h8 : s.getReg .x8=BitVec.ofNat 64 lay.val)
     (hm : s.getMem (0x66000#64)=BitVec.ofNat 64 hints.toNat) (hf : floor=hintFloor leaf hints lay) :
     let low := decide (T3.lowerEarn L)
-    let good := floor+WCT9.dispatchPenalty lay (lowDigits v++[T-S])≤pathReward lay low (lowDigits v++[T-S])
+    let good := floor+WCT9.CanonicalPolicy.dispatchPenalty lay (lowDigits v++[T-S])≤pathReward lay low (lowDigits v++[T-S])
     ∃ t n c, c≤(if good then 113 else 107) ∧ Steps image s n c t ∧
       t.pc=(if good then pcOf 787 else pcOf 822) ∧
       (good → t.getMem (BitVec.ofNat 64 (creditAddr lay))=BitVec.ofNat 64 (credit lay low (lowDigits v++[T-S]))) ∧
@@ -462,10 +462,10 @@ theorem lower_spec_credit {leaf : Nat} {image : Image} (hK : KernAt image 354 (C
   have e := lower_reward lay hl v T S (decide (T3.lowerEarn L))
   have e' : (if T3.lowerEarn L then lowerBonus lay else 0)=(if decide (T3.lowerEarn L) then lowerBonus lay else 0) := by
     by_cases hs : T3.lowerEarn L <;> simp [hs]
-  have hg : (floor+WCT9.dispatchPenalty lay (lowDigits v++[T-S])≤
+  have hg : (floor+WCT9.CanonicalPolicy.dispatchPenalty lay (lowDigits v++[T-S])≤
       pathReward lay (decide (T3.lowerEarn L)) (lowDigits v++[T-S]))↔
       floor≤credit lay (decide (T3.lowerEarn L)) (lowDigits v++[T-S]) := by
-    simp [credit,WCT9.dispatchPenalty,hl]
+    simp [credit,WCT9.CanonicalPolicy.dispatchPenalty,hl]
   dsimp only at h
   rw [e',e] at h
   simpa only [hg] using h
@@ -527,7 +527,7 @@ theorem length_filter_range (n : Nat) (p : Nat → Prop) [DecidablePred p] :
     by_cases h : p n <;> simp [h]
 /-- Path-aware producer reward test (`low` = the LOW half was selected). -/
 def rewardOK (lay : Layer) (floor : Nat) (low : Bool) (ds : List Nat) : Prop :=
-  floor + WCT9.dispatchPenalty lay ds ≤ WCT9.CanonicalPolicy.pathReward lay low ds
+  floor + WCT9.CanonicalPolicy.dispatchPenalty lay ds ≤ WCT9.CanonicalPolicy.pathReward lay low ds
 instance (lay : Layer) (floor : Nat) (low : Bool) (ds : List Nat) : Decidable (rewardOK lay floor low ds) := by
   unfold rewardOK; infer_instance
 theorem reward_credit_le {lay : Layer} {floor : Nat} {low : Bool} {ds : List Nat}
@@ -610,14 +610,13 @@ structure CsPre (b : Nat) (A : CsArgs) (s : MachineState) : Prop where
   cf : CfTableOK (cfFlag b) s
   reward : Reward.RewardTablesOK s
   zt : ZeroCap.ZtOK b s
-  floorLt : A.floor<24
+  floorLt : A.floor<27
   floorTop : A.lay=0 → A.floor=LocalRouteMachineHelpers.rootFloor A.leaf
-  hintsLt : A.hints.toNat<12288
+  hintsLt : A.hints.toNat<16384
   floorEq : A.floor=CanonicalExpandHooks.hintFloor A.leaf A.hints A.lay
   floorMem : s.getMem (0x66000#64)=BitVec.ofNat 64 A.hints.toNat
-  /-- Campaign T51: the packed top tables in RAM at 0xA0000 (`T51.expandInst.blk`, copied by KCOPY 54522 from the
-  data block 0xFF9E00) for the top search. -/
-  t51table : A.lay=0 → T51.T51TableW 0xA0000 s
+  /-- Stage 2B: the packed top tables in unified data at `0xFFBA80` (`T51.expandInst.blk`). -/
+  t51table : A.lay=0 → T51.T51TableW 0xFFBA80 s
 structure CsInv (b : Nat) (A : CsArgs) (s0 : MachineState) (i : Nat) (t : MachineState) : Prop where
   pc : t.pc = pcOf (capBase b)
   hi : i ≤ capLimit A.lay.val
@@ -806,7 +805,7 @@ theorem TrialSt.cf {A : CsArgs} {s0 u : MachineState} {i : Nat} {flag : Nat}
   ht.frame hu.frame (by intro j hj hj'; unfold CsW CanonicalExpandHooks.CreditW DigW TOP_DATA ENC EOUT DIGITS FLAG; omega)
 theorem TrialSt.reward {A : CsArgs} {s0 u : MachineState} {i : Nat}
     (hu : TrialSt b A s0 i u) (ht : Reward.RewardTablesOK s0) : Reward.RewardTablesOK u :=
-  ht.frame hu.frame (by intro j hj hj'; unfold CsW CanonicalExpandHooks.CreditW DigW TOP_DATA ENC EOUT DIGITS FLAG; omega)
+  ht.frame hu.frame (by intro j hj hj'; unfold CsW CanonicalExpandHooks.CreditW DigW ENC EOUT DIGITS FLAG; omega)
 theorem TrialSt.zt {A : CsArgs} {s0 u : MachineState} {i : Nat}
     (hu : TrialSt b A s0 i u) (ht : ZeroCap.ZtOK 354 s0) : ZeroCap.ZtOK 354 u :=
   ht.frame hu.frame (by
@@ -1094,7 +1093,7 @@ theorem cs_loop {A : CsArgs} {s0 : MachineState} (hK : KernAt image 354 (Canonic
           by_cases hok : (lowDigits v++[T3.target (WCT9.CanonicalPolicy.normalLayer A.lay)-(lowDigits v).sum]).count 0≤5 ∧ Rank.rankOK v
           · rw [if_pos hok] at p8
             have hTables : Reward.RewardTablesOK t8 := hpre.reward.frame hT8.frame
-              (by intro j hj hj'; unfold CsW CanonicalExpandHooks.CreditW DigW TOP_DATA ENC EOUT DIGITS FLAG; omega)
+              (by intro j hj hj'; unfold CsW CanonicalExpandHooks.CreditW DigW ENC EOUT DIGITS FLAG; omega)
             obtain ⟨tR,nR,cR,hcR,sR,pR,mR,rR,fR⟩ := CanonicalExpandHooks.lower_spec_credit hK t8 A.lay hlz v hTables p8
               (by rw [r8.get (by decide),r7.get (by decide),r6.get (by decide),h6s])
               (by rw [r8.get (by decide),r7.get (by decide),r6.get (by decide),h7s])

@@ -12029,13 +12029,13 @@ open SigGolfCandidate.T3 ClaudeWCT.WCT9
 
 def ownSave (index lay : Nat) : Nat := CanonicalPolicy.lowerPathSave lay (route index (Fin.ofNat 4 lay)).1
 
-def pool (index : Nat) : Nat := 75-CanonicalPolicy.topPathSave (route index 0).1
+def pool (index : Nat) : Nat := 86-CanonicalPolicy.topPathSave (route index 0).1
 
 def r1 (index c0 : Nat) : Nat := pool index-c0-ownSave index 1
 def r2 (index c0 c1 : Nat) : Nat := r1 index c0-c1-ownSave index 2
 def r3 (index c0 c1 c2 : Nat) : Nat := r2 index c0 c1-c2-ownSave index 3
 
-theorem pool_bounds (index : Nat) : 72≤pool index ∧ pool index≤75 := by
+theorem pool_bounds (index : Nat) : 83≤pool index ∧ pool index≤86 := by
   have := CanonicalPolicy.topPathSave_le_three (route index 0).1
   unfold pool
   omega
@@ -12052,7 +12052,7 @@ open SigGolfCandidate.T3.Correctness
 /-- Canonical root credit depends only on the top WOTS leaf's own address. -/
 def requiredCredit (index : Nat) : Nat := LocalRoute.pool index
 
-theorem requiredCredit_bounds (index : Nat) : 72 ≤ requiredCredit index ∧ requiredCredit index ≤ 75 :=
+theorem requiredCredit_bounds (index : Nat) : 83 ≤ requiredCredit index ∧ requiredCredit index ≤ 86 :=
   LocalRoute.pool_bounds index
 
 /-- The next lower floor credits only that key's own public leaf address. -/
@@ -12072,21 +12072,21 @@ def searchPreparedLayers (cache : SigGolfCandidate.T3.Cache) (index : Nat) (prep
     | pure none
   let residual1 := routeResidual index (requiredCredit index) 0 low0 digits0
   let floor1 := Policy75Safe23.threshold 1 residual1
-  if floor1 ≥ 17 then return none
+  if floor1 ≥ 21 then return none
   let some (counter1, digits1, low1) ← CanonicalPolicy.layerCounterSearchAt 1
     floor1
     (route index 1).2 (route index 1).1 (.pair pair1.1 pair1.2) 0 (searchLimit 1)
     | pure none
   let residual2 := routeResidual index residual1 1 low1 digits1
   let floor2 := Policy75Safe23.threshold 2 residual2
-  if floor2 ≥ 24 then return none
+  if floor2 ≥ 27 then return none
   let some (counter2, digits2, low2) ← CanonicalPolicy.layerCounterSearchAt 2
     floor2
     (route index 2).2 (route index 2).1 (.pair pair2.1 pair2.2) 0 (searchLimit 2)
     | pure none
   let residual3 := routeResidual index residual2 2 low2 digits2
   let floor3 := Policy75Safe23.threshold 3 residual3
-  if floor3 ≥ 24 then return none
+  if floor3 ≥ 27 then return none
   let some (counter3, digits3, low3) ← CanonicalPolicy.layerCounterSearchAt 3
     floor3
     (route index 3).2 (route index 3).1 (.pair forest.1 forest.2) 0 (searchLimit 3)
@@ -12099,7 +12099,7 @@ def searchPreparedLayers (cache : SigGolfCandidate.T3.Cache) (index : Nat) (prep
     [counter0, counter1, counter2, counter3], [digits0, digits1, digits2, digits3],
     [low0, low1, low2, low3],
     CanonicalPolicy.nextResidual residual3 3 low3 digits3,
-    BitVec.ofNat 16 (576 * floor1 + 24 * floor2 + floor3)⟩)
+    BitVec.ofNat 16 (729 * floor1 + 27 * floor2 + floor3)⟩)
 
 /-- Source signing continuation after the FTS digest search has selected an
 output. The enclosing producer supplies the accepted output and its counter. -/
@@ -12230,16 +12230,16 @@ namespace SigGolfCandidate.Research.SharedForest
 open OracleComp OracleSpec SigGolfCandidate.T3 ClaudeWCT.WCT9
 
 /-- Policy hint bound (Y5 mixed radix): h = 529·f1 + 23·f2 + f3 with f1 ≤ 14, f2, f3 ≤ 22, h < 12288 = 2^13. -/
-def policyHintBound : Nat := 12288
+def policyHintBound : Nat := 16384
 
 def hintFloor (index : Nat) (hints : BitVec 16) (lay : Layer) : Nat :=
-  if lay = 0 then Policy75Safe23.threshold 0 (requiredCredit index) else hints.toNat / 24 ^ (3 - lay.val) % 24
+  if lay = 0 then Policy75Safe23.threshold 0 (requiredCredit index) else hints.toNat / 27 ^ (3 - lay.val) % 27
 
 def policyHintsValid (index : Nat) (hints : BitVec 16) (digits : List (List Nat)) (lows : List Bool) : Bool :=
   let residual1 := routeResidual index (requiredCredit index) 0 (lows.getD 0 true) (digits.getD 0 [])
   let residual2 := routeResidual index residual1 1 (lows.getD 1 true) (digits.getD 1 [])
   let residual3 := routeResidual index residual2 2 (lows.getD 2 true) (digits.getD 2 [])
-  decide (hints.toNat < 12288 ∧ digits.length = 4 ∧
+  decide (hints.toNat < 16384 ∧ digits.length = 4 ∧
     hintFloor index hints 1 = Policy75Safe23.threshold 1 residual1 ∧
     hintFloor index hints 2 = Policy75Safe23.threshold 2 residual2 ∧
     hintFloor index hints 3 = Policy75Safe23.threshold 3 residual3)
@@ -12349,7 +12349,7 @@ def sign (cache : SigGolfCandidate.T3.Cache) (message : Message) : M (Option Sig
 
 /-- The pre-v6 expansion kernel (hint check, top sibling field cleared, brute force). -/
 def expandFill (message : Message) (pk : Digest) (sig : Signature) : M (Option Witness) := do
-  if sig.policyHints.toNat ≥ 12288 then return none
+  if sig.policyHints.toNat ≥ 16384 then return none
   let sig0 := fillTopSignature sig 0
   let some (counter, output) ← sharedDigestSearch sig0.rho message 0 digestAttemptLimit | pure none
   let index := digestIndex output
@@ -12773,12 +12773,12 @@ end SigGolfCandidate.Research.SharedForest
 namespace SigGolfCandidate.Research.SharedForest
 open SigGolfCandidate.T3 ClaudeWCT.WCT9
 
-theorem base22_unique {x y : Nat} (hx : x < 12288) (hy : y < 12288)
-    (h1 : x / 576 % 24 = y / 576 % 24) (h2 : x / 24 % 24 = y / 24 % 24)
-    (h3 : x % 24 = y % 24) : x = y := by
+theorem base22_unique {x y : Nat} (hx : x < 16384) (hy : y < 16384)
+    (h1 : x / 729 % 27 = y / 729 % 27) (h2 : x / 27 % 27 = y / 27 % 27)
+    (h3 : x % 27 = y % 27) : x = y := by
   omega
 
-theorem hintFloor_unique {index : Nat} {a b : BitVec 16} (ha : a.toNat < 12288) (hb : b.toNat < 12288)
+theorem hintFloor_unique {index : Nat} {a b : BitVec 16} (ha : a.toNat < 16384) (hb : b.toNat < 16384)
     (h1 : hintFloor index a 1 = hintFloor index b 1)
     (h2 : hintFloor index a 2 = hintFloor index b 2)
     (h3 : hintFloor index a 3 = hintFloor index b 3) : a = b := by
@@ -12794,15 +12794,15 @@ theorem policyHintsValid_unique {index : Nat} {a b : BitVec 16} {digits : List (
   exact hintFloor_unique ha.1 hb.1 (ha.2.2.1.trans hb.2.2.1.symm)
     (ha.2.2.2.1.trans hb.2.2.2.1.symm) (ha.2.2.2.2.trans hb.2.2.2.2.symm)
 
-theorem encodedHints_spec {index : Nat} (a b c : Nat) (ha : a < 17) (hb : b < 24) (hc : c < 24) :
-    let code := BitVec.ofNat 16 (576 * a + 24 * b + c)
-    code.toNat < 12288 ∧ hintFloor index code 1 = a ∧
+theorem encodedHints_spec {index : Nat} (a b c : Nat) (ha : a < 21) (hb : b < 27) (hc : c < 27) :
+    let code := BitVec.ofNat 16 (729 * a + 27 * b + c)
+    code.toNat < 16384 ∧ hintFloor index code 1 = a ∧
       hintFloor index code 2 = b ∧ hintFloor index code 3 = c := by
   dsimp only
   simp only [hintFloor, show (1 : Layer) ≠ 0 by decide,
     show (2 : Layer) ≠ 0 by decide, show (3 : Layer) ≠ 0 by decide, if_false]
   norm_num [BitVec.toNat_ofNat]
-  have hn : 576 * a + 24 * b + c < 65536 := by omega
+  have hn : 729 * a + 27 * b + c < 65536 := by omega
   rw [Nat.mod_eq_of_lt hn]
   omega
 
@@ -12811,17 +12811,17 @@ end SigGolfCandidate.Research.SharedForest
 namespace SigGolfCandidate.Research.SharedForest
 open SigGolfCandidate.T3 ClaudeWCT.WCT9
 
-theorem firstThreshold_window : ∀ r : Fin 58,
-    Policy75Safe23.threshold 1 r.val < 17 ∧
-      r.val - Policy75Safe23.threshold 1 r.val ≤ 41 := by
+theorem firstThreshold_window : ∀ r : Fin 68,
+    Policy75Safe23.threshold 1 r.val < 21 ∧
+      r.val - Policy75Safe23.threshold 1 r.val ≤ 47 := by
   decide +kernel
 
-theorem secondThreshold_window : ∀ r : Fin 42,
-    Policy75Safe23.threshold 2 r.val < 24 ∧
-      r.val - Policy75Safe23.threshold 2 r.val ≤ 23 := by
+theorem secondThreshold_window : ∀ r : Fin 48,
+    Policy75Safe23.threshold 2 r.val < 27 ∧
+      r.val - Policy75Safe23.threshold 2 r.val ≤ 26 := by
   decide +kernel
 
-theorem thirdThreshold_window (r : Nat) (hr : r ≤ 23) :
+theorem thirdThreshold_window (r : Nat) (hr : r ≤ 26) :
     Policy75Safe23.threshold 3 r = Policy75Safe23.lowerThreeFloor r := by
   simp [Policy75Safe23.threshold, hr]
 
@@ -13173,17 +13173,17 @@ theorem canonical_four_residual (d0 d1 d2 d3 : List Nat) (l0 l1 l2 l3 : Bool)
     CanonicalPolicy.nextResidual (CanonicalPolicy.nextResidual
       (CanonicalPolicy.nextResidual (CanonicalPolicy.nextResidual 72 0 l0 d0) 1 l1 d1) 2 l2 d2) 3 l3 d3 = 0 := by
   let r1 := CanonicalPolicy.nextResidual 72 0 l0 d0
-  have hr1 : r1 < 58 := by dsimp [r1, CanonicalPolicy.nextResidual]; omega
+  have hr1 : r1 < 68 := by dsimp [r1, CanonicalPolicy.nextResidual]; omega
   have hw1 := firstThreshold_window ⟨r1, hr1⟩
-  change Policy75Safe23.threshold 1 r1 < 17 ∧ r1 - Policy75Safe23.threshold 1 r1 ≤ 41 at hw1
+  change Policy75Safe23.threshold 1 r1 < 21 ∧ r1 - Policy75Safe23.threshold 1 r1 ≤ 47 at hw1
   let r2 := CanonicalPolicy.nextResidual r1 1 l1 d1
-  have hr2 : r2 < 42 := by
+  have hr2 : r2 < 48 := by
     change Policy75Safe23.threshold 1 r1 ≤ CanonicalPolicy.credit 1 l1 d1 at h1
     dsimp [r2, CanonicalPolicy.nextResidual]; omega
   have hw2 := secondThreshold_window ⟨r2, hr2⟩
-  change Policy75Safe23.threshold 2 r2 < 24 ∧ r2 - Policy75Safe23.threshold 2 r2 ≤ 23 at hw2
+  change Policy75Safe23.threshold 2 r2 < 27 ∧ r2 - Policy75Safe23.threshold 2 r2 ≤ 26 at hw2
   let r3 := CanonicalPolicy.nextResidual r2 2 l2 d2
-  have hr3 : r3 ≤ 23 := by
+  have hr3 : r3 ≤ 26 := by
     change Policy75Safe23.threshold 2 r2 ≤ CanonicalPolicy.credit 2 l2 d2 at h2
     dsimp [r3, CanonicalPolicy.nextResidual]; omega
   change Policy75Safe23.threshold 3 r3 ≤ CanonicalPolicy.credit 3 l3 d3 at h3
@@ -13194,7 +13194,7 @@ theorem canonical_four_residual (d0 d1 d2 d3 : List Nat) (l0 l1 l2 l3 : Bool)
 
 
 theorem canonical_four_residual_pool (pool : Nat) (d0 d1 d2 d3 : List Nat) (l0 l1 l2 l3 : Bool)
-    (h0 : pool - CanonicalPolicy.credit 0 l0 d0 < 58)
+    (h0 : pool - CanonicalPolicy.credit 0 l0 d0 < 68)
     (h1 : Policy75Safe23.threshold 1 (CanonicalPolicy.nextResidual pool 0 l0 d0) ≤
       CanonicalPolicy.credit 1 l1 d1)
     (h2 : Policy75Safe23.threshold 2
@@ -13207,17 +13207,17 @@ theorem canonical_four_residual_pool (pool : Nat) (d0 d1 d2 d3 : List Nat) (l0 l
     CanonicalPolicy.nextResidual (CanonicalPolicy.nextResidual
       (CanonicalPolicy.nextResidual (CanonicalPolicy.nextResidual pool 0 l0 d0) 1 l1 d1) 2 l2 d2) 3 l3 d3 = 0 := by
   let r1 := CanonicalPolicy.nextResidual pool 0 l0 d0
-  have hr1 : r1 < 58 := by dsimp [r1, CanonicalPolicy.nextResidual]; omega
+  have hr1 : r1 < 68 := by dsimp [r1, CanonicalPolicy.nextResidual]; omega
   have hw1 := firstThreshold_window ⟨r1, hr1⟩
-  change Policy75Safe23.threshold 1 r1 < 17 ∧ r1 - Policy75Safe23.threshold 1 r1 ≤ 41 at hw1
+  change Policy75Safe23.threshold 1 r1 < 21 ∧ r1 - Policy75Safe23.threshold 1 r1 ≤ 47 at hw1
   let r2 := CanonicalPolicy.nextResidual r1 1 l1 d1
-  have hr2 : r2 < 42 := by
+  have hr2 : r2 < 48 := by
     change Policy75Safe23.threshold 1 r1 ≤ CanonicalPolicy.credit 1 l1 d1 at h1
     dsimp [r2, CanonicalPolicy.nextResidual]; omega
   have hw2 := secondThreshold_window ⟨r2, hr2⟩
-  change Policy75Safe23.threshold 2 r2 < 24 ∧ r2 - Policy75Safe23.threshold 2 r2 ≤ 23 at hw2
+  change Policy75Safe23.threshold 2 r2 < 27 ∧ r2 - Policy75Safe23.threshold 2 r2 ≤ 26 at hw2
   let r3 := CanonicalPolicy.nextResidual r2 2 l2 d2
-  have hr3 : r3 ≤ 23 := by
+  have hr3 : r3 ≤ 26 := by
     change Policy75Safe23.threshold 2 r2 ≤ CanonicalPolicy.credit 2 l2 d2 at h2
     dsimp [r3, CanonicalPolicy.nextResidual]; omega
   change Policy75Safe23.threshold 3 r3 ≤ CanonicalPolicy.credit 3 l3 d3 at h3
@@ -13844,7 +13844,7 @@ theorem expandFill_verified (answers : Answers) (message : Message) (pk : Digest
     (he : evalWithAnswerFn answers (expandFill message pk sig) = some w) :
     evalWithAnswerFn answers (verify message pk w) = true := by
   unfold expandFill at he
-  by_cases hh : sig.policyHints.toNat ≥ 12288
+  by_cases hh : sig.policyHints.toNat ≥ 16384
   · simp only [hh, if_true, evalWithAnswerFn_pure, reduceCtorEq] at he
   simp only [hh, if_false, evalWithAnswerFn_bind] at he
   let sig0 := fillTopSignature sig 0
@@ -13959,14 +13959,14 @@ structure PreparedSearchFacts (answers : Answers) (cache : SigGolfCandidate.T3.C
     (Policy75Safe23.threshold 3 (preparedResidual3 index result)) (route index 3).2 (route index 3).1
     (.pair (forest).1 (forest).2) 0 (searchLimit 3)) =
       some (result.counters.getD 3 0, result.digits.getD 3 [], result.lows.getD 3 true)
-  floor1_lt : Policy75Safe23.threshold 1 (preparedResidual1 index result) < 17
-  floor2_lt : Policy75Safe23.threshold 2 (preparedResidual2 index result) < 24
-  floor3_lt : Policy75Safe23.threshold 3 (preparedResidual3 index result) < 24
+  floor1_lt : Policy75Safe23.threshold 1 (preparedResidual1 index result) < 21
+  floor2_lt : Policy75Safe23.threshold 2 (preparedResidual2 index result) < 27
+  floor3_lt : Policy75Safe23.threshold 3 (preparedResidual3 index result) < 27
   residual_eq : result.residual = CanonicalPolicy.nextResidual (preparedResidual3 index result) 3
     (result.lows.getD 3 true) (result.digits.getD 3 [])
   hints_eq : result.policyHints = BitVec.ofNat 16
-    (576 * Policy75Safe23.threshold 1 (preparedResidual1 index result) +
-     24 * Policy75Safe23.threshold 2 (preparedResidual2 index result) +
+    (729 * Policy75Safe23.threshold 1 (preparedResidual1 index result) +
+     27 * Policy75Safe23.threshold 2 (preparedResidual2 index result) +
      Policy75Safe23.threshold 3 (preparedResidual3 index result))
   pieces_eq : result.pieces = [
     evalWithAnswerFn answers (signTop cache (route index 0).1 (result.digits.getD 0 [])),
@@ -13989,7 +13989,7 @@ theorem searchPreparedLayers_some (answers : Answers) (cache : SigGolfCandidate.
       simp only [hs0, evalWithAnswerFn_bind] at he
       let r1 := routeResidual index (requiredCredit index) 0 l0 d0
       let f1 := Policy75Safe23.threshold 1 r1
-      by_cases hf1 : f1 ≥ 17
+      by_cases hf1 : f1 ≥ 21
       · dsimp only [r1, f1] at hf1
         simp only [hf1, if_true,
           evalWithAnswerFn_pure, reduceCtorEq] at he
@@ -14008,7 +14008,7 @@ theorem searchPreparedLayers_some (answers : Answers) (cache : SigGolfCandidate.
           simp only [hs1, evalWithAnswerFn_bind] at he
           let r2 := routeResidual index r1 1 l1 d1
           let f2 := Policy75Safe23.threshold 2 r2
-          by_cases hf2 : f2 ≥ 24
+          by_cases hf2 : f2 ≥ 27
           · dsimp only [r1, f1, r2, f2] at hf2
             simp only [hf2, if_true,
               evalWithAnswerFn_pure, reduceCtorEq] at he
@@ -14027,7 +14027,7 @@ theorem searchPreparedLayers_some (answers : Answers) (cache : SigGolfCandidate.
               simp only [hs2, evalWithAnswerFn_bind] at he
               let r3 := routeResidual index r2 2 l2 d2
               let f3 := Policy75Safe23.threshold 3 r3
-              by_cases hf3 : f3 ≥ 24
+              by_cases hf3 : f3 ≥ 27
               · dsimp only [r1, f1, r2, f2, r3, f3] at hf3
                 simp only [hf3, if_true,
                   evalWithAnswerFn_pure, reduceCtorEq] at he
@@ -14189,7 +14189,7 @@ theorem PreparedSearchFacts.validDigits {answers : Answers} {cache : SigGolfCand
 theorem PreparedSearchFacts.hints_spec {answers : Answers} {cache : SigGolfCandidate.T3.Cache} {index : Nat}
     {prepared : PreparedRoots} {forest : PairRoot} {result : CanonicalLayers}
     (h : PreparedSearchFacts answers cache index prepared forest result) :
-    result.policyHints.toNat < 12288 ∧
+    result.policyHints.toNat < 16384 ∧
       hintFloor index result.policyHints 1 = Policy75Safe23.threshold 1 (preparedResidual1 index result) ∧
       hintFloor index result.policyHints 2 = Policy75Safe23.threshold 2 (preparedResidual2 index result) ∧
       hintFloor index result.policyHints 3 = Policy75Safe23.threshold 3 (preparedResidual3 index result) := by
@@ -14331,7 +14331,7 @@ theorem expand_complete_of_recovered (answers : Answers) (message : Message) (pk
     have := hh.1
     omega
   rw [expand_eq_expandFill message pk sig hhbound' htop hlow]
-  have hhbound : sig.policyHints.toNat < 12288 := by
+  have hhbound : sig.policyHints.toNat < 16384 := by
     simp only [policyHintsValid, decide_eq_true_eq] at hh
     exact hh.1
   let index := digestIndex output
@@ -14355,7 +14355,7 @@ theorem expand_complete_of_recovered (answers : Answers) (message : Message) (pk
     have he' := congrArg RecoveredLayers.root he
     exact he'.symm.trans hpk
   unfold expandFill
-  simp only [show ¬sig.policyHints.toNat ≥ 12288 by omega, if_false, evalWithAnswerFn_bind]
+  simp only [show ¬sig.policyHints.toNat ≥ 16384 by omega, if_false, evalWithAnswerFn_bind]
   simp only [nonce_retained, hd, evalWithAnswerFn_bind]
   dsimp only [sig0, index, forest] at hr0
   simp only [show (fillTopSignature sig 0).forest = sig.forest from rfl]
@@ -14885,20 +14885,20 @@ theorem residual_credit_pool (index c0 c1 c2 c3 : Nat)
     (h1 : Policy75Safe23.threshold 1 (r1 index c0)≤c1)
     (h2 : Policy75Safe23.threshold 2 (r2 index c0 c1)≤c2)
     (h3 : Policy75Safe23.threshold 3 (r3 index c0 c1 c2)≤c3) :
-    75 ≤ c0+c1+c2+c3+CanonicalPolicy.topPathSave (route index 0).1+
+    86 ≤ c0+c1+c2+c3+CanonicalPolicy.topPathSave (route index 0).1+
       ownSave index 1+ownSave index 2+ownSave index 3 := by
   have hp := pool_bounds index
   rw [Policy75Safe23.threshold_top] at h0
-  have hmax := Nat.le_max_right 18 (pool index-57)
-  have hr1 : r1 index c0<58 := by unfold r1;omega
+  have hmax := Nat.le_max_right 16 (pool index-67)
+  have hr1 : r1 index c0<68 := by unfold r1;omega
   have hf1 := firstThreshold_window ⟨r1 index c0,hr1⟩
-  change Policy75Safe23.threshold 1 (r1 index c0)<17 ∧
-    r1 index c0-Policy75Safe23.threshold 1 (r1 index c0)≤41 at hf1
-  have hr2 : r2 index c0 c1<42 := by unfold r2;omega
+  change Policy75Safe23.threshold 1 (r1 index c0)<21 ∧
+    r1 index c0-Policy75Safe23.threshold 1 (r1 index c0)≤47 at hf1
+  have hr2 : r2 index c0 c1<48 := by unfold r2;omega
   have hf2 := secondThreshold_window ⟨r2 index c0 c1,hr2⟩
-  change Policy75Safe23.threshold 2 (r2 index c0 c1)<24 ∧
-    r2 index c0 c1-Policy75Safe23.threshold 2 (r2 index c0 c1)≤23 at hf2
-  have hr3 : r3 index c0 c1 c2≤23 := by unfold r3;omega
+  change Policy75Safe23.threshold 2 (r2 index c0 c1)<27 ∧
+    r2 index c0 c1-Policy75Safe23.threshold 2 (r2 index c0 c1)≤26 at hf2
+  have hr3 : r3 index c0 c1 c2≤26 := by unfold r3;omega
   rw [thirdThreshold_window _ hr3] at h3
   have hf3 := Policy75Safe23.lowerThreeFloor_ge (r3 index c0 c1 c2)
   have hs : CanonicalPolicy.topPathSave (route index 0).1≤3 :=

@@ -31,7 +31,7 @@ the hint is clear (`verificationLow 0 high _ = !high`). -/
 def HashOkBy (floors : T3.Layer → Nat) (high : Bool) (hash : Hash) : Prop :=
   ∀ (lay : T3.Layer) q, EncQ lay.val q → ∀ ds,
     ClaudeWCT.WCT9.CanonicalPolicy.decode lay (ClaudeWCT.WCT9.verificationAnswer lay high (hash q)) = some ds →
-    floors lay + ClaudeWCT.WCT9.dispatchPenalty lay ds ≤
+    floors lay + ClaudeWCT.WCT9.CanonicalPolicy.dispatchPenalty lay ds ≤
       ClaudeWCT.WCT9.CanonicalPolicy.pathReward lay (ClaudeWCT.WCT9.verificationLow lay high (hash q)) ds + queryPathSave lay q
 /-- The cap is far above any needed path allocation and keeps Nat subtraction exact. -/
 def CreditFloors (floors : T3.Layer → Nat) : Prop :=

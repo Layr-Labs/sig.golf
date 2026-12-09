@@ -1,6 +1,7 @@
 import Mathlib.Tactic
 import VCVio.OracleComp.Constructions.SampleableType
 import SigGolfCandidate.Merge002
+import SigGolfCandidate.Merge011
 import SigGolfCandidate.Merge012
 set_option debug.skipKernelTC true
 set_option linter.all false
@@ -311,10 +312,16 @@ def tcredit (b r : Nat) : Nat := ind (dg b r 0 + 1 = b - 1) + ind (dg b r 1 + 1 
 def tcopies (b : Nat) (first : Bool) (r : Nat) : Nat :=
   ind (first = true ∧ dg b r 0 = b - 1) + ind (dg b r 1 = b - 1 ∧ (first = true ∨ dg b r 0 = b - 1)) +
     ind (dg b r 2 = b - 1 ∧ dg b r 1 = b - 1)
-/-- Score of a triple: credit, 4 per safe copy, and on a penalised group 1 when its digit sum is at least 3. -/
-def tscore (b : Nat) (first pen : Bool) (r : Nat) : Nat :=
-  tcredit b r + 4 * tcopies b first r + (if pen = true then ind (3 ≤ tsum b r) else 0)
-def tstat (b : Nat) (first pen : Bool) (r : Nat) : Nat := 32712 * tzeros b r + 141 * tsum b r + tscore b first pen r
+/-- Stage 2B r6 group score (g0 has no offset; g1..g8 have +2 offset + [ds=10] - 2*[ds<3]). -/
+def tscore6 (first : Bool) (r : Nat) : Nat :=
+  if first = true then tcredit 6 r + 4 * tcopies 6 true r
+  else tcredit 6 r + 4 * tcopies 6 false r + 2 + ind (tsum 6 r = 10) - 2 * ind (tsum 6 r < 3)
+/-- Stage 2B r5 group score (q = 9 + j, j < 7): +2 offset + [ds=8] - [!r5RowInl j r] - [ds=0]. -/
+def tscore5 (j : Fin 7) (r : Nat) : Nat :=
+  tcredit 5 r + 4 * tcopies 5 false r + 2 + ind (tsum 5 r = 8) -
+    ind (!ClaudeWCT.WCT9.CanonicalPolicy.r5RowInl j.val r) - ind (tsum 5 r = 0)
+def tstat6 (first : Bool) (r : Nat) : Nat := 38976 * tzeros 6 r + 168 * tsum 6 r + tscore6 first r
+def tstat5 (j : Fin 7) (r : Nat) : Nat := 38976 * tzeros 5 r + 168 * tsum 5 r + tscore5 j r
 
 /-! The r7 pair (chain 48 = digit 0, chain 49 = digit 1, radix 7). Chain 48 is never safe (`48 % 3 = 0`), chain 49
 is safe iff both digits are 6. -/
@@ -323,9 +330,9 @@ def pzeros (r : Nat) : Nat := ind (dg 7 r 0 = 0) + ind (dg 7 r 1 = 0)
 def pcredit (r : Nat) : Nat := ind (dg 7 r 0 + 1 = 6) + ind (dg 7 r 1 + 1 = 6)
 def pcopies (r : Nat) : Nat := ind (dg 7 r 1 = 6 ∧ dg 7 r 0 = 6)
 def pscore (r : Nat) : Nat := pcredit r + 4 * pcopies r
-def pstat (r : Nat) : Nat := 32712 * pzeros r + 141 * psum r + pscore r
+def pstat (r : Nat) : Nat := 38976 * pzeros r + 168 * psum r + pscore r
 
-/-- The penalised r5 groups: `q10, q11, q12` (index `j = q - 9`). -/
+/-- The legacy penalised r5 groups (retained for compatibility). -/
 def pen (j : Fin 7) : Bool := decide (j.val = 1 ∨ j.val = 2 ∨ j.val = 3)
 
 abbrev Word := (Fin 9 → Fin 216) × (Fin 7 → Fin 125) × Fin 49
@@ -335,38 +342,38 @@ def weight (w : Word) : Nat :=
 def zeros (w : Word) : Nat :=
   (∑ g : Fin 9, tzeros 6 (w.1 g).val) + (∑ j : Fin 7, tzeros 5 (w.2.1 j).val) + pzeros w.2.2.val
 def score (w : Word) : Nat :=
-  (∑ g : Fin 9, tscore 6 (decide (g.val = 0)) false (w.1 g).val) +
-    (∑ j : Fin 7, tscore 5 false (pen j) (w.2.1 j).val) + pscore w.2.2.val
+  (∑ g : Fin 9, tscore6 (decide (g.val = 0)) (w.1 g).val) +
+    (∑ j : Fin 7, tscore5 j (w.2.1 j).val) + pscore w.2.2.val
 def stat (w : Word) : Nat :=
-  (∑ g : Fin 9, tstat 6 (decide (g.val = 0)) false (w.1 g).val) +
-    (∑ j : Fin 7, tstat 5 false (pen j) (w.2.1 j).val) + pstat w.2.2.val
+  (∑ g : Fin 9, tstat6 (decide (g.val = 0)) (w.1 g).val) +
+    (∑ j : Fin 7, tstat5 j (w.2.1 j).val) + pstat w.2.2.val
 /-- LOW is not forced (`TopChoice.blocked` fails): the rank of r6 group 8 (bits 120..127) is at least 61. -/
 def isFree (w : Word) : Prop := 61 ≤ (w.1 8).val
 instance (w : Word) : Decidable (isFree w) := inferInstanceAs (Decidable (61 ≤ (w.1 8).val))
 
-theorem stat_eq (w : Word) : stat w = 32712 * zeros w + 141 * weight w + score w := by
-  simp only [stat, tstat, pstat, zeros, weight, score, Finset.sum_add_distrib, ← Finset.mul_sum]
+theorem stat_eq (w : Word) : stat w = 38976 * zeros w + 168 * weight w + score w := by
+  simp only [stat, tstat6, tstat5, pstat, zeros, weight, score, Finset.sum_add_distrib, ← Finset.mul_sum]
   ring
 
-theorem tscore6_le (first : Bool) (r : Fin 216) : tscore 6 first false r.val ≤ if first then 12 else 8 := by
+theorem tscore6_le (first : Bool) (r : Fin 216) : tscore6 first r.val ≤ if first then 12 else 10 := by
   revert first r; decide +kernel
-theorem tscore5_le (p : Bool) (r : Fin 125) : tscore 5 false p r.val ≤ if p = true then 9 else 8 := by
-  revert p r; decide +kernel
+theorem tscore5_le (j : Fin 7) (r : Fin 125) : tscore5 j r.val ≤ 10 := by
+  revert j r; decide +kernel
 theorem pscore_le (r : Fin 49) : pscore r.val ≤ 4 := by revert r; decide +kernel
 theorem tsum6_le (r : Fin 216) : tsum 6 r.val ≤ 15 := by revert r; decide +kernel
 theorem tsum5_le (r : Fin 125) : tsum 5 r.val ≤ 12 := by revert r; decide +kernel
 theorem psum_le (r : Fin 49) : psum r.val ≤ 12 := by revert r; decide +kernel
 
-theorem score_le (w : Word) : score w ≤ 139 := by
-  have h6 : (∑ g : Fin 9, tscore 6 (decide (g.val = 0)) false (w.1 g).val) ≤
-      ∑ g : Fin 9, (if g.val = 0 then 12 else 8) := by
+theorem score_le (w : Word) : score w ≤ 166 := by
+  have h6 : (∑ g : Fin 9, tscore6 (decide (g.val = 0)) (w.1 g).val) ≤
+      ∑ g : Fin 9, (if g.val = 0 then 12 else 10) := by
     apply Finset.sum_le_sum; intro g _
     simpa using tscore6_le (decide (g.val = 0)) (w.1 g)
-  have h5 : (∑ j : Fin 7, tscore 5 false (pen j) (w.2.1 j).val) ≤ ∑ j : Fin 7, (if pen j = true then 9 else 8) :=
-    Finset.sum_le_sum fun j _ => tscore5_le (pen j) (w.2.1 j)
+  have h5 : (∑ j : Fin 7, tscore5 j (w.2.1 j).val) ≤ ∑ _j : Fin 7, 10 :=
+    Finset.sum_le_sum fun j _ => tscore5_le j (w.2.1 j)
   have hp := pscore_le w.2.2
-  have hb : (∑ g : Fin 9, (if g.val = 0 then 12 else 8)) = 76 := by decide +kernel
-  have hb5 : (∑ j : Fin 7, (if pen j = true then 9 else 8)) = 59 := by decide +kernel
+  have hb : (∑ g : Fin 9, (if g.val = 0 then 12 else 10)) = 92 := by decide +kernel
+  have hb5 : (∑ _j : Fin 7, 10) = 70 := by decide +kernel
   simp only [hb, hb5] at h6 h5
   unfold score; omega
 

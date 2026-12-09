@@ -1409,10 +1409,10 @@ structure Stable (output : HashOutput) (b : SharedCodec.CBytes) (pk : Digest) (s
   scatterPlan : SharedScatter.PlanAt s
   pk : DigAt s 0xA0 pk
   index : s.getMem (0x20550#64)=BitVec.ofNat 64 (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex output))
-  threshold1 : ∀r,r<58 → s.getByte (BitVec.ofNat 64 (16749456+r))=BitVec.ofNat 8 (WCT9.Policy75Safe23.threshold 1 r)
-  threshold2 : ∀r,r<42 → s.getByte (BitVec.ofNat 64 (16749520+r))=BitVec.ofNat 8 (WCT9.Policy75Safe23.threshold 2 r)
+  threshold1 : ∀r,r<68 → s.getByte (BitVec.ofNat 64 (16759296+r))=BitVec.ofNat 8 (WCT9.Policy75Safe23.threshold 1 r)
+  threshold2 : ∀r,r<48 → s.getByte (BitVec.ofNat 64 (16759368+r))=BitVec.ofNat 8 (WCT9.Policy75Safe23.threshold 2 r)
   zt : SigGolfCandidate.T3M.Search.ZeroCap.ZtOK 354 s
-  t51src : SigGolfCandidate.T3M.Search.T51.T51TableW 0xFF9E00 s
+  t51src : SigGolfCandidate.T3M.Search.T51.T51TableW 0xFFBA80 s
 
 theorem Stable.frame {output : HashOutput} {b : SharedCodec.CBytes} {pk : Digest} {s t : MachineState}
     {W : Nat → Prop} (h : Stable output b pk s) (hf : Frame s t W)
@@ -1893,7 +1893,7 @@ theorem forestSig_top (sig : SharedForest.Signature) : ∀ j, ((forestSig sig).l
 structure ForestMemory (output : HashOutput) (b : SharedCodec.CBytes) (counter : BitVec 32) (pk : Digest) (s : MachineState) : Prop where
   stable : Stable output b pk s
   inflated : SharedCompact.InflatedAt s b
-  hintsLt : (SharedCodec.sigDecC b).policyHints.toNat<12288
+  hintsLt : (SharedCodec.sigDecC b).policyHints.toNat<16384
   hints : s.getMem 0x66000=BitVec.ofNat 64 (SharedCodec.sigDecC b).policyHints.toNat
   dc : s.getMem 0x66008=BitVec.ofNat 64 counter.toNat
   c32 : ∃x<2^32,s.getMem (BitVec.ofNat 64 (ENC+32))=BitVec.ofNat 64 x
@@ -1931,7 +1931,7 @@ theorem ForestMemory.frame {output : HashOutput} {b : SharedCodec.CBytes} {count
       (mem _ (by unfold ENC;omega) (by unfold ENC;omega)).trans h.zero.e40⟩
   · exact h.table.frame hf (by intro i hi;unfold TOP_DATA;omega)
   · exact h.cf.frame hf (by intro i hi hj;unfold TOP_DATA;omega)
-  · exact h.reward.frame hf (by intro i hi hj;unfold TOP_DATA;omega)
+  · exact h.reward.frame hf (by intro i hi hj;omega)
   · intro A ha hb;rw [mem _ (by omega) (by omega)];exact h.regionZero A ha hb
   · exact h.proj
 
@@ -1987,14 +1987,14 @@ set_option maxRecDepth 20000
 theorem expandN_source (message : Message) (pk : Digest) (b : SharedCodec.CBytes)
     (hfill : SharedForest.fillTopSignature (SharedCodec.sigDecC b) 0=SharedCodec.sigDecC b) :
     Paired.expandN message pk (SharedCodec.sigDecC b)=
-      if (SharedCodec.sigDecC b).policyHints.toNat ≥ 12288 then pure none else
+      if (SharedCodec.sigDecC b).policyHints.toNat ≥ 16384 then pure none else
         SharedForest.sharedDigestSearch (SharedCodec.sigDecC b).rho message 0 ((11*2^17)) >>= fun result=>
           match result with
           | none => pure none
           | some (counter,output)=>forestProgram output b counter pk := by
   unfold Paired.expandN
   rw [hfill]
-  by_cases bad:(SharedCodec.sigDecC b).policyHints.toNat ≥ 12288
+  by_cases bad:(SharedCodec.sigDecC b).policyHints.toNat ≥ 16384
   · simp only [bad,ite_true]
   rw [if_neg bad,if_neg bad]
   apply congrArg (fun k=>SharedForest.sharedDigestSearch (SharedCodec.sigDecC b).rho message 0 ((11*2^17)) >>= k)
@@ -2043,9 +2043,9 @@ structure InitialMemory (b : SharedCodec.CBytes) (pk : Digest) (s : MachineState
   toptab : Compact2.TopTabAt s
   scatterPlan : SharedScatter.PlanAt s
   pk : DigAt s 0xA0 pk
-  threshold1 : ∀r,r<58 → s.getByte (BitVec.ofNat 64 (16749456+r))=
+  threshold1 : ∀r,r<68 → s.getByte (BitVec.ofNat 64 (16759296+r))=
     BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r)
-  threshold2 : ∀r,r<42 → s.getByte (BitVec.ofNat 64 (16749520+r))=
+  threshold2 : ∀r,r<48 → s.getByte (BitVec.ofNat 64 (16759368+r))=
     BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r)
   zt : SigGolfCandidate.T3M.Search.ZeroCap.ZtOK 354 s
   c32 : ∃x<2^32,s.getMem (BitVec.ofNat 64 (ENC+32))=BitVec.ofNat 64 x
@@ -2056,7 +2056,7 @@ structure InitialMemory (b : SharedCodec.CBytes) (pk : Digest) (s : MachineState
   regionZero : ∀A,0x2c48≤A → A<0x61c8 → s.getMem (BitVec.ofNat 64 A)=0
   proj : ClaudeWCT.WCT9.fillTop (SharedForest.mainSignature (SharedCodec.sigDecC b)) 0=
     SharedForest.mainSignature (SharedCodec.sigDecC b)
-  t51src : SigGolfCandidate.T3M.Search.T51.T51TableW 0xFF9E00 s
+  t51src : SigGolfCandidate.T3M.Search.T51.T51TableW 0xFFBA80 s
 
 theorem initial_memory (m : Message) (pk : PublicKey) (b : SharedCodec.CBytes)
     (hfill : SharedForest.fillTopSignature (SharedCodec.sigDecC b) 0 = SharedCodec.sigDecC b) :
@@ -2071,8 +2071,8 @@ theorem initial_memory (m : Message) (pk : PublicKey) (b : SharedCodec.CBytes)
     ht.1,ht.2.1,ht.2.2,SharedInit.region_zero_of_length Images.expandData_length m pk b,
     SharedHandoff.main_projection b hfill,
     SigGolfCandidate.T3M.Search.T51.T51TableW.of_bytes (by decide) (by decide) fun i hi => by
-      rw [show 0xFF9E00 + i = SharedInit.DB0 + (4848 + i) by unfold SharedInit.DB0; omega,
-        SharedInit.dataByte Images.expandData_length SharedInit.installed_dataBase m pk b (4848 + i) (by omega)]
+      rw [show 0xFFBA80 + i = SharedInit.DB0 + (12144 + i) by unfold SharedInit.DB0; omega,
+        SharedInit.dataByte Images.expandData_length SharedInit.installed_dataBase m pk b (12144 + i) (by omega)]
       exact SigGolfCandidate.T3M.Search.expandData_t51 i hi⟩
 
 end ClaudeWCT.W9.Machine.Expand.SharedCompactMain
@@ -2213,7 +2213,7 @@ def ClearWrites (A:Nat) : Prop := A=0x66020 ∨ A=0x66008 ∨ A=0x66010 ∨ A=0x
 theorem memory_after_clear {s0 s t:MachineState} {output:HashOutput} {b:SharedCodec.CBytes}
     {counter:BitVec 32} {pk:Digest}
     (initial:InitialMemory b pk s0) (hin:SharedCompact.InflatedAt s b)
-    (hh:(SharedCodec.sigDecC b).policyHints.toNat<12288)
+    (hh:(SharedCodec.sigDecC b).policyHints.toNat<16384)
     (hhmem:s.getMem 0x66000=BitVec.ofNat 64 (SharedCodec.sigDecC b).policyHints.toNat)
     (hs:Frame s0 s SharedFront.SearchWrites)
     (hsetup:∀A,A=0x59B0 ∨ A=0x59B8 ∨ A=0x59C0 ∨ A=0x59C8 → s.getMem (BitVec.ofNat 64 A)=0)
@@ -2283,7 +2283,12 @@ theorem memory_after_clear {s0 s t:MachineState} {output:HashOutput} {b:SharedCo
       (word _ (by decide) (by unfold SharedFront.SearchWrites SharedFront.Work SharedFront.Writes SharedCompact.policyAddress ClaudeWCT.W9.Machine.Sign.SharedDigest.writes;decide) (by unfold ClearWrites;decide)).trans initial.zero.e40⟩
   · intro i hi;rw[highByte _ (by unfold TOP_DATA;omega) (by unfold TOP_DATA;omega)];exact initial.table i hi
   · intro i hi hj;rw[highByte _ (by unfold TOP_DATA;omega) (by unfold TOP_DATA;omega)];exact initial.cf i hi hj
-  · intro i hi hj;rw[highByte _ (by unfold TOP_DATA;omega) (by unfold TOP_DATA;omega)];exact initial.reward i hi hj
+  · exact initial.reward.frame (hs.trans hf) (fun i hi hj h => by
+      rcases h with h|h
+      · unfold SharedFront.SearchWrites SharedFront.Work SharedFront.Writes SharedCompact.policyAddress ClaudeWCT.W9.Machine.Sign.SharedDigest.writes at h
+        simp only [SigGolfCandidate.T3M.Search.DIG,SigGolfCandidate.T3M.Search.NBUF,ClaudeWCT.W9.Machine.Sign.DIG,ClaudeWCT.W9.Machine.Sign.NBUF] at h
+        unfold TOP_DATA at hj; omega
+      · unfold ClearWrites at h; unfold TOP_DATA at hj; omega)
   · intro A ha hb
     rw[hf.get (by omega) (by unfold ClearWrites;omega)]
     by_cases hz:A=0x59B0 ∨ A=0x59B8 ∨ A=0x59C0 ∨ A=0x59C8
@@ -2306,7 +2311,7 @@ set_option maxRecDepth 20000
 theorem cleared_front {s0 s:MachineState} {output:HashOutput} {b:SharedCodec.CBytes}
     {counter:BitVec 32} {pk:Digest}
     (initial:InitialMemory b pk s0) (hin:SharedCompact.InflatedAt s b)
-    (hh:(SharedCodec.sigDecC b).policyHints.toNat<12288)
+    (hh:(SharedCodec.sigDecC b).policyHints.toNat<16384)
     (hhmem:s.getMem 0x66000=BitVec.ofNat 64 (SharedCodec.sigDecC b).policyHints.toNat)
     (hs:Frame s0 s SharedFront.SearchWrites)
     (hsetup:∀A,A=0x59B0 ∨ A=0x59B8 ∨ A=0x59C0 ∨ A=0x59C8 → s.getMem (BitVec.ofNat 64 A)=0)
@@ -2342,7 +2347,7 @@ set_option maxRecDepth 20000
 theorem accepted_front {s0 s:MachineState} {output:HashOutput} {b:SharedCodec.CBytes}
     {counter:BitVec 32} {pk:Digest}
     (initial:InitialMemory b pk s0) (hin:SharedCompact.InflatedAt s b)
-    (hh:(SharedCodec.sigDecC b).policyHints.toNat<12288)
+    (hh:(SharedCodec.sigDecC b).policyHints.toNat<16384)
     (hhmem:s.getMem 0x66000=BitVec.ofNat 64 (SharedCodec.sigDecC b).policyHints.toNat)
     (hs:Frame s0 s SharedFront.SearchWrites)
     (hsetup:∀A,A=0x59B0 ∨ A=0x59B8 ∨ A=0x59C0 ∨ A=0x59C8 → s.getMem (BitVec.ofNat 64 A)=0)
@@ -4873,80 +4878,40 @@ theorem sinit_topByte (sk : SecretKey) (cache : Bytes 131072) (m : Message) (i :
 theorem sinit_cf (sk : SecretKey) (cache : Bytes 131072) (m : Message) :
     Search.CfFlagOK 1 (sinit sk cache m) :=
   sinit_topByte sk cache m 631 (by omega) _ Search.signData_flag
-/-- Campaign T51: the lower reward tables (TOP_DATA + 1024..2047) in the initial state. -/
-theorem sinit_reward (sk : SecretKey) (cache : Bytes 131072) (m : Message) :
-    Search.Reward.LowerTablesOK (sinit sk cache m) := fun i hi hj =>
-  sinit_topByte sk cache m i (by omega) _ (Search.signData_lowerReward i hi hj)
-
-/-! ### Campaign T51: the packed top tables (1892 bytes at `0xFFF800 = TOP_DATA + 2048`) as the 473 `lwu` words -/
-/-- Checks dword `k` of a byte list against the T51 entries `2k` (low half) and `2k + 1` (high half, `< 473`). -/
-def t51Chk : Nat → List (BitVec 8) → Bool
-  | k, b0 :: b1 :: b2 :: b3 :: b4 :: b5 :: b6 :: b7 :: rest =>
-      (extractWord32 (bytesToWordLE [b0, b1, b2, b3, b4, b5, b6, b7]) 0 ==
-        BitVec.ofNat 32 (Search.T51.tEntry (2 * k))) &&
-      (decide (473 ≤ 2 * k + 1) || (extractWord32 (bytesToWordLE [b0, b1, b2, b3, b4, b5, b6, b7]) 1 ==
-        BitVec.ofNat 32 (Search.T51.tEntry (2 * k + 1)))) &&
-      t51Chk (k + 1) rest
-  | _, [] => true
-  | _, _ => false
-set_option maxRecDepth 100000 in
-theorem t51_chk : t51Chk 0 ((Images.signLegacyData.drop 2048).take 1896) = true := by decide +kernel
-set_option maxRecDepth 100000 in
-theorem t51Slice_length : ((Images.signLegacyData.drop 2048).take 1896).length = 1896 := by decide +kernel
-theorem t51Chk_get : ∀ (m k : Nat) (l : List (BitVec 8)), t51Chk k l = true → 8 * m + 8 ≤ l.length →
-    extractWord32 (bytesToWordLE ((l.drop (8 * m)).take 8)) 0 = BitVec.ofNat 32 (Search.T51.tEntry (2 * (k + m))) ∧
-    (2 * (k + m) + 1 < 473 →
-      extractWord32 (bytesToWordLE ((l.drop (8 * m)).take 8)) 1 = BitVec.ofNat 32 (Search.T51.tEntry (2 * (k + m) + 1)))
-  | m, k, b0 :: b1 :: b2 :: b3 :: b4 :: b5 :: b6 :: b7 :: rest, h, hl => by
-    simp only [t51Chk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at h
-    rcases m with _ | m
-    · refine ⟨by simpa using h.1.1, fun hlt => ?_⟩
-      rcases h.1.2 with h' | h'
-      · simp at hlt; omega
-      · simpa using h'
-    · have := t51Chk_get m (k + 1) rest h.2 (by simp at hl; omega)
-      rw [show 8 * (m + 1) = 8 + 8 * m by omega, ← List.drop_drop]
-      simpa [show k + 1 + m = k + (m + 1) by omega] using this
-  | m, k, [], _, hl => by simp at hl
-  | m, k, [_], _, hl => by simp at hl <;> omega
-  | m, k, [_, _], _, hl => by simp at hl <;> omega
-  | m, k, [_, _, _], _, hl => by simp at hl <;> omega
-  | m, k, [_, _, _, _], _, hl => by simp at hl <;> omega
-  | m, k, [_, _, _, _, _], _, hl => by simp at hl <;> omega
-  | m, k, [_, _, _, _, _, _], _, hl => by simp at hl <;> omega
-  | m, k, [_, _, _, _, _, _, _], _, hl => by simp at hl <;> omega
-theorem signData_drop_legacy (n : Nat) : Images.signData.drop (82048 + n) = Images.signLegacyData.drop n := by
-  have h1 := Search.signZtData_length
-  have h2 := Images.signPrefixData_length
-  have e1 : Images.signZtData.length ≤ 82048 + n := by omega
-  have e2 : Images.signPrefixData.length ≤ 82048 + n - Images.signZtData.length := by omega
-  rw [Images.signData, List.drop_append, List.drop_eq_nil_of_le e1, List.nil_append, List.drop_append,
-    List.drop_eq_nil_of_le e2, List.nil_append, h1, h2, show 82048 + n - 128 - 81920 = n by omega]
-theorem t51_slice (m : Nat) (hm : 8 * m + 8 ≤ 1896) :
-    ((((Images.signLegacyData.drop 2048).take 1896).drop (8 * m)).take 8) =
-      (Images.signLegacyData.drop (2048 + 8 * m)).take 8 := by
-  rw [List.drop_take, List.drop_drop, List.take_take, show min 8 (1896 - 8 * m) = 8 by omega]
-/-- Campaign T51: the packed top tables at `0xFFF800` as the 473 `lwu` words in the initial state. -/
-theorem sinit_t51 (sk : SecretKey) (cache : Bytes 131072) (m : Message) :
-    Search.T51.T51TableW 0xFFF800 (sinit sk cache m) := by
-  intro f hf
-  have hlt : 0xFFF800 + 4 * f < 2 ^ 64 := by omega
-  unfold MachineState.getWord32
-  have ha : alignToDword (BitVec.ofNat 64 (0xFFF800 + 4 * f)) = BitVec.ofNat 64 (0xFFF800 + 8 * (f / 2)) := by
-    apply BitVec.eq_of_toNat_eq
-    rw [alignToDword_toNat, toNat_ofNat_lt hlt, toNat_ofNat_lt (by omega)]
-    omega
-  have hb : byteOffset (BitVec.ofNat 64 (0xFFF800 + 4 * f)) / 4 = f % 2 := by
-    rw [byteOffset_eq, toNat_ofNat_lt hlt]; omega
-  rw [ha, hb, sinit_getMem _ _ _ _ (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega),
+/-- Stage 2B: a byte of the unified data block (`0xFFA800 + i`, sign data offset `63616 + i`) in the initial state. -/
+theorem sinit_s2bByte (sk : SecretKey) (cache : Bytes 131072) (m : Message) (i : Nat) (hi : i < 10752)
+    (b : BitVec 8) (hb : Images.signData.getD (63616 + i) 0 = b) :
+    (sinit sk cache m).getByte (BitVec.ofNat 64 (0xFFA800 + i)) = b := by
+  rw [getByte_eq_word _ _ (by omega),
+    sinit_getMem _ _ _ _ (by omega),
+    if_neg (by omega), if_neg (by omega), if_neg (by omega),
     sdata_getMem _ (by omega), if_pos (by simp only [SIGN_DATA]; omega),
-    show 0xFFF800 + 8 * (f / 2) - SIGN_DATA = 82048 + (2048 + 8 * (f / 2)) by simp only [SIGN_DATA]; omega,
-    signData_drop_legacy, ← t51_slice (f / 2) (by omega)]
-  have hr := t51Chk_get (f / 2) 0 _ t51_chk (by rw [t51Slice_length]; omega)
-  rw [Nat.zero_add] at hr
-  rcases Nat.mod_two_eq_zero_or_one f with h0 | h1
-  · rw [h0, hr.1, show 2 * (f / 2) = f by omega]
-  · rw [h1, hr.2 (by omega), show 2 * (f / 2) + 1 = f by omega]
+    Keygen.extractByte_bytesToWordLE _ _ (Nat.mod_lt _ (by decide))]
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_take, List.getElem?_drop,
+    if_pos (Nat.mod_lt (0xFFA800 + i) (show 0 < 8 by decide))]
+  have hidx : (0xFFA800 + i) / 8 * 8 - SIGN_DATA + (0xFFA800 + i) % 8 = 63616 + i := by simp only [SIGN_DATA]; omega
+  rw [hidx]
+  rw [List.getD_eq_getElem?_getD] at hb
+  exact hb
+/-- Stage 2B: unified lower reward LUT + floor1 + floor2 (`0xFFA800..0xFFBA78`) in the initial state. -/
+theorem sinit_reward (sk : SecretKey) (cache : Bytes 131072) (m : Message) :
+    Search.Reward.LowerTablesOK (sinit sk cache m) :=
+  ⟨fun i hi => sinit_s2bByte sk cache m i (by omega) _ (Search.signData_lower9 i hi),
+   fun r hr => by
+     rw [show 0xFFBA00 + r = 0xFFA800 + (4608 + r) by omega]
+     exact sinit_s2bByte sk cache m (4608 + r) (by omega) _
+       (by rw [show 63616 + (4608 + r) = 68224 + r by omega]; exact Search.signData_floor1 r hr),
+   fun r hr => by
+     rw [show 0xFFBA48 + r = 0xFFA800 + (4680 + r) by omega]
+     exact sinit_s2bByte sk cache m (4680 + r) (by omega) _
+       (by rw [show 63616 + (4680 + r) = 68296 + r by omega]; exact Search.signData_floor2 r hr)⟩
+/-- Stage 2B: the packed T51 top tables at `0xFFBA80` (1458 `lwu` words = 5832 B) in the initial state. -/
+theorem sinit_t51 (sk : SecretKey) (cache : Bytes 131072) (m : Message) :
+    Search.T51.T51TableW 0xFFBA80 (sinit sk cache m) :=
+  Search.T51.T51TableW.of_bytes (by decide) (by decide) fun i hi => by
+    rw [show 0xFFBA80 + i = 0xFFA800 + (4736 + i) by omega]
+    exact sinit_s2bByte sk cache m (4736 + i) (by omega) _
+      (by rw [show 63616 + (4736 + i) = 68352 + i by omega]; exact Search.signData_t51 i hi)
 theorem sinit_table (sk : SecretKey) (cache : Bytes 131072) (m : Message) : TableOK (sinit sk cache m) := by
   intro i hi
   rw [getByte_eq_word _ _ (by simp only [TOP_DATA]; omega),
@@ -4989,7 +4954,7 @@ def NeverW (A : Nat) : Prop :=
 def BaseA (A : Nat) : Prop :=
   A = PRIV ∨ A = PRIV + 8 ∨ A = PRIV + 32 ∨ A = PRIV + 40 ∨ A = PRIV + 48 ∨ A = PRIV + 56 ∨
     (REGION ≤ A ∧ A < REGION + 131040) ∨ NeverW A ∨
-      ((Search.TOP_DATA ≤ A ∧ A < Search.TOP_DATA + 3944) ∨ (16691072 ≤ A ∧ A < 16691200))
+      ((0xFFA800 ≤ A ∧ A < Search.TOP_DATA + 3944) ∨ (16691072 ≤ A ∧ A < 16691200))
 structure Base (sk : SecretKey) (cache : Bytes 131072) (t : MachineState) (cfFlag : Nat := 1) : Prop where
   x5 : t.getReg .x5 = 0
   p0 : t.getMem (BitVec.ofNat 64 PRIV) = sk.extractLsb' 0 64
@@ -5008,7 +4973,7 @@ structure Base (sk : SecretKey) (cache : Bytes 131072) (t : MachineState) (cfFla
   /-- v6: the top zero-digit table `Zt` (first 128 data bytes). -/
   zt : Search.ZeroCap.ZtOK 543 t
   /-- Campaign T51: the packed top tables (1892 bytes at `TOP_DATA + 2048 = 0xFFF800`, 473 `lwu` words). -/
-  t51 : Search.T51.T51TableW 0xFFF800 t
+  t51 : Search.T51.T51TableW 0xFFBA80 t
 variable {cfFlag : Nat}
 theorem Base.frame {sk : SecretKey} {cache : Bytes 131072} {t u : MachineState} {W : Nat → Prop}
     {l : List Reg} (h : Base (cfFlag := cfFlag) sk cache t) (hf : Frame t u W) (hr : RegsExcept t u l) (h5 : .x5 ∉ l)
@@ -5033,9 +4998,9 @@ theorem Base.frame {sk : SecretKey} {cache : Bytes 131072} {t u : MachineState} 
       unfold BaseA
       right; right; right; right; right; right; right; right
       unfold Search.TOP_DATA; omega))
-  · exact h.reward.frame hf (fun i hi hi' => hW _ (by unfold Search.TOP_DATA; omega) (by
+  · exact h.reward.frame hf (fun i hi hi' => hW _ (by omega) (by
       unfold BaseA
-      right; right; right; right; right; right; right; right
+      right; right; right; right; right; right; right; right; left
       unfold Search.TOP_DATA; omega))
   · exact h.zt.frame hf (fun r hr => hW _ (by simp only [Search.ZeroCap.ZT, if_neg (show (543:Nat) ≠ 354 by decide)]; omega) (by
       unfold BaseA
@@ -5319,7 +5284,7 @@ theorem AfterDs.base {sk : SecretKey} {cache : Bytes 131072} {m : Message} {rho 
   · exact (sinit_cf sk cache m).frame h.frame (by
       intro i hi hi'; unfold FrontW Search.TOP_DATA; sg_omega)
   · exact (sinit_reward sk cache m).frame h.frame (by
-      intro i hi hi'; unfold FrontW Search.TOP_DATA; sg_omega)
+      intro i hi hi'; unfold FrontW; sg_omega)
   · exact (sinit_zt sk cache m).frame h.frame (by
       intro r hr; simp only [Search.ZeroCap.ZT, if_neg (show (543:Nat) ≠ 354 by decide)]; unfold FrontW; sg_omega)
   · exact (sinit_t51 sk cache m).frame h.frame (by decide) (by decide) (by
@@ -5462,7 +5427,7 @@ theorem NoncePost.base {sk : SecretKey} {cache : Bytes 131072} {m : Message} {rh
   · exact (sinit_cf sk cache m).frame h.frame (by
       intro i hi hi'; unfold FrontW Search.TOP_DATA; sg_omega)
   · exact (sinit_reward sk cache m).frame h.frame (by
-      intro i hi hi'; unfold FrontW Search.TOP_DATA; sg_omega)
+      intro i hi hi'; unfold FrontW; sg_omega)
   · exact (sinit_zt sk cache m).frame h.frame (by
       intro r hr; simp only [Search.ZeroCap.ZT, if_neg (show (543:Nat) ≠ 354 by decide)]; unfold FrontW; sg_omega)
   · exact (sinit_t51 sk cache m).frame h.frame (by decide) (by decide) (by

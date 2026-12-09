@@ -12,7 +12,7 @@ open SigGolfCandidate.Research.SharedForest
 theorem sum {index : Nat} (hints : BitVec 16) (digits : List (List Nat)) (lows : List Bool)
     (hh : OuterSigning.policyHintsValid index hints digits lows=true)
     (hc : ∀lay : Layer,OuterSigning.hintFloor index hints lay≤CanonicalPolicy.credit lay (lows.getD lay.val true) (digits.getD lay.val [])) :
-    75≤((List.finRange 4).map fun lay=>CanonicalPolicy.credit lay (lows.getD lay.val true) (digits.getD lay.val [])+
+    86≤((List.finRange 4).map fun lay=>CanonicalPolicy.credit lay (lows.getD lay.val true) (digits.getD lay.val [])+
       if lay=0 then CanonicalPolicy.topPathSave (route index 0).1 else LocalRoute.ownSave index lay.val).sum := by
   simp only [OuterSigning.policyHintsValid,decide_eq_true_eq] at hh
   let c (lay : Layer):=CanonicalPolicy.credit lay (lows.getD lay.val true) (digits.getD lay.val [])
@@ -31,39 +31,39 @@ theorem sum {index : Nat} (hints : BitVec 16) (digits : List (List Nat)) (lows :
   change Policy75Safe23.threshold 2 r2≤c 2 at h2
   change Policy75Safe23.threshold 3 r3≤c 3 at h3
   have hp:=OuterSigning.requiredCredit_bounds index
-  have hm:=Nat.le_max_right 16 (r0-57)
+  have hm:=Nat.le_max_right 16 (r0-67)
   rw [Policy75Safe23.threshold_top] at h0
-  have hr1 : r1<58:=by dsimp only [r1];omega
+  have hr1 : r1<68:=by dsimp only [r1];omega
   have hf1:=(Policy75Safe23.lower_one_progress ⟨r1,hr1⟩).2
   simp only [Fin.val_mk] at hf1
-  have hr2 : r2<42:=by dsimp only [r2];omega
+  have hr2 : r2<48:=by dsimp only [r2];omega
   have hf2:=(Policy75Safe23.lower_two_progress ⟨r2,hr2⟩).2
   simp only [Fin.val_mk] at hf2
-  have hr3 : r3≤23:=by dsimp only [r3];omega
+  have hr3 : r3≤26:=by dsimp only [r3];omega
   rw [Policy75Safe23.lower_three_progress r3 (by omega)] at h3
   have hf3:=Policy75Safe23.lowerThreeFloor_ge r3
-  have hs : 75≤r0+CanonicalPolicy.topPathSave (route index 0).1 := by
+  have hs : 86≤r0+CanonicalPolicy.topPathSave (route index 0).1 := by
     dsimp only [r0,OuterSigning.requiredCredit,OuterSigning.rootPool]
     omega
-  change 75≤(c 0+CanonicalPolicy.topPathSave (route index 0).1)+
+  change 86≤(c 0+CanonicalPolicy.topPathSave (route index 0).1)+
     ((c 1+LocalRoute.ownSave index 1)+((c 2+LocalRoute.ownSave index 2)+((c 3+LocalRoute.ownSave index 3)+0)))
   dsimp only [r3,r2,r1] at *
   omega
 
-/-- The clipped credits still sum to at least 75 (and so to the budget's `CreditFloors74` sum). -/
-theorem clip (credits : Layer→Nat) (h : 75≤((List.finRange 4).map credits).sum) :
-    OuterVerifyBudget.CreditFloors74 (fun lay=>min 75 (credits lay)) := by
+/-- The clipped credits still sum to at least 86 (and so to the budget's `CreditFloors74` sum). -/
+theorem clip (credits : Layer→Nat) (h : 86≤((List.finRange 4).map credits).sum) :
+    OuterVerifyBudget.CreditFloors74 (fun lay=>min 86 (credits lay)) := by
   constructor
   · intro lay;exact (Nat.min_le_left _ _).trans (by decide)
-  · change 75≤credits 0+(credits 1+(credits 2+(credits 3+0))) at h
-    show _≤ min 75 (credits 0)+(min 75 (credits 1)+(min 75 (credits 2)+(min 75 (credits 3)+0)))
+  · change 86≤credits 0+(credits 1+(credits 2+(credits 3+0))) at h
+    show _≤ min 86 (credits 0)+(min 86 (credits 1)+(min 86 (credits 2)+(min 86 (credits 3)+0)))
     omega
 theorem recovered (answers : SigGolfCandidate.T3.Correctness.Answers)
     (sig : SigGolfCandidate.Research.SharedForest.Signature) (index : Nat) (other : Digest)
     (msg : LayerMsg) (result : RecoveredLayers)
     (he : evalWithAnswerFn answers (recoverHintedLayers sig index other 4 msg)=some result)
     (hh : OuterSigning.policyHintsValid index sig.policyHints result.digits result.lows=true) :
-    OuterVerifyBudget.CreditFloors74 (fun lay=>min 75
+    OuterVerifyBudget.CreditFloors74 (fun lay=>min 86
       (CanonicalPolicy.credit lay (result.lows.getD lay.val true) (result.digits.getD lay.val [])+
         if lay=0 then CanonicalPolicy.topPathSave (route index 0).1 else LocalRoute.ownSave index lay.val)) := by
   apply clip

@@ -20,7 +20,7 @@ theorem expand_complete_of_recovered (answers : Answers) (message : Message) (pk
     (hh : OuterSigning.policyHintsValid (hyperIndex (digestIndex output)) sig.policyHints result.digits result.lows = true) (hpk : result.root = pk)
     :
     ∃ w, evalWithAnswerFn answers (OuterExpand.expandN message pk sig) = some w := by
-  have hhbound : sig.policyHints.toNat < 12288 := by
+  have hhbound : sig.policyHints.toNat < 16384 := by
     simp only [OuterSigning.policyHintsValid, decide_eq_true_eq] at hh
     exact hh.1
   let index := digestIndex output
@@ -44,7 +44,7 @@ theorem expand_complete_of_recovered (answers : Answers) (message : Message) (pk
     have he' := congrArg RecoveredLayers.root he
     exact he'.symm.trans hpk
   unfold OuterExpand.expandN
-  simp only [show ¬sig.policyHints.toNat ≥ 12288 by omega, if_false, evalWithAnswerFn_bind]
+  simp only [show ¬sig.policyHints.toNat ≥ 16384 by omega, if_false, evalWithAnswerFn_bind]
   simp only [nonce_retained, hd, evalWithAnswerFn_bind]
   dsimp only [sig0, index, forest] at hr0
   simp only [show (fillTopSignature sig 0).forest = sig.forest from rfl]

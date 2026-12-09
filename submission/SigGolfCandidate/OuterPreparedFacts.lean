@@ -9,8 +9,9 @@ open ClaudeWCT.WCT9 SigGolfCandidate.Research.SharedForest
 
 /-- The shared-forest root pool is the same `75 - topPathSave` pool, so its floor is the same 18/17/16. -/
 theorem old_root_floor (index : Nat) : Policy75Safe23.threshold 0 (SigGolfCandidate.Research.SharedForest.requiredCredit index)=
-    if CanonicalPolicy.topPathSave (route index 0).1=0 then 18
-    else if CanonicalPolicy.topPathSave (route index 0).1=1 then 17 else 16 :=
+    if CanonicalPolicy.topPathSave (route index 0).1=0 then 19
+    else if CanonicalPolicy.topPathSave (route index 0).1=1 then 18
+    else if CanonicalPolicy.topPathSave (route index 0).1=2 then 17 else 16 :=
   OuterSigning.root_floor index
 
 def preparedResidual1 (index : Nat) (result : CanonicalLayers) : Nat :=
@@ -46,14 +47,14 @@ structure PreparedSearchFacts (answers : Answers) (cache : SigGolfCandidate.T3.C
     (Policy75Safe23.threshold 3 (preparedResidual3 index result)) (route index 3).2 (route index 3).1
     (.pair (forest).1 (forest).2) 0 (searchLimit 3)) =
       some (result.counters.getD 3 0, result.digits.getD 3 [], result.lows.getD 3 true)
-  floor1_lt : Policy75Safe23.threshold 1 (preparedResidual1 index result) < 17
-  floor2_lt : Policy75Safe23.threshold 2 (preparedResidual2 index result) < 24
-  floor3_lt : Policy75Safe23.threshold 3 (preparedResidual3 index result) < 24
+  floor1_lt : Policy75Safe23.threshold 1 (preparedResidual1 index result) < 21
+  floor2_lt : Policy75Safe23.threshold 2 (preparedResidual2 index result) < 27
+  floor3_lt : Policy75Safe23.threshold 3 (preparedResidual3 index result) < 27
   residual_eq : result.residual = CanonicalPolicy.nextResidual (preparedResidual3 index result) 3
     (result.lows.getD 3 true) (result.digits.getD 3 [])
   hints_eq : result.policyHints = BitVec.ofNat 16
-    (576 * Policy75Safe23.threshold 1 (preparedResidual1 index result) +
-     24 * Policy75Safe23.threshold 2 (preparedResidual2 index result) +
+    (729 * Policy75Safe23.threshold 1 (preparedResidual1 index result) +
+     27 * Policy75Safe23.threshold 2 (preparedResidual2 index result) +
      Policy75Safe23.threshold 3 (preparedResidual3 index result))
   pieces_eq : result.pieces = [
     evalWithAnswerFn answers (signTop cache (route index 0).1 (result.digits.getD 0 [])),
@@ -76,7 +77,7 @@ theorem searchPreparedLayers_some (answers : Answers) (cache : SigGolfCandidate.
       simp only [hs0, evalWithAnswerFn_bind] at he
       let r1 := routeResidual index (OuterSigning.requiredCredit index) 0 l0 d0
       let f1 := Policy75Safe23.threshold 1 r1
-      by_cases hf1 : f1 ≥ 17
+      by_cases hf1 : f1 ≥ 21
       · dsimp only [r1, f1] at hf1
         simp only [hf1, if_true,
           evalWithAnswerFn_pure, reduceCtorEq] at he
@@ -95,7 +96,7 @@ theorem searchPreparedLayers_some (answers : Answers) (cache : SigGolfCandidate.
           simp only [hs1, evalWithAnswerFn_bind] at he
           let r2 := routeResidual index r1 1 l1 d1
           let f2 := Policy75Safe23.threshold 2 r2
-          by_cases hf2 : f2 ≥ 24
+          by_cases hf2 : f2 ≥ 27
           · dsimp only [r1, f1, r2, f2] at hf2
             simp only [hf2, if_true,
               evalWithAnswerFn_pure, reduceCtorEq] at he
@@ -114,7 +115,7 @@ theorem searchPreparedLayers_some (answers : Answers) (cache : SigGolfCandidate.
               simp only [hs2, evalWithAnswerFn_bind] at he
               let r3 := routeResidual index r2 2 l2 d2
               let f3 := Policy75Safe23.threshold 3 r3
-              by_cases hf3 : f3 ≥ 24
+              by_cases hf3 : f3 ≥ 27
               · dsimp only [r1, f1, r2, f2, r3, f3] at hf3
                 simp only [hf3, if_true,
                   evalWithAnswerFn_pure, reduceCtorEq] at he
@@ -166,7 +167,7 @@ theorem PreparedSearchFacts.validDigits {answers : Answers} {cache : SigGolfCand
 theorem PreparedSearchFacts.hints_spec {answers : Answers} {cache : SigGolfCandidate.T3.Cache} {index : Nat}
     {prepared : PreparedRoots} {forest : PairRoot} {result : CanonicalLayers}
     (h : PreparedSearchFacts answers cache index prepared forest result) :
-    result.policyHints.toNat < 12288 ∧
+    result.policyHints.toNat < 16384 ∧
       hintFloor index result.policyHints 1 = Policy75Safe23.threshold 1 (preparedResidual1 index result) ∧
       hintFloor index result.policyHints 2 = Policy75Safe23.threshold 2 (preparedResidual2 index result) ∧
       hintFloor index result.policyHints 3 = Policy75Safe23.threshold 3 (preparedResidual3 index result) := by

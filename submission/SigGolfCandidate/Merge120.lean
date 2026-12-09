@@ -17,12 +17,13 @@ open SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGol
 open SigGolfCandidate.T3M
 set_option maxHeartbeats 800000
 set_option linter.unusedSimpArgs false
-def entryBody (q k : Nat) : Nat := entW q k
-
-theorem entryBody_lt (q k : Nat) (hq : q<17) (hk : k<nRank q)
-    (he : entW q k<257181) : entryBody q k<257181 := by
-  exact he
-
+theorem r6TrampTab_lt : (r6TrampTab.all fun x => decide (x + 2 < 257181)) = true := by decide +kernel
+theorem r6Tramp_lt (q k : Nat) : r6Tramp q k + 2 < 257181 := by
+  unfold r6Tramp
+  rw [List.getD_eq_getElem?_getD]
+  cases hn : r6TrampTab[10 * (q - 1) + r6SmallIdx k]? with
+  | none => simp
+  | some x => simpa using List.all_eq_true.mp r6TrampTab_lt x (List.mem_of_getElem? hn)
 theorem skipJB_state (s : MachineState) (p : Nat) : (T3M.skipJB p).toState s = {s with pc:=pcOf p} := by
   simp only [Result.toState,T3M.skipJB,SymState.toState,SymState.init,E.eval,memEval]
   congr 1
@@ -31,16 +32,94 @@ theorem skipJB_state (s : MachineState) (p : Nat) : (T3M.skipJB p).toState s = {
   · simp [hr]
   · simp only [hr,if_false,RegFile.init_get_eval]
     simp [MachineState.getReg]
-
-theorem entry_steps (q k : Nat) (hz : q≠16) (h0 : q≠0)
-    (hc : s8Check q k=true) (he : entW q k<257181) (hb : entryBody q k<257181)
-    (s : MachineState) (hpc : s.pc=pcOf (entW q k)) :
-    Steps Images.verifyImage s (entryCost q) (entryCost q)
-      ((s8R (kss q k) (entryBody q k)).toState s) := by
+theorem s8Pair_arith (x : Word) (c n : Nat) (h1 : 1792 ≤ 256 * (c - n)) (h2 : n ≤ c) :
+    x + 1792#64 + BitVec.ofNat 64 (256 * (c - n) - 1792) = x + (BitVec.ofNat 64 (256 * c) - BitVec.ofNat 64 (256 * n)) := by
+  have he : (1792#64 : Word) + BitVec.ofNat 64 (256 * (c - n) - 1792) = BitVec.ofNat 64 (256 * c) - BitVec.ofNat 64 (256 * n) := by
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
+    have hmul : 256 * (c - n) = 256 * c - 256 * n := Nat.mul_sub_left_distrib 256 c n
+    omega
+  rw [BitVec.add_assoc, he]
+theorem entry_steps (q k : Nat) (hq1 : 1 ≤ q) (hq16 : q < 16)
+    (hc : s8Check q k = true) (he : entW q k < 257181)
+    (s : MachineState) (hpc : s.pc = pcOf (entW q k)) :
+    ∃ t, Steps Images.verifyImage s (s8Cost q k) (s8Cost q k) t ∧
+      t.pc = pcOf (leadPc q k) ∧
+      t.getReg .x24 = s.getReg .x24 + (BitVec.ofNat 64 (256 * (if q < 9 then 10 else 8)) - BitVec.ofNat 64 (256 * kss q k)) ∧
+      RegsExcept s t [.x24] ∧ Frame s t (fun _ => False) := by
+  have hz : q ≠ 16 := by omega
+  have h0 : q ≠ 0 := by omega
   unfold s8Check at hc
-  rw [if_neg hz,if_neg h0] at hc
-  have hs := piece_steps45 (rOK_eq hc) he s hpc (by simp [s8R])
-  simpa [entryCost,entryBody,s8R,hz] using hs
+  rw [if_neg hz, if_neg h0] at hc
+  by_cases h9 : q < 9
+  · rw [if_pos h9] at hc
+    by_cases h10 : kss q k = 10
+    · refine ⟨s, by simp [s8Cost, hz, h0, h9, h10]; exact Steps.refl s,
+        by simp [leadPc, hz, h0, h9, h10, hpc], by simp [h9, h10], fun _ _ => rfl, Frame.refl _ _⟩
+    · rw [if_neg h10] at hc
+      by_cases h3 : kss q k < 3
+      · rw [if_pos h3, Bool.and_eq_true] at hc
+        have st1 := piece_steps45 (rOK_eq hc.1) he s hpc (by simp [T3M.skipJB, SymState.init])
+        set s1 := (T3M.skipJB (r6Tramp q k)).toState s
+        have hs1 : s1 = {s with pc := pcOf (r6Tramp q k)} := skipJB_state s _
+        have htr : r6Tramp q k < 257181 := by have := r6Tramp_lt q k; omega
+        have st2 := piece_steps45 (rOK_eq hc.2) htr s1 (by rw [hs1]) (by simp [s8PairR])
+        set r := s8PairR 10 (kss q k) (r6Tramp q k)
+        refine ⟨r.toState s1, by simpa [s8Cost, T3M.skipJB, s8PairR, r, hz, h0, h9, h10, h3] using st1.trans st2, ?_, ?_, ?_, ?_⟩
+        · rw [Result.toState_pc]; simp [r, s8PairR, E.eval, leadPc, hz, h0, h9, h10, h3]
+        · rw [Result.toState_getReg]; simp only [r, s8PairR]
+          rw [RegFile.get_set_self _ _ (by decide +kernel), addC_eval, addC_eval]
+          simp only [E.eval, hs1, h9, if_true]
+          exact s8Pair_arith (s.getReg .x24) 10 (kss q k) (by omega) (by omega)
+        · intro x hx
+          rw [Result.toState_getReg]; simp only [r, s8PairR]
+          rw [RegFile.get_set_ne _ _ (by simpa using hx), RegFile.init_get_eval, hs1]; rfl
+        · intro A _ _
+          rw [Result.toState_getMem]; simp [r, s8PairR, memEval_nil, hs1]; rfl
+      · rw [if_neg h3] at hc
+        have st := piece_steps45 (rOK_eq hc) he s hpc (by simp [s8R])
+        set r := s8R 10 (kss q k) (entW q k)
+        refine ⟨r.toState s, by simpa [s8Cost, s8R, r, hz, h0, h9, h10, h3] using st, ?_, ?_, ?_, ?_⟩
+        · rw [Result.toState_pc]; simp [r, s8R, E.eval, leadPc, hz, h0, h9, h10, h3]
+        · rw [Result.toState_getReg]; simp only [r, s8R]
+          rw [RegFile.get_set_self _ _ (by decide +kernel), addC_eval]; simp [E.eval, h9]
+        · intro x hx
+          rw [Result.toState_getReg]; simp only [r, s8R]
+          rw [RegFile.get_set_ne _ _ (by simpa using hx), RegFile.init_get_eval]
+        · intro A _ _
+          rw [Result.toState_getMem]; simp [r, s8R, memEval_nil]
+  · rw [if_neg h9] at hc
+    by_cases h8 : kss q k = 8
+    · refine ⟨s, by simp [s8Cost, hz, h0, h9, h8]; exact Steps.refl s,
+        by simp [leadPc, hz, h0, h9, h8, hpc], by simp [h9, h8], fun _ _ => rfl, Frame.refl _ _⟩
+    · rw [if_neg h8] at hc
+      by_cases hk0 : kss q k = 0
+      · rw [if_pos hk0] at hc
+        have st := piece_steps45 (rOK_eq hc) he s hpc (by simp [s8PairR])
+        set r := s8PairR 8 0 (entW q k)
+        refine ⟨r.toState s, by simpa [s8Cost, s8PairR, r, hz, h0, h9, h8, hk0] using st, ?_, ?_, ?_, ?_⟩
+        · rw [Result.toState_pc]; simp [r, s8PairR, E.eval, leadPc, hz, h0, h9, h8, hk0]
+        · rw [Result.toState_getReg]; simp only [r, s8PairR]
+          rw [RegFile.get_set_self _ _ (by decide +kernel), addC_eval, addC_eval]
+          simp only [E.eval, h9, if_false, hk0]
+          exact s8Pair_arith (s.getReg .x24) 8 0 (by decide) (by decide)
+        · intro x hx
+          rw [Result.toState_getReg]; simp only [r, s8PairR]
+          rw [RegFile.get_set_ne _ _ (by simpa using hx), RegFile.init_get_eval]
+        · intro A _ _
+          rw [Result.toState_getMem]; simp [r, s8PairR, memEval_nil]
+      · rw [if_neg hk0] at hc
+        have st := piece_steps45 (rOK_eq hc) he s hpc (by simp [s8R])
+        set r := s8R 8 (kss q k) (entW q k)
+        refine ⟨r.toState s, by simpa [s8Cost, s8R, r, hz, h0, h9, h8, hk0] using st, ?_, ?_, ?_, ?_⟩
+        · rw [Result.toState_pc]; simp [r, s8R, E.eval, leadPc, hz, h0, h9, h8, hk0]
+        · rw [Result.toState_getReg]; simp only [r, s8R]
+          rw [RegFile.get_set_self _ _ (by decide +kernel), addC_eval]; simp [E.eval, h9]
+        · intro x hx
+          rw [Result.toState_getReg]; simp only [r, s8R]
+          rw [RegFile.get_set_ne _ _ (by simpa using hx), RegFile.init_get_eval]
+        · intro A _ _
+          rw [Result.toState_getMem]; simp [r, s8R, memEval_nil]
 /-! ### T51 group facts at a rank (NCtx-free)
 `GroupFactsK q k` collects, for top group `q` and rank `k` (digits `kdig q k 0/1/2` = chains A/B/C), every code
 piece the top run executes: the cell (s8 word, chain A's head / copy / skip jump), chain A's rung ladder (its terminal
@@ -99,17 +178,23 @@ theorem groupFactsK (q k : Nat) (hq : q<17) (hk : k<nRank q) : GroupFactsK q k :
   · have hs := static_false_of_row_false q k hn
     have he := entCheck_at q k hq hs hk
     -- the shared body (block) of this rank
-    have hb : blockCheck q (kdig q k 1) (kdig q k 2)=true := by
-      by_cases h16 : q=16
-      · subst h16
-        simp [rowInl] at hn
-      · refine blockCheck_at q _ _ (by omega) (by by_contra hle; simp [rowInl, show q ≤ 2 by omega] at hn) hs hB hC ?_
-        by_cases h9 : q<9
-        · exact Or.inl h9
-        · right
-          have hk3 : ¬ (3 ≤ kss q k) := by
-            intro h3; simp [rowInl, show 9 ≤ q by omega, show q<16 by omega, h3] at hn
-          unfold kss at hk3; omega
+    have h16ne : q ≠ 16 := by rintro rfl; simp [rowInl] at hn
+    have hkrec : kdig q k 0 + (mx q + 1) * kdig q k 1 + (mx q + 1) ^ 2 * kdig q k 2 = k := by
+      have hk' : k < (mx q + 1) ^ 3 := by unfold nRank at hk; rwa [if_neg h16ne] at hk
+      have hb0 : 0 < mx q + 1 := by omega
+      unfold kdig; generalize mx q + 1 = b at hk' hb0 ⊢
+      have h1 : k % b + b * (k / b % b) + b ^ 2 * (k / b ^ 2 % b) = k % b ^ 3 := by
+        rw [pow_two, show b ^ 3 = b * (b * b) by ring]
+        have hdiv : k / (b * b) = (k / b) / b := (Nat.div_div_eq_div_mul k b b).symm
+        have hmod1 := Nat.div_add_mod k b
+        have hmod2 := Nat.div_add_mod (k / b) b
+        have hmod3 := Nat.div_add_mod (k / (b * b)) b
+        rw [Nat.mod_eq_of_lt (show k < b * (b * b) by nlinarith)]
+        rw [Nat.mod_eq_of_lt (show k / (b * b) < b by rw [Nat.div_lt_iff_lt_mul (Nat.mul_pos hb0 hb0)]; nlinarith)]
+        nlinarith
+      rw [show (b ^ 0 : Nat) = 1 from rfl, Nat.div_one, pow_one, h1, Nat.mod_eq_of_lt hk']
+    have hb : blockCheck q (kdig q k 1) (kdig q k 2)=true :=
+      blockCheck_at q (kdig q k 0) (kdig q k 1) (kdig q k 2) (by omega) hs hA hB hC (by rw [hkrec]; exact hn)
     simp only [entCheck,hn,Bool.false_eq_true,if_false] at he
     simp only [blockCheck,dispatchOK,if_pos hq,Bool.and_eq_true] at hb
     obtain ⟨⟨⟨⟨htails,hrungs⟩,hpB⟩,hpC⟩,hdisp⟩ := hb
@@ -118,11 +203,7 @@ theorem groupFactsK (q k : Nat) (hq : q<17) (hk : k<nRank q) : GroupFactsK q k :
     have eB : gB q k=pcB q (kdig q k 1) (kdig q k 2)+(if skipB q k then 4 else 0)-(if skipFirstB q (kdig q k 1) then 4 else 0) := by
       unfold gB pcB
       simp only [hn, Bool.not_false, Bool.and_true]
-      by_cases hsh : sharedG q=true
-      · rw [if_pos hsh, eb]
-      · have h0 : q≠0 := by intro h0; subst h0; simp [sharedG] at hsh
-        have hsB : skipB q k=false := by simp [skipB,hn,hsh]
-        rw [if_neg hsh, eb, hsA h0, hsB]; simp [skipFirstB,h0]
+      rw [if_pos (by simp [sharedG, hq]), eb]
     have eC : gC q k=pcC q (kdig q k 1) (kdig q k 2) := by
       have hf : skipFirstB q (kdig q k 1)=true → skipB q k=true := by
         intro hf
@@ -137,8 +218,7 @@ theorem groupFactsK (q k : Nat) (hq : q<17) (hk : k<nRank q) : GroupFactsK q k :
       cases hsf : skipFirstB q (kdig q k 1) <;> cases hsk : skipB q k <;> simp only [hsf,hsk,Bool.false_eq_true,ite_false,ite_true]
       all_goals first | have := hf hsf; contradiction | have := hl hsf; omega | omega
     have hsC : skipC q k=skipBody q (kdig q k 1) (kdig q k 2) := by
-      simp only [skipC,skipBody,hn,Bool.false_or]
-      by_cases h9 : q<9 <;> simp [h9]
+      simp only [skipC,skipBody,show q < 16 by omega,true_and]
     have eX : gX q k=pcX q (kdig q k 1) (kdig q k 2) := by
       unfold gX pcX; rw [eC, hsC]
     refine ⟨fun _ hd h0 => ?_,fun _ h0 hd => ?_,fun _ hd => ?_,fun _ hd => ?_,fun h => by simp [hn] at h,
@@ -164,8 +244,8 @@ theorem groupFactsK (q k : Nat) (hq : q<17) (hk : k<nRank q) : GroupFactsK q k :
           simp [skipB,sharedG,hd] at hsk
         simpa [hsf] using hpB
       · have hm' := hsk
-        simp only [skipB,Bool.and_eq_true,decide_eq_true_eq] at hm'
-        exact partOK_skip _ _ _ _ hm'.2.2
+        simp only [skipB,decide_eq_true_eq] at hm'
+        exact partOK_skip _ _ _ _ hm'.2
     · rw [eC,hsC]; simpa [h16] using hpC
     · rw [eX]
       have h16' : q≠16 := by rintro rfl; simp [rowInl] at hn
@@ -297,22 +377,11 @@ theorem skipB_eq (c : NCtx) (hds : c.DigitsOk) (q : Nat) (hq : q<17) :
     skipB q (c.kOf q)=decide (c.bufferSafe (3*q+1)) := by
   obtain ⟨k1,k2,-⟩ := c.kdig_kOf' hds q hq
   by_cases hq0 : q=0
-  · subst q
-    simp [skipB,sharedG,k2,bufferSafe,topMax_mx 1 (by omega)]
+  · subst q; simp [skipB,k2,bufferSafe,topMax_mx 1 (by omega)]
   have he : c.bufferSafe (3*q+1) ↔ c.dig (3*q+1)=mx q ∧ c.dig (3*q)=mx q := by
     simp [bufferSafe,hq0,topMax_mx (3*q+1) (by omega),topMax_mx (3*q) (by omega),show (3*q+1)/3=q by omega,
       show (3*q)/3=q by omega,show (3*q+1)%3=1 by omega,show 3*q+1≠0 by omega,show 3*q+1≠50 by omega,show 3*q+1≠1 by omega]
-  by_cases ha : c.dig (3*q)=mx q
-  · by_cases hb : c.dig (3*q+1)=mx q
-    · have hr : (rowInl q (c.kOf q) || sharedG q)=true := by
-        by_cases hs : q<9 ∨ q=16
-        · simp [sharedG, hs]
-        · have hm := mx_bounds' q
-          have hk3 : 3 ≤ kss q (c.kOf q) := by unfold kss; rw [k1,k2,ha,hb]; omega
-          simp [rowInl, show 9 ≤ q by omega, show q<16 by omega, hk3]
-      simp only [skipB,hr,Bool.true_and,k1,k2,ha,hb,he,hq0,false_or]
-    · simp [skipB,k1,k2,he,hb,hq0]
-  · simp [skipB,k1,k2,he,ha,hq0]
+  simp [skipB,k1,k2,he,hq0,and_comm]
 /-- Chain C of a triple `q < 16` is skipped (buffer-safe) iff chains B and C both hold their largest digit. -/
 theorem skipC_eq (c : NCtx) (hds : c.DigitsOk) (q : Nat) (hq : q<16) :
     skipC q (c.kOf q)=decide (c.bufferSafe (3*q+2)) := by
@@ -321,17 +390,7 @@ theorem skipC_eq (c : NCtx) (hds : c.DigitsOk) (q : Nat) (hq : q<16) :
   have he : c.bufferSafe (3*q+2) ↔ c.dig (3*q+2)=mx q ∧ c.dig (3*q+1)=mx q := by
     simp [bufferSafe,topMax_mx (3*q+2) (by omega),topMax_mx (3*q+1) (by omega),show (3*q+2)/3=q by omega,
       show (3*q+1)/3=q by omega,show (3*q+2)%3=2 by omega,show 3*q+2≠0 by omega,show 3*q+2≠50 by omega,show 3*q+2≠1 by omega]
-  by_cases hb : c.dig (3*q+1)=mx q
-  · by_cases hc : c.dig (3*q+2)=mx q
-    · have hr : (rowInl q (c.kOf q) || decide (q<9))=true := by
-        by_cases hs : q<9
-        · simp [hs]
-        · have hm := mx_bounds' q
-          have hk3 : 3 ≤ kss q (c.kOf q) := by unfold kss; rw [k2,k3,hb,hc]; omega
-          simp [rowInl, show 9 ≤ q by omega, show q<16 by omega, hk3]
-      simp only [skipC,hr,Bool.true_and,k2,k3,hb,hc,he]
-    · simp [skipC,k2,k3,he,hc]
-  · simp [skipC,k2,k3,he,hb]
+  simp [skipC,k2,k3,he,and_comm]
 theorem bufferSafe_50 (c : NCtx) : ¬ c.bufferSafe 50 := by simp [bufferSafe]
 /-- The non-lead chains run a `partOK` piece of group `grpOf i` at `startPc i` (skipped when buffer-safe). -/
 theorem part_at (c : NCtx) (hds : c.DigitsOk) (i : Nat) (hi : i<51) (h0 : ¬ (i%3=0 ∧ i<50)) :
@@ -1219,46 +1278,42 @@ theorem inl_q (q k : Nat) (h : rowInl q k=true) : q<17 := rowInl_lt q k h
 /-- Inline rows are #938's r5 rows (groups 9..15). -/
 theorem leadPc_top_bounds (q k : Nat) (h9 : 9 ≤ q) (hq : q<17) (hk : k<125) :
     leadPc q k ≤ 129600 ∧ 64 ≤ leadPc q k := by
-  by_cases hq9 : q=9
-  · subst q
-    interval_cases k <;> decide +kernel
   have hu := entOff_le q (by omega)
   have hl := entOff_ge q
-  unfold leadPc leadOff entW cellW
-  rw [if_neg (by omega)]
+  unfold leadPc entW cellW
   by_cases h16 : q=16
   · subst q
-    simp only [show ¬(16:Nat)<16 by omega, if_false, if_true]
-    norm_num [entOff]
-    all_goals first | omega | (split_ifs <;> omega)
-  · rw [if_pos (by omega)]
+    simp only [if_true, show ¬(16:Nat)<9 by decide, show ¬(16:Nat)<16 by decide, if_false]
+    norm_num [entOff]; omega
+  · simp only [if_neg h16, show ¬q=0 by omega, show ¬q<9 by omega, if_false, if_pos (show q<16 by omega)]
     split_ifs <;> omega
-/-- T51: every group cell (r6 rank < 216, r5 rank < 125, r7 rank < 49) sits below word 226812 (the checksum chain 50
-starts at its arm `ckArm`, not at a group cell). -/
+theorem r6TrampTab_le226 : (r6TrampTab.all fun x => decide (x + 2 ≤ 226811)) = true := by decide +kernel
+theorem r6Tramp_le226 (q k : Nat) : r6Tramp q k + 2 ≤ 226811 := by
+  unfold r6Tramp; rw [List.getD_eq_getElem?_getD]
+  cases hn : r6TrampTab[10 * (q - 1) + r6SmallIdx k]? with
+  | none => simp
+  | some x => simpa using List.all_eq_true.mp r6TrampTab_le226 x (List.mem_of_getElem? hn)
 theorem leadPc_le (q k : Nat) (hq : q<17) (hk : k<nRank q) : leadPc q k ≤ 226811 := by
   by_cases h9 : q<9
   · have hk6 : k<216 := by unfold nRank mx at hk; rw [if_neg (by omega), if_pos h9] at hk; norm_num at hk; exact hk
-    interval_cases q <;> simp [leadPc,leadOff,entW,cellW,cell6,rawOf6,r6Off] <;> omega
+    have ht := r6Tramp_le226 q k
+    interval_cases q <;> simp only [leadPc,entW,cellW,cell6,rawOf6] <;> split_ifs <;> simp <;> omega
   · by_cases h16 : q=16
     · subst h16
       have hk7 : k<49 := by unfold nRank at hk; simpa using hk
-      unfold leadPc leadOff entW cellW entOff
-      simp only [show ¬ (16:Nat)<9 by omega, show ¬ (16:Nat)<16 by omega, if_false, if_true]
-      all_goals first | omega | (split_ifs <;> omega)
+      have := leadPc_top_bounds 16 k (by omega) (by omega) (by omega); omega
     · have hk5 : k<125 := by
         unfold nRank mx at hk; rw [if_neg h16, if_neg h9, if_pos (by omega)] at hk; norm_num at hk; exact hk
       have := leadPc_top_bounds q k (by omega) (by omega) hk5; omega
 theorem leadPc_rowInl_bounds (q k : Nat) (hn : rowInl q k=true) (hk : k<nRank q) :
     leadPc q k ≤ 129600 ∧ 12 ≤ leadPc q k := by
   have hq := rowInl_lt q k hn
-  rcases rowInl_cases q k hn with h2 | h9
-  · have hk6 : k<216 := by unfold nRank mx at hk; rw [if_neg (by omega), if_pos (by omega)] at hk; norm_num at hk; exact hk
-    interval_cases q <;> simp [leadPc,leadOff,entW,cellW,cell6,rawOf6] <;> omega
-  · have hk5 : k<125 := by
-      by_cases h16 : q=16
-      · subst q; unfold nRank at hk; simp at hk; omega
-      · unfold nRank mx at hk; rw [if_neg h16, if_neg (by omega), if_pos (by omega)] at hk; norm_num at hk; exact hk
-    have := leadPc_top_bounds q k h9 hq hk5; omega
+  have h9 : 9 ≤ q := by simp only [rowInl, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hn; omega
+  have hk5 : k<125 := by
+    by_cases h16 : q=16
+    · subst q; unfold nRank at hk; simp at hk; omega
+    · unfold nRank mx at hk; rw [if_neg h16, if_neg (by omega), if_pos (by omega)] at hk; norm_num at hk; exact hk
+  have := leadPc_top_bounds q k h9 hq hk5; omega
 theorem group_bounds (q k : Nat) (hq : q<17) (hk : k<nRank q) :
     gbase q k+2*mx q+2<257181 ∧ gX q k+4<257181 ∧ leadPc q k<257181 ∧
       (rowInl q k=true → gbase q k+5 ≤ leadPc q k+8) := by
@@ -1386,15 +1441,11 @@ theorem lead_copy_end (c : NCtx) (hds : c.DigitsOk) (i : Nat) (hi : i<51) (h0 : 
     (hd : c.dig i=topMax i) (hn : ¬ c.bufferSafe i) : c.startPc i+4=c.endPc i := by
   simpa [hn] using c.lead_max_end hds i hi h0 h50 hr hd
 /-- T51 (as R6): a buffer-safe chain other than chain 0 is skipped in place (chain 0 is the g0 cell's `jal`). -/
-theorem bufferSafe_pc (c : NCtx) (hds : c.DigitsOk) (i : Nat) (hi : i<51) (hs : c.bufferSafe i) :
+theorem bufferSafe_pc (c : NCtx) (hds : c.DigitsOk) (i : Nat) (hi : i<51) (hiz : i ≠ 0) (hs : c.bufferSafe i) :
     c.startPc i=c.endPc i := by
-  by_cases hiz : i=0
-  · subst hiz
-    have hr : rowInl 0 (c.kOf 0)=true := by simp [rowInl]
-    simpa [hs] using c.lead_max_end hds 0 hi rfl (by omega) hr hs.1
-  · have ht : ¬ (i%3=0 ∧ i<50) := by
-      rintro ⟨h0,-⟩; rcases hs.2 with h | h | h <;> omega
-    simpa [hs] using c.inline_max_end hds i hi ht hs.1
+  have ht : ¬ (i%3=0 ∧ i<50) := by
+    rintro ⟨h0,-⟩; rcases hs.2 with h | h | h <;> omega
+  simpa [hs] using c.inline_max_end hds i hi ht hs.1
 /-- The buffer-safe end-state bookkeeping (registers, frame, slots) before any pc update. -/
 theorem buffer_skip_base (c : NCtx) (hc : c.ok) (s0 s : MachineState) (h0 : c.Orig0 s0)
     (i : Nat) (hi : i<51) (hz : c.bufferSafe i) (acc : List T3.Digest) (hB : c.ChainIn s0 i acc s) :
@@ -1412,12 +1463,12 @@ theorem buffer_skip_base (c : NCtx) (hc : c.ok) (s0 s : MachineState) (h0 : c.Or
     rw [List.getD_eq_getElem?_getD,List.getElem?_append_right (le_refl _),Nat.sub_self,hlen]
     exact bufferVal_at h0.1.2 hi hz (by rw [slot0]; have := hc.2.2.2.2.1; omega) hF
 theorem buffer_skip (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) (s0 s : MachineState) (h0 : c.Orig0 s0)
-    (i : Nat) (hi : i<51) (hz : c.bufferSafe i) (acc : List T3.Digest) (hB : c.ChainIn s0 i acc s) :
+    (i : Nat) (hi : i<51) (hiz : i ≠ 0) (hz : c.bufferSafe i) (acc : List T3.Digest) (hB : c.ChainIn s0 i acc s) :
     Steps vimage s 0 0 s ∧ c.EndInv s0 i (acc++[c.bufferVal i]) s := by
   obtain ⟨hb1,hb2,-⟩ := c.buffer_skip_base hc s0 s h0 i hi hz acc hB
   obtain ⟨-,-,hpc⟩ := hB
   refine ⟨Steps.refl _, hb1, hb2, ?_⟩
-  rw [hpc,c.bufferSafe_pc hds i hi hz]
+  rw [hpc,c.bufferSafe_pc hds i hi hiz hz]
 end NCtx
 end SigGolfCandidate.T3M.Nonbinary
 end
@@ -1570,8 +1621,8 @@ theorem positive_head (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {s0 : MachineSta
       have hr : c.rungPc i (c.dig i)=c.startPc i+3 := by rw [inline_rungPc c i htab,if_neg ht]
       obtain ⟨t,hst,htp⟩ := c.headR_step hc hk h0 i hi (by omega) hsp hr hrun acc s hs
       exact ⟨t,hst.of_eq (by rw [hj]) (by rw [hj]),htp⟩
-theorem tableJump_zero (c : NCtx) : c.tableJump 0=0 := by
-  simp [tableJump, rowInl, inl]
+theorem tableJump_zero (c : NCtx) : c.tableJump 0=1 := by
+  simp [tableJump, rowInl]
 theorem chain_good (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {s0 : MachineState}
     (hk : ∀p∈c.known,s0.getReg p.1=p.2) (h0 : c.Orig0 s0) (i : Nat) (hi : i<51)
     (acc : List Digest) (K : List Digest → OracleComp Legacy.HashSpec Verify.Obs)
@@ -1591,14 +1642,22 @@ theorem chain_good (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {s0 : MachineState}
         (c.bufferVal i)=pure (c.bufferVal i) := rfl
     rw [hp,Verify.ccM_pure]
     by_cases hz : c.bufferSafe i
-    · have hj : c.tableJump i=0 := by
-        by_cases hiz : i=0
-        · subst hiz; exact c.tableJump_zero
-        · have : i%3≠0 := by rcases hz.2 with h|h|h <;> omega
+    · by_cases hiz : i=0
+      · subst hiz
+        have hn0 : rowInl 0 (c.kOf 0)=false := by simp [rowInl]
+        have hrun := c.chk_skipJ hds hn0 hmax
+        have hst := piece_steps45 hrun hsp s hs.2.2 (by simp [T3M.skipJB, SymState.init])
+        obtain ⟨hb1,hb2,-⟩ := c.buffer_skip_base hc s0 s h0 0 hi hz acc hs
+        have ht : c.EndInv s0 0 (acc++[c.bufferVal 0]) ((T3M.skipJB (c.endPc 0)).toState s) := by
+          rw [skipJB_state]; exact ⟨hb1, hb2, rfl⟩
+        exact Verify.GoodQP.stepsQ hst (hK _ _ ht) (by simp [T3M.skipJB]) (by simp [T3M.skipJB, chainCost, hz, tableJump, hn0])
+          (fun hq => ⟨hq, by simp [T3M.skipJB, chainCost, hz, tableJump, hn0]⟩)
+      · have hj : c.tableJump i=0 := by
+          have : i%3≠0 := by rcases hz.2 with h|h|h <;> omega
           simp [tableJump,this]
-      obtain ⟨hst,ht⟩ := c.buffer_skip hc hds s0 s h0 i hi hz acc hs
-      exact Verify.GoodQP.stepsQ hst (hK _ _ ht) (by omega) (by simp [chainCost,hz,hj])
-        (fun hq => ⟨hq,by simp [chainCost,hz,hj]⟩)
+        obtain ⟨hst,ht⟩ := c.buffer_skip hc hds s0 s h0 i hi hiz hz acc hs
+        exact Verify.GoodQP.stepsQ hst (hK _ _ ht) (by omega) (by simp [chainCost,hz,hj])
+          (fun hq => ⟨hq,by simp [chainCost,hz,hj]⟩)
     rw [bufferVal,if_neg hz]
     by_cases htab : i%3=0 ∧ i<50
     · cases hn : rowInl (i/3) (c.kOf (i/3))
@@ -1706,21 +1765,21 @@ theorem dispatch_step {p q : Nat} (hq : q<16) (h8 : q=8 ∨ 10≤q) (hp : p<2571
   · intro A _ _
     simp [dispatchR,rv_simp]
 theorem g9_value720 (W : Word) :
-    (((W <<< (BitVec.ofNat 64 12).toNat) &&& 520192#64)+1812#64) &&& ~~~1#64 =
-      BitVec.ofNat 64 (4096*(W.toNat%128)+1812) := by
+    (((W <<< (BitVec.ofNat 64 12).toNat) &&& 520192#64)+1884#64) &&& ~~~1#64 =
+      BitVec.ofNat 64 (4096*(W.toNat%128)+1884) := by
   have hm := word_mask12 W 0 (by decide +kernel)
   simp only [shiftWord12, show (0 : Nat) < 12 from by omega, if_true,
     Nat.sub_zero, Nat.pow_zero, Nat.div_one] at hm
-  change ((W <<< 12 &&& 520192#64) + 1812#64) &&& ~~~1#64 = _
+  change ((W <<< 12 &&& 520192#64) + 1884#64) &&& ~~~1#64 = _
   rw [hm, ofNat_add_ofNat, even_andNot1' _ (by omega)]
 theorem dispatch9_step {p : Nat} (hp : p<257181)
     (hrun : vrun p 5=some dispatch9R) (s : MachineState) (V : Digest)
     (hpc : s.pc=pcOf p) (h17 : s.getReg .x17=V.extractLsb' 64 64) (h6 : s.getReg .x6=520192#64) :
     ∃t, Steps Images.verifyImage s 3 3 t ∧
-      t.pc=BitVec.ofNat 64 (4096*(V.toNat/2^64%128)+1812) ∧
+      t.pc=BitVec.ofNat 64 (4096*(V.toNat/2^64%128)+1884) ∧
       RegsExcept s t [.x14] ∧ Frame s t (fun _ => False) := by
   refine ⟨dispatch9R.toState s,piece_steps45 hrun hp s hpc (by simp [dispatch9R]),?_,?_,?_⟩
-  · change (((s.getReg .x17 <<< (BitVec.ofNat 64 12).toNat) &&& s.getReg .x6)+1812#64) &&& ~~~1#64=_
+  · change (((s.getReg .x17 <<< (BitVec.ofNat 64 12).toNat) &&& s.getReg .x6)+1884#64) &&& ~~~1#64=_
     rw [h6,h17,g9_value720]
     congr 2
     have e2 := extract_field V 64 0 (by decide +kernel)
@@ -1772,7 +1831,7 @@ theorem fetch_zero_word {p : Nat} (hp : p < 257214) (hz : zeroAt p = true) (s : 
     rw [he] at hc
     exact hc.fetch s hpc
 /-- sg-topdigit: the f = 127 landing slot (word 129204, the relocated Merkle tail's old place) is zero. -/
-theorem fault_slot127_fetch (s : MachineState) (hpc : s.pc = pcOf 129477) : fetch vimage s = none :=
+theorem fault_slot127_fetch (s : MachineState) (hpc : s.pc = pcOf 129495) : fetch vimage s = none :=
   fetch_zero_word (by norm_num) (by decide +kernel) s hpc
 theorem fetch_below (s : MachineState) (h : s.pc.toNat < 0x1000) : fetch vimage s = none := by
   unfold fetch; simp [h]
@@ -1820,7 +1879,7 @@ theorem guard6_fault (g raw : Nat) (hg : g < 9) (hr : raw < 256) (hv : raw6Valid
   by_cases hl : g≠0 ∧ raw<3
   · apply fetch_outside' s
     rw [hpc,cell6_tab g raw (by omega) (by omega),if_pos hl.2]
-    exact r6_wrapped_fault raw ([0,35,151,278,319,325,331,407,413].getD g 0) hl.2 (by interval_cases g <;> simp_all)
+    exact r6_wrapped_fault raw ([57,422,48,431,437,449,42,443,36].getD g 0) hl.2 (by interval_cases g <;> simp_all)
   · have hc := guard6Check_at g raw hg hr
     unfold guard6Check at hc
     rw [hv,Bool.false_or] at hc
@@ -1896,12 +1955,12 @@ theorem g0_dispatch_step {p : Nat} (hp : p<257181) (hrun : vrun p 5=some g0DispR
 `s8 = s8K 16 - 256 a`: pc at `ckWord (a+m)`. -/
 theorem ck_dispatch_step {p : Nat} (hp : p < 257181) (m : Nat) (hm : m ≤ 12) (hrun : vrun p 5 = some (ckDispR m))
     (s : MachineState) (a : Nat) (ha : a+m ≤ 231) (hpc : s.pc = pcOf p)
-    (h24 : s.getReg .x7 = BitVec.ofNat 64 (s8K 16) - BitVec.ofNat 64 (256*a)) :
+    (h24 : s.getReg .x24 = BitVec.ofNat 64 (s8K 16) - BitVec.ofNat 64 (256*a)) :
     ∃ t, Steps Images.verifyImage s 1 1 t ∧ t.pc = pcOf (ckWord (a+m)) ∧ RegsExcept s t [.x14] ∧
       Frame s t (fun _ => False) := by
   refine ⟨(ckDispR m).toState s, piece_steps45 hrun hp s hpc (by simp [ckDispR]), ?_, ?_, ?_⟩
   · rw [Result.toState_pc]
-    show ((s.getReg .x7) + BitVec.ofNat 64 (2^64+2044-256*m)) &&& ~~~1#64 = _
+    show ((s.getReg .x24) + BitVec.ofNat 64 (2^64+2044-256*m)) &&& ~~~1#64 = _
     rw [h24]; exact ck_target a m ha hm
   · intro r _
     rw [Result.toState_getReg]
@@ -1932,7 +1991,7 @@ theorem r6_landing (h raw : Nat) (h1 : 1 ≤ h) (h8 : h ≤ 8) (hr : raw < 256) 
 /-- g0 landing (prologue dispatch on `a6`): field value `raw >= 40` at the cell of rank `raw - 40`; every other
 value faults (zero-word guards for 3 <= raw < 40, below the code for raw = 1, 2, above it for raw = 0). -/
 theorem g0_landing (W : Word) (s : MachineState)
-    (hpc : s.pc = (((W <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-48)) &&& ~~~1#64) :
+    (hpc : s.pc = (((W <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-1820)) &&& ~~~1#64) :
     (40 ≤ W.toNat % 256 ∧ s.pc = pcOf (cellW 0 (W.toNat % 256 - 40))) ∨ fetch vimage s = none := by
   have hr : W.toNat % 256 < 256 := Nat.mod_lt _ (by norm_num)
   by_cases h0 : W.toNat % 256 = 0
@@ -1947,7 +2006,7 @@ theorem g0_landing (W : Word) (s : MachineState)
   · right
     exact guard6_fault 0 _ (by omega) hr (by simp [raw6Valid]; omega) (fun _ => by omega) s hpc
 theorem cellW16_lt (k : Nat) : cellW 16 k < 257214 := by
-  have he : entOff 8 = 1443 := rfl
+  have he : entOff 8 = 1308 := rfl
   unfold cellW; simp only [show ¬ (16:Nat)<9 by omega, show ¬ (16:Nat)<16 by omega, if_false, if_true]; omega
 /-- r7-pair landing (q15's dispatch, #938's into group 8, on the rank `k = topRank v 8`): rank `k < 49` lands on
 its cell; ranks 49..125 on zero-word guards; ranks 126, 127 outside the code. -/
@@ -2041,7 +2100,7 @@ theorem topRank_r5V (V : Digest) (q : Nat) (h10 : 10 ≤ q) (hq : q < 16) :
   rw [if_neg (by omega)]
   have e := r5V_field V (7*q+1) (by omega)
   simpa using e
-theorem cellW9 (k : Nat) : cellW 9 k = 1024*(125-k)+453 := by
+theorem cellW9 (k : Nat) : cellW 9 k = 1024*(125-k)+471 := by
   unfold cellW; simp only [show ¬ (9:Nat)<9 by omega, show (9:Nat)<16 by omega, if_false, if_true]; rfl
 theorem topRank_r5V_pair (V : Digest) : Search.topRankV (r5V V) 8 = T3.r7Rank V := by
   unfold Search.topRankV T3.r7Rank
@@ -2152,12 +2211,12 @@ theorem r5Rank9_eq (V : Digest) : T3.r5Rank V 9 = (254 - V.toNat/2^64%128) % 128
 1792 (15 - q)`; q = 16: chains 0..47 only; the q16 fold puts the r7 pair's digits into its dispatch imm, not into s8). -/
 def s8v (c : NCtx) (q : Nat) : Word :=
   BitVec.ofNat 64 (s8K q)-BitVec.ofNat 64 (256*((List.range (if q=16 then 48 else 3*q+nCh q)).map c.dig).sum)
-def set24 (b : MachineState) (x : Word) : MachineState := b.setReg .x7 x
-theorem set24_regs (b : MachineState) (x : Word) (r : Reg) (hr : r≠.x7) : (set24 b x).getReg r=b.getReg r := by
+def set24 (b : MachineState) (x : Word) : MachineState := b.setReg .x24 x
+theorem set24_regs (b : MachineState) (x : Word) (r : Reg) (hr : r≠.x24) : (set24 b x).getReg r=b.getReg r := by
   unfold set24
   rw [setReg_of_ne b _ (by decide +kernel)]
   cases r <;> simp_all [MachineState.getReg]
-theorem set24_24 (b : MachineState) (x : Word) : (set24 b x).getReg .x7=x := by
+theorem set24_24 (b : MachineState) (x : Word) : (set24 b x).getReg .x24=x := by
   unfold set24
   rw [setReg_of_ne b _ (by decide +kernel)]
   rfl
@@ -2165,7 +2224,7 @@ theorem set24_mem (b : MachineState) (x : Word) (a : Word) : (set24 b x).getMem 
 theorem set24_known (c : NCtx) {b : MachineState} (x : Word) (hk : ∀p∈c.known,b.getReg p.1=p.2) :
     ∀p∈c.known,(set24 b x).getReg p.1=p.2 := by
   intro p hp
-  have hn : ∀ p ∈ c.known, p.1 ≠ .x7 := by simp [known]
+  have hn : ∀ p ∈ c.known, p.1 ≠ .x24 := by simp [known]
   rw [set24_regs _ _ _ (hn p hp)]
   exact hk p hp
 theorem set24_orig (c : NCtx) {b : MachineState} (x : Word) (h0 : c.Orig0 b) : c.Orig0 (set24 b x) :=
@@ -2183,8 +2242,8 @@ theorem setTab_known (c : NCtx) {b : MachineState} (hk : ∀p∈c.known,b.getReg
   exact hk p hp
 theorem setTab_orig (c : NCtx) {b : MachineState} (h0 : c.Orig0 b) : c.Orig0 (setTab b) :=
   ⟨⟨fun i hi k hk => h0.1.1 i hi k hk,fun i hi k hk => h0.1.2 i hi k hk⟩, h0.2.congr (fun A _ _ => setTab_mem b _)⟩
-theorem setTab_24 (b : MachineState) : (setTab b).getReg .x7=b.getReg .x7 :=
-  setTab_regs b .x7 (by decide) (by decide)
+theorem setTab_24 (b : MachineState) : (setTab b).getReg .x24=b.getReg .x24 :=
+  setTab_regs b .x24 (by decide) (by decide)
 theorem sum_range_three (f : Nat → Nat) (n : Nat) :
     ((List.range (n+3)).map f).sum=((List.range n).map f).sum+(f n+f (n+1)+f (n+2)) := by
   simp only [List.range_succ,List.map_append,List.sum_append,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil]
@@ -2207,13 +2266,13 @@ theorem kss_group (c : NCtx) (hds : c.DigitsOk) (q : Nat) (hq : q<17) :
     omega
   · rw [h3, c.kss_kOf hds q (by omega), sum_range_three]
 theorem s8v_succ (c : NCtx) (hds : c.DigitsOk) (q : Nat) (hq : q<15) :
-    c.s8v q+(BitVec.ofNat 64 1792-BitVec.ofNat 64 (256*kss (q+1) (c.kOf (q+1))))=c.s8v (q+1) := by
+    c.s8v q+(BitVec.ofNat 64 (256*(if q+1<9 then 10 else 8))-BitVec.ofNat 64 (256*kss (q+1) (c.kOf (q+1))))=c.s8v (q+1) := by
   have hS : ((List.range (3*(q+1)+nCh (q+1))).map c.dig).sum =
       ((List.range (3*q+nCh q)).map c.dig).sum+kss (q+1) (c.kOf (q+1)) := by
     rw [c.kss_group hds (q+1) (by omega)]
     have hn : nCh q = 3 := by unfold nCh; rw [if_neg (by omega)]
     rw [hn, show 3*(q+1) = 3*q+3 by ring]
-  have hK : s8K (q+1) = s8K q+1792 := by unfold s8K s8T; omega
+  have hK : s8K (q+1) = s8K q + 256*(if q+1<9 then 10 else 8) := by unfold s8K; split_ifs <;> omega
   unfold s8v
   rw [if_neg (show q≠16 by omega), if_neg (show q+1≠16 by omega), hS, hK, Nat.mul_add 256, BitVec.ofNat_add,
     BitVec.ofNat_add]
@@ -2238,7 +2297,7 @@ theorem kOf_nRank (c : NCtx) (hds : c.DigitsOk) (q : Nat) (hq : q < 17) : c.kOf 
   · subst h16; exact c.kOf16_lt hds
   · have := c.kOf_lt hds q (by omega); unfold nRank; rw [if_neg h16]; exact this
 theorem entry_zero (c : NCtx) (hds : c.DigitsOk) {b : MachineState}
-    (h24 : b.getReg .x7=c.s8v 15)
+    (h24 : b.getReg .x24=c.s8v 15)
     (acc : List Digest) (s : MachineState) (hs : c.GroupIn b 16 acc s) :
     ∃t, Steps vimage s 0 0 t ∧ c.ChainIn (set24 b (c.s8v 16)) 48 acc t := by
   obtain ⟨⟨hR,hF,hS⟩,hlen,hpc⟩ := hs
@@ -2246,10 +2305,10 @@ theorem entry_zero (c : NCtx) (hds : c.DigitsOk) {b : MachineState}
     (unfold s8v; rw [if_neg (show (15:Nat)≠16 by decide), if_pos rfl]) <;> rfl
   refine ⟨s,Steps.refl s,⟨⟨?_,?_,hS⟩,hlen,?_⟩⟩
   · intro x hx
-    by_cases hx24 : x=.x7
+    by_cases hx24 : x=.x24
     · subst x
       rw [set24_24]
-      exact (hR .x7 hx).trans (h24.trans he)
+      exact (hR .x24 hx).trans (h24.trans he)
     · rw [set24_regs _ _ _ hx24]
       exact hR x hx
   · intro A hA hn
@@ -2257,44 +2316,28 @@ theorem entry_zero (c : NCtx) (hds : c.DigitsOk) {b : MachineState}
     exact hF A hA hn
   · simpa [startPc,leadPc,leadOff,entPc] using hpc
 theorem entry_step (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {b : MachineState} (q : Nat) (hq : q<16)
-    (h24 : b.getReg .x7=c.s8v q) (acc : List Digest) (s : MachineState) (hs : c.GroupIn b (q+1) acc s) :
-    ∃e, e≤entryCost (q+1) ∧ ∃t,Steps vimage s e e t ∧ c.ChainIn (set24 b (c.s8v (q+1))) (3*(q+1)) acc t := by
+    (h24 : b.getReg .x24=c.s8v q) (acc : List Digest) (s : MachineState) (hs : c.GroupIn b (q+1) acc s) :
+    ∃ e, e ≤ s8Cost (q+1) (c.kOf (q+1)) ∧ ∃ t, Steps vimage s e e t ∧ c.ChainIn (set24 b (c.s8v (q+1))) (3*(q+1)) acc t := by
   by_cases hz : q+1=16
   · have hq15 : q=15 := by omega
     subst q
     obtain ⟨t,st,ht⟩ := c.entry_zero hds h24 acc s hs
-    exact ⟨0,by decide,t,st,ht⟩
+    exact ⟨0,by simp [s8Cost],t,st,ht⟩
   obtain ⟨⟨hR,hF,hS⟩,hlen,hpc⟩ := hs
   have hkq := c.kOf_nRank hds (q+1) (by omega)
   have hp : entW (q+1) (c.kOf (q+1))<257181 := by
     have := entW_lt (q+1) (c.kOf (q+1)) (by omega) hkq; omega
-  have hb := entryBody_lt (q+1) (c.kOf (q+1)) (by omega) hkq hp
-  have hst := entry_steps (q+1) (c.kOf (q+1)) hz (by omega)
-    (s8Check_at (q+1) (c.kOf (q+1)) (by omega) hkq) hp hb s hpc
-  set r := s8R (kss (q+1) (c.kOf (q+1))) (entryBody (q+1) (c.kOf (q+1))) with hr
-  have h24s : s.getReg .x7=c.s8v q := (hR .x7 (by decide +kernel)).trans h24
-  refine ⟨entryCost (q+1),le_rfl,r.toState s,hst,⟨⟨fun x hx => ?_,fun A hA hn => ?_,fun j hj => ?_⟩,hlen,?_⟩⟩
-  · rw [Result.toState_getReg]
-    by_cases hx : x=.x7
-    · subst x
-      simp only [hr,s8R]
-      rw [RegFile.get_set_self _ _ (by decide +kernel),addC_eval,set24_24]
-      simp only [E.eval,h24s]
-      exact c.s8v_succ hds q (by omega)
-    · simp only [hr,s8R]
-      rw [RegFile.get_set_ne _ _ hx,RegFile.init_get_eval,set24_regs _ _ _ hx]
-      exact hR x (by assumption)
-  · rw [Result.toState_getMem,set24_mem]
-    simp only [hr,s8R]
-    rw [memEval_nil]
-    exact hF A hA hn
-  · have hfr : Frame s (r.toState s) (fun _ => False) := fun A _ _ => by
-      rw [Result.toState_getMem]; simp [hr,s8R,memEval_nil]
-    exact (hS j hj).frame hfr (by unfold slot; split <;> omega) (by simp) (by simp)
-  · rw [Result.toState_pc]
-    simp only [hr,s8R,E.eval]
-    unfold startPc leadPc leadOff entryBody
-    simp only [if_neg hz,show 3*(q+1)<50 by omega,show 3*(q+1)%3=0 by omega,if_true,show 3*(q+1)/3=q+1 by omega]
+  obtain ⟨t,hst,htpc,ht24,htreg,htfr⟩ := entry_steps (q+1) (c.kOf (q+1)) (by omega) (by omega)
+    (s8Check_at (q+1) (c.kOf (q+1)) (by omega) hkq) hp s hpc
+  have h24s : s.getReg .x24=c.s8v q := (hR .x24 (by decide +kernel)).trans h24
+  refine ⟨s8Cost (q+1) (c.kOf (q+1)),le_rfl,t,hst,⟨⟨fun x hx => ?_,fun A hA hn => ?_,fun j hj => ?_⟩,hlen,?_⟩⟩
+  · by_cases hx24 : x=.x24
+    · subst x; rw [ht24,h24s,set24_24]; exact c.s8v_succ hds q (by omega)
+    · rw [htreg x (by simpa using hx24),set24_regs _ _ _ hx24]; exact hR x hx
+  · rw [htfr A hA (by simp),set24_mem]; exact hF A hA hn
+  · exact (hS j hj).frame htfr (by unfold slot; split <;> omega) (by simp) (by simp)
+  · rw [htpc]; unfold startPc
+    simp only [show 3*(q+1)<50 by omega,show 3*(q+1)%3=0 by omega,if_true,show 3*(q+1)/3=q+1 by omega]
 def s8w (c : NCtx) (n : Nat) : Word := BitVec.ofNat 64 s8T-BitVec.ofNat 64 (((List.range n).map c.dig).sum)
 theorem sum_range_add (f : Nat → Nat) (n k : Nat) :
     ((List.range (n+k)).map f).sum = ((List.range n).map f).sum + ((List.range' n k).map f).sum := by
@@ -2587,7 +2630,7 @@ theorem data_sum_le (c : NCtx) (hds : c.DigitsOk) : ((List.range 50).map c.dig).
 `T - ds` when that lies in 0..5, otherwise it faults. -/
 theorem end_ck (c : NCtx) (hds : c.DigitsOk) {s0 : MachineState} (acc : List Digest) (s : MachineState)
     (hs : c.EndInv s0 49 acc s) (ds : Nat) (hdsum : ((List.range 50).map c.dig).sum = ds)
-    (h24 : s.getReg .x7 = c.s8v 16) :
+    (h24 : s.getReg .x24 = c.s8v 16) :
     (topT - 5 ≤ ds ∧ ds ≤ topT → ∃ t, Steps vimage s 1 1 t ∧ c.Base s0 (c.Wr (49+1)) acc t ∧ acc.length = 49+1 ∧
         t.pc = pcOf (ckArm (topT - ds))) ∧
       (¬ (topT - 5 ≤ ds ∧ ds ≤ topT) → ∃ t, Steps vimage s 1 1 t ∧ fetch vimage t = none) := by
@@ -2610,7 +2653,7 @@ theorem end_ck (c : NCtx) (hds : c.DigitsOk) {s0 : MachineState} (acc : List Dig
     have h3 := kdig16_two (c.kOf 16) (c.kOf16_lt hds)
     have hm6 : mx 16 = 6 := rfl
     unfold kss; omega
-  have h24' : s.getReg .x7 = BitVec.ofNat 64 (s8K 16) - BitVec.ofNat 64 (256*((List.range 48).map c.dig).sum) := by
+  have h24' : s.getReg .x24 = BitVec.ofNat 64 (s8K 16) - BitVec.ofNat 64 (256*((List.range 48).map c.dig).sum) := by
     rw [h24]; unfold s8v; rw [if_pos rfl]
   obtain ⟨t, st, pt, rt, ft⟩ := ck_dispatch_step hbound (kss 16 (c.kOf 16)) hm hr s
     (((List.range 48).map c.dig).sum) (by omega) hpc' h24'
@@ -2712,18 +2755,18 @@ theorem end_dispatch0_in (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {s0 : Machine
   refine ⟨t, st, hB, hl, ?_⟩
   rw [pt]; unfold entPc; rw [c.fit_rank6 hf 1 (by omega) hv]
 theorem g0_valid (W : Word) (s : MachineState) (h40 : 40 ≤ W.toNat % 256)
-    (hpc : s.pc = (((W <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-48)) &&& ~~~1#64) :
+    (hpc : s.pc = (((W <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-1820)) &&& ~~~1#64) :
     s.pc = pcOf (cellW 0 (W.toNat % 256 - 40)) := by
   rw [g0_target W _ rfl (by omega), g0_cell _ (by omega)] at hpc
   rw [hpc, cell6_valid 0 _ (by omega) (by simp [raw6Valid, h40])]; rfl
 theorem g0_bad (W : Word) (s : MachineState) (h40 : W.toNat % 256 < 40)
-    (hpc : s.pc = (((W <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-48)) &&& ~~~1#64) : fetch vimage s = none := by
+    (hpc : s.pc = (((W <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-1820)) &&& ~~~1#64) : fetch vimage s = none := by
   rcases g0_landing W s hpc with ⟨h, -⟩ | h
   · omega
   · exact h
 /-- The prologue's g0 dispatch (on a6 = the low half of `V`) at NCtx level. -/
 theorem g0_group (c : NCtx) {V : Digest} (hf : c.Fit6 V) (s : MachineState)
-    (hpc : s.pc = ((((V.extractLsb' 0 64) <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-48)) &&& ~~~1#64) :
+    (hpc : s.pc = ((((V.extractLsb' 0 64) <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-1820)) &&& ~~~1#64) :
     (gValid V 0 → s.pc = pcOf (c.entPc 0)) ∧ (¬ gValid V 0 → fetch vimage s = none) := by
   have hr := g0_raw V
   refine ⟨fun hv => ?_, fun hv => ?_⟩
@@ -2741,16 +2784,16 @@ theorem g0_entry (c : NCtx) (hds : c.DigitsOk) {b : MachineState} (hkn : ∀p∈
     ∃t,Steps vimage s 1 1 t ∧ c.ChainIn (set24 b (c.s8v 0)) 0 acc t := by
   obtain ⟨⟨hR,hF,hS⟩,hlen,hpc⟩ := hs
   have hk := c.kOf_nRank hds 0 (by omega)
-  have hchk := s8Run_at 0 (c.kOf 0) (by omega) hk
-  rw [if_neg (by omega)] at hchk
-  rw [if_pos rfl] at hchk
+  have hchk := s8Check_at 0 (c.kOf 0) (by omega) hk
+  unfold s8Check at hchk
+  rw [if_neg (by omega), if_pos rfl] at hchk
   have hrun := rOK_eq hchk
   have hp : entW 0 (c.kOf 0)<257181 := by have := entW_lt 0 _ (by omega) hk; omega
   have hst := piece_steps45 hrun hp s hpc (by simp [guardR])
   set r := guardR (c.kOf 0) with hr
   refine ⟨r.toState s,hst,⟨⟨fun x hx => ?_,fun A hA hn => ?_,fun j hj => ?_⟩,hlen,?_⟩⟩
   · rw [Result.toState_getReg]
-    by_cases hx : x=.x7
+    by_cases hx : x=.x24
     · subst x
       simp only [hr,guardR]
       rw [RegFile.get_set_self _ _ (by decide +kernel),addC_eval,set24_24]
@@ -2773,7 +2816,7 @@ theorem g0_entry (c : NCtx) (hds : c.DigitsOk) {b : MachineState} (hkn : ∀p∈
     exact (hS j hj).frame hfr (by unfold slot; split <;> omega) (by simp) (by simp)
   · rw [Result.toState_pc]
     simp only [hr,guardR,E.eval]
-    unfold startPc leadPc leadOff entW
+    unfold startPc leadPc entW
     simp
 end SigGolfCandidate.T3M.Nonbinary.NCtx
 end
@@ -2794,7 +2837,7 @@ theorem set24_set24 (b : MachineState) (x y : Word) : set24 (set24 b x) y=set24 
   simp only
   congr 1
   funext r
-  by_cases h : r=.x7 <;> simp [h]
+  by_cases h : r=.x24 <;> simp [h]
 /-- `setTab` (x29, x18) and `set24` (x24) commute. -/
 theorem setTab_set24 (b : MachineState) (x : Word) : setTab (set24 b x)=set24 (setTab b) x := rfl
 theorem chainsCost_add' (c : NCtx) (i n k : Nat) :
@@ -2811,13 +2854,14 @@ theorem goodQ_fault {s : MachineState} {Q : Prop} {A : Nat} (hf : fetch vimage s
       rw [execute_fetch_none (F-1) hf]; rfl
     rw [hF',he]
     exact ⟨by simp,Nat.zero_le _,fun h _ => by simp at h⟩
-/-- Dispatch overhead of groups `q+1 .. q+k-1` (entry word + dispatch per transition; T51 `dspR6`). -/
-def ov : Nat → Nat → Nat
+/-- Stage 2B dispatch + s8 overhead of groups `q .. q+k-1`. -/
+def ov (c : NCtx) : Nat → Nat → Nat
   | _, 0 => 0
-  | q, 1 => entryCost q
-  | q, k+2 => entryCost q+dspR6 (q+1)+ov (q+1) (k+1)
-theorem ov_succ (q k : Nat) (hk : 1 ≤ k) : ov q (k+1)=entryCost q+dspR6 (q+1)+ov (q+1) k := by
+  | q, 1 => s8Cost q (c.kOf q)
+  | q, k+2 => s8Cost q (c.kOf q)+dspR6 (q+1)+c.ov (q+1) (k+1)
+theorem ov_succ (c : NCtx) (q k : Nat) (hk : 1 ≤ k) : c.ov q (k+1)=s8Cost q (c.kOf q)+dspR6 (q+1)+c.ov (q+1) k := by
   obtain ⟨j,rfl⟩ : ∃j,k=j+1 := ⟨k-1,by omega⟩; rfl
+theorem s8Cost_le3 (q k : Nat) : s8Cost q k ≤ 3 := by unfold s8Cost; split_ifs <;> omega
 theorem nCh_lt (q : Nat) (hq : q < 16) : nCh q = 3 := by unfold nCh; rw [if_neg (by omega)]
 /-- Base state of group `q`'s chains: group 0 runs on `s0`, the later groups on `setTab s0` (t4/s2 loaded by group 0's
 dispatch); x24 holds the reverse checksum after the group's cell. -/
@@ -2830,7 +2874,7 @@ theorem groups_from (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {S : MachineState}
     (K : List Digest → OracleComp Legacy.HashSpec Verify.Obs) (N C A : Nat) (Q : Prop)
     (hK : ∀ acc t,c.EndInv (set24 S (c.s8v (n-1))) (3*(n-1)+2) acc t → Verify.GoodQP P t N C Q A (K acc)) :
     ∀ k q, 1 ≤ q → q+k=n → 0<k → ∀ acc s,c.GroupIn (set24 S (c.s8v (q-1))) q acc s →
-      Verify.GoodQP P s (N+126*k) (C+c.chainsCost (3*q) (3*k)+ov q k) Q (A+c.chainsCost (3*q) (3*k)+ov q k)
+      Verify.GoodQP P s (N+126*k) (C+c.chainsCost (3*q) (3*k)+c.ov q k) Q (A+c.chainsCost (3*q) (3*k)+c.ov q k)
         (Verify.ccM ((List.range' (3*q) (3*k)).foldlM c.chainF acc) K) := by
   intro k
   induction k with
@@ -2855,19 +2899,19 @@ theorem groups_from (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {S : MachineState}
         3 (3*(q'+1)) (le_refl _) (by omega) (by decide +kernel) acc t hin
       have H' := Verify.GoodQP.steps hst H
       simp only [Nat.mul_zero,Nat.add_zero,List.range'_zero,List.foldlM_nil,bind_pure,Verify.ccM_pure] at H' ⊢
-      have h1 : ov (q'+1) (0+1)=entryCost (q'+1) := rfl
-      have hentry : entryCost (q'+1)≤2 := by unfold entryCost; split_ifs <;> omega
+      have h1 : c.ov (q'+1) (0+1)=s8Cost (q'+1) (c.kOf (q'+1)) := rfl
+      have hentry : s8Cost (q'+1) (c.kOf (q'+1))≤3 := s8Cost_le3 _ _
       refine H'.mono ?_ ?_ (fun h => ⟨h,?_⟩) <;> omega
-    · have hov := ov_succ (q'+1) k (by omega)
+    · have hov := c.ov_succ (q'+1) k (by omega)
       simp only [show q'+1+1=q'+2 from rfl] at hov
       have hd := dspR6_le (q'+2)
-      have hentry : entryCost (q'+1)≤2 := by unfold entryCost; split_ifs <;> omega
-      have hsum : entryCost (q'+1)+dspR6 (q'+2)≤6 := by
-        unfold entryCost dspR6; split_ifs <;> omega
+      have hentry : s8Cost (q'+1) (c.kOf (q'+1))≤3 := s8Cost_le3 _ _
+      have hsum : s8Cost (q'+1) (c.kOf (q'+1))+dspR6 (q'+2)≤6 := by
+        have := s8Cost_le3 (q'+1) (c.kOf (q'+1)); unfold dspR6; omega
       have H := c.group_good hc hds hkB h0B (q'+1) (by omega)
         (fun ends => Verify.ccM ((List.range' (3*(q'+1)+3) (3*k)).foldlM c.chainF ends) K)
-        (N+126*k+dspR6 (q'+2)) (C+c.chainsCost (3*(q'+1)+3) (3*k)+ov (q'+2) k+dspR6 (q'+2))
-        (A+c.chainsCost (3*(q'+1)+3) (3*k)+ov (q'+2) k+dspR6 (q'+2)) Q
+        (N+126*k+dspR6 (q'+2)) (C+c.chainsCost (3*(q'+1)+3) (3*k)+c.ov (q'+2) k+dspR6 (q'+2))
+        (A+c.chainsCost (3*(q'+1)+3) (3*k)+c.ov (q'+2) k+dspR6 (q'+2)) Q
         (fun ends u hu => by
           rw [hn3, show 3*(q'+1)+3-1 = 3*(q'+1)+2 by omega] at hu
           obtain ⟨u',st,hu'⟩ := c.end_dispatchR6_in hc hds heB hf (q'+1) (by omega) (by omega)
@@ -2889,7 +2933,7 @@ theorem groups_zero (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {s0 : MachineState
     (K : List Digest → OracleComp Legacy.HashSpec Verify.Obs) (N C A : Nat) (Q : Prop)
     (hK : ∀ acc t,c.EndInv (c.bq s0 (n-1)) (3*(n-1)+2) acc t → Verify.GoodQP P t N C Q A (K acc))
     (s : MachineState) (hs : c.GroupIn s0 0 [] s) :
-    Verify.GoodQP P s (N+126*n) (C+c.chainsCost 0 (3*n)+ov 0 n) Q (A+c.chainsCost 0 (3*n)+ov 0 n)
+    Verify.GoodQP P s (N+126*n) (C+c.chainsCost 0 (3*n)+c.ov 0 n) Q (A+c.chainsCost 0 (3*n)+c.ov 0 n)
       (Verify.ccM ((List.range' 0 (3*n)).foldlM c.chainF []) K) := by
   obtain ⟨t,hst,hin⟩ := c.g0_entry hds hk [] s hs
   have hkB := set24_known c (c.s8v 0) hk
@@ -2906,10 +2950,10 @@ theorem groups_zero (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {s0 : MachineState
       3 0 (le_refl _) (by rw [hn0]) (by decide) [] t (by simpa using hin)
     have H' := Verify.GoodQP.steps hst H
     simp only [Nat.mul_zero,Nat.add_zero,List.range'_zero,List.foldlM_nil,bind_pure,Verify.ccM_pure] at H' ⊢
-    have h1 : ov 0 (0+1)=1 := rfl
+    have h1 : c.ov 0 (0+1)=1 := by simp [ov, s8Cost]
     refine H'.mono ?_ ?_ (fun h => ⟨h,?_⟩) <;> omega
-  · have he0 : entryCost 0=1 := rfl
-    have hov := ov_succ 0 m (by omega)
+  · have he0 : s8Cost 0 (c.kOf 0)=1 := by simp [s8Cost]
+    have hov := c.ov_succ 0 m (by omega)
     rw [he0] at hov
     simp only [Nat.zero_add] at hov
     have hd1 : dspR6 1=3 := rfl
@@ -2919,7 +2963,7 @@ theorem groups_zero (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {s0 : MachineState
     have heS := setTab_encoded he
     have H := c.group_good hc hds hkB h0B 0 (by omega)
       (fun ends => Verify.ccM ((List.range' (0+3) (3*m)).foldlM c.chainF ends) K)
-      (N+126*m+5) (C+c.chainsCost 3 (3*m)+ov 1 m+3) (A+c.chainsCost 3 (3*m)+ov 1 m+3) Q
+      (N+126*m+5) (C+c.chainsCost 3 (3*m)+c.ov 1 m+3) (A+c.chainsCost 3 (3*m)+c.ov 1 m+3) Q
       (fun ends u hu => by
         rw [hn0] at hu
         obtain ⟨u',st,hu'⟩ := c.end_dispatch0_in hc hds heB hkB hmB hf (hval 1 (by omega)) ends u hu
@@ -2941,10 +2985,10 @@ def topP (c : NCtx) : M (List Digest) := (List.range' 0 51).foldlM c.chainF []
 /-- After the 51 top chains (campaign T51): pc at the final tail `ckTail d50` of the checksum arm. Registers outside
 `chainRegs`, x24 (reverse checksum) and x29/x18 (loaded by group 0's dispatch) are kept. -/
 def TopOut (c : NCtx) (s0 : MachineState) (acc : List Digest) (s : MachineState) : Prop :=
-  (∀ x, x ∉ chainRegs → x ≠ .x7 → x ≠ .x29 → x ≠ .x18 → s.getReg x=s0.getReg x) ∧
+  (∀ x, x ∉ chainRegs → x ≠ .x24 → x ≠ .x29 → x ≠ .x18 → s.getReg x=s0.getReg x) ∧
   Frame s0 s (c.Wr 51) ∧ acc.length=51 ∧
   (∀ j < acc.length, DigAt s (slot j) (acc.getD j 0)) ∧
-  s.pc = pcOf (ckTail (c.dig 50)) ∧ s.getReg .x7=c.s8v 16 ∧ s.getReg .x29=s0.getReg .x29 ∧ s.getReg .x8=4095#64
+  s.pc = pcOf (ckTail (c.dig 50)) ∧ s.getReg .x24=c.s8v 16 ∧ s.getReg .x29=s0.getReg .x29 ∧ s.getReg .x8=4095#64
 /-- The checksum digit of a context: chain 50's digit is `topT - (data digit sum)` whenever that lies in `0..5`. -/
 def CkOk (c : NCtx) : Prop :=
   ∀ ds, ((List.range 50).map c.dig).sum = ds → topT-5 ≤ ds → ds ≤ topT → c.dig 50 = topT-ds
@@ -2990,8 +3034,8 @@ theorem pair_ck_good (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) (hck : c.CkOk) {s
     (N+46) (C+c.chainsCost 50 1+1) (A+c.chainsCost 50 1+1) Q
     (fun ends u2 hu2 => by
       rw [hn16] at hu2
-      have h24 : u2.getReg .x7 = c.s8v 16 := by
-        rw [hu2.1.1 .x7 (by decide +kernel), hB, set24_24]
+      have h24 : u2.getReg .x24 = c.s8v 16 := by
+        rw [hu2.1.1 .x24 (by decide +kernel), hB, set24_24]
       obtain ⟨t3,st3,hB3,hlen3,pt3⟩ := (c.end_ck hds ends u2 (by simpa using hu2) _ rfl h24).1 hin
       have hd50 := hck _ rfl hin.1 hin.2
       have hcin : c.ChainIn B 50 ends t3 :=
@@ -3006,7 +3050,7 @@ theorem pair_ck_good (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) (hck : c.CkOk) {s
           · intro A hA hn
             rw [hF A hA hn, hB, set24_mem, setTab_mem]
           · rw [hp]; simp [endPc]
-          · rw [hR .x7 (by decide +kernel), hB, set24_24]
+          · rw [hR .x24 (by decide +kernel), hB, set24_24]
           · rw [hR .x29 (by decide +kernel), hB, set24_regs _ _ _ (by decide), setTab_29]
           · rw [hR .x8 (by decide +kernel), hB, set24_regs _ _ _ (by decide), setTab_regs _ _ (by decide) (by decide)]
             exact he.base18))
@@ -3019,8 +3063,76 @@ theorem pair_ck_good (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) (hck : c.CkOk) {s
   have H' := Verify.GoodQP.steps (st1.trans st2) H
   rw [ec]
   refine H'.mono ?_ ?_ (fun h => ⟨h,?_⟩) <;> omega
-theorem ov_16 : ov 0 16 = 61 := by decide +kernel
-/-- The whole T51 top region for a valid word: 16 groups, the r7 pair, the checksum chain. -/
+theorem ov_eq_sum (c : NCtx) : ∀ k q, 1 ≤ k →
+    c.ov q k = 3 * (k - 1) + ((List.range' q k).map fun i => s8Cost i (c.kOf i)).sum := by
+  intro k; induction k with
+  | zero => intro _ h; omega
+  | succ k ih =>
+    intro q _
+    cases k with
+    | zero => simp [ov]
+    | succ m =>
+      rw [c.ov_succ q (m+1) (by omega), ih (q+1) (by omega), List.range'_succ (s := q), List.map_cons, List.sum_cons]
+      unfold dspR6; omega
+theorem ov_le (c : NCtx) (j : Nat) (hj : j ≤ 16) : c.ov 0 j ≤ 84 := by
+  by_cases hj0 : j = 0
+  · subst hj0; simp [ov]
+  rw [c.ov_eq_sum j 0 (by omega)]
+  have hle : ∀ i, s8Cost i (c.kOf i) ≤ (if i = 0 then 1 else if i < 9 then 3 else 2) := by
+    intro i; unfold s8Cost; split_ifs <;> omega
+  have H : ∀ L : List Nat, (L.map fun i => s8Cost i (c.kOf i)).sum ≤
+      (L.map fun i => if i = 0 then 1 else if i < 9 then 3 else 2).sum := by
+    intro L; induction L with
+    | nil => simp
+    | cons a L ih => simp only [List.map_cons, List.sum_cons]; exact Nat.add_le_add (hle a) ih
+  have h1 := H (List.range' 0 j)
+  have h2 : ((List.range' 0 j).map fun i => if i = 0 then 1 else if i < 9 then 3 else 2).sum ≤ 39 := by
+    interval_cases j <;> decide +kernel
+  omega
+theorem ov_source (c : NCtx) (hds : c.DigitsOk) (digits : List Nat)
+    (hd : ∀ i, i < 51 → digits.getD i 0 = c.dig i) :
+    c.ov 0 16 + ClaudeWCT.WCT9.CanonicalPolicy.topS8Reward digits =
+      61 + ClaudeWCT.WCT9.CanonicalPolicy.topS8Penalty digits := by
+  rw [c.ov_eq_sum 16 0 (by decide)]
+  have hr : List.range' 0 16 = [0] ++ List.range' 1 8 ++ List.range' 9 7 := by decide
+  rw [hr, List.map_append, List.map_append, List.sum_append, List.sum_append]
+  have h0 : (([0]).map fun i => s8Cost i (c.kOf i)).sum = 1 := by simp [s8Cost]
+  have hr6 : ∀ L : List Nat, (∀ q ∈ L, 1 ≤ q ∧ q < 9) →
+      (L.map fun q => s8Cost q (c.kOf q)).sum +
+      (L.filter fun q => decide (digits.getD (3*q) 0 + digits.getD (3*q+1) 0 + digits.getD (3*q+2) 0 = 10)).length =
+      L.length + 2 * (L.filter fun q => decide (digits.getD (3*q) 0 + digits.getD (3*q+1) 0 + digits.getD (3*q+2) 0 < 3)).length := by
+    intro L hL; induction L with
+    | nil => simp
+    | cons q L ih =>
+      have hq := hL q (by simp)
+      have ih' := ih (fun x hx => hL x (by simp [hx]))
+      have hk : digits.getD (3*q) 0 + digits.getD (3*q+1) 0 + digits.getD (3*q+2) 0 = kss q (c.kOf q) := by
+        rw [hd (3*q) (by omega), hd (3*q+1) (by omega), hd (3*q+2) (by omega), c.kss_kOf hds q (by omega)]
+      simp only [List.map_cons, List.sum_cons, List.filter_cons, List.length_cons, hk, decide_eq_true_eq]
+      have hs : s8Cost q (c.kOf q) = if kss q (c.kOf q) = 10 then 0 else if kss q (c.kOf q) < 3 then 3 else 1 := by
+        unfold s8Cost; rw [if_neg (by omega), if_neg (by omega), if_pos hq.2]
+      rw [hs]; split_ifs <;> (try simp only [List.length_cons]) <;> omega
+  have hr5 : ∀ L : List Nat, (∀ q ∈ L, 9 ≤ q ∧ q < 16) →
+      (L.map fun q => s8Cost q (c.kOf q)).sum +
+      (L.filter fun q => decide (digits.getD (3*q) 0 + digits.getD (3*q+1) 0 + digits.getD (3*q+2) 0 = 8)).length =
+      L.length + (L.filter fun q => decide (digits.getD (3*q) 0 + digits.getD (3*q+1) 0 + digits.getD (3*q+2) 0 = 0)).length := by
+    intro L hL; induction L with
+    | nil => simp
+    | cons q L ih =>
+      have hq := hL q (by simp)
+      have ih' := ih (fun x hx => hL x (by simp [hx]))
+      have hk : digits.getD (3*q) 0 + digits.getD (3*q+1) 0 + digits.getD (3*q+2) 0 = kss q (c.kOf q) := by
+        rw [hd (3*q) (by omega), hd (3*q+1) (by omega), hd (3*q+2) (by omega), c.kss_kOf hds q (by omega)]
+      simp only [List.map_cons, List.sum_cons, List.filter_cons, List.length_cons, hk, decide_eq_true_eq]
+      have hs : s8Cost q (c.kOf q) = if kss q (c.kOf q) = 8 then 0 else if kss q (c.kOf q) = 0 then 2 else 1 := by
+        unfold s8Cost; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+      rw [hs]; split_ifs <;> (try simp only [List.length_cons]) <;> omega
+  have h1 := hr6 (List.range' 1 8) (fun q hq => by have := List.mem_range'_1.mp hq; omega)
+  have h2 := hr5 (List.range' 9 7) (fun q hq => by have := List.mem_range'_1.mp hq; omega)
+  simp only [List.length_range'] at h1 h2
+  unfold ClaudeWCT.WCT9.CanonicalPolicy.topS8Reward ClaudeWCT.WCT9.CanonicalPolicy.topS8Penalty
+  omega
+/-- Stage 2B top region for a valid word: 16 groups, the r7 pair, the checksum chain. -/
 theorem top_full (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) (hck : c.CkOk) {s0 : MachineState}
     (hk : ∀p∈c.known,s0.getReg p.1=p.2) (h0 : c.Orig0 s0) {V : Digest} (he : Encoded0 V s0) (hf : c.Fit6 V)
     (hmask : s0.getMem 0xffbdf0#64 = 522240#64)
@@ -3029,7 +3141,7 @@ theorem top_full (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) (hck : c.CkOk) {s0 : 
     (K : List Digest → OracleComp Legacy.HashSpec Verify.Obs) (N C A : Nat) (Q : Prop)
     (hK : ∀ acc t,c.TopOut s0 acc t → Verify.GoodQP P t N C Q A (K acc))
     (s : MachineState) (hs : c.GroupIn s0 0 [] s) :
-    Verify.GoodQP P s (N+2146) (C+c.chainsCost 0 51+65) Q (A+c.chainsCost 0 51+65)
+    Verify.GoodQP P s (N+2146) (C+c.chainsCost 0 51+c.ov 0 16+4) Q (A+c.chainsCost 0 51+c.ov 0 16+4)
       (Verify.ccM c.topP K) := by
   unfold topP
   rw [show (51:Nat)=3*16+3 from rfl,← List.range'_append_1,List.foldlM_append,Verify.ccM_bind]
@@ -3042,7 +3154,6 @@ theorem top_full (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) (hck : c.CkOk) {s0 : 
     s hs
   simp only [Nat.zero_add] at H ec ⊢
   rw [show (3*16 : Nat)=48 from rfl] at ec H ⊢
-  rw [ov_16] at H
   rw [ec]
   refine H.mono ?_ ?_ (fun h => ⟨h,?_⟩) <;> omega
 theorem goodQ_vacuous {s : MachineState} {N C A : Nat} {X : OracleComp Legacy.HashSpec Verify.Obs}
@@ -3050,7 +3161,6 @@ theorem goodQ_vacuous {s : MachineState} {N C A : Nat} {X : OracleComp Legacy.Ha
   intro F hF
   obtain ⟨h1,h2⟩ := h F hF
   exact ⟨h1,fun hash => ⟨(h2 hash).1,(h2 hash).2.1,fun hs hok => ((h2 hash).2.2 hs hok).1.elim⟩⟩
-theorem ov_le (j : Nat) (hj : j ≤ 16) : ov 0 j ≤ 71 := by interval_cases j <;> decide +kernel
 /-- Campaign T51: an invalid group `j` (1..16; 16 = the r7 pair) after valid groups faults at its dispatch. -/
 theorem top_bad_group (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {s0 : MachineState}
     (hk : ∀p∈c.known,s0.getReg p.1=p.2) (h0 : c.Orig0 s0) {V : Digest} (he : Encoded0 V s0) (hf : c.Fit6 V)
@@ -3059,9 +3169,9 @@ theorem top_bad_group (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {s0 : MachineSta
     (hbad : ¬ gValid V j) (K : List Digest → OracleComp Legacy.HashSpec Verify.Obs)
     (hK : ∀ acc, K acc=pure (false,0)) (Q : Prop) (A : Nat)
     (s : MachineState) (hs : c.GroupIn s0 0 [] s) :
-    Verify.GoodQP P s (126*j+6) (c.chainsCost 0 (3*j)+ov 0 j+5) Q A
+    Verify.GoodQP P s (126*j+6) (c.chainsCost 0 (3*j)+c.ov 0 j+5) Q A
       (Verify.ccM ((List.range' 0 (3*j)).foldlM c.chainF []) K) := by
-  refine goodQ_vacuous (A := 0+c.chainsCost 0 (3*j)+ov 0 j) ?_ Q A
+  refine goodQ_vacuous (A := 0+c.chainsCost 0 (3*j)+c.ov 0 j) ?_ Q A
   have H := c.groups_zero hc hds hk h0 he hf hmask j (by omega) hj1 hval K 6 5 0 False
     (fun acc t ht => by
       rw [hK acc]
@@ -3093,9 +3203,9 @@ theorem top_bad_ck (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {s0 : MachineState}
     (K : List Digest → OracleComp Legacy.HashSpec Verify.Obs)
     (hK : ∀ acc, K acc=pure (false,0)) (Q : Prop) (A : Nat)
     (s : MachineState) (hs : c.GroupIn s0 0 [] s) :
-    Verify.GoodQP P s (126*16+88) (c.chainsCost 0 50+ov 0 16+7) Q A
+    Verify.GoodQP P s (126*16+88) (c.chainsCost 0 50+c.ov 0 16+7) Q A
       (Verify.ccM ((List.range' 0 50).foldlM c.chainF []) K) := by
-  refine goodQ_vacuous (A := 0+c.chainsCost 0 50+ov 0 16+7) ?_ Q A
+  refine goodQ_vacuous (A := 0+c.chainsCost 0 50+c.ov 0 16+7) ?_ Q A
   have hkS := setTab_known c hk
   have h0S := setTab_orig c h0
   have heS := setTab_encoded he
@@ -3124,8 +3234,8 @@ theorem top_bad_ck (c : NCtx) (hc : c.ok) (hds : c.DigitsOk) {s0 : MachineState}
         (fun ends u2 hu2 => by
           rw [hn16] at hu2
           rw [hK ends]
-          have h24 : u2.getReg .x7 = c.s8v 16 := by
-            rw [hu2.1.1 .x7 (by decide +kernel), hB, set24_24]
+          have h24 : u2.getReg .x24 = c.s8v 16 := by
+            rw [hu2.1.1 .x24 (by decide +kernel), hB, set24_24]
           obtain ⟨z,stz,fz⟩ := (c.end_ck hds ends u2 (by simpa using hu2) _ rfl h24).2 hout
           have R := goodQ_fault (P := P) (Q := False) (A := 0) fz
           refine (Verify.GoodQP.steps stz R).mono ?_ ?_ ?_
@@ -3167,8 +3277,8 @@ dispatch jumps to `g0Target V` = the g0 cell `512 (raw0 - 3) + 326` of the first
 def dProWordsOf (_a : Nat) : List (BitVec 32) := [0x21813303]
 def dHint : List (BitVec 32) := [0x3c820183,0x1d663]
 def dHead : List (BitVec 32) := [0xf64183,0x2b1f263]
-def dLow : List (BitVec 32) := [0x863883,0x60813,0x84703,0xb71713,0xfd070067,0x13]
-def dHigh : List (BitVec 32) := [0x1863883,0x1060813,0x84703,0xb71713,0xfd070067,0x13]
+def dLow : List (BitVec 32) := [0x863883,0x60813,0x84703,0xb71713,0x8e470067,0x13]
+def dHigh : List (BitVec 32) := [0x1863883,0x1060813,0x84703,0xb71713,0x8e470067,0x13]
 /-- The bit of the witness choice byte (abs 15304) that requests HIGH. -/
 def selHintBit : Nat := 7
 def prefixWordsOf (a : Nat) : List (BitVec 32) :=
@@ -3206,7 +3316,7 @@ theorem dPro_run (a : Nat) (ha : a ∈ aVals) (p : Word) :
 /-- Campaign T51: the landing of the head's dispatch (`slli a4,a6,56; srli a4,a4,45; jalr -880(a4)`) for the selected
 half `V` (R6's form; `ChainsDispatchArith.g0_target` / `g0_cell` evaluate it to the g0 cell `512 (raw0 - 3) + 326`). -/
 def g0Target (V : BitVec 128) : Word :=
-  ((((V.extractLsb' 0 64) <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-48)) &&& ~~~1#64
+  ((((V.extractLsb' 0 64) <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-1820)) &&& ~~~1#64
 end SigGolfCandidate.T3M.Verify.Nonbinary
 end
 -- ==== merged from T3M_Verify_Nonbinary_TopAlias ====
@@ -3241,7 +3351,7 @@ def stabIdx (lay : Nat) : Nat := [209768,209640,209576,209512].getD lay 0
 def stabMask (lay : Nat) : Nat := if lay = 1 then 508 else 252
 def s7Bias (lay : Nat) : Nat := [4096,1182,1310,1374].getD lay 0
 def stabW (lay sh : Nat) : Nat :=
-  if lay = 0 then 130205 + 32 * sh else if lay = 1 then 150276 + 128 * sh else if lay = 2 then 166660 + 128 * sh else 174852 + 128 * sh
+  if lay = 0 then 142032 + 128 * sh else if lay = 1 then 150276 + 128 * sh else if lay = 2 then 166660 + 128 * sh else 174852 + 128 * sh
 def M1c : Nat := 8198552921648689607
 def M2c : Nat := 17311559823019733055
 def M4c : Nat := 3689348814741910323
@@ -3339,7 +3449,7 @@ def a7Br (d : Bool) : Br := ⟨.lt, a7E, kw 0, d⟩
 def a6Br (d : Bool) : Br := ⟨.ge, a6E, kw 0, d⟩
 def a7lE : E := .bin .or b1E (.bin .srl a6E (kw 63))
 def x14l (lay : Nat) : E := .bin .and (.bin .sll a6E (kw 10)) (maskE lay)
-def tgtl (lay : Nat) : E := .bin .and (.bin .add (x14l lay) (kw 1348)) (.c (~~~1#64))
+def tgtl (lay : Nat) : E := .bin .and (.bin .add (x14l lay) (kw 1452)) (.c (~~~1#64))
 def a6HiE : E := .ld (.bin .add (.reg .x12) (kw 16))
 def a7HiE : E := .ld (.bin .add (.reg .x12) (kw 24))
 def b1HiE : E := .bin .sll a7HiE (kw 1)
@@ -3353,7 +3463,7 @@ def ckHiBr (lay : Nat) (d : Bool) : Br := ⟨.ltu, kw 7, t4HiE lay, d⟩
 def spareHiBr (_lay : Nat) (d : Bool) : Br := ⟨.lt, .bin .and a6HiE a7HiE, kw 0, !d⟩
 def a7HiL : E := .bin .or b1HiE (.bin .srl a6HiE (kw 63))
 def x14Hi (lay : Nat) : E := .bin .and (.bin .sll a6HiE (kw 10)) (maskE lay)
-def tgtHi (lay : Nat) : E := .bin .and (.bin .add (x14Hi lay) (kw 1348)) (.c (~~~1#64))
+def tgtHi (lay : Nat) : E := .bin .and (.bin .add (x14Hi lay) (kw 1452)) (.c (~~~1#64))
 /-- M0 (A0, P2c): the lower heads lose `addi t4,s9,-194` and `bltu t5,t4,reject` (two steps, two cycles). -/
 def bSt (lay : Nat) : Nat := if lay = 3 then 26 else if lay = 1 ∨ lay = 2 then 19 else 33
 /-- The HIGH-b path's extra steps (and cycles): the failed `bge` and the two high loads on layers 1, 2 (SGV1 split
@@ -3405,14 +3515,14 @@ theorem gkL_low {lay : Nat} (h : lay ≠ 0) : gkL lay = baseK := if_neg h
 def leafK (lay : Nat) : List (Reg × Word) :=
   gkL lay ++ (if lay = 0 then [(.x5, 0), (.x6, 520192)] else [(.x5, 0)]) ++ [(.x4,BitVec.ofNat 64 (bufferBias lay))]
 def x14lf (lay : Nat) : E :=
-  if lay = 0 then .bin .sll (.bin .and (.reg .x31) (.reg .x24)) (kw 7)
+  if lay = 0 then .bin .sll (.bin .add (.bin .and (.reg .x31) (kw 63)) (kw 1117)) (kw 9)
   else if lay = 1 then .bin .sll (.reg .x23) (kw 12)
   else .bin .sll (.reg .x23) (kw 9)
-def tgtLf (lay : Nat) : E := if lay = 0 then .bin .and (addC (x14lf lay) 628) (.c (~~~1#64)) else .bin .and (addC (.reg .x23) 16) (.c (~~~1#64))
+def tgtLf (lay : Nat) : E := if lay = 0 then .bin .and (addC (x14lf lay) 320) (.c (~~~1#64)) else .bin .and (addC (.reg .x23) 16) (.c (~~~1#64))
 def lfDirs (_lay : Nat) : List Dir := [.jmp]
 def specLf (lay : Nat) : Spec :=
   if lay = 0 then
-    ⟨[(.x14, x14lf lay)], [(⟨none, BitVec.ofNat 64 (bufferBase lay+16)⟩, .reg .x28)], 0, false, 6, [], some (tgtLf lay), 6⟩
+    ⟨[(.x14, x14lf lay)], [(⟨none, BitVec.ofNat 64 (bufferBase lay+16)⟩, .reg .x28)], 0, false, 7, [], some (tgtLf lay), 7⟩
   else
     ⟨[], [(⟨none, BitVec.ofNat 64 (bufferBase lay+16)⟩, .reg .x28)], 0, false, 4, [],
       some (tgtLf lay), 4⟩

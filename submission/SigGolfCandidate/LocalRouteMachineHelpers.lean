@@ -10,8 +10,8 @@ set_option maxHeartbeats 0
 set_option maxRecDepth 1000000
 set_option exponentiation.threshold 10000000
 set_option Elab.async false
-def poolForLeaf (leaf : Nat) : Nat  := 75-ClaudeWCT.WCT9.CanonicalPolicy.topPathSave leaf
-def rootFloor (leaf : Nat) : Nat := max 16 (poolForLeaf leaf-57)
+def poolForLeaf (leaf : Nat) : Nat  := 86-ClaudeWCT.WCT9.CanonicalPolicy.topPathSave leaf
+def rootFloor (leaf : Nat) : Nat := max 16 (poolForLeaf leaf-67)
 theorem rootFloor_eq (leaf : Nat) : rootFloor leaf = SigGolfCandidate.Route16Guard.floor leaf := by
   rw [SigGolfCandidate.Route16Guard.floor_eq_threshold]
   rfl

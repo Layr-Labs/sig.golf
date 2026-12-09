@@ -2948,7 +2948,7 @@ theorem expandN_nonces_raw (answers : Answers) (message : Message) (pk : Digest)
   simp only [show (fillTopSignature sig 0).rho = sig.rho from rfl,
     show (fillTopSignature sig 0).forest = sig.forest from rfl,
     show (fillTopSignature sig 0).policyHints = sig.policyHints from rfl] at he
-  by_cases hh : sig.policyHints.toNat ≥ 12288
+  by_cases hh : sig.policyHints.toNat ≥ 16384
   · simp only [hh, if_true, evalWithAnswerFn_pure, reduceCtorEq] at he
   · simp only [hh, if_false, evalWithAnswerFn_bind] at he
     cases hd : evalWithAnswerFn answers (sharedDigestSearch sig.rho message 0 WCT9.digestAttemptLimit) with
@@ -4256,7 +4256,7 @@ open OracleComp OracleSpec SigGolfCandidate.Legacy
 def BadAnsBy (floors : T3.Layer → Nat) (high : Bool) (lay : T3.Layer) (q : Query) (a : BitVec 256) : Prop :=
   (∃ ds, ClaudeWCT.WCT9.CanonicalPolicy.decode lay (ClaudeWCT.WCT9.verificationAnswer lay high a) = some ds ∧
     ClaudeWCT.WCT9.CanonicalPolicy.pathReward lay (ClaudeWCT.WCT9.verificationLow lay high a) ds + queryPathSave lay q <
-      floors lay + ClaudeWCT.WCT9.dispatchPenalty lay ds)
+      floors lay + ClaudeWCT.WCT9.CanonicalPolicy.dispatchPenalty lay ds)
 open Classical in
 /-- Replace every encoding answer whose verifier-read word (for the hint `high`) is below its floor. -/
 noncomputable def okHashBy (floors : T3.Layer → Nat) (high : Bool) (hash : Hash) : Hash :=

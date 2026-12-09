@@ -1723,31 +1723,36 @@ theorem legacyByte {im : Image} (hlen : im.data.length = 29936)
     dataByte hlen (dataBase_of_length hlen) m pk b _ (by omega), hd]
   exact getD_prefixed pre Images.expandLegacyData 25840 i hp
 
-theorem initial_tables_of_data {im : Image} (hlen : im.data.length = 29936)
-    (pre : List (BitVec 8)) (hp : pre.length = 25840)
-    (hd : im.data = pre ++ Images.expandLegacyData)
-    (m : Message) (pk : PublicKey) (b : ClaudeWCT.W9.T3M.SharedCodec.CBytes) :
-    TableOK (w9init im m pk b) ∧ CfTableOK 0 (w9init im m pk b) ∧
-      Reward.RewardTablesOK (w9init im m pk b) := by
-  refine ⟨?_, ?_, ?_⟩
-  · intro i hi
-    rw [legacyByte hlen pre hp hd m pk b i (by omega)]
-    exact expandLegacyData_table i hi
-  · intro i hi hj
-    rw [legacyByte hlen pre hp hd m pk b i (by omega)]
-    exact expandLegacyData_cf i hi hj
-  · intro i hi hj
-    rw [legacyByte hlen pre hp hd m pk b i (by omega)]
-    exact expandLegacyData_reward i hi hj
-
 theorem initial_tables (m : Message) (pk : PublicKey) (b : ClaudeWCT.W9.T3M.SharedCodec.CBytes) :
     TableOK (w9init Images.expandImage m pk b) ∧ CfTableOK 0 (w9init Images.expandImage m pk b) ∧
       Reward.RewardTablesOK (w9init Images.expandImage m pk b) := by
-  exact initial_tables_of_data Images.expandData_length
-    (Images.expandZtData ++ (Images.expandSharedData ++ Images.expandPrefixData))
-    (by simp only [List.length_append, SharedInit.zt_length, Images.expandSharedData_length,
-      Images.expandPrefixData_length])
-    (by simp only [Images.expandImage, Images.expandData, List.append_assoc]) m pk b
+  have hlen := Images.expandData_length
+  have hp : (Images.expandZtData ++ (Images.expandSharedData ++ Images.expandPrefixData)).length = 25840 := by
+    simp only [List.length_append, SharedInit.zt_length, Images.expandSharedData_length, Images.expandPrefixData_length]
+  have hd : Images.expandImage.data = (Images.expandZtData ++ (Images.expandSharedData ++ Images.expandPrefixData)) ++ Images.expandLegacyData := by
+    simp only [Images.expandImage, Images.expandData, List.append_assoc]
+  refine ⟨?_, ?_, ⟨?_, ⟨?_, ?_, ?_⟩⟩⟩
+  · intro i hi
+    rw [legacyByte hlen _ hp hd m pk b i (by omega)]
+    exact expandLegacyData_table i hi
+  · intro i hi hj
+    rw [legacyByte hlen _ hp hd m pk b i (by omega)]
+    exact expandLegacyData_cf i hi hj
+  · intro i hi hj
+    rw [legacyByte hlen _ hp hd m pk b i (by omega)]
+    exact expandLegacyData_reward i hi hj
+  · intro i hi
+    rw [show 0xFFA800 + i = DB0 + (7408 + i) by unfold DB0; omega,
+      dataByte hlen installed_dataBase m pk b (7408 + i) (by omega)]
+    exact expandData_lower9 i hi
+  · intro r hr
+    rw [show 0xFFBA00 + r = DB0 + (12016 + r) by unfold DB0; omega,
+      dataByte hlen installed_dataBase m pk b (12016 + r) (by omega)]
+    exact expandData_floor1 r hr
+  · intro r hr
+    rw [show 0xFFBA48 + r = DB0 + (12088 + r) by unfold DB0; omega,
+      dataByte hlen installed_dataBase m pk b (12088 + r) (by omega)]
+    exact expandData_floor2 r hr
 end ClaudeWCT.W9.Machine.Expand.SharedInit
 
 namespace ClaudeWCT.W9.Machine.Expand.SharedHandoff
@@ -1854,15 +1859,15 @@ theorem layer_inv {b : SharedCodec.CBytes} {s t : MachineState} {index : Nat} {p
     (hc32 : ∃x<2^32,s.getMem (BitVec.ofNat 64 (ENC+32))=BitVec.ofNat 64 x)
     (hz : SigGolfCandidate.T3M.Expand.BC.LZero s)
     (htab : Search.TableOK s) (hcf : Search.CfTableOK 0 s) (hrew : Search.Reward.RewardTablesOK s)
-    (hhint : (SharedCodec.sigDecC b).policyHints.toNat<12288)
+    (hhint : (SharedCodec.sigDecC b).policyHints.toNat<16384)
     (hhmem : s.getMem 0x66000=BitVec.ofNat 64 (SharedCodec.sigDecC b).policyHints.toNat)
     (hzt : SigGolfCandidate.T3M.Search.ZeroCap.ZtOK 354 s)
-    (ht51 : SigGolfCandidate.T3M.Search.T51.T51TableW 0xFF9E00 s) :
+    (ht51 : SigGolfCandidate.T3M.Search.T51.T51TableW 0xFFBA80 s) :
     SigGolfCandidate.T3M.Expand.SharedLayers.LInv (SharedForest.mainSignature (SharedCodec.sigDecC b))
       (SharedCodec.sigDecC b).policyHints index 4 (.pair pair.1 pair.2) t := by
   have keep (A : Nat) (ha : A<2^64) (hw : ¬Writes A) := hf.get ha hw
-  -- Y5: a decoded hint `< 8192` is canonical, hence `packH (N % 360) ≤ 7934`
-  have h8000 : (SharedCodec.sigDecC b).policyHints.toNat<12288 := by
+  -- Stage 2B: a decoded hint `< 16384` is canonical, hence `packH (N % 360) ≤ 15173`
+  have h8000 : (SharedCodec.sigDecC b).policyHints.toNat<16384 := by
     have h1 := (SharedCodec.policyHints_sigDecC_ge_iff b).not.mp (by omega)
     have h2 := SharedCodec.packH_le_9671 _ (Nat.mod_lt (SharedCodec.nOfB b) (show 0 < 360 by decide))
     rw [SharedCodec.policyHints_sigDecC_toNat, SharedCodec.hintOfN, if_pos (by omega)]
@@ -1882,7 +1887,7 @@ theorem layer_inv {b : SharedCodec.CBytes} {s t : MachineState} {index : Nat} {p
       (keep _ (by decide) (by unfold Writes; decide)).trans hz.e40⟩
   · exact htab.frame hf (by intro i hi;unfold Writes Search.TOP_DATA;omega)
   · exact hcf.frame hf (by intro i hi hj;unfold Writes Search.TOP_DATA;omega)
-  · exact hrew.frame hf (by intro i hi hj;unfold Writes Search.TOP_DATA;omega)
+  · exact hrew.frame hf (by intro i hi hj;unfold Writes;omega)
   · exact (keep _ (by decide) (by unfold Writes; decide)).trans hhmem
   · exact hzt.frame hf (by
       intro r hr hw
@@ -2008,12 +2013,11 @@ theorem counter_of_length {im : Image} (hlen : im.data.length=29936)
   apply zero hlen (dataBase_of_length hlen) m pk b <;> simp only [ENC,DB0] <;> omega
 
 theorem initial_thresholds (m : Message) (pk : PublicKey) (b : ClaudeWCT.W9.T3M.SharedCodec.CBytes) :
-    (∀r,r<58 → (w9init Images.expandImage m pk b).getByte (BitVec.ofNat 64 (16749456+r))=
+    (∀r,r<68 → (w9init Images.expandImage m pk b).getByte (BitVec.ofNat 64 (16759296+r))=
       BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r)) ∧
-    (∀r,r<42 → (w9init Images.expandImage m pk b).getByte (BitVec.ofNat 64 (16749520+r))=
-      BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r)) := by
-  have h : SharedValidate.Tables (w9init Images.expandImage m pk b) := initial_data m pk b
-  exact ⟨h.first,h.second⟩
+    (∀r,r<48 → (w9init Images.expandImage m pk b).getByte (BitVec.ofNat 64 (16759368+r))=
+      BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r)) :=
+  (initial_tables m pk b).2.2.2.2
 
 end ClaudeWCT.W9.Machine.Expand.SharedInit
 end

@@ -9,7 +9,7 @@ open SigGolfCandidate.T3M SigGolfCandidate.Rv RiscvZkvm.Rv64 SigGolfCandidate.Le
 def off (h : Nat) : Nat := if h=8 then 15 else h
 def src (h : Nat) : E := .un (.ld .bu (if h=8 then 7 else h))
   (.ld (if h=8 then addC (.reg .x16) 8 else .reg .x16))
-def col (h : Nat) : Nat := [0,35,151,278,319,325,331,407,413].getD h 0
+def col (h : Nat) : Nat := [57,422,48,431,437,449,42,443,36].getD h 0
 def im (h : Nat) : Word := BitVec.ofNat 64 (2^64+4*col h-2048)
 def val (h : Nat) : E := .bin .sll (src h) (.c 11#64)
 def code (h : Nat) : List (BitVec 32) :=
@@ -78,21 +78,21 @@ theorem result_obligs (v : BitVec 128) (s : MachineState) (hs : Source v s) (h :
 
 #print axioms result_obligs
 def prefixCode (hi : Bool) : List (BitVec 32) :=
-  if hi then [0x1863883,0x1060813,0x84703,0xb71713,0xfd070067,0x13]
-  else [0x863883,0x60813,0x84703,0xb71713,0xfd070067,0x13]
+  if hi then [0x1863883,0x1060813,0x84703,0xb71713,0x8e470067,0x13]
+  else [0x863883,0x60813,0x84703,0xb71713,0x8e470067,0x13]
 def prefixBase (hi : Bool) : E := if hi then addC (.reg .x12) 16 else .reg .x12
 def prefixVal (hi : Bool) : E := .bin .sll (.un (.ld .bu 0) (.ld (prefixBase hi))) (.c 11#64)
 def prefixResult (hi : Bool) : Result :=
   ⟨⟨((RegFile.init.set .x17 (.ld (addC (.reg .x12) (if hi then 24 else 8)))).set .x16 (prefixBase hi)).set .x14 (prefixVal hi),
     [],[.align8 (.reg .x12),.valid ⟨some (.reg .x12),if hi then 16#64 else 0#64⟩ 1,
         .valid ⟨some (.reg .x12),if hi then 24#64 else 8#64⟩ 8]⟩,
-    .bin .and (.bin .add (prefixVal hi) (.c (BitVec.ofNat 64 (2^64-48)))) (.c (~~~1#64)),.jump,5,5⟩
+    .bin .and (.bin .add (prefixVal hi) (.c (BitVec.ofNat 64 (2^64-1820)))) (.c (~~~1#64)),.jump,5,5⟩
 theorem prefixLow_runs : (fun p : Word => symRun {noAlias := true} (prefixCode false) p 5)=(fun _=>some (prefixResult false)) := by kernel_rfl
 theorem prefixHigh_runs : (fun p : Word => symRun {noAlias := true} (prefixCode true) p 5)=(fun _=>some (prefixResult true)) := by kernel_rfl
 theorem prefixLow_run (p : Word) : symRun {noAlias := true} (prefixCode false) p 5=some (prefixResult false) := congrFun prefixLow_runs p
 theorem prefixHigh_run (p : Word) : symRun {noAlias := true} (prefixCode true) p 5=some (prefixResult true) := congrFun prefixHigh_runs p
 def initialTarget (v : BitVec 128) : Word :=
-  ((((v.extractLsb' 0 64) <<< 56) >>> 45)+BitVec.ofNat 64 (2^64-48)) &&& ~~~1#64
+  ((((v.extractLsb' 0 64) <<< 56) >>> 45)+BitVec.ofNat 64 (2^64-1820)) &&& ~~~1#64
 
 theorem prefix_end {im : Image} (s : MachineState) (hi : Bool) (v : BitVec 128) (d q : Nat)
     (hpc : s.pc=pcOf q) (hc : CodeAt im (pcOf q) (prefixCode hi))
@@ -115,7 +115,7 @@ theorem prefix_end {im : Image} (s : MachineState) (hi : Bool) (v : BitVec 128) 
     have hs : Source v t :=
       ⟨d,hd.2.1,hd.1,by unfold MEMORY_BYTES;omega,ht,hv.frame ft (by omega) (by simp) (by simp)⟩
     refine ⟨t,he,?_,hs,?_,?_,ft⟩
-    · change (((extractByte (s.getMem (s.getReg .x12)) 0).zeroExtend 64 <<< 11)+BitVec.ofNat 64 (2^64-48)) &&& ~~~1#64=initialTarget v
+    · change (((extractByte (s.getMem (s.getReg .x12)) 0).zeroExtend 64 <<< 11)+BitVec.ofNat 64 (2^64-1820)) &&& ~~~1#64=initialTarget v
       rw [m0,low_byte_shift];rfl
     · simpa [t,prefixResult,prefixBase,prefixVal,RegFile.set,addC,E.eval,BinOp.eval,rv_simp] using m8
     · intro r hr;cases r <;> simp at hr <;> simp [t,prefixResult,prefixBase,prefixVal,RegFile.set,addC,E.eval,BinOp.eval,rv_simp] <;> rfl
@@ -134,7 +134,7 @@ theorem prefix_end {im : Image} (s : MachineState) (hi : Bool) (v : BitVec 128) 
     have hs : Source v t :=
       ⟨d+16,by omega,by omega,by unfold MEMORY_BYTES;omega,ht,hv.frame ft (by omega) (by simp) (by simp)⟩
     refine ⟨t,he,?_,hs,?_,?_,ft⟩
-    · change (((extractByte (s.getMem (s.getReg .x12+16#64)) 0).zeroExtend 64 <<< 11)+BitVec.ofNat 64 (2^64-48)) &&& ~~~1#64=initialTarget v
+    · change (((extractByte (s.getMem (s.getReg .x12+16#64)) 0).zeroExtend 64 <<< 11)+BitVec.ofNat 64 (2^64-1820)) &&& ~~~1#64=initialTarget v
       rw [m0,low_byte_shift];rfl
     · simpa [t,prefixResult,prefixBase,prefixVal,RegFile.set,addC,E.eval,BinOp.eval,rv_simp] using m8
     · intro r hr;cases r <;> simp at hr <;> simp [t,prefixResult,prefixBase,prefixVal,RegFile.set,addC,E.eval,BinOp.eval,rv_simp] <;> rfl

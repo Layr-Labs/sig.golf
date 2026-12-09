@@ -131,11 +131,11 @@ theorem dec_spec (s : MachineState) (hpc : s.pc = pcOf 88000) (r : Nat) (hr : r 
 -- rebinding checked code / machine step
 theorem h_spec (s : MachineState) (hpc : s.pc = pcOf 54644) :
     ∃ t, Steps OuterImages.expandImage s 3 3 t ∧
-      t.pc = (if (s.getReg .x6).toNat < 12288 then pcOf 54648 else pcOf 54647) ∧
+      t.pc = (if (s.getReg .x6).toNat < 16384 then pcOf 54648 else pcOf 54647) ∧
       RegsExcept s t [.x7] ∧ ∀ A, t.getMem A = s.getMem A := by
   refine ⟨_, symRun_sound eH codeAt_H s hpc trivial, ?_, ?_, fun A => rfl⟩
   · simp only [Result.toState_pc, eH.res, E.eval, BinOp.eval, CmpOp.eval]
-    by_cases h : (s.getReg .x6).toNat < 12288
+    by_cases h : (s.getReg .x6).toNat < 16384
     · rw [if_pos h]; simp [BitVec.ult, h]
     · rw [if_neg h]; simp [BitVec.ult, h]
   · intro r hr

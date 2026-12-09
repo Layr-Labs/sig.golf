@@ -38,7 +38,7 @@ theorem memory_frame {output : HashOutput} {b : SharedCodec.CBytes} {counter : B
       (mem _ (by unfold ENC;outer_frame_omega) (by unfold ENC;outer_frame_omega)).trans h.zero.e40⟩
   · exact h.table.frame hf (by intro i hi;unfold TOP_DATA;outer_frame_omega)
   · exact h.cf.frame hf (by intro i hi hj;unfold TOP_DATA;outer_frame_omega)
-  · exact h.reward.frame hf (by intro i hi hj;unfold TOP_DATA;outer_frame_omega)
+  · exact h.reward.frame hf (by intro i hi hj;outer_frame_omega)
   · intro A ha hb;rw [mem _ (by outer_frame_omega) (by outer_frame_omega)];exact h.regionZero A ha hb
   · exact h.proj
 

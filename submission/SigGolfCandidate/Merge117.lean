@@ -106,75 +106,44 @@ section
 namespace SigGolfCandidate.T3M.Nonbinary
 set_option maxRecDepth 200000
 set_option maxHeartbeats 2000000
-private theorem inlineBatch_9_0_part_0 : (List.range' 0 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_0_part_5 : (List.range' 5 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_0_part_10 : (List.range' 10 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_0_part_15 : (List.range' 15 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_0_part_20 : (List.range' 20 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_0 : (List.range' 0 25).all (inlineCheck 9) = true := by
-  exact (@check_range_add (inlineCheck 9) 0 5 20 inlineBatch_9_0_part_0 (@check_range_add (inlineCheck 9) 5 5 15 inlineBatch_9_0_part_5 (@check_range_add (inlineCheck 9) 10 5 10 inlineBatch_9_0_part_10 (@check_range_add (inlineCheck 9) 15 5 5 inlineBatch_9_0_part_15 inlineBatch_9_0_part_20))))
-theorem inlineGroupCheck_9_0 : inlineGroupCheck 9 0 25=true := by
-  exact inlineBatch_9_0
-end SigGolfCandidate.T3M.Nonbinary
-end
-section
-namespace SigGolfCandidate.T3M.Nonbinary
-set_option maxRecDepth 200000
-set_option maxHeartbeats 2000000
-private theorem inlineBatch_9_25_part_25 : (List.range' 25 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_25_part_30 : (List.range' 30 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_25_part_35 : (List.range' 35 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_25_part_40 : (List.range' 40 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_25_part_45 : (List.range' 45 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_25 : (List.range' 25 25).all (inlineCheck 9) = true := by
-  exact (@check_range_add (inlineCheck 9) 25 5 20 inlineBatch_9_25_part_25 (@check_range_add (inlineCheck 9) 30 5 15 inlineBatch_9_25_part_30 (@check_range_add (inlineCheck 9) 35 5 10 inlineBatch_9_25_part_35 (@check_range_add (inlineCheck 9) 40 5 5 inlineBatch_9_25_part_40 inlineBatch_9_25_part_45))))
-theorem inlineGroupCheck_9_25 : inlineGroupCheck 9 25 25=true := by
-  exact inlineBatch_9_25
-end SigGolfCandidate.T3M.Nonbinary
-end
-section
-namespace SigGolfCandidate.T3M.Nonbinary
-set_option maxRecDepth 200000
-set_option maxHeartbeats 2000000
-private theorem inlineBatch_9_50_part_50 : (List.range' 50 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_50_part_55 : (List.range' 55 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_50_part_60 : (List.range' 60 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_50_part_65 : (List.range' 65 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_50_part_70 : (List.range' 70 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_50 : (List.range' 50 25).all (inlineCheck 9) = true := by
-  exact (@check_range_add (inlineCheck 9) 50 5 20 inlineBatch_9_50_part_50 (@check_range_add (inlineCheck 9) 55 5 15 inlineBatch_9_50_part_55 (@check_range_add (inlineCheck 9) 60 5 10 inlineBatch_9_50_part_60 (@check_range_add (inlineCheck 9) 65 5 5 inlineBatch_9_50_part_65 inlineBatch_9_50_part_70))))
-theorem inlineGroupCheck_9_50 : inlineGroupCheck 9 50 25=true := by
-  exact inlineBatch_9_50
-end SigGolfCandidate.T3M.Nonbinary
-end
-section
-namespace SigGolfCandidate.T3M.Nonbinary
-set_option maxRecDepth 200000
-set_option maxHeartbeats 2000000
-private theorem inlineBatch_9_75_part_75 : (List.range' 75 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_75_part_80 : (List.range' 80 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_75_part_85 : (List.range' 85 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_75_part_90 : (List.range' 90 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_75_part_95 : (List.range' 95 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_75 : (List.range' 75 25).all (inlineCheck 9) = true := by
-  exact (@check_range_add (inlineCheck 9) 75 5 20 inlineBatch_9_75_part_75 (@check_range_add (inlineCheck 9) 80 5 15 inlineBatch_9_75_part_80 (@check_range_add (inlineCheck 9) 85 5 10 inlineBatch_9_75_part_85 (@check_range_add (inlineCheck 9) 90 5 5 inlineBatch_9_75_part_90 inlineBatch_9_75_part_95))))
-theorem inlineGroupCheck_9_75 : inlineGroupCheck 9 75 25=true := by
-  exact inlineBatch_9_75
-end SigGolfCandidate.T3M.Nonbinary
-end
-section
-namespace SigGolfCandidate.T3M.Nonbinary
-set_option maxRecDepth 200000
-set_option maxHeartbeats 2000000
-private theorem inlineBatch_9_100_part_100 : (List.range' 100 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_100_part_105 : (List.range' 105 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_100_part_110 : (List.range' 110 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_100_part_115 : (List.range' 115 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_100_part_120 : (List.range' 120 5).all (inlineCheck 9) = true := by decide +kernel
-private theorem inlineBatch_9_100 : (List.range' 100 25).all (inlineCheck 9) = true := by
-  exact (@check_range_add (inlineCheck 9) 100 5 20 inlineBatch_9_100_part_100 (@check_range_add (inlineCheck 9) 105 5 15 inlineBatch_9_100_part_105 (@check_range_add (inlineCheck 9) 110 5 10 inlineBatch_9_100_part_110 (@check_range_add (inlineCheck 9) 115 5 5 inlineBatch_9_100_part_115 inlineBatch_9_100_part_120))))
-theorem inlineGroupCheck_9_100 : inlineGroupCheck 9 100 25=true := by
-  exact inlineBatch_9_100
+private theorem tripleEnt_9_part_0 : (List.range' 0 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_5 : (List.range' 5 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_10 : (List.range' 10 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_15 : (List.range' 15 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_20 : (List.range' 20 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_25 : (List.range' 25 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_30 : (List.range' 30 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_35 : (List.range' 35 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_40 : (List.range' 40 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_45 : (List.range' 45 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_50 : (List.range' 50 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_55 : (List.range' 55 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_60 : (List.range' 60 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_65 : (List.range' 65 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_70 : (List.range' 70 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_75 : (List.range' 75 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_80 : (List.range' 80 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_85 : (List.range' 85 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_90 : (List.range' 90 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_95 : (List.range' 95 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_100 : (List.range' 100 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_105 : (List.range' 105 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_110 : (List.range' 110 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_115 : (List.range' 115 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9_part_120 : (List.range' 120 5).all (fun k => entCheck 9 k && s8Check 9 k) = true := by decide +kernel
+private theorem tripleEnt_9 : (List.range' 0 125).all (fun k => entCheck 9 k && s8Check 9 k) = true := by
+  exact (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 0 5 120 tripleEnt_9_part_0 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 5 5 115 tripleEnt_9_part_5 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 10 5 110 tripleEnt_9_part_10 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 15 5 105 tripleEnt_9_part_15 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 20 5 100 tripleEnt_9_part_20 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 25 5 95 tripleEnt_9_part_25 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 30 5 90 tripleEnt_9_part_30 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 35 5 85 tripleEnt_9_part_35 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 40 5 80 tripleEnt_9_part_40 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 45 5 75 tripleEnt_9_part_45 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 50 5 70 tripleEnt_9_part_50 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 55 5 65 tripleEnt_9_part_55 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 60 5 60 tripleEnt_9_part_60 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 65 5 55 tripleEnt_9_part_65 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 70 5 50 tripleEnt_9_part_70 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 75 5 45 tripleEnt_9_part_75 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 80 5 40 tripleEnt_9_part_80 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 85 5 35 tripleEnt_9_part_85 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 90 5 30 tripleEnt_9_part_90 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 95 5 25 tripleEnt_9_part_95 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 100 5 20 tripleEnt_9_part_100 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 105 5 15 tripleEnt_9_part_105 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 110 5 10 tripleEnt_9_part_110 (@check_range_add (fun k => entCheck 9 k && s8Check 9 k) 115 5 5 tripleEnt_9_part_115 tripleEnt_9_part_120))))))))))))))))))))))))
+private theorem tripleBlock_9_part_0 : (List.range' 0 4).all (liveBlock 9) = true := by decide +kernel
+private theorem tripleBlock_9_part_4 : (List.range' 4 4).all (liveBlock 9) = true := by decide +kernel
+private theorem tripleBlock_9_part_8 : (List.range' 8 4).all (liveBlock 9) = true := by decide +kernel
+private theorem tripleBlock_9_part_12 : (List.range' 12 4).all (liveBlock 9) = true := by decide +kernel
+private theorem tripleBlock_9_part_16 : (List.range' 16 4).all (liveBlock 9) = true := by decide +kernel
+private theorem tripleBlock_9_part_20 : (List.range' 20 4).all (liveBlock 9) = true := by decide +kernel
+private theorem tripleBlock_9_part_24 : (List.range' 24 1).all (liveBlock 9) = true := by decide +kernel
+private theorem tripleBlock_9 : (List.range' 0 25).all (liveBlock 9) = true := by
+  exact (@check_range_add (liveBlock 9) 0 4 21 tripleBlock_9_part_0 (@check_range_add (liveBlock 9) 4 4 17 tripleBlock_9_part_4 (@check_range_add (liveBlock 9) 8 4 13 tripleBlock_9_part_8 (@check_range_add (liveBlock 9) 12 4 9 tripleBlock_9_part_12 (@check_range_add (liveBlock 9) 16 4 5 tripleBlock_9_part_16 (@check_range_add (liveBlock 9) 20 4 1 tripleBlock_9_part_20 tripleBlock_9_part_24))))))
+theorem tripleCheck_9 : tripleCheck 9=true := by
+  exact @tripleCheck_join 9 tripleEnt_9 tripleBlock_9
 end SigGolfCandidate.T3M.Nonbinary
 end
 end

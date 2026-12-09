@@ -10,7 +10,7 @@ open SphincsSecurity (bytesLE)
 
 def expandN (message : Message) (pk : Digest) (sig : SigGolfCandidate.Research.SharedForest.Signature) :
     M (Option (HashOutput × SigGolfCandidate.Research.SharedForest.Witness × List Nat)) := do
-  if sig.policyHints.toNat ≥ 12288 then return none
+  if sig.policyHints.toNat ≥ 16384 then return none
   let sig0 := fillTopSignature sig 0
   let some (counter, output) ← sharedDigestSearch sig0.rho message 0 ClaudeWCT.WCT9.digestAttemptLimit | pure none
   let index := ClaudeWCT.WCT9.digestIndex output

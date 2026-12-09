@@ -797,7 +797,7 @@ def hintsOf (index : Nat) (digitsOf : Wots.LeafAddr→List Nat) (lowsOf : Wots.L
     (digitsOf (routeAddr index 0))
   let r2 := SigGolfCandidate.Research.SharedForest.routeResidual index r1 1 (lowsOf (routeAddr index 1)) (digitsOf (routeAddr index 1))
   let r3 := SigGolfCandidate.Research.SharedForest.routeResidual index r2 2 (lowsOf (routeAddr index 2)) (digitsOf (routeAddr index 2))
-  BitVec.ofNat 16 (576*WCT9.Policy75Safe23.threshold 1 r1+24*WCT9.Policy75Safe23.threshold 2 r2+
+  BitVec.ofNat 16 (729*WCT9.Policy75Safe23.threshold 1 r1+27*WCT9.Policy75Safe23.threshold 2 r2+
     WCT9.Policy75Safe23.threshold 3 r3)
 
 def assembleSig (rho : Digest) (output : HashOutput) (v : Coord→Digest) (digitsOf : Wots.LeafAddr→List Nat)
@@ -1064,12 +1064,12 @@ step cost ~85 s and ~8 GiB of kernel replay. -/
       (ClaudeWCT.WCT9.builtPair T 1 (route index 1).2).2)
     (WCT9.searchLimit 0) 0 c0 d0 l0 (ClaudeWCT.W9.T3.Security.Wots.searchLimit_fits _) hs0).2.2.2
   let r1 := SigGolfCandidate.Research.SharedForest.routeResidual index (SigGolfCandidate.Research.SharedForest.requiredCredit index) 0 l0 d0
-  have hr1 : r1<58 := by
+  have hr1 : r1<68 := by
     have h := WCT9.Policy75Safe23.accepted_top_residual_pool (SigGolfCandidate.Research.SharedForest.requiredCredit index)
       (by rwa [WCT9.Policy75Safe23.threshold_top] at hd0)
     dsimp only [r1,SigGolfCandidate.Research.SharedForest.routeResidual]
     omega
-  have hf1 : WCT9.Policy75Safe23.threshold 1 r1<17 := WCT9.Policy75Safe23.lower_one_floor_lt ⟨r1,hr1⟩
+  have hf1 : WCT9.Policy75Safe23.threshold 1 r1<21 := WCT9.Policy75Safe23.lower_one_floor_lt ⟨r1,hr1⟩
   have hc1 : referenceContext T (sourceMessages T) (sourceLeaf index 1)=some r1 := by
     apply context_parent_success (leaf:=sourceLeaf index 1) (by change 1≠0;decide)
     · rw [sourceLeaf_parent index 1 (by decide)];exact hc0
@@ -1082,14 +1082,14 @@ step cost ~85 s and ~8 GiB of kernel replay. -/
       (ClaudeWCT.WCT9.builtPair T 2 (route index 2).2).2)
     (WCT9.searchLimit 1) 0 c1 d1 l1 (ClaudeWCT.W9.T3.Security.Wots.searchLimit_fits _) hs1).2.2.2
   let r2 := SigGolfCandidate.Research.SharedForest.routeResidual index r1 1 l1 d1
-  have hr2 : r2<42 := by
+  have hr2 : r2<48 := by
     have h := WCT9.Policy75Safe23.accepted_one_residual ⟨r1,hr1⟩ hd1
     simp only [Fin.val_mk] at h
     dsimp only [r2,SigGolfCandidate.Research.SharedForest.routeResidual]
     omega
-  have hf2 : WCT9.Policy75Safe23.threshold 2 r2<24 := by
+  have hf2 : WCT9.Policy75Safe23.threshold 2 r2<27 := by
     have h := (WCT9.Policy75Safe23.lower_two_progress ⟨r2,hr2⟩).1
-    change WCT9.Policy75Safe23.threshold 2 r2≤19 at h
+    change WCT9.Policy75Safe23.threshold 2 r2≤21 at h
     omega
   have hc2 : referenceContext T (sourceMessages T) (sourceLeaf index 2)=some r2 := by
     apply context_parent_success (leaf:=sourceLeaf index 2) (by change 2≠0;decide)
@@ -1103,12 +1103,12 @@ step cost ~85 s and ~8 GiB of kernel replay. -/
       (ClaudeWCT.WCT9.builtPair T 3 (route index 3).2).2)
     (WCT9.searchLimit 2) 0 c2 d2 l2 (ClaudeWCT.W9.T3.Security.Wots.searchLimit_fits _) hs2).2.2.2
   let r3 := SigGolfCandidate.Research.SharedForest.routeResidual index r2 2 l2 d2
-  have hr3 : r3<24 := by
+  have hr3 : r3<27 := by
     have h := WCT9.Policy75Safe23.accepted_two_residual ⟨r2,hr2⟩ hd2
     simp only [Fin.val_mk] at h
     dsimp only [r3,SigGolfCandidate.Research.SharedForest.routeResidual]
     omega
-  have hf3 : WCT9.Policy75Safe23.threshold 3 r3<24 := by
+  have hf3 : WCT9.Policy75Safe23.threshold 3 r3<27 := by
     rw [WCT9.Policy75Safe23.lower_three_progress r3 hr3]; have := WCT9.Policy75Safe23.lowerThreeFloor_le r3 hr3; omega
   have hc3 : referenceContext T (sourceMessages T) (sourceLeaf index 3)=some r3 := by
     apply context_parent_success (leaf:=sourceLeaf index 3) (by change 3≠0;decide)
@@ -1128,9 +1128,9 @@ step cost ~85 s and ~8 GiB of kernel replay. -/
   have hs3' : evalWithAnswerFn T (WCT9.CanonicalPolicy.layerCounterSearchAt 3
       (WCT9.Policy75Safe23.threshold 3 r3) (route index 3).2 (route index 3).1
       (.pair (SigGolfCandidate.Research.SharedForest.forestCommitment T (SigGolfCandidate.T3.hyperIndex index)).1 (SigGolfCandidate.Research.SharedForest.forestCommitment T (SigGolfCandidate.T3.hyperIndex index)).2) 0 (WCT9.searchLimit 3))=some (c3,d3,l3) := hs3
-  have hn1 : ¬WCT9.Policy75Safe23.threshold 1 r1≥17 := by omega
-  have hn2 : ¬WCT9.Policy75Safe23.threshold 2 r2≥24 := by omega
-  have hn3 : ¬WCT9.Policy75Safe23.threshold 3 r3≥24 := by omega
+  have hn1 : ¬WCT9.Policy75Safe23.threshold 1 r1≥21 := by omega
+  have hn2 : ¬WCT9.Policy75Safe23.threshold 2 r2≥27 := by omega
+  have hn3 : ¬WCT9.Policy75Safe23.threshold 3 r3≥27 := by omega
   dsimp only [r1,r2,r3] at hs1' hs2' hs3' hn1 hn2 hn3
   simp only [prepareRoots_result,searchPreparedLayers,fixedPrepared_pair,evalWithAnswerFn_bind]
   rw [hs0']

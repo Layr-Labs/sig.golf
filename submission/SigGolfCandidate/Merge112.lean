@@ -3467,10 +3467,9 @@ def topT : Nat := 152
 /-- Sparse checksum dispatch (q16 fold): the reverse checksum is `3486 - dataSum`. C48c: the counter is kept pre-shifted
 by 8: group 0's cell `addi s8,s4,256(3486-kss)-890464` (s4 = 863236) sets `s8 = 256 (3486 - kss) - 348 - 1792*15`,
 each counting cell adds `256 (7 - N)`, so before the checksum dispatch `s8 = 256 (3486 - dataSum) - 348`. -/
-def s8T : Nat := 3486
-/-- C48c: the constant part of the pre-shifted counter after group `q` (`1792` per counting cell still to come;
-q = 15, 16: none): `s8 = s8K q - 256 (digit sum so far)`. -/
-def s8K (q : Nat) : Nat := 256*s8T-348-1792*(15-q)
+def s8T : Nat := 3517
+/-- Stage 2B: pre-shifted counter constant after group `q` (`2560` per r6 group 1..8, `2048` per r5 group 9..15): `s8 = s8K q - 256 (digit sum so far)`. -/
+def s8K (q : Nat) : Nat := 865188 + 2560 * min q 8 + 2048 * (min q 15 - min q 8)
 /-- r6 group `g` dispatches through table B (`s2 - 256 raw`: g1, g2, g3, g8) or table A (`256 raw + s2`: g4..g7). -/
 def r6B (g : Nat) : Bool := decide (g<4 ∨ g=8)
 def r6Off (g : Nat) : Nat := 40+6*(g%4)
@@ -3481,12 +3480,12 @@ if g=0 then k+40 else k+3
 /-- Cell of r6 group `g` for field value `raw`: g0 base-free column `512 (raw - 3) + 326`, table B rows
 `3327 - raw`, table A rows `3328 + raw` (offset `r6Off g` inside the 64-word rows). -/
 def cell6 (g raw : Nat) : Nat :=
-if g=0 then 512*(raw-3)+500 else if raw<3 then 2^62+512*raw+([0,35,151,278,319,325,331,407,413].getD g 0)-1536 else 512*(raw-3)+([0,35,151,278,319,325,331,407,413].getD g 0)
+if g=0 then 512*(raw-3)+57 else if raw<3 then 2^62+512*raw+([57,422,48,431,437,449,42,443,36].getD g 0)-1536 else 512*(raw-3)+([57,422,48,431,437,449,42,443,36].getD g 0)
 
-def body6Tab : List Nat := [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,144238,134317,138791,184125,189385,190677,134357,138829,184161,187579,192415,193297,138867,184197,187613,190709,152551,155623,184233,187647,190741,193327,193837,166506,189418,192446,152679,193864,151276,150509,190773,193357,155751,166890,150637,139530,144280,134429,138905,184269,189451,190805,134469,138943,184305,187681,192477,193387,138981,184341,187715,190837,153063,156135,184377,187749,190869,193417,193891,167018,189484,192508,153191,193918,151404,150765,190901,193447,156263,167402,150893,169202,144366,134509,139037,184413,189517,190933,134549,139075,184449,187783,192539,193477,139113,184485,187817,190965,153575,156647,184521,187851,190997,193507,193945,167530,189550,192570,153703,193972,151788,152812,191029,193537,156775,167914,152940,169330,144408,134589,139151,184557,189583,191061,134629,139189,184593,187885,192601,193567,139227,184629,187919,191093,154087,157159,184665,187953,191125,193597,193999,168042,189616,192632,154215,194026,151916,153324,191157,193627,157287,168426,153452,169714,144750,134669,139265,184701,189649,191189,134709,139303,184737,187987,192663,193657,139341,184773,188021,191221,154599,157671,184809,188055,191253,193687,194053,168554,189682,192694,154727,194080,152300,153836,191285,193717,157799,168938,153964,169841,144792,134749,139379,184845,189715,191317,134789,139417,184881,188089,192725,193747,139455,184917,188123,191349,155111,158183,184953,188157,191381,193777,194107,169066,189748,192756,155239,194134,152428,154348,191413,193807,158311,169450,154476,170225]
+def body6Tab : List Nat := [144238,134560,139278,184884,191262,192752,134600,139316,184920,188913,195130,19415,139354,184956,188947,192784,156135,153704,184992,188981,192816,20439,78160,170474,191295,195161,156263,78672,140599,152813,154088,170602,154988,160108,169841,142786,144280,134640,139392,185028,191328,192848,134680,139430,185064,189015,195192,24535,139468,185100,189049,192880,156647,154216,185136,189083,192912,24791,79184,170986,191361,195223,156775,79696,155372,152941,192944,25559,154600,171114,153325,169202,144366,134720,139506,185172,191394,192976,134760,139544,185208,189117,195254,25815,139600,185244,189151,193008,157159,163431,185280,189185,193040,26583,80208,171498,191427,195285,157287,80720,155500,153453,193072,27607,163815,171626,153837,169330,144408,134800,139638,185316,191460,193104,134840,139676,185352,189219,195316,32727,139714,185388,189253,193136,157671,163943,185424,189287,193168,32983,81232,172010,191493,195347,157799,81744,155884,153965,193200,33751,164327,172138,154349,169714,144750,134880,139752,185460,191526,193232,134920,139790,185496,189321,195378,34775,139828,185532,189355,193264,158183,164455,185568,189389,193296,40919,82256,172522,191559,195409,158311,82768,156012,154477,193328,41943,164839,172650,154861,170225,144792,134992,139866,185604,191592,193360,135032,139904,185640,189423,195440,49111,139942,185676,189457,193392,158695,164967,185712,189491,193424,80161,83280,173034,191625,195471,158823,83792,156396,157548,193456,4100,165351,173162,157932,170353,144878,135072,139980,185748,191658,193488,135112,140018,185784,189525,195502,5124,140056,185820,189559,193520,159207,165479,185856,189593,193552,8196,84304,173546,191691,195533,159335,84816,156524,158060,193584,9220,165863,173674,158444,170737,144920,135152,140112,185892,191724,193616,135192,140150,185928,189627,517,10244,140188,185964,189661,193648,159719,165991,186000,189695,193680,11268,85328,174058,191757,1028,159847,85840,156908,158572,193712,12292,645,174186,158956,170865,145262,135232,140226,186036,191790,193744,135272,140264,186072,189729,2052,16388,140302,186108,189763,193776,160231,901,186144,189797,193808,17412,86352,174570,191823,3076,160359,86864,157036,159084,193840,18436,27427,174698,159468,171249]
 def body7Tab : List Nat := [26148,21028,192738,14884,11045,8740,192295]
 def body6 (g dB dC : Nat) : Nat := body6Tab.getD (36*g+6*dB+dC) 0
-def baseTab : List Nat := [184791,130112,98124,184908,129996,130212,185013,185050,133292,186153,185147,122700,192738,186183,77482,185310,133324,186281,102698,83032,133356,186311,77610,84056,192295,94010,132863,185676,103208,133388,185779,185818,122828,133420,186409,98252,123212,61975,186665,77738,127692,133452,186921,102826,103513,133484,187100,77910,104537,60237,95035,186442,98636,127820,186552,186584,98764,123340,186695,187433,96034,186794,186829,187689,78122,127948,186954,187817,102954,108633,187068,187847,78250,118314,1804,187206,132902,102092,187323,187357,132941,102220,187465,133516,187945,187562,187599,60623,187975,97834,187725,133548,188128,103082,118442,133580,188201,97962,118570,2129,98504,132980,188091,128332,133612,133019,188233,102098,133644,188337,188367,123596,62117,188472,98090,128460,133676,188596,103210,118698,133708,188502,98218,119082,2316,95803,188857,102348,103720,184873,188999,102732,123724,189110,189142,102860,123852,189244,189277,98602,128716,189369,189401,103338,119210,189483,189515,98730,122410,2572,189621,133058,96546,189738,189772,133097,103116,189880,189915,188626,103244,190014,62668,188713,101930,190140,190174,188743,103722,122538,190288,188896,102058,190378,190403,102600,133136,190506,190543,185184,133175,190648,190685,185257,188969,190782,124236,60069,189662,190917,128844,185385,190049,191041,191068,185417,190249,191155,191183,191208,117958,133214,191311,128972,185513,191414,103372,124364,185545,191557,103756,102354,191659,191692,102186,129356,185641,191816,103850,122666,185897,191930,191960,122794,2829,192036,192077,192116,192153,192187,192219,192258,192295,192330,192362,192392,192429,192464,192497,192527,192555,192589,192621,192651,192678,192703,192735,192765,192793,192818,184989,188191,191445,192958,192992,188225,191477,193100,193135,193167,191509,193234,193269,193302,193332,193360,193394,193426,193456,193483,193508,193540,193570,193598,193623,185025,188259,191541,193763,193797,188293,191573,193905,193940,193972,191605,194039,194074,194107,194137,194165,194199,194231,194261,194288,194313,194345,194375,194403,194428,185061,188327,191637,194568,194602,188361,191669,194710,194745,194777,191701,194844,194879,194912,194942,194970,195004,195036,195066,195093,195118,195150,195180,195208,195233,195256,195297,195336,195373,195407,195439,195478,195515,195550,195582,195612,195649,195684,195717,195747,195775,195809,195841,195871,195898,195923,195955,195985,196013,196038,196061,196102,196141,196178,196212,196244,196283,196320,196355,196387,196417,196454,196489,196522,196552,196580,196614,196646,196676,196703,196728,196760,196790,196818,196843,196866,196907,196946,196983,197017,197049,197088,197125,197160,197192,197222,197259,197294,197327,197357,197385,197419,197451,197481,197508,197533,197565,197595,197623,197648,197671,197712,197751,197788,197822,197854,197893,197930,197965,197997,198027,198064,198099,198132,198162,198190,198224,198256,198286,198313,198338,198370,198400,198428,198453,254621,254661,254699,254734,254768,254806,254842,254875,254907,254942,254975,255005,255034,255068,255100,255129]
+def baseTab : List Nat := [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,186180,189831,193872,160743,77484,189865,193904,19460,87376,0,193936,24580,97964,0,0,160871,87888,0,0,0,102060,0,0,0,0,186216,189899,193968,161255,0,189933,194000,25604,0,0,194032,26628,0,0,0,161383,0,0,0,0,0,0,0,0,0,186252,189967,194064,161767,103084,190001,194096,32772,88400,175082,194128,33796,113881,0,0,161895,88912,0,0,0,118444,175210,0,0,0,186288,190035,194160,162279,122540,190069,194192,40964,89424,175594,194224,130177,123564,0,0,162407,89936,0,0,0,126636,175722,0,0,0,186324,190103,194256,0,0,190137,194288,0,0,0,194320,0,0,0,0,0,0,0,0,0,0,0,0,0,0,186360,0,0,162791,0,0,0,0,90448,0,0,0,127660,166251,0,0,0,166379,160492,0,0,0,157420,0,0,186396,190171,194352,162919,130009,190205,194384,130216,90960,0,194416,679,130127,0,0,163303,91472,166507,0,0,132,0,0,0,0]
 def base (q dB dC : Nat) : Nat :=
   if q<9 then body6 q dB dC else if q<16 then baseTab.getD (25*q+5*dB+dC) 0
   else if q=16 then body7Tab.getD dB 0 else baseTab.getD (425+4*dB+dC) 0
@@ -3496,28 +3495,41 @@ def pcB (q dB dC : Nat) : Nat := base q dB dC+2*mx q+1
 def skipFirstB (q dB : Nat) : Bool := decide (q = 0 ∧ dB = mx q)
 def pcC (q dB dC : Nat) : Nat := pcB q dB dC+partLen q dB-(if skipFirstB q dB then 4 else 0)
 /-- r6 bodies omit chain C's copy when chains B and C both have the largest digit (C is buffer-safe). -/
-def skipBody (q dB dC : Nat) : Bool := decide (q<9 ∧ dB=mx q ∧ dC=mx q)
+def skipBody (q dB dC : Nat) : Bool := decide (q<16 ∧ dB=mx q ∧ dC=mx q)
 /-- End of the body (next dispatch). The r7 pair (q = 16) has no chain C: its checksum dispatch is at `pcC`. -/
 def pcX (q dB dC : Nat) : Nat :=
   if q=16 then pcC q dB dC else pcC q dB dC+partLen q dC-(if skipBody q dB dC then 4 else 0)
 def entOff (q : Nat) : Nat :=
   if q=0 then 1315 else if q=1 then 1350 else if q=2 then 548 else if q=3 then 582
   else if q=4 then 804 else if q=5 then 838 else if q=6 then 1444 else if q=7 then 1478
-  else if q=8 then 1443 else if q=9 then 453 else if q=10 then 756 else if q=11 then 1268
-  else if q=12 then 931 else if q=13 then 965 else if q=14 then 709 else if q=15 then 1221 else 1188
+  else if q=8 then 1308 else if q=9 then 471 else if q=10 then 516 else if q=11 then 900
+  else if q=12 then 644 else if q=13 then 678 else if q=14 then 790 else if q=15 then 727 else 1188
 /-- First cell word of rank `k` in group `q`: r6 cells, #938's r5 column `1024 (125 - k) + entOff q`, the r7 pair in
 #938's q8 column (`entOff 8 = 676`). -/
 def cellW (q k : Nat) : Nat :=
   if q<9 then cell6 q (rawOf6 q k) else if q<16 then 1024*(125-k)+entOff q
   else if q=16 then 1024*(125-k)+entOff 8 else 0
 def entW (q k : Nat) : Nat := cellW q k
-def inl (q : Nat) : Bool := decide (q=9 ∨ (13 ≤ q ∧ q ≤ 15))
-def leadOff (q : Nat) : Nat := 1
-def q9BodyTab : List Nat := [128180,127156,126132,125108,124084,123060,122036,121012,119988,118964,117940,116916,115892,114868,113844,112820,111796,110772,109748,108724,107700,106676,105652,104628,103604,102580,101556,100532,99508,98484,97460,96436,95412,94388,93364,92340,91316,90292,89268,88244,87220,86196,85172,84148,83124,82100,81076,80052,79028,78004,76980,75956,74932,73908,72884,71860,70836,69812,68788,67764,66740,65716,64692,63668,62644,61620,60596,59572,58548,57524,56500,55476,54452,53428,52404,51380,50356,49332,48308,47284,46260,45236,44212,43188,42164,41140,40116,39092,38068,37044,36020,34996,33972,32948,31924,30900,29876,28852,27828,26804,25780,24756,23732,22708,21684,20660,19636,18612,17588,16564,15540,14516,13492,12468,11444,10420,9396,8372,7348,6324,5300,4276,3252,2228,1204]
-def leadPc (q k : Nat) : Nat := entW q k+(if q=16 then 0 else leadOff q)
+def inl (_q : Nat) : Bool := false
+def leadOff (_q : Nat) : Nat := 1
 def kdig (q k j : Nat) : Nat := k/(mx q+1)^j%(mx q+1)
 def kss (q k : Nat) : Nat := kdig q k 0+kdig q k 1+kdig q k 2
-def rowInl (q k : Nat) : Bool := inl q || decide (q≤2 ∨ q=16 ∨ (9≤q ∧ q<16 ∧ 3≤kss q k))
+def r6SmallIdx (k : Nat) : Nat :=
+  match k with
+  | 0 => 0 | 1 => 1 | 2 => 2 | 6 => 3 | 7 => 4
+  | 12 => 5 | 36 => 6 | 37 => 7 | 42 => 8 | 72 => 9 | _ => 0
+def r6TrampTab : List Nat := [142152,146248,148296,149320,137031,142663,143175,143687,144199,144711,145223,145734,146757,147269,147781,148805,149190,142277,142405,142533,143044,143555,144067,144579,145091,145603,146115,146627,147139,147651,148163,148419,148547,148675,148931,149059,149443,149571,149699,149827,149955,150083,142914,142921,143298,143305,143426,143433,143810,143817,143938,143945,144322,144329,144450,144457,144834,144841,144962,144969,142017,142024,145345,145352,145472,145479,145856,145863,145984,145991,146368,146375,146496,146503,146880,146887,147008,147015,147392,147399]
+def r6Tramp (q k : Nat) : Nat := r6TrampTab.getD (10 * (q - 1) + r6SmallIdx k) 0
+def s8Cost (q k : Nat) : Nat :=
+  if q = 16 then 0 else if q = 0 then 1
+  else if q < 9 then (if kss q k = 10 then 0 else if kss q k < 3 then 3 else 1)
+  else (if kss q k = 8 then 0 else if kss q k = 0 then 2 else 1)
+def leadPc (q k : Nat) : Nat :=
+  if q = 16 then entW q k else if q = 0 then entW q k + 1
+  else if q < 9 then (if kss q k = 10 then entW q k else if kss q k < 3 then r6Tramp q k + 2 else entW q k + 1)
+  else (if kss q k = 8 then entW q k else if kss q k = 0 then entW q k + 2 else entW q k + 1)
+def rowInl (q k : Nat) : Bool :=
+  decide (q = 16) || (decide (9 ≤ q ∧ q < 16) && ClaudeWCT.WCT9.CanonicalPolicy.r5RowInl (q - 9) k)
 def gbase (q k : Nat) : Nat :=
   if rowInl q k then
     (if kdig q k 0=mx q then leadPc q k+3-2*mx q
@@ -3525,10 +3537,10 @@ def gbase (q k : Nat) : Nat :=
      else leadPc q k+3-2*kdig q k 0)
   else base q (kdig q k 1) (kdig q k 2)
 /-- Shared-body groups: the r6 groups and the r7 pair. -/
-def sharedG (q : Nat) : Bool := decide (q<9 ∨ q=16)
+def sharedG (q : Nat) : Bool := decide (q<17)
 def skipA (q k : Nat) : Bool := decide (q=0 ∧ kdig q k 0=mx q)
-def skipB (q k : Nat) : Bool := (rowInl q k || sharedG q) && decide ((q = 0 ∨ kdig q k 0=mx q) ∧ kdig q k 1=mx q)
-def skipC (q k : Nat) : Bool := (rowInl q k || decide (q<9)) && decide (kdig q k 1=mx q ∧ kdig q k 2=mx q)
+def skipB (q k : Nat) : Bool := decide ((q = 0 ∨ kdig q k 0=mx q) ∧ kdig q k 1=mx q)
+def skipC (q k : Nat) : Bool := decide (kdig q k 1=mx q ∧ kdig q k 2=mx q)
 /-- Start of chain B. Shared-body groups keep chain B's copy in the body; a buffer-safe chain B is jumped over (+4). -/
 def gB (q k : Nat) : Nat :=
   if sharedG q && !rowInl q k then gbase q k+2*mx q+1+(if skipB q k then 4 else 0)-(if skipFirstB q (kdig q k 1) then 4 else 0)
@@ -3550,11 +3562,13 @@ def headJDF (rb : Reg) (o : Word) (tgt i d : Nat) (g : Bool := false) : Result :
 def headJDTermF (rb : Reg) (o : Word) (tgt i d : Nat) : Result :=
   {headJDTerm rb o tgt i d with stop:=.fuel,steps:=3,cycles:=3}
 /-- C48c counting cell `addi s8,s8,256(7-n)`. -/
-def s8R (n p : Nat) : Result :=
-  ⟨⟨RegFile.init.set .x7 (addC (.reg .x7) (BitVec.ofNat 64 1792 - BitVec.ofNat 64 (256*n))),[],[]⟩,.c (pcOf (p+1)),.fuel,1,1⟩
+def s8R (c n p : Nat) : Result :=
+  ⟨⟨RegFile.init.set .x24 (addC (.reg .x24) (BitVec.ofNat 64 (256*c) - BitVec.ofNat 64 (256*n))),[],[]⟩,.c (pcOf (p+1)),.fuel,1,1⟩
+def s8PairR (c n p : Nat) : Result :=
+  ⟨⟨RegFile.init.set .x24 (addC (addC (.reg .x24) 1792#64) (BitVec.ofNat 64 (256*(c-n)-1792))),[],[]⟩,.c (pcOf (p+2)),.fuel,2,2⟩
 /-- C48c group 0's first cell word `addi s8,s4,256(3486-kss)-890464` (s4 = 863236: s8 = 256 (T - kss) - 348 - 1792*15). -/
 def guardR (k : Nat) : Result :=
-  ⟨⟨RegFile.init.set .x7 (addC (.reg .x20) (BitVec.ofNat 64 (256*(3486-kss 0 k)) - BitVec.ofNat 64 890464)),[],[]⟩,
+  ⟨⟨RegFile.init.set .x24 (addC (.reg .x20) (BitVec.ofNat 64 (256*(3486-kss 0 k)) - BitVec.ofNat 64 890464)),[],[]⟩,
     .c (pcOf (cellW 0 k+1)),.fuel,1,1⟩
 def bge9R (p : Nat) : Result :=
   ⟨SymState.init,.ite .ge (.reg .x16) (.c 0) (.c (BitVec.ofNat 64 (0x1000+4*p-4096))) (.c (pcOf (p+1))),.branch,1,1⟩
@@ -3576,7 +3590,7 @@ def dispatchR (q : Nat) : Result :=
 def dispatch9R : Result :=
   let a := .bin .and (.bin .sll (.reg .x17) (.c (BitVec.ofNat 64 12))) (.reg .x6)
   ⟨⟨RegFile.init.set .x14 a,[],[]⟩,
-    .bin .and (.bin .add a (.c 1812)) (.c (~~~1#64)),.jump,3,3⟩
+    .bin .and (.bin .add a (.c 1884)) (.c (~~~1#64)),.jump,3,3⟩
 /-- Field source of the dispatch into r6 group `h` (1..8): g1 = a6 bits 8..15 (no shift), g2..g6 = a6 >> 8(h-1),
 g7 = a7 >> 40 (bits 112..119), g8 = a7 >> 48 (bits 120..127); masked with t4 = 0xFF00. -/
 def r6ByteOff (h : Nat) : Nat := if h=8 then 15 else h
@@ -3586,7 +3600,7 @@ def r6Src (h : Nat) : E :=
     (.ld (if h=8 then addC (.reg .x16) 8 else .reg .x16))
 def r6A (h : Nat) : E := .bin .sll (r6Src h) (.c 11#64)
 def r6Imm (h : Nat) : Word :=
-  BitVec.ofNat 64 (2^64+4*([0,35,151,278,319,325,331,407,413].getD h 0)-2048)
+  BitVec.ofNat 64 (2^64+4*([57,422,48,431,437,449,42,443,36].getD h 0)-2048)
 def r6DispR (h : Nat) : Result :=
   ⟨⟨RegFile.init.set .x14 (r6A h),[],
     [.align8 (.reg .x16),.valid ⟨some (.reg .x16),BitVec.ofNat 64 (r6ByteOff h)⟩ 1]⟩,
@@ -3600,11 +3614,11 @@ from s8 (no entry word); rank `k`'s dispatch (C48c: one word `jalr zero,(2044-25
 counter is pre-shifted, `s8 = 256 (3486 - (chains 0..47)) - 348`) folds them in, so data sum `ds` in 147..152
 reaches `212776 + 64 (152-ds)` and every other sum <= 231 reaches a zero word in 207720..222504. -/
 def ckDispR (m : Nat) : Result :=
-  ⟨⟨RegFile.init,[],[]⟩,.bin .and (.bin .add (.reg .x7) (.c (BitVec.ofNat 64 (2^64+2044-256*m)))) (.c (~~~1#64)),.jump,1,1⟩
-def ckArm (d : Nat) : Nat := 212776+64*d
+  ⟨⟨RegFile.init,[],[]⟩,.bin .and (.bin .add (.reg .x24) (.c (BitVec.ofNat 64 (2^64+2044-256*m)))) (.c (~~~1#64)),.jump,1,1⟩
+def ckArm (d : Nat) : Nat := 214760+64*d
 def ckTail (d : Nat) : Nat := ckArm d+partLen 17 d
 /-- Landing word of data sum `ds <= 231`. -/
-def ckWord (ds : Nat) : Nat := 222504-64*ds
+def ckWord (ds : Nat) : Nat := 224488-64*ds
 /-- The dispatch at the end of top group `q`: q = 0 the 5-word g1 dispatch (mask/table setup), r6 groups into the
 next r6 group, g8 into q9 (#938's dispatch9), q9..q14 into q+1, q15 into the r7 pair (#938's dispatch into group 8),
 the r7 pair into the checksum arms (`dispK`: rank-dependent imm). -/
@@ -3627,8 +3641,19 @@ def partOK (q i d p : Nat) (skip : Bool := false) : Bool :=
        else headRH .x4 (off i) d none p i (topG i)) &&
     rungsOK q (d+1) (slot i) (p+5)
 def entryCost (q : Nat) : Nat := if q=16 then 0 else 1
-def s8Check (q k : Nat) : Bool := if q=16 then rOK (vrun (entW q k) 0) (emptyR (entW q k)) else
-  (if q=0 then rOK (vrun (entW 0 k) 1) (guardR k)  else rOK (vrun (entW q k) 1) (s8R (kss q k) (entW q k)))
+def s8Check (q k : Nat) : Bool :=
+  if q = 16 then rOK (vrun (entW q k) 0) (emptyR (entW q k))
+  else if q = 0 then rOK (vrun (entW 0 k) 1) (guardR k)
+  else if q < 9 then
+    if kss q k = 10 then rOK (vrun (entW q k) 0) (emptyR (entW q k))
+    else if kss q k < 3 then
+      rOK (vrun (entW q k) 1) (T3M.skipJB (r6Tramp q k)) &&
+      rOK (vrun (r6Tramp q k) 2) (s8PairR 10 (kss q k) (r6Tramp q k))
+    else rOK (vrun (entW q k) 1) (s8R 10 (kss q k) (entW q k))
+  else
+    if kss q k = 8 then rOK (vrun (entW q k) 0) (emptyR (entW q k))
+    else if kss q k = 0 then rOK (vrun (entW q k) 2) (s8PairR 8 0 (entW q k))
+    else rOK (vrun (entW q k) 1) (s8R 8 (kss q k) (entW q k))
 def dispatchOK (q dB dC : Nat) : Bool :=
   if q<17 then rOK (vrun (pcX q dB dC) 5) (nextDispR q) else true
 /-- A shared body: chain A's rung ladder (tails and rungs; its terminal step targets `termSlot`), chain B, chain C
@@ -3663,9 +3688,11 @@ def entCheck (q k : Nat) : Bool :=
     (if dA+1=mx q then headJDTerm .x4 (off (3*q)) (gbase q k+2*dA+1) (3*q) dA
      else headJD .x4 (off (3*q)) (gbase q k+2*dA+1) (3*q) dA (topG (3*q)))
 /-- Live shared blocks: r6 groups and non-inline r5 rows. Every r7 rank is inline (`rowInl 16 k = true`), so its retired shared bodies are never executed and impose no machine-code obligations. -/
+def hasNonInlA (q dB dC : Nat) : Bool :=
+  (List.range (mx q + 1)).any fun dA => !rowInl q (dA + (mx q + 1) * dB + (mx q + 1) ^ 2 * dC)
 def liveBlock (q x : Nat) : Bool :=
-  if q=16 ∨ q≤2 then true
-  else if q<9 ∨ x/(mx q+1)+x%(mx q+1) < 3 then blockCheck q (x/(mx q+1)) (x%(mx q+1)) else true
+  if q = 16 then true
+  else if hasNonInlA q (x / (mx q + 1)) (x % (mx q + 1)) then blockCheck q (x / (mx q + 1)) (x % (mx q + 1)) else true
 /-- Number of ranks of group `q` (`216` r6, `125` r5, `49` the r7 pair). -/
 def nRank (q : Nat) : Nat := if q=16 then 49 else (mx q+1)^3
 /-- Number of shared-body indices of group `q` (`(mx+1)^2`; the r7 pair: 7, indexed by `dB`). -/
@@ -4433,42 +4460,68 @@ private theorem sum_range_three' (f : Nat → Nat) (n : Nat) :
       Nat.add_assoc, Nat.reduceAdd]
     omega
 
-/-- Campaign T51: the r6 groups 0..8 and the r7 pair (group 16) always take their table jump; of the kept r5 groups
-only the penalised rows 10, 11, 12 can (digit sum below 3); the checksum chain 50 never does. -/
+/-- Stage 2B: all 9 r6 groups (0..8) take their table jump; r5 groups 9..15 take one iff not inlined in `r5RowInl`;
+the r7 pair (16) and checksum (50) never do. -/
 theorem jumps_source (c : NCtx) (hds : c.DigitsOk) (digits : List Nat)
     (hd : ∀ i, i < 51 → digits.getD i 0 = c.dig i) :
-    c.jumps = 6 + dispatchPenalty 0 digits := by
+    c.jumps = 9 + CanonicalPolicy.topR5Penalty digits := by
   have h51 : c.jumps = ((List.range (3*17)).map c.tableJump).sum := rfl
   have hq : ∀ q ∈ List.range 17, c.tableJump (3*q) + c.tableJump (3*q+1) + c.tableJump (3*q+2) =
-      (if 3 ≤ q ∧ q < 9 then 1 else 0) +
-        (if (q = 10 ∨ q = 11 ∨ q = 12) ∧
-          digits.getD (3*q) 0 + digits.getD (3*q+1) 0 + digits.getD (3*q+2) 0 < 3 then 1 else 0) := by
+      (if q < 9 then 1 else 0) +
+        (if 9 ≤ q ∧ q < 16 ∧ !CanonicalPolicy.r5RowInl (q - 9)
+          (digits.getD (3*q) 0 + 5 * digits.getD (3*q+1) 0 + 25 * digits.getD (3*q+2) 0) then 1 else 0) := by
     intro q hq
     have hq := List.mem_range.mp hq
-    have h1 : c.tableJump (3*q+1) = 0 := by
-      unfold tableJump; rw [if_neg (by omega)]
-    have h2 : c.tableJump (3*q+2) = 0 := by
-      unfold tableJump; rw [if_neg (by omega)]
+    have h1 : c.tableJump (3*q+1) = 0 := by unfold tableJump; rw [if_neg (by omega)]
+    have h2 : c.tableJump (3*q+2) = 0 := by unfold tableJump; rw [if_neg (by omega)]
     rw [h1, h2]
     by_cases h16 : q = 16
     · subst h16
+      have hr16 : rowInl 16 (c.kOf 16) = true := by unfold rowInl; simp only [decide_true, Bool.true_or]
       unfold tableJump
-      simp [rowInl, inl]
-    · rw [hd (3*q) (by omega), hd (3*q+1) (by omega), hd (3*q+2) (by omega),
-        ← cost_kss_kOf c hds q (by omega)]
-      unfold tableJump
-      rw [show 3*q/3 = q by omega]
-      simp only [show (3*q)%3 = 0 by omega, show 3*q < 50 by omega, and_self, true_and, rowInl, inl]
-      generalize kss q (c.kOf q) = x
-      interval_cases q <;> simp <;> omega
+      rw [show 3*16/3 = 16 by decide, hr16]
+      simp only [show ¬(16 < 9) by decide, show ¬(16 < 16) by decide, Bool.true_eq_false, and_false, false_and, ite_false, Nat.zero_add, Nat.add_zero]
+    · by_cases h9 : q < 9
+      · have hr0 : rowInl q (c.kOf q) = false := by
+          unfold rowInl; simp only [h16, show ¬(9 ≤ q ∧ q < 16) by omega, decide_false, Bool.false_and, Bool.false_or]
+        unfold tableJump
+        rw [show 3*q/3 = q by omega, hr0]
+        simp only [show (3*q)%3 = 0 by omega, show 3*q < 50 by omega, h9, show ¬(9 ≤ q) by omega, false_and, and_self, ite_true, ite_false, Nat.add_zero]
+      · have hk : digits.getD (3*q) 0 + 5 * digits.getD (3*q+1) 0 + 25 * digits.getD (3*q+2) 0 = c.kOf q := by
+          rw [hd (3*q) (by omega), hd (3*q+1) (by omega), hd (3*q+2) (by omega)]
+          unfold kOf mx; rw [if_neg h16, if_neg h9, if_pos (by omega)]; ring
+        have hrq : rowInl q (c.kOf q) = CanonicalPolicy.r5RowInl (q - 9) (c.kOf q) := by
+          unfold rowInl; simp only [h16, show 9 ≤ q ∧ q < 16 by omega, and_self, decide_false, decide_true, Bool.false_or, Bool.true_and]
+        rw [hk]; unfold tableJump; rw [show 3*q/3 = q by omega, hrq, if_neg h9]
+        cases CanonicalPolicy.r5RowInl (q - 9) (c.kOf q)
+        · simp only [show (3*q)%3 = 0 by omega, show 3*q < 50 by omega, show 9 ≤ q by omega, show q < 16 by omega, Bool.not_false, and_self, ite_true, Nat.zero_add, Nat.add_zero]
+        · simp only [Bool.not_true, Bool.true_eq_false, Bool.false_eq_true, and_false, ite_false, Nat.zero_add, Nat.add_zero]
   rw [h51, sum_range_three', List.map_congr_left hq]
-  have hsplit := sum_map_add (List.range 17) (fun q => if 3 ≤ q ∧ q < 9 then 1 else 0)
-    (fun q => if (q = 10 ∨ q = 11 ∨ q = 12) ∧
-      digits.getD (3*q) 0 + digits.getD (3*q+1) 0 + digits.getD (3*q+2) 0 < 3 then 1 else 0)
-  have h10 : ((List.range 17).map fun q => if 3 ≤ q ∧ q < 9 then 1 else 0).sum = 6 := by decide +kernel
-  rw [hsplit, h10]
-  unfold dispatchPenalty topDispatchPenalty
-  rw [if_pos rfl, sum_flags]
+  have hsplit := sum_map_add (List.range 17) (fun q => if q < 9 then 1 else 0)
+    (fun q => if 9 ≤ q ∧ q < 16 ∧ !CanonicalPolicy.r5RowInl (q - 9)
+      (digits.getD (3*q) 0 + 5 * digits.getD (3*q+1) 0 + 25 * digits.getD (3*q+2) 0) then 1 else 0)
+  have h9 : ((List.range 17).map fun q => if q < 9 then 1 else 0).sum = 9 := by decide
+  rw [hsplit, h9]
+  have hr : List.range 17 = List.range 9 ++ List.range' 9 7 ++ [16] := by decide
+  rw [hr, List.map_append, List.map_append, List.sum_append, List.sum_append]
+  have hz1 : ((List.range 9).map fun q => if 9 ≤ q ∧ q < 16 ∧ !CanonicalPolicy.r5RowInl (q - 9)
+      (digits.getD (3*q) 0 + 5 * digits.getD (3*q+1) 0 + 25 * digits.getD (3*q+2) 0) then 1 else 0).sum = 0 := by
+    have : ∀ q ∈ List.range 9, (if 9 ≤ q ∧ q < 16 ∧ !CanonicalPolicy.r5RowInl (q - 9)
+        (digits.getD (3*q) 0 + 5 * digits.getD (3*q+1) 0 + 25 * digits.getD (3*q+2) 0) then 1 else 0) = 0 := by
+      intro q hq; have := List.mem_range.mp hq; rw [if_neg (by omega)]
+    rw [List.map_congr_left this]; simp
+  have hz2 : (([16]).map fun q => if 9 ≤ q ∧ q < 16 ∧ !CanonicalPolicy.r5RowInl (q - 9)
+      (digits.getD (3*q) 0 + 5 * digits.getD (3*q+1) 0 + 25 * digits.getD (3*q+2) 0) then 1 else 0).sum = 0 := by
+    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, show ¬(16 < 16) by decide, false_and, and_false, ite_false, Nat.add_zero]
+  rw [hz1, hz2, Nat.zero_add, Nat.add_zero]
+  unfold CanonicalPolicy.topR5Penalty
+  rw [sum_flags]
+  apply congrArg (9 + ·)
+  apply congrArg List.length
+  apply List.filter_congr; intro q hq
+  have hq' := List.mem_range'_1.mp hq
+  simp only [show 9 ≤ q by omega, show q < 16 by omega, true_and]
+  cases CanonicalPolicy.r5RowInl (q - 9) (digits.getD (3 * q) 0 + 5 * digits.getD (3 * q + 1) 0 + 25 * digits.getD (3 * q + 2) 0) <;> rfl
 
 theorem bufferCredit_source (c : NCtx) (digits : List Nat)
     (hd : ∀ i, i < 51 → digits.getD i 0 = c.dig i) :
@@ -4482,42 +4535,34 @@ theorem bufferCredit_source (c : NCtx) (digits : List Nat)
   simp only [decide_eq_decide]
   exact c.bufferSafe_source digits hd i hi'
 
-theorem jumps_le_thirteen (c : NCtx) : c.jumps ≤ 13 := by
-  have h : ∀ i, c.tableJump i ≤
-      (if i%3=0 ∧ i<50 ∧ inl (i/3)=false then 1 else 0) := by
+theorem jumps_le_sixteen (c : NCtx) : c.jumps ≤ 16 := by
+  have h : ∀ i, c.tableJump i ≤ (if i%3=0 ∧ i<48 then 1 else 0) := by
     intro i
     unfold tableJump
     by_cases hj : (i%3=0 ∧ i<50) ∧ rowInl (i/3) (c.kOf (i/3))=false
     · rw [if_pos hj]
-      have hh : inl (i/3) = false := by
-        have hh := hj.2
-        simp only [rowInl, Bool.or_eq_false_iff] at hh
-        exact hh.1
-      simp [hj.1.1, hj.1.2, hh]
-    · rw [if_neg hj]
-      exact Nat.zero_le _
-  have H : ∀ L : List Nat, (L.map c.tableJump).sum ≤
-      (L.map fun i => if i%3=0 ∧ i<50 ∧ inl (i/3)=false then 1 else 0).sum := by
-    intro L
-    induction L with
+      have h16 : i / 3 ≠ 16 := by intro he; rw [he] at hj; simp [rowInl] at hj
+      rw [if_pos ⟨hj.1.1, by omega⟩]
+    · rw [if_neg hj]; exact Nat.zero_le _
+  have H : ∀ L : List Nat, (L.map c.tableJump).sum ≤ (L.map fun i => if i%3=0 ∧ i<48 then 1 else 0).sum := by
+    intro L; induction L with
     | nil => simp
     | cons i L ih => simp only [List.map_cons, List.sum_cons]; exact Nat.add_le_add (h i) ih
   have H0 := H (List.range 51)
-  have he : ((List.range 51).map fun i => if i%3=0 ∧ i<50 ∧ inl (i/3)=false then 1 else 0).sum=13 := by
-    decide +kernel
+  have he : ((List.range 51).map fun i => if i%3=0 ∧ i<48 then 1 else 0).sum = 16 := by decide +kernel
   simpa [jumps, he] using H0
 
-theorem chainsCost_any (c : NCtx) (hds : c.DigitsOk) : c.chainsCost 0 51 ≤ 2341 := by
+theorem chainsCost_any (c : NCtx) (hds : c.DigitsOk) : c.chainsCost 0 51 ≤ 2344 := by
   have hb := c.chainsCost_buffer_balance hds
-  have hj := c.jumps_le_thirteen
+  have hj := c.jumps_le_sixteen
   omega
 
-/-- Campaign T51 cost law of the 51 chains at an accepted word (digit sum 152):
-`2328 + 10 + penalty - 9·152 = 970 + penalty`. -/
+/-- Stage 2B cost law of the 51 chains at an accepted word (digit sum 152):
+`2328 + 9 + r5Penalty - 9·152 = 969 + r5Penalty`. -/
 theorem chainsCost_accepted (c : NCtx) (hds : c.DigitsOk) (v : Digest) (digits : List Nat)
     (hdec : decode 0 v = some digits)
     (hd : ∀ i, i < 51 → digits.getD i 0 = c.dig i) :
-    c.chainsCost 0 51 + topCredit v + 4*savedCopies 0 digits = 966 + dispatchPenalty 0 digits := by
+    c.chainsCost 0 51 + topCredit v + 4*savedCopies 0 digits = 969 + CanonicalPolicy.topR5Penalty digits := by
   obtain ⟨-, -, ⟨hs1, -⟩, rfl⟩ := decode_top_some hdec
   have hlen : (dataDigits 0 v ++ [target 0 - (dataDigits 0 v).sum]).length = 51 := by
     simp [dataDigits_top_length]
@@ -4691,13 +4736,13 @@ theorem g9_value_old (W : Word) :
       omega
     rw [this]; ring
   rw [hm, ofNat_add_ofNat, even_andNot1' _ (by omega)]
-theorem g9_cell (f : Nat) (h2 : 2 ≤ f) (hf : f ≤ 126) : BitVec.ofNat 64 (4096*f+1812)=pcOf (cellW 9 (126-f)) := by
+theorem g9_cell (f : Nat) (h2 : 2 ≤ f) (hf : f ≤ 126) : BitVec.ofNat 64 (4096*f+1884)=pcOf (cellW 9 (126-f)) := by
   unfold pcOf cellW entOff; norm_num; congr 1; omega
-theorem g9_fault : (BitVec.ofNat 64 (4096*0+1812)).toNat<0x1000 := by decide +kernel
+theorem g9_fault : (BitVec.ofNat 64 (4096*0+1884)).toNat<0x1000 := by decide +kernel
 /-- f = 1 lands on `cellW 9 125 = entOff 9` (zero word, as rank 125 of every r5 group); f = 127 lands on the zeroed
 f=127 slot (word 129204, the old Merkle tail, relocated to 33294). -/
-theorem g9_one : BitVec.ofNat 64 (4096*1+1812)=pcOf (entOff 9) := by unfold pcOf entOff; decide +kernel
-theorem g9_top : BitVec.ofNat 64 (4096*127+1812)=pcOf 129477 := by unfold pcOf; decide +kernel
+theorem g9_one : BitVec.ofNat 64 (4096*1+1884)=pcOf (entOff 9) := by unfold pcOf entOff; decide +kernel
+theorem g9_top : BitVec.ofNat 64 (4096*127+1884)=pcOf 129495 := by unfold pcOf; decide +kernel
 theorem prologue_value (W : Word) :
     (((W <<< (BitVec.ofNat 64 12).toNat) &&& 520192#64)+BitVec.ofNat 64 (1168)) &&& ~~~1#64 =
       BitVec.ofNat 64 (4096*(W.toNat%128)+1168) := by
@@ -4723,21 +4768,21 @@ theorem g0_shift (W : Word) : (W <<< 56) >>> 45 = BitVec.ofNat 64 (2048 * (W.toN
   norm_num
 /-- The g0 dispatch target (jalr -744) for a field value `raw >= 1`. -/
 theorem g0_target (W : Word) (raw : Nat) (hr : W.toNat % 256 = raw) (h1 : 1 ≤ raw) :
-    (((W <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-48)) &&& ~~~1#64 = BitVec.ofNat 64 (2048 * raw - 48) := by
+    (((W <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-1820)) &&& ~~~1#64 = BitVec.ofNat 64 (2048 * raw - 1820) := by
   have hr' : raw < 256 := by omega
-  have e : BitVec.ofNat 64 (2048 * raw) + BitVec.ofNat 64 (2^64-48) = BitVec.ofNat 64 (2048 * raw - 48) := by
+  have e : BitVec.ofNat 64 (2048 * raw) + BitVec.ofNat 64 (2^64-1820) = BitVec.ofNat 64 (2048 * raw - 1820) := by
     rw [ofNat_add_ofNat]
     apply BitVec.eq_of_toNat_eq
     simp only [BitVec.toNat_ofNat]
     omega
   rw [g0_shift, hr, e, even_andNot1' _ (by omega)]
-theorem g0_cell (raw : Nat) (h3 : 3 ≤ raw) : BitVec.ofNat 64 (2048 * raw - 48) = pcOf (cell6 0 raw) := by
+theorem g0_cell (raw : Nat) (h3 : 3 ≤ raw) : BitVec.ofNat 64 (2048 * raw - 1820) = pcOf (cell6 0 raw) := by
   unfold pcOf cell6; simp only [if_true]; congr 1; omega
-theorem g0_low (raw : Nat) (h3 : raw < 3) : (BitVec.ofNat 64 (2048 * raw - 48)).toNat < 0x1000 := by
+theorem g0_low (raw : Nat) (h3 : raw < 3) : (BitVec.ofNat 64 (2048 * raw - 1820)).toNat < 0x1000 := by
   simp only [BitVec.toNat_ofNat]; omega
 /-- Field value 0: the target `2^64 - 880` lies far above the code. -/
 theorem g0_target0 (W : Word) (hr : W.toNat % 256 = 0) :
-    0x1000 + 4 * 257280 ≤ ((((W <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-48)) &&& ~~~1#64).toNat := by
+    0x1000 + 4 * 257280 ≤ ((((W <<< 56) >>> 45) + BitVec.ofNat 64 (2^64-1820)) &&& ~~~1#64).toNat := by
   rw [g0_shift, hr, Nat.mul_zero, ofNat_add_ofNat, even_andNot1' _ (by omega)]
   simp only [BitVec.toNat_ofNat]; omega
 theorem land_mask8 (n : Nat) : n &&& (256*(2^8-1)) = 256*(n/256%2^8) := by
@@ -4799,15 +4844,15 @@ theorem ofNat_add_pow64 (n : Nat) : BitVec.ofNat 64 (n + 2^64) = BitVec.ofNat 64
 theorem ck_target (a m : Nat) (ha : a+m ≤ 231) (hm : m ≤ 12) :
     ((BitVec.ofNat 64 (s8K 16) - BitVec.ofNat 64 (256*a)) + BitVec.ofNat 64 (2^64+2044-256*m)) &&& ~~~1#64 =
       pcOf (ckWord (a+m)) := by
-  have hy : 256*a ≤ s8K 16 := by unfold s8K s8T; omega
+  have hy : 256*a ≤ s8K 16 := by unfold s8K; omega
   have e : s8K 16 - 256*a + (2^64+2044-256*m) = (0x1000 + 4*ckWord (a+m)) + 2^64 := by
-    unfold s8K s8T ckWord; omega
+    unfold s8K ckWord; omega
   rw [bv_sub_add _ _ _ hy, e, ofNat_add_pow64, even_andNot1' _ (by omega)]
 /-- The r6 field read by the dispatch into group `h` (1..8): bits `8h..8h+7` (h < 7), `112..119` (g7),
 `120..127` (g8) (`= T3.r6Shift h`). -/
 def r6Pos (h : Nat) : Nat := if h=8 then 120 else 8*h
 theorem cell6_tab (h r : Nat) (h1 : 1 ≤ h) (h8 : h ≤ 8) :
-    cell6 h r = if r<3 then 2^62+512*r+([0,35,151,278,319,325,331,407,413].getD h 0)-1536 else 512*(r-3)+([0,35,151,278,319,325,331,407,413].getD h 0) := by
+    cell6 h r = if r<3 then 2^62+512*r+([57,422,48,431,437,449,42,443,36].getD h 0)-1536 else 512*(r-3)+([57,422,48,431,437,449,42,443,36].getD h 0) := by
   unfold cell6; rw [if_neg (by omega)]
 theorem r6Off_lt (h : Nat) : r6Off h < 64 := by unfold r6Off; omega
 end SigGolfCandidate.T3M.Nonbinary

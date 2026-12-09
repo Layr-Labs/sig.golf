@@ -23,7 +23,7 @@ theorem expand (sk : BitVec 256) (message : SigGolfCandidate.T3.Message) (pk : P
   have hw:=OuterCompactInitial.input_words OuterImages.expandImage message pk sig
   have hz:=OuterCompactInitial.tail_zero OuterImages.expandImage hlen message pk sig
   rw [OuterExpandSource.expandN_source message (SigGolfCandidate.T3M.Verify.decD pk) _ (SharedCodec.fill_sigDecC _)]
-  by_cases bad:12288≤(SharedCodec.sigDecC b).policyHints.toNat
+  by_cases bad:16384≤(SharedCodec.sigDecC b).policyHints.toNat
   · rw [if_pos bad]
     have hc : ¬SharedCodec.nOfB b<PrePass.nCanon := by
       have h1:=(SharedCodec.policyHints_sigDecC_ge_iff b).mp bad
@@ -34,7 +34,7 @@ theorem expand (sk : BitVec 256) (message : SigGolfCandidate.T3.Message) (pk : P
     exact (TBSim.steps su (OuterForestHalt.finish (sk:=sk) (r:=none) (Or.inl up))).mono
       (by unfold work;omega) (fun _ _ h=>h)
   · rw [if_neg bad]
-    have hh:(SharedCodec.sigDecC b).policyHints.toNat<12288:=by omega
+    have hh:(SharedCodec.sigDecC b).policyHints.toNat<16384:=by omega
     have hc:SharedCodec.nOfB b<PrePass.nCanon:=by
       have h1:=(SharedCodec.policyHints_sigDecC_ge_iff b).not.mp bad
       rw [SharedCodec.R_mul_360] at h1

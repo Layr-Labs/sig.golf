@@ -71,7 +71,7 @@ open SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGol
 open SigGolfCandidate.T3
 namespace LCtx
 variable {P : SigGolfCandidate.Legacy.Hash → Prop}
-def headOK (c : LCtx) (i : Nat) : Prop := i % 3 = 0 → i ≠ 42 → rankFloor (i/3) ≤ c.kOf (i/3)
+def headOK (c : LCtx) (i : Nat) : Prop := i ≠ 42 → rankFloor (i/3) ≤ c.kOf (i/3)
 theorem kOf_digits (c : LCtx) (t : Nat) (ht : t < 14) :
     c.kOf t % 8 = c.dig (3 * t) ∧ c.kOf t / 8 % 8 = c.dig (3 * t + 1) ∧ c.kOf t / 64 = c.dig (3 * t + 2) := by
   unfold kOf
@@ -80,43 +80,66 @@ theorem kOf_digits (c : LCtx) (t : Nat) (ht : t < 14) :
   have h2 : c.dig (3 * t + 2) < 8 := by unfold dig; split_ifs <;> omega
   refine ⟨?_, ?_, ?_⟩ <;> omega
 theorem dig_lt8 (c : LCtx) (i : Nat) (hi : i < 42) : c.dig i < 8 := by unfold dig; split_ifs <;> omega
+theorem lowRowInl_zero (k : Nat) : lowRowInl 0 k = false := by
+  simp [lowRowInl, ClaudeWCT.WCT9.CanonicalPolicy.lowRowInl, ClaudeWCT.WCT9.CanonicalPolicy.lowInlMask]
+theorem lowRowInl_ne0 (t k : Nat) (h : lowRowInl t k = true) : t ≠ 0 := by
+  rintro rfl; rw [lowRowInl_zero] at h; cases h
+theorem lowRowInl_rank_ge (t k : Nat) (ht : t < 14) (hk : k < 512) (h : lowRowInl t k = true) :
+    rankFloor t ≤ k := by
+  have hlo : (List.range 14).all (fun q => (List.range (rankFloor q)).all (fun r => !lowRowInl q r)) = true := by decide +kernel
+  by_contra hlt
+  have h1 := List.all_eq_true.mp hlo t (List.mem_range.mpr ht)
+  have h2 := List.all_eq_true.mp h1 k (List.mem_range.mpr (by omega))
+  simp [h] at h2
+theorem liveTriBlock_of (c : LCtx) (t : Nat) (ht : t < 14) (hRank : rankFloor t ≤ c.kOf t)
+    (hni : lowRowInl t (c.kOf t) = false) :
+    liveTriBlock t (c.dig (3 * t + 1)) (c.dig (3 * t + 2)) = true := by
+  unfold liveTriBlock
+  rw [List.any_eq_true]
+  refine ⟨c.dig (3 * t), List.mem_range.mpr (c.dig_lt8 (3 * t) (by omega)), ?_⟩
+  have hk : c.dig (3 * t) + 8 * c.dig (3 * t + 1) + 64 * c.dig (3 * t + 2) = c.kOf t := rfl
+  rw [hk]; simp [hRank, hni]
 theorem blk_at (c : LCtx) (i : Nat) (hi : i < 42) :
     blkCheck (i / 3) (c.dig (3 * (i / 3) + 1)) (c.dig (3 * (i / 3) + 2)) = true :=
   blkCheck_at _ _ _ (by omega) (c.dig_lt8 _ (by omega)) (c.dig_lt8 _ (by omega))
-theorem chk_headJ (c : LCtx) (i : Nat) (hi : i < 42) (h0 : i % 3 = 0) (hd : c.dig i < 7) (hRank : c.headOK i) :
+theorem chk_headJ (c : LCtx) (i : Nat) (hi : i < 42) (h0 : i % 3 = 0) (hni : lowRowInl (i / 3) (c.kOf (i / 3)) = false)
+    (hd : c.dig i < 7) (hRank : c.headOK i) :
     vrun (c.startPc i) 7 = some (headJHB .x4 (offL i) (c.rungPc i (c.dig i) + rLen i (c.dig i)) i (c.dig i)
       (hSlot i (c.dig i)) (lowerG i)) ∧
     vrun (c.rungPc i (c.dig i) + rLen i (c.dig i)) 1 = some (ecallR (c.rungPc i (c.dig i) + rLen i (c.dig i))) := by
   obtain ⟨t, rfl⟩ : ∃ t, i = 3 * t := ⟨i / 3, by omega⟩
   have et : 3 * t / 3 = t := by omega
+  rw [et] at hni
   have he := entCheck_at t (c.kOf t) (by omega) (c.kOf_lt t (by omega))
   obtain ⟨k1, k2, k3⟩ := c.kOf_digits t (by omega)
-  have hRank' : rankFloor t ≤ c.kOf t := by simpa [et] using hRank h0 (by omega)
+  have hRank' : rankFloor t ≤ c.kOf t := by simpa [et] using hRank (by omega)
   unfold entCheck at he
-  rw [if_neg (by omega : ¬ c.kOf t < rankFloor t)] at he
+  rw [if_neg (by omega : ¬ c.kOf t < rankFloor t), if_neg (by simp [hni])] at he
   rw [k1, k2, k3, if_neg (by omega), Bool.and_eq_true] at he
   have hs : c.startPc (3 * t) = entW t (c.kOf t) := by
     unfold startPc; rw [if_neg (by omega), if_pos h0, et]
   have hr : c.rungPc (3 * t) (c.dig (3 * t)) = triBase t (c.dig (3 * t + 1)) (c.dig (3 * t + 2)) + 2 * c.dig (3 * t) +
       (if t = 0 then 1 else 0) := by
-    unfold rungPc tb; rw [if_pos ⟨h0, by omega⟩, et]; split_ifs <;> omega
+    unfold rungPc tb; rw [et, hni, if_pos ⟨h0, by omega, rfl⟩]; split_ifs <;> omega
   rw [hs, hr]
   exact ⟨rOK_eq he.1, rOK_eq he.2⟩
-theorem chk_copyJ (c : LCtx) (i : Nat) (hi : i < 42) (h0 : i % 3 = 0) (hd : c.dig i = 7) (hRank : c.headOK i) (hiz : i ≠ 0) :
+theorem chk_copyJ (c : LCtx) (i : Nat) (hi : i < 42) (h0 : i % 3 = 0) (hni : lowRowInl (i / 3) (c.kOf (i / 3)) = false)
+    (hd : c.dig i = 7) (hRank : c.headOK i) (hiz : i ≠ 0) :
     vrun (c.startPc i) 7 = some (copyNB .x4 (offL i) (slotL i) (c.endPc i) (lowerG i)) := by
   obtain ⟨t, rfl⟩ : ∃ t, i = 3 * t := ⟨i / 3, by omega⟩
   have et : 3 * t / 3 = t := by omega
+  rw [et] at hni
   have he := entCheck_at t (c.kOf t) (by omega) (c.kOf_lt t (by omega))
   obtain ⟨k1, k2, k3⟩ := c.kOf_digits t (by omega)
-  have hRank' : rankFloor t ≤ c.kOf t := by simpa [et] using hRank h0 (by omega)
+  have hRank' : rankFloor t ≤ c.kOf t := by simpa [et] using hRank (by omega)
   unfold entCheck at he
-  rw [if_neg (by omega : ¬ c.kOf t < rankFloor t)] at he
+  rw [if_neg (by omega : ¬ c.kOf t < rankFloor t), if_neg (by simp [hni])] at he
   rw [k1, k2, k3, if_pos hd, if_neg (by omega : t ≠ 0)] at he
   have hs : c.startPc (3 * t) = entW t (c.kOf t) := by
     unfold startPc; rw [if_neg (by omega), if_pos h0, et]
   have hq : c.endPc (3 * t) = pcB t (c.dig (3 * t + 1)) (c.dig (3 * t + 2)) +
       (if c.dig (3*t+1)=7 then 4 else 0) := by
-    unfold endPc tB; rw [if_neg (by omega), if_pos h0, et]
+    unfold endPc tB; rw [if_neg (by omega), if_pos h0, et, if_neg (by simp [hni])]
     simp only [hd, true_and, show 0<3*t by omega]
   rw [hs, hq]
   exact rOK_eq he
@@ -124,72 +147,114 @@ theorem ck_parts (k : Nat) (hk : k < 8) : partOK 42 k (ckSlot k) = true := by
   have h := ckCheck_ok
   unfold ckCheck at h
   exact List.all_eq_true.mp h k (List.mem_range.mpr hk)
-theorem part_at (c : LCtx) (i : Nat) (hi : i ≤ 42) (hnl : i % 3 ≠ 0 ∨ i = 42) (hck : i = 42 → c.ck < 8)
-    (hNS : ¬c.bufferSafe i) : partOK i (c.dig i) (c.startPc i) = true := by
+theorem part_at (c : LCtx) (i : Nat) (hi : i ≤ 42) (hnl : i % 3 ≠ 0 ∨ i = 42 ∨ lowRowInl (i / 3) (c.kOf (i / 3)) = true)
+    (hck : i = 42 → c.ck < 8) (hRank : c.headOK i) (hNS : ¬c.bufferSafe i) :
+    partOK i (c.dig i) (c.startPc i) = true := by
   by_cases h42 : i = 42
   · subst h42
     have hs : c.startPc 42 = ckSlot c.ck := by unfold startPc; simp
     rw [hs, c.dig42]; exact ck_parts c.ck (hck rfl)
-  have h0 : i % 3 ≠ 0 := by omega
   obtain ⟨t, r, rfl, hr⟩ : ∃ t r, i = 3 * t + r ∧ r < 3 := ⟨i / 3, i % 3, by omega, by omega⟩
   have et : (3 * t + r) / 3 = t := by omega
-  have hb := c.blk_at (3 * t + r) (by omega)
-  rw [et] at hb
-  unfold blkCheck at hb
-  simp only [Bool.and_eq_true] at hb
-  obtain ⟨⟨⟨-, hB⟩, hC⟩, -⟩ := hb
-  unfold startPc tB tC
-  rw [if_neg h42, et, if_neg (by omega)]
-  rcases (show r = 1 ∨ r = 2 by omega) with rfl | rfl
-  · have hskip : ¬(t=0 ∧ c.dig (3*t+1)=7) := by
-      intro h; apply hNS; exact ⟨h.2, Or.inr (Or.inl (by omega))⟩
-    have hjump : ¬(1<3*t+1 ∧ c.dig (3*t+1-1)=7 ∧ c.dig (3*t+1)=7) := by
-      intro h; apply hNS; exact ⟨h.2.2, Or.inr (Or.inr ⟨by omega,by omega,h.2.1⟩)⟩
-    rw [if_pos (by omega), if_neg hjump, Nat.add_zero]
-    simpa only [hskip, decide_false, Nat.add_zero] using hB
-  · have hskip : ¬(c.dig (3*t+1)=7 ∧ c.dig (3*t+2)=7) := by
-      intro h; apply hNS; refine ⟨h.2, Or.inr (Or.inr ⟨by omega,by omega,?_⟩)⟩
-      simpa only [show 3*t+2-1=3*t+1 by omega] using h.1
-    rw [if_neg (by omega)]
-    simpa only [hskip, decide_false] using hC
-theorem chk_headR (c : LCtx) (i : Nat) (hi : i ≤ 42) (hnl : i % 3 ≠ 0 ∨ i = 42) (hck : i = 42 → c.ck < 8)
-    (hd : c.dig i < 7) :
+  have hRank' : rankFloor t ≤ c.kOf t := by simpa [et] using hRank h42
+  cases hri : lowRowInl t (c.kOf t)
+  · have h0 : (3 * t + r) % 3 ≠ 0 := by rw [et, hri] at hnl; rcases hnl with h | h | h; exact h; exact absurd h h42; cases h
+    have hb := c.blk_at (3 * t + r) (by omega)
+    rw [et] at hb
+    unfold blkCheck at hb
+    rw [if_neg (by simp [c.liveTriBlock_of t (by omega) hRank' hri])] at hb
+    simp only [Bool.and_eq_true] at hb
+    obtain ⟨⟨⟨-, hB⟩, hC⟩, -⟩ := hb
+    unfold startPc tB tC
+    rw [if_neg h42, et, if_neg h0, hri]
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    rcases (show r = 1 ∨ r = 2 by omega) with rfl | rfl
+    · have hskip : ¬(t=0 ∧ c.dig (3*t+1)=7) := by
+        intro h; apply hNS; exact ⟨h.2, Or.inr (Or.inl (by omega))⟩
+      have hjump : ¬(1<3*t+1 ∧ c.dig (3*t+1-1)=7 ∧ c.dig (3*t+1)=7) := by
+        intro h; apply hNS; exact ⟨h.2.2, Or.inr (Or.inr ⟨by omega,by omega,h.2.1⟩)⟩
+      rw [if_pos (by omega), if_neg hjump, Nat.add_zero]
+      simpa only [hskip, decide_false, Nat.add_zero] using hB
+    · have hskip : ¬(c.dig (3*t+1)=7 ∧ c.dig (3*t+2)=7) := by
+        intro h; apply hNS; refine ⟨h.2, Or.inr (Or.inr ⟨by omega,by omega,?_⟩)⟩
+        simpa only [show 3*t+2-1=3*t+1 by omega] using h.1
+      rw [if_neg (by omega)]
+      simpa only [hskip, decide_false] using hC
+  · have he := entCheck_at t (c.kOf t) (by omega) (c.kOf_lt t (by omega))
+    obtain ⟨k1, k2, k3⟩ := c.kOf_digits t (by omega)
+    unfold entCheck at he
+    rw [if_neg (by omega : ¬ c.kOf t < rankFloor t), if_pos hri] at he
+    simp only [Bool.and_eq_true] at he
+    obtain ⟨⟨⟨hA, hB⟩, hC⟩, -⟩ := he
+    rw [k1] at hA; rw [k1, k2] at hB; rw [k2, k3] at hC
+    unfold startPc tB tC
+    rw [if_neg h42, et, hri]
+    simp only [↓reduceIte]
+    rcases (show r = 0 ∨ r = 1 ∨ r = 2 by omega) with rfl | rfl | rfl
+    · simp only [Nat.add_zero, show (3*t)%3=0 by omega, ↓reduceIte]; exact hA
+    · have ht0 : t ≠ 0 := lowRowInl_ne0 t (c.kOf t) hri
+      have hskip : ¬(c.dig (3*t)=7 ∧ c.dig (3*t+1)=7) := by
+        intro h; apply hNS; refine ⟨h.2, Or.inr (Or.inr ⟨by omega, by omega, ?_⟩)⟩
+        simpa only [show 3*t+1-1=3*t by omega] using h.1
+      have hjump : ¬(1<3*t+1 ∧ c.dig (3*t+1-1)=7 ∧ c.dig (3*t+1)=7) := by
+        intro h; apply hNS; exact ⟨h.2.2, Or.inr (Or.inr ⟨by omega, by omega, h.2.1⟩)⟩
+      rw [if_neg (by omega), if_pos (by omega), if_neg hjump, Nat.add_zero]
+      simpa only [hskip, decide_false, Nat.add_zero] using hB
+    · have hskip : ¬(c.dig (3*t+1)=7 ∧ c.dig (3*t+2)=7) := by
+        intro h; apply hNS; refine ⟨h.2, Or.inr (Or.inr ⟨by omega, by omega, ?_⟩)⟩
+        simpa only [show 3*t+2-1=3*t+1 by omega] using h.1
+      rw [if_neg (by omega), if_neg (by omega)]
+      simpa only [hskip, decide_false] using hC
+theorem chk_headR (c : LCtx) (i : Nat) (hi : i ≤ 42) (hnl : i % 3 ≠ 0 ∨ i = 42 ∨ lowRowInl (i / 3) (c.kOf (i / 3)) = true)
+    (hck : i = 42 → c.ck < 8) (hRank : c.headOK i) (hd : c.dig i < 7) :
     vrun (c.startPc i) 8 =
       some (headRVB .x4 (offL i) (c.dig i) (if c.dig i = 6 then some (slotL i) else none) (c.startPc i) i
         (lowerG i)) := by
-  have hp := c.part_at i hi hnl hck (fun h => by have := h.1; omega)
+  have hp := c.part_at i hi hnl hck hRank (fun h => by have := h.1; omega)
   unfold partOK at hp
   simp only [partOK, Bool.false_eq_true, ite_false] at hp
   rw [if_neg (by omega), Bool.and_eq_true] at hp
   exact rOK_eq hp.1
-theorem chk_copyF (c : LCtx) (i : Nat) (hi : i ≤ 42) (hnl : i % 3 ≠ 0 ∨ i = 42) (hck : i = 42 → c.ck < 8)
-    (hd : c.dig i = 7) (hNS : ¬c.bufferSafe i) :
+theorem chk_copyF (c : LCtx) (i : Nat) (hi : i ≤ 42) (hnl : i % 3 ≠ 0 ∨ i = 42 ∨ lowRowInl (i / 3) (c.kOf (i / 3)) = true)
+    (hck : i = 42 → c.ck < 8) (hRank : c.headOK i) (hd : c.dig i = 7) (hNS : ¬c.bufferSafe i) :
     vrun (c.startPc i) 4 = some (copyFHB .x4 (offL i) (slotL i) (c.startPc i) (lowerG i)) := by
-  have hp := c.part_at i hi hnl hck hNS
+  have hp := c.part_at i hi hnl hck hRank hNS
   unfold partOK at hp
   simp only [Bool.false_eq_true, ite_false] at hp
   rw [if_pos hd] at hp
   exact rOK_eq hp
-theorem rungPc_inline (c : LCtx) (i : Nat) (hnl : i % 3 ≠ 0 ∨ i = 42) :
+theorem rungPc_inline (c : LCtx) (i : Nat) (hnl : i % 3 ≠ 0 ∨ i = 42 ∨ lowRowInl (i / 3) (c.kOf (i / 3)) = true) :
     c.rungPc i (c.dig i) + rLen i (c.dig i) = c.startPc i + 4 := by
+  have hne0 : i ≠ 0 := by
+    rintro rfl
+    rcases hnl with h | h | h
+    · exact h rfl
+    · exact absurd h (by decide)
+    · exact lowRowInl_ne0 0 _ h rfl
   unfold rungPc rLen
-  rw [if_neg (by omega)]
+  have hcond : ¬ (i % 3 = 0 ∧ i ≠ 42 ∧ !lowRowInl (i / 3) (c.kOf (i / 3))) := by
+    rintro ⟨h1, h2, h3⟩; rcases hnl with h | h | h; exact h h1; exact h2 h; simp [h] at h3
+  rw [if_neg hcond]
   split_ifs <;> omega
 theorem chk_rung (c : LCtx) (i m : Nat) (hi : i ≤ 42) (hm : c.dig i ≤ m) (hm6 : m ≤ 6) (hm1 : 1 ≤ m)
-    (hfirst : (i % 3 ≠ 0 ∨ i = 42) → c.dig i < m) (hck : i = 42 → c.ck < 8) :
+    (hfirst : (i % 3 ≠ 0 ∨ i = 42 ∨ lowRowInl (i / 3) (c.kOf (i / 3)) = true) → c.dig i < m)
+    (hck : i = 42 → c.ck < 8) (hRank : c.headOK i) :
     vrun (c.rungPc i m) 3 = some (rungRB m (if m = 6 ∧ i ≠ 0 then some (outL i) else none) (c.rungPc i m)) := by
-  by_cases hl : i % 3 = 0 ∧ i ≠ 42
-  · obtain ⟨h0, h42⟩ := hl
+  by_cases hl : i % 3 = 0 ∧ i ≠ 42 ∧ lowRowInl (i / 3) (c.kOf (i / 3)) = false
+  · obtain ⟨h0, h42, hni⟩ := hl
     obtain ⟨t, rfl⟩ : ∃ t, i = 3 * t := ⟨i / 3, by omega⟩
     have et : 3 * t / 3 = t := by omega
+    rw [et] at hni
+    have hRank' : rankFloor t ≤ c.kOf t := by simpa [et] using hRank h42
     have hb := c.blk_at (3 * t) (by omega)
     rw [et] at hb
     unfold blkCheck at hb
+    rw [if_neg (by simp [c.liveTriBlock_of t (by omega) hRank' hni])] at hb
     simp only [Bool.and_eq_true] at hb
     have hR := hb.1.1.1
     have hr : c.rungPc (3 * t) m = triBase t (c.dig (3 * t + 1)) (c.dig (3 * t + 2)) + 2 * m +
         (if t = 0 then 1 else 0) := by
-      unfold rungPc tb; rw [if_pos ⟨h0, h42⟩, et]; split_ifs <;> omega
+      unfold rungPc tb; rw [et, hni, if_pos ⟨h0, h42, rfl⟩]; split_ifs <;> omega
     rw [hr]
     by_cases ht : t = 0
     · rw [if_pos ht] at hR
@@ -213,21 +278,34 @@ theorem chk_rung (c : LCtx) (i m : Nat) (hi : i ≤ 42) (hm : c.dig i ≤ m) (hm
         · rw [if_neg (fun h => h6 h.1), if_neg h6]
       rw [hsl]
       exact rOK_eq this
-  · have hnl : i % 3 ≠ 0 ∨ i = 42 := by omega
+  · have hnl : i % 3 ≠ 0 ∨ i = 42 ∨ lowRowInl (i / 3) (c.kOf (i / 3)) = true := by
+      cases hri : lowRowInl (i / 3) (c.kOf (i / 3))
+      · by_cases h1 : i % 3 = 0
+        · by_cases h2 : i = 42
+          · exact Or.inr (Or.inl h2)
+          · exact absurd ⟨h1, h2, hri⟩ hl
+        · exact Or.inl h1
+      · exact Or.inr (Or.inr rfl)
+    have hne0 : i ≠ 0 := by
+      rintro rfl
+      rcases hnl with h | h | h
+      · exact h rfl
+      · exact absurd h (by decide)
+      · exact lowRowInl_ne0 0 _ h rfl
     have hd := hfirst hnl
-    have hp := c.part_at i hi hnl hck (fun h => by have := h.1; omega)
+    have hp := c.part_at i hi hnl hck hRank (fun h => by have := h.1; omega)
     unfold partOK at hp
     simp only [Bool.false_eq_true, ite_false] at hp
     rw [if_neg (by omega), Bool.and_eq_true] at hp
     have := List.all_eq_true.mp hp.2 m (List.mem_range'_1.mpr ⟨by omega, by omega⟩)
+    have hcond : ¬ (i % 3 = 0 ∧ i ≠ 42 ∧ !lowRowInl (i / 3) (c.kOf (i / 3))) := by
+      rintro ⟨h1, h2, h3⟩; exact hl ⟨h1, h2, by simpa using h3⟩
     have hr : c.rungPc i m = c.startPc i + 5 + 2 * (m - (c.dig i + 1)) := by
-      unfold rungPc
-      rw [if_neg hl]
-      split_ifs <;> omega
-    have hw : outL i = slotL i := by unfold outL; rw [if_neg (by omega)]
+      unfold rungPc; rw [if_neg hcond]; split_ifs <;> omega
+    have hw : outL i = slotL i := by unfold outL; rw [if_neg hne0]
     have hsl : (if m = 6 ∧ i ≠ 0 then some (slotL i) else none) = (if m = 6 then some (slotL i) else none) := by
       by_cases h6 : m = 6
-      · rw [if_pos ⟨h6, by omega⟩, if_pos h6]
+      · rw [if_pos ⟨h6, hne0⟩, if_pos h6]
       · rw [if_neg (fun h => h6 h.1), if_neg h6]
     rw [hr, hw, hsl]
     exact rOK_eq this
@@ -240,9 +318,9 @@ open SigGolfCandidate.T3
 namespace LCtx
 variable {P : SigGolfCandidate.Legacy.Hash → Prop}
 theorem chk_rung' (c : LCtx) (i m : Nat) (hi : i ≤ 42) (hm : c.dig i < m) (hm6 : m ≤ 6) (hm1 : 1 ≤ m)
-    (hck : i = 42 → c.ck < 8) :
+    (hck : i = 42 → c.ck < 8) (hRank : c.headOK i) :
     vrun (c.rungPc i m) 3 = some (rungRB m (if m = 6 ∧ i ≠ 0 then some (outL i) else none) (c.rungPc i m)) :=
-  c.chk_rung i m hi (by omega) hm6 hm1 (fun _ => hm) hck
+  c.chk_rung i m hi (by omega) hm6 hm1 (fun _ => hm) hck hRank
 /-- The image's chain run from step `m` (C3: chain 0's last step keeps the high half, `stepHigh`). -/
 def rest (c : LCtx) (i m : Nat) (v : Digest) : M Digest :=
   (List.range' m (7 - m)).foldlM
@@ -270,12 +348,24 @@ theorem pcB_le_pcX (t b d : Nat) (hb : b<8) (hd : d<8) :
   have := partLen_ge b hb; have := partLen_ge d hd
   unfold pcX pcC; split_ifs <;> omega
 theorem tX_lt (c : LCtx) (i : Nat) (hi : i < 42) : c.tX i < 257214 := by
-  exact (lower_pc_bounds (i/3) _ _ (by omega) (c.dig_lt8 _ (by omega)) (c.dig_lt8 _ (by omega))).2
+  unfold tX
+  cases hri : lowRowInl (i / 3) (c.kOf (i / 3))
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    exact (lower_pc_bounds (i/3) _ _ (by omega) (c.dig_lt8 _ (by omega)) (c.dig_lt8 _ (by omega))).2
+  · simp only [↓reduceIte]
+    have hr := lowRowInl_rank_ge (i / 3) (c.kOf (i / 3)) (by omega) (c.kOf_lt _ (by omega)) hri
+    have he := entW_valid (i / 3) (c.kOf (i / 3)) (by omega) (c.kOf_lt _ (by omega)) hr
+    have h1 := partLen_le (c.kOf (i / 3) % 8)
+    have h2 := partLen_le (c.kOf (i / 3) / 8 % 8)
+    have h3 := partLen_le (c.kOf (i / 3) / 64)
+    unfold lowInlX lowInlC lowInlB; split_ifs <;> omega
 theorem startPc_lt (c : LCtx) (i : Nat) (hi : i ≤ 42) (hck : i = 42 → c.ck < 8) (hRank : c.headOK i) : c.startPc i < 257214 := by
   by_cases h42 : i=42
   · subst i; simp only [startPc, if_true]; rw [ckSlot_lt8 _ (hck rfl)]; omega
+  have ha := c.dig_lt8 (3*(i/3)) (by omega)
   have hb := c.dig_lt8 (3*(i/3)+1) (by omega)
   have hd := c.dig_lt8 (3*(i/3)+2) (by omega)
+  obtain ⟨k1, k2, k3⟩ := c.kOf_digits (i/3) (by omega)
   have hx := c.tX_lt i (by omega)
   have hp := partLen_ge _ hb
   have hq := partLen_ge _ hd
@@ -283,11 +373,15 @@ theorem startPc_lt (c : LCtx) (i : Nat) (hi : i ≤ 42) (hck : i = 42 → c.ck <
   unfold startPc; rw [if_neg h42]
   by_cases h3 : i%3=0
   · rw [if_pos h3]
-    exact lt_trans (entW_valid (i/3) _ (by omega) (c.kOf_lt _ (by omega)) (hRank h3 h42)) (by omega)
+    exact lt_trans (entW_valid (i/3) _ (by omega) (c.kOf_lt _ (by omega)) (hRank h42)) (by omega)
   · rw [if_neg h3]
-    unfold tX pcX pcC at hx
-    unfold tB tC pcC
-    split_ifs at * <;> omega
+    unfold tX lowInlX lowInlC lowInlB pcX pcC at hx
+    unfold tB tC lowInlC lowInlB pcC
+    rw [k1, k2, k3] at hx
+    try rw [k1]
+    try rw [k2]
+    try rw [k3]
+    cases hri : lowRowInl (i / 3) (c.kOf (i / 3)) <;> simp only [hri, Bool.false_eq_true, ↓reduceIte] at hx ⊢ <;> split_ifs at * <;> omega
 theorem rungPc_land_lt (c : LCtx) (i m : Nat) (hi : i≤42) (hdm : c.dig i ≤ m)
     (hm : m ≤ 6) (hck : i = 42 → c.ck < 8) : c.rungPc i m + rLen i m < 257214 := by
   have hd6 : c.dig i<7 := by omega
@@ -301,15 +395,19 @@ theorem rungPc_land_lt (c : LCtx) (i m : Nat) (hi : i≤42) (hdm : c.dig i ≤ m
       omega
     · have hb := c.dig_lt8 (3*(i/3)+1) (by omega)
       have hd := c.dig_lt8 (3*(i/3)+2) (by omega)
+      obtain ⟨k1, k2, k3⟩ := c.kOf_digits (i/3) (by omega)
       have hx := c.tX_lt i (by omega)
       have hp := partLen_ge _ hb
       have hq := partLen_ge _ hd
       have hskip : ¬(0 < i ∧ c.dig i = 7 ∧ c.dig (i+1) = 7) := by omega
       unfold endPc
       simp only [if_neg h42,if_neg hskip,Nat.add_zero]
-      unfold tX pcX pcC at hx
-      unfold tB tC tX pcX pcC
-      split_ifs at * <;> omega
+      unfold tX lowInlX lowInlC lowInlB pcX pcC at hx
+      unfold tB tC tX lowInlX lowInlC lowInlB pcX pcC
+      try rw [k1] at hx ⊢
+      try rw [k2] at hx ⊢
+      try rw [k3] at hx ⊢
+      cases hri : lowRowInl (i / 3) (c.kOf (i / 3)) <;> simp only [hri, Bool.false_eq_true, ↓reduceIte] at hx ⊢ <;> split_ifs at * <;> omega
   have hle : c.rungPc i m+rLen i m ≤ c.rungPc i 6+rLen i 6+1 := by
     unfold rungPc rLen
     split_ifs <;> omega
@@ -358,8 +456,23 @@ theorem xbf_fault (c : LCtx) {s0 : MachineState} (hk : ∀ p ∈ c.known, s0.get
   rcases hb with hb | hb
   · exact Or.inl hb
   · right; omega
+theorem xOK_at (c : LCtx) (t : Nat) (ht : t < 14) (hRank : rankFloor t ≤ c.kOf t) :
+    xOKAt t (c.tX (3 * t + 2)) = true := by
+  have et : (3 * t + 2) / 3 = t := by omega
+  unfold tX; rw [et]
+  cases hri : lowRowInl t (c.kOf t)
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    have hb := c.blk_at (3 * t + 2) (by omega)
+    rw [et] at hb; unfold blkCheck xOK at hb
+    rw [if_neg (by simp [c.liveTriBlock_of t ht hRank hri])] at hb
+    simp only [Bool.and_eq_true] at hb; exact hb.2
+  · simp only [↓reduceIte]
+    have he := entCheck_at t (c.kOf t) ht (c.kOf_lt t ht)
+    unfold entCheck at he
+    rw [if_neg (by omega : ¬ c.kOf t < rankFloor t), if_pos hri] at he
+    simp only [Bool.and_eq_true] at he; exact he.2
 theorem end_next (c : LCtx) (hc : c.ok) {s0 : MachineState} (hk : ∀ p ∈ c.known, s0.getReg p.1 = p.2) (i : Nat)
-    (hi : c.i0 ≤ i ∧ i ≤ 42) (hck : i = 42 → c.ck < 8) (acc : List Digest) (s : MachineState)
+    (hi : c.i0 ≤ i ∧ i ≤ 42) (hck : i = 42 → c.ck < 8) (hRank : c.headOK i) (acc : List Digest) (s : MachineState)
     (hs : c.EndInv s0 i acc s) :
     ∃ u, Steps vimage s (xCost i) (xCost i) u ∧ c.ChainNext s0 (i + 1) acc u := by
   by_cases h42 : i = 42
@@ -370,26 +483,19 @@ theorem end_next (c : LCtx) (hc : c.ok) {s0 : MachineState} (hk : ∀ p ∈ c.kn
   · by_cases h2 : i % 3 = 2
     · by_cases h41 : i = 41
       · subst h41
-        have hx := c.blk_at 41 (by omega)
-        unfold blkCheck xOK at hx
-        simp only [Bool.and_eq_true] at hx
-        have hrun : vrun (c.tX 41) 4 = some ctabX := by
-          have := rOK_eq hx.2; exact this
+        have hx := c.xOK_at 13 (by omega) (by simpa using hRank h42)
+        unfold xOKAt at hx; rw [if_pos rfl] at hx
+        have hrun : vrun (c.tX 41) 4 = some ctabX := rOK_eq hx
         obtain ⟨u, hst, hu⟩ := c.x13_step hc hk (by omega) (by have := c.tX_lt 41 (by omega); omega) hrun acc s hs
         refine ⟨u, by simpa [xCost] using hst, ?_⟩
         unfold ChainNext; rw [if_pos (by omega), if_pos (c.msbOK_of_ne (by omega) (by omega))]; exact hu
       · obtain ⟨t, rfl⟩ : ∃ t, i = 3 * t + 2 := ⟨i / 3, by omega⟩
-        have hx := c.blk_at (3 * t + 2) (by omega)
-        rw [show (3 * t + 2) / 3 = t by omega] at hx
-        unfold blkCheck xOK at hx
-        simp only [Bool.and_eq_true] at hx
+        have hx := c.xOK_at t (by omega) (by simpa [show (3*t+2)/3=t by omega] using hRank h42)
+        unfold xOKAt at hx
         rw [if_neg (show ¬ t = 13 by omega)] at hx
         by_cases hbf : t = 5 ∨ t = 12
         · rw [if_pos hbf] at hx
-          have hrun := rOK_eq hx.2
-          have htx : c.tX (3 * t + 2) = pcX t (c.dig (3 * t + 1)) (c.dig (3 * t + 2)) := by
-            unfold tX; rw [show (3 * t + 2) / 3 = t by omega]
-          rw [← htx] at hrun
+          have hrun := rOK_eq hx
           have hx3 : xCost (3 * t + 2) = 3 := by unfold xCost; split_ifs <;> omega
           have hmE : c.msbOK (3 * t + 2) ↔ (if t + 1 < 7 then c.d0 else c.d1).toNat < 2 ^ 63 := by
             unfold msbOK
@@ -409,10 +515,7 @@ theorem end_next (c : LCtx) (hc : c.ok) {s0 : MachineState} (hk : ∀ p ∈ c.kn
             unfold ChainNext
             rw [if_pos (by omega), show 3 * t + 2 + 1 - 1 = 3 * t + 2 by omega, if_neg hmsb]; exact hu
         rw [if_neg hbf] at hx
-        have hrun := rOK_eq hx.2
-        have htx : c.tX (3 * t + 2) = pcX t (c.dig (3 * t + 1)) (c.dig (3 * t + 2)) := by
-          unfold tX; rw [show (3 * t + 2) / 3 = t by omega]
-        rw [← htx] at hrun
+        have hrun := rOK_eq hx
         obtain ⟨u, hst, hu⟩ := c.x_step hc hk t (by omega) hi.1 (by have := c.tX_lt (3 * t + 2) (by omega); omega) hrun acc s hs
         have he : (9 * ((t + 1) % 7) = 9) ↔ (3 * t + 2 = 2 ∨ 3 * t + 2 = 23) := by
           omega
@@ -434,7 +537,7 @@ variable {P : SigGolfCandidate.Legacy.Hash → Prop}
 /-- N7g (R1): chain 0's rungs are one step each (no `addi` before its last hash). -/
 def preCost (i m : Nat) : Nat := 8 + 9 * (6 - m) + (if m < 6 ∧ i ≠ 0 then 1 else 0)
 theorem steps_good (c : LCtx) (hc : c.ok) {s0 : MachineState} (hk : ∀ p ∈ c.known, s0.getReg p.1 = p.2)
-    (h0 : c.Orig0 s0) (i : Nat) (hi : c.i0 ≤ i ∧ i ≤ 42) (hck : i = 42 → c.ck < 8) (acc : List Digest)
+    (h0 : c.Orig0 s0) (i : Nat) (hi : c.i0 ≤ i ∧ i ≤ 42) (hck : i = 42 → c.ck < 8) (hRank : c.headOK i) (acc : List Digest)
     (K : List Digest → OracleComp Legacy.HashSpec Verify.Obs) (N C A : Nat) (Q : Prop)
     (hK : ∀ v t, c.ChainNext s0 (i + 1) (acc ++ [v]) t → Verify.GoodQP P t N C Q A (K (acc ++ [v]))) :
     ∀ k m, m + k = 6 → c.dig i ≤ m → ∀ v s, c.PreHash s0 i acc m v s →
@@ -454,7 +557,7 @@ theorem steps_good (c : LCtx) (hc : c.ok) {s0 : MachineState} (hk : ∀ p ∈ c.
         (Verify.ccM (c.rest i 7 (Verify.vHalf (stepHigh i 6) a)) (fun v => K (acc ++ [v]))) := by
       intro a
       rw [rest_7, Verify.ccM_pure]
-      obtain ⟨u, hu, hn⟩ := c.end_next hc hk i hi hck _ _ ((hpost a).2 rfl)
+      obtain ⟨u, hu, hn⟩ := c.end_next hc hk i hi hck hRank _ _ ((hpost a).2 rfl)
       exact Verify.GoodQP.stepsQ hu (hK _ _ hn) (by omega) (by omega) (fun hq => ⟨hq, by omega⟩)
     have h3 := Verify.GoodQP.vHash_bind (stepHigh i 6) (f := c.rest i 7) (K := fun v => K (acc ++ [v])) hf h5 hv
       (by rw [chainInputP_pad]; exact hin) H
@@ -470,7 +573,7 @@ theorem steps_good (c : LCtx) (hc : c.ok) {s0 : MachineState} (hk : ∀ p ∈ c.
         (A + preCost i (m + 1) + xCost i + rLen i (m + 1))
         (Verify.ccM (c.rest i (m + 1) (Verify.vHalf (stepHigh i m) a)) (fun v => K (acc ++ [v]))) := by
       intro a
-      have hrun := c.chk_rung' i (m + 1) hi.2 (by omega) (by omega) (by omega) hck
+      have hrun := c.chk_rung' i (m + 1) hi.2 (by omega) (by omega) (by omega) hck hRank
       obtain ⟨u, hu, hp⟩ := c.rung_step hc hk i (m + 1) hi (by omega) (by omega) (hrc _ (by omega) (by omega)) hrun acc _ _
         ((hpost a).1 (by omega))
       have := ih (m + 1) (by omega) (by omega) _ _ hp
@@ -491,79 +594,104 @@ namespace LCtx
 variable {P : SigGolfCandidate.Legacy.Hash → Prop}
 /-- Credited cycles of chain `i` at digit `d`: the skipped `addi` of a top rung (`d = 6`), and (N7g R1) chain 0's
 ladder saving (`d ≤ 5`: its walk passes the removed `addi a2,tp,752`). -/
-def zc (i d : Nat) : Nat := (if d = 6 then 1 else 0) + (if i = 0 ∧ d < 6 then 1 else 0)
-def chainCost (i d : Nat) : Nat :=
-  (if i % 3 = 0 ∧ i ≠ 42 then (if d = 7 then 5 else 68 - 9 * d)
-   else (if d = 7 then 4 else 67 - 9 * d)) - zc i d + xCost i
+def inlChain (c : LCtx) (i : Nat) : Bool := decide (i % 3 = 0 ∧ i ≠ 42) && lowRowInl (i / 3) (c.kOf (i / 3))
+def zc (c : LCtx) (i : Nat) : Nat :=
+  (if c.dig i = 6 then 1 else 0) + (if i = 0 ∧ c.dig i < 6 then 1 else 0) + (if c.inlChain i then 1 else 0)
+def chainCost (c : LCtx) (i : Nat) : Nat :=
+  (if i % 3 = 0 ∧ i ≠ 42 then (if c.dig i = 7 then 5 else 68 - 9 * c.dig i)
+   else (if c.dig i = 7 then 4 else 67 - 9 * c.dig i)) - c.zc i + xCost i
 theorem chk_skipJ (c : LCtx) (hd : c.dig 0 = 7) (hRank : c.headOK 0) :
     vrun (c.startPc 0) 1 = some (skipJB (c.endPc 0)) := by
   have he := entCheck_at 0 (c.kOf 0) (by omega) (c.kOf_lt 0 (by omega))
   obtain ⟨k1,k2,k3⟩ := c.kOf_digits 0 (by omega)
-  have hr := hRank (by decide) (by decide)
+  have hr := hRank (by decide)
+  have h0f : lowRowInl 0 (c.kOf 0) = false := lowRowInl_zero _
   simp only [Nat.zero_div] at hr
   unfold entCheck at he
-  rw [if_neg (by omega), k1, k2, k3] at he
+  rw [if_neg (by omega), if_neg (by simp [h0f]), k1, k2, k3] at he
   simp only [Nat.mul_zero, Nat.zero_add, hd, if_true] at he
   simpa only [startPc,endPc,tB,Nat.zero_div,Nat.zero_mod,Nat.zero_mul,Nat.mul_zero,Nat.zero_add,show (0:Nat)≠42 by decide,
-    Nat.lt_irrefl, false_and, if_false, if_true, Nat.add_zero] using rOK_eq he
+    h0f, Bool.false_eq_true, Nat.lt_irrefl, false_and, if_false, if_true, Nat.add_zero] using rOK_eq he
 
 theorem bufferSafe_pc (c : LCtx) (i : Nat) (hi : i≤42) (hiz : i≠0) (hS : c.bufferSafe i) :
     c.startPc i = c.endPc i := by
   have hd := hS.1
   have h42 : i≠42 := by rcases hS.2 with h|h|h <;> omega
   have hm : i%3≠0 := by rcases hS.2 with h|h|h <;> omega
+  obtain ⟨k1,k2,k3⟩ := c.kOf_digits (i/3) (by omega)
   unfold startPc endPc
   simp only [if_neg h42, if_neg hm]
   by_cases h1 : i%3=1
   · simp only [if_pos h1]
     have eb : c.dig (3*(i/3)+1)=7 := by rw [show 3*(i/3)+1=i by omega,hd]
     have hp : i≠1 → c.dig (i-1)=7 := by intro hn; rcases hS.2 with h|h|h; omega; omega; exact h.2.2
-    unfold tB tC pcC
-    rw [eb]
-    simp only [partLen, if_true]
-    by_cases hz : i=1
-    · subst i; norm_num
-    · rw [if_pos ⟨by omega,hp hz,hd⟩, if_neg (by omega)]
-      omega
+    unfold tB tC lowInlC lowInlB pcC
+    rw [k1, k2, eb]
+    cases hri : lowRowInl (i/3) (c.kOf (i/3))
+    · simp only [Bool.false_eq_true, ↓reduceIte, partLen]
+      by_cases hz : i=1
+      · subst i; norm_num
+      · rw [if_pos ⟨by omega,hp hz,hd⟩, if_neg (by omega)]; omega
+    · have hne1 : i ≠ 1 := by intro h; subst h; exact lowRowInl_ne0 0 _ hri rfl
+      have ea : c.dig (3*(i/3)) = 7 := by have := hp hne1; rwa [show i - 1 = 3*(i/3) by omega] at this
+      have hjump : 1 < i ∧ c.dig (i - 1) = 7 ∧ c.dig i = 7 := ⟨by omega, hp hne1, hd⟩
+      simp only [↓reduceIte, ea, eb, partLen, if_pos hjump]
   · simp only [if_neg h1]
     have eb : c.dig (3*(i/3)+1)=7 := by
       have hp : c.dig (i-1)=7 := by rcases hS.2 with h|h|h; omega; omega; exact h.2.2
       rwa [show i-1=3*(i/3)+1 by omega] at hp
     have ec : c.dig (3*(i/3)+2)=7 := by rw [show 3*(i/3)+2=i by omega,hd]
-    unfold tC tX pcX
-    rw [eb,ec]
-    simp only [partLen,if_true,and_self,Nat.add_sub_cancel]
+    unfold tC tX lowInlX lowInlC lowInlB pcX pcC
+    try rw [k1]
+    try rw [k2]
+    try rw [k3]
+    rw [eb, ec]
+    cases hri : lowRowInl (i/3) (c.kOf (i/3)) <;> simp [partLen]
 
-theorem copyPc_end (c : LCtx) (i : Nat) (hi : i≤42) (hnl : i%3≠0 ∨ i=42)
+theorem copyPc_end (c : LCtx) (i : Nat) (hi : i≤42) (hnl : i%3≠0 ∨ i=42 ∨ lowRowInl (i/3) (c.kOf (i/3)) = true)
     (hd : c.dig i=7) (hNS : ¬c.bufferSafe i) : c.startPc i+4=c.endPc i := by
   by_cases h42 : i=42
   · subst i; rw [dig42] at hd
     simp only [startPc,endPc,if_true,hd]; rfl
-  have h0 : i%3≠0 := by omega
-  have h1 : i≠1 := by intro h; apply hNS; exact ⟨hd,Or.inr (Or.inl h)⟩
-  have hp : c.dig (i-1)≠7 := by
-    intro h; apply hNS; exact ⟨hd,Or.inr (Or.inr ⟨by omega,h0,h⟩)⟩
+  obtain ⟨k1,k2,k3⟩ := c.kOf_digits (i/3) (by omega)
   unfold startPc endPc
-  simp only [if_neg h42,if_neg h0]
-  by_cases hm : i%3=1
-  · simp only [if_pos hm]
-    rw [if_neg (by tauto),Nat.add_zero]
-    have eb : c.dig (3*(i/3)+1)=7 := by rw [show 3*(i/3)+1=i by omega,hd]
-    unfold tB tC pcC
-    rw [eb,if_neg (by omega)]
-    simp only [partLen, if_true, Nat.sub_zero]
-  · simp only [if_neg hm]
-    have ec : c.dig (3*(i/3)+2)=7 := by rw [show 3*(i/3)+2=i by omega,hd]
-    have eb : c.dig (3*(i/3)+1)≠7 := by simpa only [show 3*(i/3)+1=i-1 by omega] using hp
-    unfold tC tX pcX
-    rw [ec,if_neg (by tauto)]
-    simp only [partLen, if_true, Nat.sub_zero]
+  simp only [if_neg h42]
+  by_cases h0 : i%3=0
+  · have hri : lowRowInl (i/3) (c.kOf (i/3)) = true := by rcases hnl with h|h|h; exact absurd h0 h; exact absurd h h42; exact h
+    have hi0 : i ≠ 0 := by rintro rfl; exact lowRowInl_ne0 0 _ hri rfl
+    have ea : c.dig (3*(i/3)) = 7 := by rw [show 3*(i/3)=i by omega, hd]
+    have hnb : c.dig (3*(i/3)+1) = c.dig (i+1) := by rw [show 3*(i/3)+1=i+1 by omega]
+    simp only [if_pos h0, tB, hri, ↓reduceIte, lowInlB, k1, k2, ea, hnb, partLen, hd, show 0 < i by omega, true_and]
+    split_ifs <;> omega
+  · have h1 : i≠1 := by intro h; apply hNS; exact ⟨hd,Or.inr (Or.inl h)⟩
+    have hp : c.dig (i-1)≠7 := by
+      intro h; apply hNS; exact ⟨hd,Or.inr (Or.inr ⟨by omega,h0,h⟩)⟩
+    simp only [if_neg h0]
+    by_cases hm : i%3=1
+    · simp only [if_pos hm]
+      rw [if_neg (by tauto),Nat.add_zero]
+      have eb : c.dig (3*(i/3)+1)=7 := by rw [show 3*(i/3)+1=i by omega,hd]
+      have ea : c.dig (3*(i/3))≠7 := by simpa only [show 3*(i/3)=i-1 by omega] using hp
+      unfold tB tC lowInlC lowInlB pcC
+      rw [k1, k2, eb]
+      cases hri : lowRowInl (i/3) (c.kOf (i/3))
+      · simp only [Bool.false_eq_true, ↓reduceIte, partLen]; rw [if_neg (by omega), Nat.sub_zero]
+      · simp only [↓reduceIte, ea, false_and, ite_false, Nat.sub_zero, partLen]
+    · simp only [if_neg hm]
+      have ec : c.dig (3*(i/3)+2)=7 := by rw [show 3*(i/3)+2=i by omega,hd]
+      have eb : c.dig (3*(i/3)+1)≠7 := by simpa only [show 3*(i/3)+1=i-1 by omega] using hp
+      unfold tC tX lowInlX lowInlC lowInlB pcX pcC
+      try rw [k1]
+      try rw [k2]
+      try rw [k3]
+      rw [ec]
+      cases hri : lowRowInl (i/3) (c.kOf (i/3)) <;> simp [partLen, eb]
 theorem chain_good_raw (c : LCtx) (hc : c.ok) {s0 : MachineState} (hk : ∀ p ∈ c.known, s0.getReg p.1 = p.2)
     (h0 : c.Orig0 s0) (hko : c.i0 = 0 → c.koff = 0) (i : Nat) (hi : c.i0 ≤ i ∧ i ≤ 42) (hck : i = 42 → c.ck < 8) (hRank : c.headOK i) (hNS : ¬c.bufferSafe i)
     (acc : List Digest) (K : List Digest → OracleComp Legacy.HashSpec Verify.Obs) (N C A : Nat) (Q : Prop)
     (hK : ∀ v t, c.ChainNext s0 (i + 1) (acc ++ [v]) t → Verify.GoodQP P t N C Q A (K (acc ++ [v])))
     (s : MachineState) (hs : c.ChainIn s0 i acc s) :
-    Verify.GoodQP P s (N + 40) (C + chainCost i (c.dig i)) Q (A + chainCost i (c.dig i))
+    Verify.GoodQP P s (N + 40) (C + c.chainCost i) Q (A + c.chainCost i)
       (Verify.ccM (c.rest i (c.dig i) (c.val i)) (fun v => K (acc ++ [v]))) := by
   have hx4 := xCost_le i
   have hdl : c.dig i < 8 := by
@@ -572,54 +700,85 @@ theorem chain_good_raw (c : LCtx) (hc : c.ok) {s0 : MachineState} (hk : ∀ p �
     · exact c.dig_lt8 i (by omega)
   have hsp := c.startPc_lt i hi.2 hck hRank
   by_cases h7 : c.dig i = 7
-  ·
-    rw [h7]
+  · rw [h7]
     have hspec : c.rest i 7 (c.val i) = pure (c.val i) := rfl
     rw [hspec, Verify.ccM_pure]
-    by_cases hl : i % 3 = 0 ∧ i ≠ 42
-    · obtain ⟨h0', h42⟩ := hl
-      have hrun := c.chk_copyJ i (by omega) h0' h7 hRank (fun h => hNS ⟨h7,Or.inl h⟩)
+    by_cases hl : i % 3 = 0 ∧ i ≠ 42 ∧ lowRowInl (i / 3) (c.kOf (i / 3)) = false
+    · obtain ⟨h0', h42, hni⟩ := hl
+      have hrun := c.chk_copyJ i (by omega) h0' hni h7 hRank (fun h => hNS ⟨h7,Or.inl h⟩)
       obtain ⟨t, hst, hE⟩ := c.copyJ_step hc hk h0 i ⟨hi.1, by omega⟩
         (Nat.pos_of_ne_zero (fun h => hNS ⟨h7, Or.inl h⟩)) (i / 3 == 0)
         (fun h => by
           have : i = 0 := by simp at h; omega
           exact ⟨this, hko (by omega)⟩)
         (fun h => by simp at h; omega) hsp hrun acc s hs
-      obtain ⟨u, hu, hn⟩ := c.end_next hc hk i hi hck _ _ hE
+      obtain ⟨u, hu, hn⟩ := c.end_next hc hk i hi hck hRank _ _ hE
       refine Verify.GoodQP.stepsQ hst (Verify.GoodQP.stepsQ hu (hK _ u hn) (le_refl _) (le_refl _)
-        (fun hq => ⟨hq, le_refl _⟩)) (by omega) (by unfold chainCost zc; simp [h0', h7, h42]; omega)
-        (fun hq => ⟨hq, by unfold chainCost zc; simp [h0', h7, h42]; omega⟩)
-    · have hnl : i % 3 ≠ 0 ∨ i = 42 := by omega
-      have hrun := c.chk_copyF i hi.2 hnl hck h7 hNS
+        (fun hq => ⟨hq, le_refl _⟩)) (by omega) (by unfold chainCost zc inlChain; simp [h0', h7, h42, hni]; omega)
+        (fun hq => ⟨hq, by unfold chainCost zc inlChain; simp [h0', h7, h42, hni]; omega⟩)
+    · have hnl : i % 3 ≠ 0 ∨ i = 42 ∨ lowRowInl (i / 3) (c.kOf (i / 3)) = true := by
+        cases hri : lowRowInl (i / 3) (c.kOf (i / 3))
+        · by_cases h1 : i % 3 = 0
+          · by_cases h2 : i = 42
+            · exact Or.inr (Or.inl h2)
+            · exact absurd ⟨h1, h2, hri⟩ hl
+          · exact Or.inl h1
+        · exact Or.inr (Or.inr rfl)
+      have hi0 : i ≠ 0 := by
+        rintro rfl
+        rcases hnl with h|h|h
+        · exact h rfl
+        · exact absurd h (by decide)
+        · exact lowRowInl_ne0 0 _ h rfl
+      have hrun := c.chk_copyF i hi.2 hnl hck hRank h7 hNS
       have hend := c.copyPc_end i hi.2 hnl h7 hNS
-      obtain ⟨t, hst, hE⟩ := c.copyF_step hc hk h0 i hi (by omega) hsp hend hrun acc s hs
-      obtain ⟨u, hu, hn⟩ := c.end_next hc hk i hi hck _ _ hE
+      obtain ⟨t, hst, hE⟩ := c.copyF_step hc hk h0 i hi hi0 hsp hend hrun acc s hs
+      obtain ⟨u, hu, hn⟩ := c.end_next hc hk i hi hck hRank _ _ hE
+      have hcc : c.chainCost i = 4 + xCost i := by
+        unfold chainCost zc inlChain
+        rcases hnl with h1 | rfl | hri
+        · simp [h1, h7]
+        · simp [h7]
+        · simp [hri, h7, hi0]; split_ifs <;> omega
       refine Verify.GoodQP.stepsQ hst (Verify.GoodQP.stepsQ hu (hK _ u hn) (le_refl _) (le_refl _)
-        (fun hq => ⟨hq, le_refl _⟩)) (by omega) (by unfold chainCost zc; simp [hl, h7]; omega)
-        (fun hq => ⟨hq, by unfold chainCost zc; simp [hl, h7]; omega⟩)
-  ·
-    have hd : c.dig i < 7 := by omega
-    have hsteps := c.steps_good hc hk h0 i hi hck acc K N C A Q hK (6 - c.dig i) (c.dig i) (by omega) (le_refl _)
+        (fun hq => ⟨hq, le_refl _⟩)) (by omega) (by omega) (fun hq => ⟨hq, by omega⟩)
+  · have hd : c.dig i < 7 := by omega
+    have hsteps := c.steps_good hc hk h0 i hi hck hRank acc K N C A Q hK (6 - c.dig i) (c.dig i) (by omega) (le_refl _)
     have hrp := c.rungPc_lt i (c.dig i) hi.2 (le_refl _) (by omega) hck
-    by_cases hl : i % 3 = 0 ∧ i ≠ 42
-    · obtain ⟨h0', h42⟩ := hl
-      have hruns := c.chk_headJ i (by omega) h0' hd hRank
+    by_cases hl : i % 3 = 0 ∧ i ≠ 42 ∧ lowRowInl (i / 3) (c.kOf (i / 3)) = false
+    · obtain ⟨h0', h42, hni⟩ := hl
+      have hruns := c.chk_headJ i (by omega) h0' hni hd hRank
       obtain ⟨t, hst, hP⟩ := c.headJ_step hc hk h0 i hi hd hsp
         (c.rungPc_land_lt i (c.dig i) hi.2 (le_refl _) (by omega) hck) hruns.1 hruns.2 acc s hs
       refine Verify.GoodQP.stepsQ hst (hsteps _ _ hP) (by omega) ?_ (fun hq => ⟨hq, ?_⟩)
-      · unfold chainCost preCost zc; rw [if_pos (show i % 3 = 0 ∧ i ≠ 42 from ⟨h0', h42⟩), if_neg h7]
-        split_ifs <;> omega
-      · unfold chainCost preCost zc; rw [if_pos (show i % 3 = 0 ∧ i ≠ 42 from ⟨h0', h42⟩), if_neg h7]
-        split_ifs <;> omega
-    · have hnl : i % 3 ≠ 0 ∨ i = 42 := by omega
-      have hrun := c.chk_headR i hi.2 hnl hck hd
-      obtain ⟨t, hst, hP⟩ := c.headR_step hc hk h0 i hi (by omega) hd hsp
+      · unfold chainCost preCost zc inlChain; rw [if_pos (show i % 3 = 0 ∧ i ≠ 42 from ⟨h0', h42⟩), if_neg h7]
+        simp only [h0', h42, hni, Bool.and_false, Bool.false_eq_true, ↓reduceIte]; split_ifs <;> omega
+      · unfold chainCost preCost zc inlChain; rw [if_pos (show i % 3 = 0 ∧ i ≠ 42 from ⟨h0', h42⟩), if_neg h7]
+        simp only [h0', h42, hni, Bool.and_false, Bool.false_eq_true, ↓reduceIte]; split_ifs <;> omega
+    · have hnl : i % 3 ≠ 0 ∨ i = 42 ∨ lowRowInl (i / 3) (c.kOf (i / 3)) = true := by
+        cases hri : lowRowInl (i / 3) (c.kOf (i / 3))
+        · by_cases h1 : i % 3 = 0
+          · by_cases h2 : i = 42
+            · exact Or.inr (Or.inl h2)
+            · exact absurd ⟨h1, h2, hri⟩ hl
+          · exact Or.inl h1
+        · exact Or.inr (Or.inr rfl)
+      have hi0 : i ≠ 0 := by
+        rintro rfl
+        rcases hnl with h|h|h
+        · exact h rfl
+        · exact absurd h (by decide)
+        · exact lowRowInl_ne0 0 _ h rfl
+      have hrun := c.chk_headR i hi.2 hnl hck hRank hd
+      obtain ⟨t, hst, hP⟩ := c.headR_step hc hk h0 i hi hi0 hd hsp
         (c.rungPc_inline i hnl) hrun acc s hs
-      refine Verify.GoodQP.stepsQ hst (hsteps _ _ hP) (by omega) ?_ (fun hq => ⟨hq, ?_⟩)
-      · unfold chainCost preCost zc; rw [if_neg hl, if_neg h7]
-        split_ifs <;> omega
-      · unfold chainCost preCost zc; rw [if_neg hl, if_neg h7]
-        split_ifs <;> omega
+      have hcc : 4 + preCost i (c.dig i) + xCost i = c.chainCost i := by
+        unfold chainCost preCost zc inlChain
+        rcases hnl with h1 | rfl | hri
+        · simp [h1, h7, hi0]; split_ifs <;> omega
+        · simp [h7]; split_ifs <;> omega
+        · simp [hri, h7, hi0]; split_ifs <;> omega
+      refine Verify.GoodQP.stepsQ hst (hsteps _ _ hP) (by omega) (by omega) (fun hq => ⟨hq, by omega⟩)
 end LCtx
 end SigGolfCandidate.T3M
 namespace SigGolfCandidate.T3M
@@ -628,7 +787,7 @@ open SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGol
 open SigGolfCandidate.T3
 namespace LCtx
 variable {P : SigGolfCandidate.Legacy.Hash → Prop}
-def bufferCost (c : LCtx) (i : Nat) : Nat := chainCost i (c.dig i) - (if c.bufferSafe i then 4 else 0)
+def bufferCost (c : LCtx) (i : Nat) : Nat := c.chainCost i - (if c.bufferSafe i then 4 else 0)
 theorem chain_good (c : LCtx) (hc : c.ok) {s0 : MachineState} (hk : ∀ p ∈ c.known, s0.getReg p.1 = p.2)
     (h0 : c.Orig0 s0) (hko : c.i0 = 0 → c.koff = 0) (i : Nat) (hi : c.i0 ≤ i ∧ i ≤ 42)
     (hck : i = 42 → c.ck < 8) (hRank : c.headOK i)
@@ -646,25 +805,29 @@ theorem chain_good (c : LCtx) (hc : c.ok) {s0 : MachineState} (hk : ∀ p ∈ c.
       have hr := c.chk_skipJ h7 hRank
       obtain ⟨t,ht,he⟩ := c.buffer_skip_jump hc h0 0 hi hSafe
         (c.startPc_lt 0 hi.2 hck hRank) hr acc hs
-      obtain ⟨u,hu,hn⟩ := c.end_next hc hk 0 hi hck _ _ he
+      obtain ⟨u,hu,hn⟩ := c.end_next hc hk 0 hi hck hRank _ _ he
+      have h0f : lowRowInl 0 (c.kOf 0) = false := lowRowInl_zero _
       have H := Verify.GoodQP.stepsQ ht (Verify.GoodQP.stepsQ hu (hK _ _ hn)
         (le_refl _) (le_refl _) (fun h=>⟨h,le_refl _⟩))
         (show N+xCost 0+1≤N+40 by simp [xCost])
-        (show C+xCost 0+1≤C+c.bufferCost 0 by simp [bufferCost,hSafe,chainCost,h7,zc,xCost])
-        (fun h=>⟨h,show A+xCost 0+1≤A+c.bufferCost 0 by simp [bufferCost,hSafe,chainCost,h7,zc,xCost]⟩)
+        (show C+xCost 0+1≤C+c.bufferCost 0 by simp [bufferCost,hSafe,chainCost,h7,zc,inlChain,h0f,xCost])
+        (fun h=>⟨h,show A+xCost 0+1≤A+c.bufferCost 0 by simp [bufferCost,hSafe,chainCost,h7,zc,inlChain,h0f,xCost]⟩)
       exact H
     · have he := c.buffer_skip_inline hc h0 i hi hSafe (c.bufferSafe_pc i hi.2 hz hSafe) acc hs
-      obtain ⟨u,hu,hn⟩ := c.end_next hc hk i hi hck _ _ he
+      obtain ⟨u,hu,hn⟩ := c.end_next hc hk i hi hck hRank _ _ he
       have hnmod : ¬(i%3=0 ∧ i≠42) := by rcases hSafe.2 with h|h|h <;> omega
-      have hcost : c.bufferCost i = xCost i := by simp only [bufferCost,if_pos hSafe,chainCost,if_neg hnmod,h7,if_true,zc,show (7:Nat)≠6 by decide,show ¬ ((7:Nat) < 6) by decide,and_false,if_false,Nat.sub_zero]; omega
+      have hcost : c.bufferCost i = xCost i := by
+        simp only [bufferCost,if_pos hSafe,chainCost,if_neg hnmod,h7,if_true,zc,inlChain,
+          show decide (i%3=0 ∧ i≠42) = false by simp [hnmod],Bool.false_and,Bool.false_eq_true,
+          show (7:Nat)≠6 by decide,show ¬ ((7:Nat) < 6) by decide,and_false,if_false,Nat.sub_zero]; omega
       exact Verify.GoodQP.stepsQ hu (hK _ _ hn) (by have:=xCost_le i; omega)
         (by rw [hcost]) (fun h=>⟨h,by rw [hcost]⟩)
   · simpa only [bufferCost,if_neg hSafe,Nat.sub_zero,bufferVal] using
       c.chain_good_raw hc hk h0 hko i hi hck hRank hSafe acc K N C A Q hK s hs
 
-theorem bufferCost_ck (c : LCtx) : c.bufferCost 42 = chainCost 42 c.ck := by
+theorem bufferCost_ck (c : LCtx) : c.bufferCost 42 = c.chainCost 42 := by
   have hn : ¬c.bufferSafe 42 := by intro h; rcases h.2 with h|h|h <;> omega
-  simp only [bufferCost,if_neg hn,Nat.sub_zero,c.dig42]
+  simp only [bufferCost,if_neg hn,Nat.sub_zero]
 def chainF (c : LCtx) (ends : List Digest) (i : Nat) : M (List Digest) := do
   let v ← c.rest i (c.dig i) (c.bufferVal i)
   pure (ends ++ [v])
@@ -745,7 +908,7 @@ theorem chains_prefix_fault_msb (c : LCtx) (hc : c.ok) (hi0 : c.i0=0) (hko : c.k
         (Verify.ccM (c.chainF ends (3*j-1)) (fun _ => pure (false, 0))) := by
     intro ends t ht
     have H := c.chain_good hc hk h0 (fun _ => hko) (3*j-1) ⟨by omega, by omega⟩ (fun h => absurd h (by omega))
-      (fun h => absurd h (by omega)) ends (fun _ => pure (false, 0)) 1 0 0 False
+      (hRanks (3*j-1) (by omega)) ends (fun _ => pure (false, 0)) 1 0 0 False
       (fun v u hu => by
         unfold ChainNext at hu
         rw [if_pos (by omega), show 3*j-1+1-1 = 3*j-1 by omega, if_neg hBad] at hu
@@ -772,15 +935,14 @@ theorem ck_good (c : LCtx) (hc : c.ok) {s0 : MachineState} (hk : ∀ p ∈ c.kno
     (K : List Digest → OracleComp Legacy.HashSpec Verify.Obs) (N C A : Nat) (Q : Prop)
     (hK : ∀ ends t, c.ChainOut s0 43 ends t → Verify.GoodQP P t N C Q A (K ends))
     (acc : List Digest) (s : MachineState) (hs : c.ChainIn s0 42 acc s) :
-    Verify.GoodQP P s (N + 40) (C + chainCost 42 c.ck) Q (A + chainCost 42 c.ck)
+    Verify.GoodQP P s (N + 40) (C + c.chainCost 42) Q (A + c.chainCost 42)
       (Verify.ccM (c.chainF acc 42) K) := by
-  have := c.chain_good hc hk h0 hko 42 ⟨hc.2.2.2.2.2.2.2.2.1, le_refl _⟩ (fun _ => hck) (by intro _ h; exact (h rfl).elim) acc K N C A Q
+  have := c.chain_good hc hk h0 hko 42 ⟨hc.2.2.2.2.2.2.2.2.1, le_refl _⟩ (fun _ => hck) (by intro h; exact (h rfl).elim) acc K N C A Q
     (fun v t ht => by
       have ht' : c.ChainOut s0 43 (acc ++ [v]) t := by unfold ChainNext at ht; rwa [if_neg (by omega)] at ht
       exact hK _ t ht') s hs
   simp only [chainF, Verify.ccM_bind, Verify.ccM_pure]
-  rw [dig42] at this ⊢
-  simpa only [bufferCost_ck] using this
+  simpa only [bufferCost_ck, dig42] using this
 end LCtx
 end SigGolfCandidate.T3M
 namespace SigGolfCandidate.T3M
@@ -790,22 +952,30 @@ open SigGolfCandidate.T3
 namespace LCtx
 variable {P : SigGolfCandidate.Legacy.Hash → Prop}
 def cbase (i : Nat) : Nat := (if i % 3 = 0 ∧ i ≠ 42 then 68 else 67) + xCost i
-theorem chainCost_add (i d : Nat) (hd : d < 8) : chainCost i d + 9 * d + zc i d = cbase i := by
+theorem chainCost_add (c : LCtx) (i : Nat) (hd : c.dig i < 8) : c.chainCost i + 9 * c.dig i + c.zc i = cbase i := by
+  have h0f : i = 0 → c.inlChain i = false := fun h => by subst h; simp [inlChain, lowRowInl_zero]
   unfold chainCost zc cbase
-  split_ifs <;> omega
+  by_cases hi0 : i = 0
+  · subst hi0; rw [h0f rfl]; split_ifs <;> omega
+  · split_ifs <;> omega
 def savedCopy (c : LCtx) (i : Nat) : Nat := if c.bufferSafe i then 1 else 0
 def savedCopies (c : LCtx) (i k : Nat) : Nat := ((List.range' i k).map c.savedCopy).sum
 theorem bufferCost_add (c : LCtx) (i : Nat) (hd : c.dig i<8) :
-    c.bufferCost i + 9*c.dig i + zc i (c.dig i) + 4*c.savedCopy i = cbase i := by
-  have h := chainCost_add i (c.dig i) hd
+    c.bufferCost i + 9*c.dig i + c.zc i + 4*c.savedCopy i = cbase i := by
+  have h := c.chainCost_add i hd
   by_cases hs : c.bufferSafe i
   · have hd7 := hs.1
-    have hh : 4≤chainCost i (c.dig i) := by rw [hd7]; unfold chainCost zc; split_ifs <;> omega
+    have hm : i ≠ 0 → i % 3 ≠ 0 := fun hne => by rcases hs.2 with h | h | h <;> omega
+    have hh : 4 ≤ c.chainCost i := by
+      unfold chainCost zc inlChain; rw [hd7]
+      by_cases hi0 : i = 0
+      · subst hi0; simp [lowRowInl_zero]; omega
+      · have hnm := hm hi0; simp [hnm]
     simp only [bufferCost,savedCopy,if_pos hs]
     omega
   · simpa only [bufferCost,savedCopy,if_neg hs,Nat.sub_zero,Nat.mul_zero,Nat.add_zero] using h
 theorem chainsCost_add (c : LCtx) (hck : c.ck < 8) : ∀ k i, i + k ≤ 43 →
-    c.chainsCost i k + 9 * ((List.range' i k).map c.dig).sum + ((List.range' i k).map fun j => zc j (c.dig j)).sum + 4*c.savedCopies i k =
+    c.chainsCost i k + 9 * ((List.range' i k).map c.dig).sum + ((List.range' i k).map c.zc).sum + 4*c.savedCopies i k =
       ((List.range' i k).map cbase).sum := by
   intro k
   induction k with
@@ -822,15 +992,15 @@ theorem chainsCost_add (c : LCtx) (hck : c.ck < 8) : ∀ k i, i + k ≤ 43 →
     omega
 theorem cbase_sum43 : ((List.range' 0 43).map cbase).sum = 2934 := by decide +kernel
 theorem cbase_sum_top : ((List.range' 33 9).map cbase).sum = 614 := by decide +kernel
-def zSum (c : LCtx) (i k : Nat) : Nat := ((List.range' i k).map fun j => zc j (c.dig j)).sum
+def zSum (c : LCtx) (i k : Nat) : Nat := ((List.range' i k).map c.zc).sum
 theorem chainsCost_lower (c : LCtx) (hck : c.ck < 8) (T : Nat) (hT : ((List.range' 0 43).map c.dig).sum = T) :
-    c.chainsCost 0 42 + chainCost 42 c.ck + 9 * T + c.zSum 0 43 + 4*c.savedCopies 0 43 = 2934 := by
+    c.chainsCost 0 42 + c.chainCost 42 + 9 * T + c.zSum 0 43 + 4*c.savedCopies 0 43 = 2934 := by
   have h := c.chainsCost_add hck 43 0 (le_refl _)
   rw [hT, cbase_sum43] at h
-  have e : c.chainsCost 0 43 = c.chainsCost 0 42 + chainCost 42 c.ck := by
+  have e : c.chainsCost 0 43 = c.chainsCost 0 42 + c.chainCost 42 := by
     unfold chainsCost
     rw [show (43 : Nat) = 42 + 1 from rfl, List.range'_concat, List.map_append, List.sum_append]
-    simp [dig42,bufferCost_ck]
+    simp [bufferCost_ck]
   unfold zSum
   omega
 theorem chainsCost_top (c : LCtx) (hck : c.ck < 8) (S : Nat) (hS : ((List.range' 33 9).map c.dig).sum = S) :
@@ -2433,7 +2603,7 @@ theorem encB_step_low (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) 
         rw [Nat.sub_self, pow_zero, Nat.div_one]
         rfl
       have hadd : (tgtl lay.val).eval u =
-          (BitVec.ofNat 64 (1024 * L.kOf 0) + BitVec.ofNat 64 1348) &&& ~~~1#64 := by
+          (BitVec.ofNat 64 (1024 * L.kOf 0) + BitVec.ofNat 64 1452) &&& ~~~1#64 := by
         simp only [tgtl, x14l, E.eval, BinOp.eval, a6E_eval hans, kw, hmask, hm]
       rw [hadd, ofNat_add_ofNat, even_andNot1' _ (by omega)]
       unfold LCtx.startPc
@@ -2771,7 +2941,7 @@ theorem encB_step_hi (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) (
         rw [Nat.sub_self, pow_zero, Nat.div_one]
         rfl
       have hadd : (tgtHi lay.val).eval u =
-          (BitVec.ofNat 64 (1024 * L.kOf 0) + BitVec.ofNat 64 1348) &&& ~~~1#64 := by
+          (BitVec.ofNat 64 (1024 * L.kOf 0) + BitVec.ofNat 64 1452) &&& ~~~1#64 := by
         simp only [tgtHi, x14Hi, E.eval, BinOp.eval, a6HiE_eval hans, kw, hmask, hm]
       rw [hadd, ofNat_add_ofNat, even_andNot1' _ (by omega)]
       unfold LCtx.startPc
@@ -3150,7 +3320,7 @@ def lfKeepK (lay : Nat) : List (Reg × Word) :=
   [(.x9, 0x7fc01), (.x13, 989954), (.x19, 3872399363), (.x20, 863236), (.x26, 3459609196449497094),
    (if lay = 0 then (.x4, BitVec.ofNat 64 s3v) else (.x4, BitVec.ofNat 64 (bufferBias lay))),
    (.x2, BitVec.ofNat 64 0xffbde0)] ++
-  (if lay = 0 then [(.x1, BitVec.ofNat 64 M1c), (.x24, BitVec.ofNat 64 M2c), (.x27, 0x3fe00)] else [(.x1, BitVec.ofNat 64 M1c), (.x24, BitVec.ofNat 64 M2c), (.x6, 0), (.x27, 0x3fe00)])
+  (if lay = 0 then [(.x1, BitVec.ofNat 64 M1c), (.x27, 0x3fe00)] else [(.x1, BitVec.ofNat 64 M1c), (.x24, BitVec.ofNat 64 M2c), (.x6, 0), (.x27, 0x3fe00)])
 def lfK (lay : Nat) : List (Reg × Word) := postLf lay ++ lfKeepK lay
 structure LeafOut (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) (lay : Layer) (ends : List Digest)
     (u : MachineState) : Prop where
@@ -3220,29 +3390,24 @@ theorem land4 (n k : Nat) : n &&& (4 * (2 ^ k - 1)) = 4 * (n / 4 % 2 ^ k) := by
 theorem stabMask_eq (lay : Nat) : stabMask lay = 4 * (2 ^ stabBits lay - 1) := by
   unfold stabMask stabBits; split <;> rfl
 theorem tgtLf0_eval (t : MachineState) (leaf : Nat) (hl : leaf < 4096)
-    (h31 : t.getReg .x31 = BitVec.ofNat 64 (leaf + 2 ^ 12))
-    (h24 : t.getReg .x24 = BitVec.ofNat 64 M2c) :
+    (h31 : t.getReg .x31 = BitVec.ofNat 64 (leaf + 2 ^ 12)) :
     (tgtLf 0).eval t = pcOf (stabW 0 (leaf % 2 ^ stabBits 0)) := by
-  change ((((t.getReg .x31 &&& t.getReg .x24)) <<< ((BitVec.ofNat 64 7).toNat % 64)) +
-      BitVec.ofNat 64 628) &&& ~~~(1#64) = BitVec.ofNat 64 (0x1000 + 4 * (130205 + 32 * (leaf % 64)))
-  have hm : (t.getReg .x31 &&& t.getReg .x24) = BitVec.ofNat 64 (leaf % 64 + 4096) := by
-    rw [h31, h24]
+  change ((((t.getReg .x31 &&& BitVec.ofNat 64 63) + BitVec.ofNat 64 1117) <<< ((BitVec.ofNat 64 9).toNat % 64)) +
+      BitVec.ofNat 64 320) &&& ~~~(1#64) = BitVec.ofNat 64 (0x1000 + 4 * (142032 + 128 * (leaf % 64)))
+  have hm : (t.getReg .x31 &&& BitVec.ofNat 64 63) = BitVec.ofNat 64 (leaf % 64) := by
+    rw [h31]
     apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    rw [toNat_andc _ 63 (by norm_num), BitVec.toNat_ofNat, BitVec.toNat_ofNat]
     have hmod : (leaf + 2 ^ 12) % 2 ^ 64 = leaf + 2 ^ 12 :=
       Nat.mod_eq_of_lt (by simp only [show (2 : Nat) ^ 12 = 4096 from rfl]; omega)
-    have hM : M2c % 2 ^ 64 = M2c := by unfold M2c; norm_num
-    rw [hmod, hM]
-    have hr : leaf % 64 + 4096 < 2 ^ 64 := by omega
-    rw [Nat.mod_eq_of_lt hr]
-    have key : ∀ l, l < 4096 → (l + 4096) &&& M2c = l % 64 + 4096 := by decide +kernel
-    simp only [show (2 : Nat) ^ 12 = 4096 from rfl]
-    exact key leaf hl
-  rw [hm]
-  have hs : (BitVec.ofNat 64 (leaf % 64 + 4096) <<< ((BitVec.ofNat 64 7).toNat % 64)) + BitVec.ofNat 64 628 =
-      BitVec.ofNat 64 (0x1000 + 4 * (130205 + 32 * (leaf % 64))) := by
+    rw [hmod, show (63 : Nat) = 2 ^ 6 - 1 by norm_num, Nat.and_two_pow_sub_one_eq_mod]
+    simp only [show (2 : Nat) ^ 12 = 4096 from rfl, show (2 : Nat) ^ 6 = 64 from rfl]
+    omega
+  rw [hm, ofNat_add_ofNat]
+  have hs : (BitVec.ofNat 64 (leaf % 64 + 1117) <<< ((BitVec.ofNat 64 9).toNat % 64)) + BitVec.ofNat 64 320 =
+      BitVec.ofNat 64 (0x1000 + 4 * (142032 + 128 * (leaf % 64))) := by
     apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_add, toNat_sll _ 7 (by norm_num), BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    rw [BitVec.toNat_add, toNat_sll _ 9 (by norm_num), BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
     omega
   rw [hs, even_andNot1' _ (by omega)]
 theorem stabBits_le (lay : Layer) : stabBits lay.val ≤ hL lay.val := by fin_cases lay <;> decide +kernel
@@ -3268,11 +3433,11 @@ theorem lfKeepK_keep : (lfKeepK 0).all (fun p => decide (p.1 ∈ keepLfAll 0 ∨
 /-- Campaign T51: the final tail (7 steps, no sum check) stores the leaf label and jumps to the top merkle entry. -/
 theorem leafT_step (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : Nat) (hc : c < nCopy 0) (hidx : index < 2 ^ 31)
     (ends : List Digest) (t : MachineState) (ht : TopLeafReady w pk index c ends t) :
-    ∃ u, Steps image t 6 6 u ∧ LeafOut w pk index 0 ends u := by
+    ∃ u, Steps image t 7 7 u ∧ LeafOut w pk index 0 ends u := by
   obtain ⟨d, hd, hp⟩ := ht.pc
   obtain ⟨u, hu⟩ := spec_run (fusedLeafCheck6_at d hd) t hp ht.glob.1 (by simp [specLf]) (by simp)
   have hst := hu.steps
-  rw [show (specLf 0).steps = 6 from rfl, show (specLf 0).cycles = 6 from rfl] at hst
+  rw [show (specLf 0).steps = 7 from rfl, show (specLf 0).cycles = 7 from rfl] at hst
   refine ⟨u, hst, ?_⟩
   have hku : KnownOK (postLf 0) u := hu.known
   have hkeep := hu.keep
@@ -3290,7 +3455,7 @@ theorem leafT_step (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : Nat) (
   have hlf := leaf_lt index 0
   refine ⟨?_, ?_, ?_, ?_, ht.len, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hu.spc (tgtLf 0) (by simp [specLf])]
-    exact tgtLf0_eval t _ hlf ht.t5 (ht.keep (.x24, BitVec.ofNat 64 M2c) (by simp [lfKeepK]))
+    exact tgtLf0_eval t _ hlf ht.t5
   · have hGu := hu.glob _ w pk ht.glob (RelOK.nil t)
     refine ⟨fun p hp => ?_, hGu.2.1, hGu.2.2.1, hGu.2.2.2.1, hGu.2.2.2.2⟩
     rcases List.mem_append.mp hp with hp | hp
@@ -3424,10 +3589,10 @@ set_option linter.unusedSimpArgs false
 /-- Campaign T51: the dispatch jump of the head lands on `g0Target V`. -/
 theorem g0_jump (V : Digest) :
     ((((V.extractLsb' 0 64) <<< ((56#64 : Word).toNat % 64)) >>> ((45#64 : Word).toNat % 64)) +
-      18446744073709551568#64) &&& 18446744073709551614#64 = g0Target V := by
+      18446744073709549796#64) &&& 18446744073709551614#64 = g0Target V := by
   have e1 : (56#64 : Word).toNat % 64 = 56 := rfl
   have e2 : (45#64 : Word).toNat % 64 = 45 := rfl
-  have e3 : (18446744073709551568#64 : Word) = BitVec.ofNat 64 (2^64-48) := rfl
+  have e3 : (18446744073709549796#64 : Word) = BitVec.ofNat 64 (2^64-1820) := rfl
   have e4 : (18446744073709551614#64 : Word) = ~~~1#64 := by decide
   rw [e1, e2, e3, e4]; rfl
 /-- One 6-word dispatch block of the d6b head (`hi`: the HIGH block at `a2+16`; T51: 5 instructions run, the
@@ -3960,7 +4125,7 @@ open SigGolfCandidate.T3M.Verify
 open SigGolfCandidate.T3 (Digest Layer route)
 set_option maxHeartbeats 800000
 set_option linter.unusedSimpArgs false
-def topChainRegs : List Reg := [.x10,.x12,.x25,.x3,.x14,.x15,.x7,.x29,.x18]
+def topChainRegs : List Reg := [.x10,.x12,.x25,.x3,.x14,.x15,.x24,.x29,.x18]
 /-- Campaign T51: the top chains write chain 0's terminal 32 bytes at `[15272, 15304)` (c0hi: the high half is
 `end_0` at 15288, the junk low half on the dead L1 leaf-buffer tail), the ends of chains 1..50 from 15320 on, and the
 chain blocks. The leaf tweak `[15304, 15320)` is never written. -/
@@ -3987,7 +4152,7 @@ theorem topLeafKeepK_of (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : N
     (hr : RegsExcept s0 s topChainRegs) : KnownOK (lfKeepK 0) s := by
   intro p hp
   simp [lfKeepK] at hp
-  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals rw [hr.get (by simp [topChainRegs])]
   all_goals try exact he.s3
   all_goals try exact he.ra
@@ -4086,7 +4251,7 @@ def l1Shape : List Nat := [150276,150404,150532,150660,150788,150916,151044,1511
 def finalShape : List Nat := [32029,32541,33053,33565,34077,34589,35101,35613,36125,36637,37149,37661,38173,38685,39197,39709,40221,40733,41245,41757,42269,42781,43293,43805,44317,44829,45341,45853,46365,46877,47389,47901,48413,48925,49437,49949,50461,50973,51485,51997,52509,53021,53533,54045,54557,55069,55581,56093,56605,57117,57629,58141,58653,59165,59677,60189,60701,61213,61725,62237,62749,63261,63773,64285]
 def mkShp (lay ci sh : Nat) : Nat :=
   if lay = 3 then 174852 + 128 * sh else if lay = 2 then 166660 + 128 * sh
-  else if lay = 1 then l1Shape.getD sh 0 else if ci = 0 then 130205 + 32 * sh else finalShape.getD sh 0
+  else if lay = 1 then l1Shape.getD sh 0 else if ci = 0 then 142032 + 128 * sh else finalShape.getD sh 0
 /-- C2: every lower fold writes its packed tweak word from an immediate (`addi gp,t3,K; sd gp,16(a0)`), so it costs
 like the old register-heap levels; the top tree keeps register heaps on its last four levels only (C40: the
 height-9 labels come from s11, ra or the fold's own window/answer pointer). -/
