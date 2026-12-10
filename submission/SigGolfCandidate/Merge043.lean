@@ -12,11 +12,11 @@ open OracleComp OracleSpec
 set_option debug.skipKernelTC true in
 theorem shortHash_ok_low {input : HashInput} {hdr : Digest}
     (h : SigGolfCandidate.T3M.Extract.hdrBlock (pad64 input) = SphincsSecurity.bytesLE 16 hdr)
-    (hm : tweakLow hdr ≠ 25984) : AllQueriesSatisfy (shortHash input) NotDigestQ := by
+    (hm : tweakLow hdr ≠ 26240) : AllQueriesSatisfy (shortHash input) NotDigestQ := by
   unfold shortHash publicHash
   apply SourceQueries.bind_allowed
   · apply (allQueriesSatisfy_query_iff _ _).mpr
-    change hdrMarker (pad64 input) ≠ 25984
+    change hdrMarker (pad64 input) ≠ 26240
     rw [hdrMarker_eq h]
     exact hm
   · intro _; exact SourceQueries.pure_allowed _ _
@@ -2543,7 +2543,7 @@ theorem not_digest_of_marker {x : HashInput} {h : Digest} (hx : Extract.hdrBlock
   exact hm (by rw [← bytesLE_injective h2, digestHeader_marker])
 /-- C4: the digest is the only query with low header word 0 (top fold labels may have byte0 = 0). -/
 theorem not_digest_of_low {x : HashInput} {h : Digest} (hx : Extract.hdrBlock x = bytesLE 16 h)
-    (hm : tweakLow h ≠ 25984) : x ∉ digestInputs := by
+    (hm : tweakLow h ≠ 26240) : x ∉ digestInputs := by
   intro hmem
   obtain ⟨rho, m, ctr, rfl⟩ := mem_digestInputs.mp hmem
   rw [Extract.hdrBlock_pad64 _ (by rw [digestInput_length]; omega)] at hx
@@ -3828,7 +3828,7 @@ theorem shortHash_wct_ok (a rest : HashInput) (tag lay tree position index : Nat
   unfold shortHash publicHash
   apply SourceQueries.bind_allowed
   · apply (allQueriesSatisfy_query_iff _ _).mpr
-    show BPB.hdrMarker (pad64 (a ++ bytesLE 16 (wctHeader tag lay tree position index) ++ rest)) ≠ 25984
+    show BPB.hdrMarker (pad64 (a ++ bytesLE 16 (wctHeader tag lay tree position index) ++ rest)) ≠ 26240
     apply BPB.hdrMarker_ne_digest_of_byte0
     unfold BPB.hdrByte0
     rw [hdrBlock_pad64_prefix _ _ _ ha (bytesLE_length _ _), wctHeader_byte0]
@@ -3840,7 +3840,7 @@ theorem chainInput_ok (index coord selected i step : Nat) (high : Bool) (value :
   unfold projHash publicHash
   apply SourceQueries.bind_allowed
   · apply (allQueriesSatisfy_query_iff _ _).mpr
-    show BPB.hdrMarker (pad64 (WCT9.ftsChainInputW index coord selected i step value)) ≠ 25984
+    show BPB.hdrMarker (pad64 (WCT9.ftsChainInputW index coord selected i step value)) ≠ 26240
     have hx : T3M.Extract.hdrBlock (pad64 (WCT9.ftsChainInputW index coord selected i step value)) =
         bytesLE 16 (WCT9.ftsChainHeader index coord selected i step) := by
       unfold WCT9.ftsChainInputW
@@ -3865,7 +3865,7 @@ theorem chainInputC_ok (index coord selected i step : Nat) (pd : Digest × Diges
     unfold projHash publicHash
     apply SourceQueries.bind_allowed
     · apply (allQueriesSatisfy_query_iff _ _).mpr
-      show BPB.hdrMarker (pad64 (WCT9.ftsChainInputC index coord selected 0 step pd value)) ≠ 25984
+      show BPB.hdrMarker (pad64 (WCT9.ftsChainInputC index coord selected 0 step pd value)) ≠ 26240
       have hx : T3M.Extract.hdrBlock (pad64 (WCT9.ftsChainInputC index coord selected 0 step pd value)) =
           bytesLE 16 (WCT9.ftsChainHeader index coord selected 0 step) := by
         rw [WCT9.ftsChainInputC_zero, List.append_assoc (bytesLE 16 value ++ _),
@@ -3887,7 +3887,7 @@ theorem leafHash_ok (index coord selected : Nat) (ends : List Digest) :
   apply SourceQueries.bind_allowed
   · apply (allQueriesSatisfy_query_iff _ _).mpr
     show BPB.hdrMarker (pad64 (bytesLE 16 (ends.getD 0 0) ++ bytesLE 16 (WCT9.ftsLeafHeader index coord selected) ++
-      zero16 ++ (ends.drop 1).flatMap (bytesLE 16))) ≠ 25984
+      zero16 ++ (ends.drop 1).flatMap (bytesLE 16))) ≠ 26240
     apply BPB.hdrMarker_ne_digest_of_byte0
     unfold BPB.hdrByte0
     rw [List.append_assoc (bytesLE 16 _ ++ bytesLE 16 _), hdrBlock_pad64_prefix _ _ _ (bytesLE_length _ _) (bytesLE_length _ _), bytesLE16_first_toNat,
@@ -3900,7 +3900,7 @@ theorem leafHashP_ok (index coord selected : Nat) (pad : Digest) (ends : List Di
   apply SourceQueries.bind_allowed
   · apply (allQueriesSatisfy_query_iff _ _).mpr
     show BPB.hdrMarker (pad64 (bytesLE 16 (ends.getD 0 0) ++ bytesLE 16 (WCT9.ftsLeafHeader index coord selected) ++
-      bytesLE 16 pad ++ (ends.drop 1).flatMap (bytesLE 16))) ≠ 25984
+      bytesLE 16 pad ++ (ends.drop 1).flatMap (bytesLE 16))) ≠ 26240
     apply BPB.hdrMarker_ne_digest_of_byte0
     unfold BPB.hdrByte0
     rw [List.append_assoc (bytesLE 16 _ ++ bytesLE 16 _), hdrBlock_pad64_prefix _ _ _ (bytesLE_length _ _) (bytesLE_length _ _), bytesLE16_first_toNat,
@@ -4060,7 +4060,7 @@ theorem chainStepW_ok_rev3 (lay : SigGolfCandidate.T3.Layer) (tree leaf i step :
   unfold SigGolfCandidate.T3.shortHash SigGolfCandidate.T3.publicHash
   apply SourceQueries.bind_allowed
   · apply (allQueriesSatisfy_query_iff _ _).mpr
-    change hdrMarker (SigGolfCandidate.T3.pad64 (ClaudeWCT.WCT9.chainInputW lay tree leaf i step v)) ≠ 25984
+    change hdrMarker (SigGolfCandidate.T3.pad64 (ClaudeWCT.WCT9.chainInputW lay tree leaf i step v)) ≠ 26240
     rw [ClaudeWCT.WCT9.chainInputW_padded]
     rw [hdrMarker_eq (show Extract.hdrBlock (ClaudeWCT.WCT9.chainInputW lay tree leaf i step v) =
       SphincsSecurity.bytesLE 16 (SigGolfCandidate.T3.chainHeader lay tree leaf i step) from
@@ -4487,7 +4487,7 @@ theorem tail_notDigest : SharedQueries.TailAllowed BPB.NotDigestQ where
     unfold shortHash publicHash
     apply SourceQueries.bind_allowed
     · apply (allQueriesSatisfy_query_iff _ _).mpr
-      change BPB.hdrMarker (pad64 (SigGolfCandidate.T3.chainInput lay tree leaf i step value)) ≠ 25984
+      change BPB.hdrMarker (pad64 (SigGolfCandidate.T3.chainInput lay tree leaf i step value)) ≠ 26240
       rw [chainInput_padded]
       rw [BPB.hdrMarker_eq (show SigGolfCandidate.T3M.Extract.hdrBlock (SigGolfCandidate.T3.chainInput lay tree leaf i step value) =
         SphincsSecurity.bytesLE 16 (chainHeader lay tree leaf i step) from chainInput_header _ _ _ _ _ _)]

@@ -182,7 +182,7 @@ def hpK (lay : T3.Layer) : Nat := (if lay = 0 then 26 else 24) + Keygen.mrkX lay
 def slK (_lay : T3.Layer) (i : Nat) : Nat := if i = 0 then 5 else 6
 /-- C41: the lower node label stub (88700) makes the lower header as long as the top's (50). C42: the top layer's label
 remap (heaps 4/5/6 chain) adds up to 10 steps. -/
-def hdrK (lay : Nat) : Nat := if lay = 0 then 64 else 50
+def hdrK (lay : Nat) : Nat := if lay = 0 then 118 else 50
 section blocks
 variable (s : MachineState)
 theorem lbu_word1027 : decodeInstruction (0x000e4a03 : BitVec 32) = some (.base (.LBU .x20 .x28 0)) := rfl
@@ -682,6 +682,7 @@ class Code (im : Image) : Prop where
   e_hdrChain3_at : CodeAt im (pcOf 88831) ExpandLabel.chain3
   -- C51: heap 6's `M'` label stub (88987..88993).
   e_hdrChain6_at : CodeAt im (pcOf 88987) ExpandLabel.chain6
+  e_hdrChain16_at : CodeAt im (pcOf 90200) ExpandLabel.chain16
   -- C41: the layer-1 label stub, the grind wrapper's band check and the nonce slot's band check.
   e_l1_at : CodeAt im (pcOf 88700) e_l1
   codeAt_band : CodeAt im (pcOf 88730) cBand
@@ -1910,7 +1911,7 @@ theorem rl1119_spec (hpc : s.pc = pcOf 1119) (lay tree leaf hh j : Nat) (hlay : 
     · ex_regs eb_hdrB.res
     · intro A _ _; simp [eb_hdrB.res, rv_simp]
   have g13 : t2.getReg .x13 = BitVec.ofNat 64 heap := by rw [r2.get (by decide), x13]
-  obtain ⟨t3, n3, hn3, s3, p3, y6, y7, r3, f3⟩ : ∃ t n, n ≤ (if lay = 0 then 46 else 32) ∧ Steps im t2 n n t ∧
+  obtain ⟨t3, n3, hn3, s3, p3, y6, y7, r3, f3⟩ : ∃ t n, n ≤ (if lay = 0 then 100 else 32) ∧ Steps im t2 n n t ∧
       t.pc = pcOf 1129 ∧ t.getReg .x6 = (ClaudeWCT.WCT9.merkleTweak lay tree heap).extractLsb' 0 64 ∧
       t.getReg .x7 = (ClaudeWCT.WCT9.merkleTweak lay tree heap).extractLsb' 64 64 ∧
       RegsExcept t2 t [.x3, .x6, .x7, .x30] ∧ Frame t2 t (fun _ => False) := by
@@ -1959,7 +1960,11 @@ theorem rl1119_spec (hpc : s.pc = pcOf 1119) (lay tree leaf hh j : Nat) (hlay : 
         have h := (Code.e_hdrChain6_at (im := im)).2.2.2
         change ExpandLabel.chain6 <+: im.code.drop 88987 at h
         exact h
-      obtain ⟨n, hn, hst⟩ := ExpandLabel.steps (ExpandLabel.look_ok hwin hjump hpad hchain hchain2 hchain3 hchain6) c t2 p2
+      have hchain16 : ExpandLabel.chain16 <+: im.code.drop 90200 := by
+        have h := (Code.e_hdrChain16_at (im := im)).2.2.2
+        change ExpandLabel.chain16 <+: im.code.drop 90200 at h
+        exact h
+      obtain ⟨n, hn, hst⟩ := ExpandLabel.steps (ExpandLabel.look_ok hwin hjump hpad hchain hchain2 hchain3 hchain6 hchain16) c t2 p2
         rfl
       refine ⟨_, n, by simpa using hn, hst, ExpandLabel.post_pc c t2, ?_, ?_, ?_, ?_⟩
       · rw [wlo]
@@ -4196,7 +4201,7 @@ theorem bandHeap_top (heap : Nat) : bandHeap (T3.topNodeWord heap) = 0 := by
     · rw [h]; decide
     · rw [if_neg (by omega), if_neg (by omega)]
   · unfold T3.TopStep at h
-    rcases h with h | h | h | h | h <;> (rw [h]; decide)
+    rcases h with h | h | h | h | h | h <;> (rw [h]; decide)
 end pass
 
 end Grind
@@ -5853,7 +5858,7 @@ theorem pad64_digestInput (rho : Digest) (m : T3.Message) (c : BitVec 32) :
   simp
 theorem wordsOf_digestInput (rho : Digest) (m : T3.Message) (c : BitVec 32) :
     wordsOf (T3.pad64 (T3.digestInput rho m c)) =
-      [rho.extractLsb' 0 64, rho.extractLsb' 64 64, BitVec.ofNat 64 25984,
+      [rho.extractLsb' 0 64, rho.extractLsb' 64 64, BitVec.ofNat 64 26240,
         BitVec.ofNat 64 c.toNat, m.extractLsb' 0 64, m.extractLsb' 64 64, m.extractLsb' 128 64,
         m.extractLsb' 192 64] := by
   rw [pad64_digestInput]

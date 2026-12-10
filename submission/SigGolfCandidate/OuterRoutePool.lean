@@ -14,14 +14,14 @@ abbrev ExpandAt (im : Image) : Prop := TopRoutePool.ExpandAt im
 theorem sign_steps {im : Image} (hc : SignAt im)
     (s : MachineState) (hp : s.pc=pcOf 1970) (leaf : Nat) (hl : leaf<4096)
     (h18 : s.getReg .x18=BitVec.ofNat 64 leaf) :
-    ∃ t, Steps im s 47 47 t ∧ t.pc=pcOf 22230 ∧
+    ∃ t, Steps im s 60 60 t ∧ t.pc=pcOf 22230 ∧
       t.getMem 0x66008=BitVec.ofNat 64 (OuterSigning.rootPool leaf) ∧
       RegsExcept s t [.x6,.x28] ∧ Frame s t (fun A=>A=0x66008) :=
   SigGolfCandidate.Route16Machine.signPool_steps hc.1 hc.2 s hp leaf hl h18
 theorem expandIndex_steps {im : Image} (hc : ExpandAt im)
     (s : MachineState) (hp : s.pc=pcOf 54324) (index H : Nat) (hi : index<2^31)
     (hmidx : s.getMem 0x20550=BitVec.ofNat 64 index) (hm : s.getMem 0x66000=BitVec.ofNat 64 H) :
-    ∃ t, Steps im s 50 50 t ∧ t.pc=pcOf 46933 ∧
+    ∃ t, Steps im s 63 63 t ∧ t.pc=pcOf 46933 ∧
       t.getReg .x21=BitVec.ofNat 64 (OuterSigning.rootPool (index/2^19)) ∧
       t.getReg .x20=BitVec.ofNat 64 H ∧ RegsExcept s t [.x20,.x21,.x28] ∧ Frame s t (fun _=>False) :=
   SigGolfCandidate.Route16Machine.expandPool_steps hc.1 hc.2 s hp index H hi hmidx hm

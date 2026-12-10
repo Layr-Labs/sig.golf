@@ -49,13 +49,13 @@ structure TopTailSteps (im : Image) : Prop where
       RegsExcept s t [.x6,.x28,.x29] ∧ Frame s t (fun A => 0x66100≤A ∧ A<0x66100+56)
   init : ∀ s : MachineState, s.pc=pcOf 22226 → ∀ leaf : Nat, leaf<4096 →
     s.getReg .x18=BitVec.ofNat 64 leaf →
-    ∃ t,Steps im s 48 48 t ∧ t.pc=pcOf 22230 ∧
+    ∃ t,Steps im s 61 61 t ∧ t.pc=pcOf 22230 ∧
       t.getMem (0x66008#64)=BitVec.ofNat 64 (OuterSigning.rootPool leaf) ∧
       RegsExcept s t [.x6,.x28] ∧ Frame s t (fun A => A=0x66008)
   residual : ∀ s : MachineState, s.pc=pcOf 22230 → ∀ index r c : Nat, index<2^64 → r<2^32 → c<2^32 →
     s.getMem (0x20550#64)=BitVec.ofNat 64 index →
     s.getMem (0x66008#64)=BitVec.ofNat 64 r → s.getMem (0x66018#64)=BitVec.ofNat 64 c →
-    ∃ t k,Steps im s k k t ∧ k≤27 ∧ t.pc=pcOf 22239 ∧
+    ∃ t k,Steps im s k k t ∧ k≤77 ∧ t.pc=pcOf 22239 ∧
       t.getMem (0x66008#64)=BitVec.ofNat 64 (r-c-LocalRoute.ownSave index 1) ∧
       RegsExcept s t [.x3,.x6,.x7,.x28] ∧ Frame s t (fun A => A=0x66008)
   first : ∀ s : MachineState, s.pc=pcOf 22239 →
@@ -79,7 +79,7 @@ theorem top_tail {im : Image} (hc : TopTailSteps im)
     (hidx : s.getMem (0x20550#64)=BitVec.ofNat 64 index)
     (h18 : s.getReg .x18=BitVec.ofNat 64 (route index 0).1) (low : Bool) (ds : List Nat)
     (hcm : s.getMem (0x66018#64)=BitVec.ofNat 64 (CanonicalPolicy.credit 0 low ds)) :
-    ∃ t k,Steps im s k k t ∧ k≤94 ∧ TopTailPost index low ds s t := by
+    ∃ t k,Steps im s k k t ∧ k≤157 ∧ TopTailPost index low ds s t := by
   obtain ⟨a,sa,ap,asaved,ar,af⟩ := hc.save s hp
   have hleaf : (route index 0).1 < 4096 := by
     change index/2^19%4096<4096
@@ -92,7 +92,7 @@ theorem top_tail {im : Image} (hc : TopTailSteps im)
   obtain ⟨c,k,bc,hk,cp,crm,cr,cf⟩ := hc.residual b bp index (OuterSigning.requiredCredit index) (CanonicalPolicy.credit 0 low ds) hi (by omega) (credit_small _ _ _)
     ((bf.get (by decide) (by simp)).trans ((af.get (by decide) (by omega)).trans hidx)) brm bcm
   obtain ⟨t,ct,tp,t8,tr,tf⟩ := hc.first c cp
-  refine ⟨t,18+48+k+1,((sa.trans ab).trans bc).trans ct,by omega,?_,t8,?_,?_,?_,?_⟩
+  refine ⟨t,18+61+k+1,((sa.trans ab).trans bc).trans ct,by omega,?_,t8,?_,?_,?_,?_⟩
   · exact tp
   · exact (tf.get (by decide) (by simp)).trans crm
   · intro i hi
@@ -110,7 +110,7 @@ theorem top_tail {im : Image} (hc : TopTailSteps im)
 
 theorem top_residual_small (index : Nat) {low : Bool} {ds : List Nat}
     (h : ClaudeWCT.WCT9.Policy75Safe23.threshold 0 (OuterSigning.requiredCredit index) ≤ CanonicalPolicy.credit 0 low ds) :
-    routeResidual index (OuterSigning.requiredCredit index) 0 low ds<68 := by
+    routeResidual index (OuterSigning.requiredCredit index) 0 low ds<72 := by
   rw [ClaudeWCT.WCT9.Policy75Safe23.threshold_top] at h
   unfold routeResidual CanonicalPolicy.nextResidual
   omega
@@ -122,7 +122,7 @@ structure TopReady (index : Nat) (p : PreparedRoots) (forest : Digest×Digest) (
   pc : t.pc=pcOf 22240
   layer : t.getReg .x8=1
   residual : t.getMem (0x66008#64)=BitVec.ofNat 64 (routeResidual index (OuterSigning.requiredCredit index) 0 low ds)
-  small : routeResidual index (OuterSigning.requiredCredit index) 0 low ds<68
+  small : routeResidual index (OuterSigning.requiredCredit index) 0 low ds<72
   hints : t.getMem (0x66000#64)=0
   c32 : ∃ c<2^32,t.getMem (BitVec.ofNat 64 (SigGolfCandidate.T3M.Sign.ENC+32))=BitVec.ofNat 64 c
   stable : Stable index p forest t
@@ -146,7 +146,7 @@ theorem top_stage {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
     (s : MachineState) (hp : s.pc=pcOf 22182) (hstable : Stable index p forest s)
     (hh : s.getMem (0x66000#64)=0)
     (hc32 : ∃ c<2^32,s.getMem (BitVec.ofNat 64 (SigGolfCandidate.T3M.Sign.ENC+32))=BitVec.ofNat 64 c) :
-    TBSim im sk s (Canonical.csCost 0+120)
+    TBSim im sk s (Canonical.csCost 0+184)
       (CanonicalPolicy.layerCounterSearchAt 0 (ClaudeWCT.WCT9.Policy75Safe23.threshold 0 (OuterSigning.requiredCredit index)) (route index 0).2 (route index 0).1
         (.pair (ClaudeWCT.WCT9.topPair 1 p.one.levels).1 (ClaudeWCT.WCT9.topPair 1 p.one.levels).2) 0 (searchLimit 0))
       (TopStagePost im index p forest s) := by
@@ -157,11 +157,11 @@ theorem top_stage {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
     obtain ⟨c,hc,hcv⟩ := hc32
     exact ⟨c,hc,(ha.frame.get (by unfold SigGolfCandidate.T3M.Sign.ENC;omega) (by unfold SigGolfCandidate.T3M.Sign.ENC;omega)).trans hcv⟩
   have H := hs.call (topArgs index (ClaudeWCT.WCT9.topPair 1 p.one.levels)) a (top_pre index hi _ s a ha hsta.tables hac)
-  have Htail : TBSim im sk a (Canonical.csCost 0+94)
+  have Htail : TBSim im sk a (Canonical.csCost 0+157)
       (CanonicalPolicy.layerCounterSearchAt 0 (ClaudeWCT.WCT9.Policy75Safe23.threshold 0 (OuterSigning.requiredCredit index)) (route index 0).2 (route index 0).1
         (.pair (ClaudeWCT.WCT9.topPair 1 p.one.levels).1 (ClaudeWCT.WCT9.topPair 1 p.one.levels).2) 0 (searchLimit 0))
       (TopStagePost im index p forest s) := by
-    have hb := TBSim.bind H (f:=fun r=>pure r) (W₂:=94) (Q₂:=TopStagePost im index p forest s) (by
+    have hb := TBSim.bind H (f:=fun r=>pure r) (W₂:=157) (Q₂:=TopStagePost im index p forest s) (by
       intro r u hu
       cases r with
       | none => exact (TBSim.pure (a:=none) (s:=u) (Q:=TopStagePost im index p forest s) hu).mono (by omega) (fun _ _ h=>h)
@@ -199,7 +199,7 @@ theorem lower_stage {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
     (h8 : s.getReg .x8=BitVec.ofNat 64 lay.val) (hstable : Stable index p forest s)
     (hrm : s.getMem (0x66008#64)=BitVec.ofNat 64 residual) (hhm : s.getMem (0x66000#64)=BitVec.ofNat 64 hints)
     (hc32 : ∃ c<2^32,s.getMem (BitVec.ofNat 64 (SigGolfCandidate.T3M.Sign.ENC+32))=BitVec.ofNat 64 c) :
-    TBSim im sk s (Canonical.csCost lay+723)
+    TBSim im sk s (Canonical.csCost lay+760)
       (CanonicalPolicy.layerCounterSearchAt lay (ClaudeWCT.WCT9.Policy75Safe23.threshold lay.val residual)
         (route index lay).2 (route index lay).1 (.pair (messageAt p forest lay).1 (messageAt p forest lay).2) 0 (searchLimit lay))
       (LowerStagePost im lay index residual hints p forest s) := by
@@ -213,7 +213,7 @@ theorem lower_stage {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
   obtain ⟨hp0,hp1⟩ := hstable.message lay hl
   have H := hs.call (lowerArgs lay index (ClaudeWCT.WCT9.Policy75Safe23.threshold lay.val residual) (messageAt p forest lay)) a
     (lower_pre lay hl index residual hints hi _ s a ha hsta.tables hac hp0 hp1 (floor_small lay hl residual hr).1)
-  have HB := TBSim.bind H (f:=fun r=>pure r) (W₂:=603) (Q₂:=LowerStagePost im lay index residual hints p forest s) (by
+  have HB := TBSim.bind H (f:=fun r=>pure r) (W₂:=627) (Q₂:=LowerStagePost im lay index residual hints p forest s) (by
     intro r u hu
     cases r with
     | none => exact (TBSim.pure (a:=none) (s:=u) (Q:=LowerStagePost im lay index residual hints p forest s) hu).mono (by omega) (fun _ _ h=>h)
@@ -243,7 +243,7 @@ theorem lower_stage {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
         simpa [lowerArgs,CanonicalPolicy.normalLayer,hl,T3.target] using usum
       · exact ((haf.trans huf).trans htf).mono (fun _ _ h=>by rcases h with (h|h)|h <;> exact h))
   have HC := TBSim.steps sa HB
-  simpa only [bind_pure,topArgs,lowerArgs] using HC.mono (by change ca+(Canonical.csCost lay+603)≤Canonical.csCost lay+723;omega) (fun _ _ h=>h)
+  simpa only [bind_pure,topArgs,lowerArgs] using HC.mono (by change ca+(Canonical.csCost lay+627)≤Canonical.csCost lay+760;omega) (fun _ _ h=>h)
 
 #check lower_stage
 
@@ -347,7 +347,7 @@ theorem prefix_good {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
     TBSim im sk s prefixCost (prefixSearch index p forest) (PrefixPost im index p forest s) := by
   unfold prefixSearch
   have H0 := top_stage hs htop htail index hi p forest s hp hstable hh hc32
-  refine (TBSim.bind H0 (W₂:=(Canonical.csCost 1+723)+((Canonical.csCost 2+723)+((Canonical.csCost 3+723)+30))) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=prefixCost) (by unfold prefixCost;omega) (fun _ _ h=>h)
+  refine (TBSim.bind H0 (W₂:=(Canonical.csCost 1+760)+((Canonical.csCost 2+760)+((Canonical.csCost 3+760)+30))) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=prefixCost) (by unfold prefixCost;omega) (fun _ _ h=>h)
   intro r0 t0 h0
   cases r0 with
   | none => exact (TBSim.pure (a:=none) (s:=t0) (Q:=PrefixPost im index p forest s) h0).mono (by omega) (fun _ _ h=>h)
@@ -361,7 +361,7 @@ theorem prefix_good {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
     simp only [if_neg (Nat.not_le.mpr hf1)]
     have H1 := lower_stage hs hlower hltail 1 (by decide) index r1 0 hi h0.small p forest t0
       h0.pc h0.layer h0.stable h0.residual h0.hints h0.c32
-    refine (TBSim.bind H1 (W₂:=(Canonical.csCost 2+723)+((Canonical.csCost 3+723)+30)) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=(Canonical.csCost 1+723)+((Canonical.csCost 2+723)+((Canonical.csCost 3+723)+30))) (by omega) (fun _ _ h=>h)
+    refine (TBSim.bind H1 (W₂:=(Canonical.csCost 2+760)+((Canonical.csCost 3+760)+30)) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=(Canonical.csCost 1+760)+((Canonical.csCost 2+760)+((Canonical.csCost 3+760)+30))) (by omega) (fun _ _ h=>h)
     intro r1out t1 h1
     cases r1out with
     | none => exact (TBSim.pure (a:=none) (s:=t1) (Q:=PrefixPost im index p forest s) h1).mono (by omega) (fun _ _ h=>h)
@@ -370,7 +370,7 @@ theorem prefix_good {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
       change LowerReady 1 index r1 0 p forest l1 d1 t0 t1 at h1
       let r2 := routeResidual index r1 1 l1 d1
       let f2 := ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r2
-      have hr2 : r2<48 := (next_stage_bound index 1 (by decide) r1 h0.small l1 d1 h1.floor).1 (by decide)
+      have hr2 : r2<52 := (next_stage_bound index 1 (by decide) r1 h0.small l1 d1 h1.floor).1 (by decide)
       have hf2 : f2<27 := (floor_small 2 (by decide) r2 hr2).1
       have hints1 : t1.getMem (0x66000#64)=BitVec.ofNat 64 (729*f1) := by simpa [SharedHints.hintWeight] using h1.hints
       have saved1 : SavedTop d0 t1 := h0.saved.frame h1.frame (lowerWrites_saved 1)
@@ -378,7 +378,7 @@ theorem prefix_good {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
       simp only [if_neg (Nat.not_le.mpr hf2)]
       have H2 := lower_stage hs hlower hltail 2 (by decide) index r2 (729*f1) hi hr2 p forest t1
         h1.pc h1.layer h1.stable h1.residualMem hints1 h1.c32
-      refine (TBSim.bind H2 (W₂:=(Canonical.csCost 3+723)+30) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=(Canonical.csCost 2+723)+((Canonical.csCost 3+723)+30)) (by omega) (fun _ _ h=>h)
+      refine (TBSim.bind H2 (W₂:=(Canonical.csCost 3+760)+30) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=(Canonical.csCost 2+760)+((Canonical.csCost 3+760)+30)) (by omega) (fun _ _ h=>h)
       intro r2out t2 h2
       cases r2out with
       | none => exact (TBSim.pure (a:=none) (s:=t2) (Q:=PrefixPost im index p forest s) h2).mono (by omega) (fun _ _ h=>h)
@@ -398,7 +398,7 @@ theorem prefix_good {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
         simp only [if_neg (Nat.not_le.mpr hf3)]
         have H3 := lower_stage hs hlower hltail 3 (by decide) index r3 (729*f1+27*f2) hi hr3 p forest t2
           h2.pc h2.layer h2.stable h2.residualMem hints2 h2.c32
-        refine (TBSim.bind H3 (W₂:=30) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=(Canonical.csCost 3+723)+30) (by omega) (fun _ _ h=>h)
+        refine (TBSim.bind H3 (W₂:=30) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=(Canonical.csCost 3+760)+30) (by omega) (fun _ _ h=>h)
         intro r3out t3 h3
         cases r3out with
         | none => exact (TBSim.pure (a:=none) (s:=t3) (Q:=PrefixPost im index p forest s) h3).mono (by omega) (fun _ _ h=>h)

@@ -112,11 +112,10 @@ theorem dec_spec (s : MachineState) (hpc : s.pc = pcOf 88000) (r : Nat) (hr : r 
       RegsExcept s t [.x6, .x7, .x19, .x20, .x28, .x29, .x30] ∧
       ∀ A, t.getMem A = if A = BitVec.ofNat 64 417792 then BitVec.ofNat 64 (ClaudeWCT.W9.T3M.SharedCodec.packH r)
         else s.getMem A := by
-  have hv : (eDec.res.toState s).getReg .x6 = decVal (s.getReg .x29) := by
-    simp only [Result.toState_getReg, eDec.res, rv_simp]; rfl
-  have hv' : decVal (s.getReg .x29) = BitVec.ofNat 64 (ClaudeWCT.W9.T3M.SharedCodec.packH r) := by
-    rw [h29]; exact decVal_table ⟨r, hr⟩
-  refine ⟨_, _, symRun_sound eDec codeAt_dec s hpc ?_, by simp [eDec.res], rfl, by rw [hv, hv'], ?_, ?_⟩
+  have hv : (eDec.res.toState s).getReg .x6 = BitVec.ofNat 64 (ClaudeWCT.W9.T3M.SharedCodec.packH r) := by
+    rw [Result.toState_getReg]
+    exact LocalRouteMachineHelpers.fin_value (by decide) dec_only dec_checked s r hr h29
+  refine ⟨_, _, symRun_sound eDec codeAt_dec s hpc ?_, by simp [eDec.res], rfl, hv, ?_, ?_⟩
   · simp [eDec.res, rv_simp, accessValid_iff, MEMORY_BYTES]
   · intro q hq
     rw [Result.toState_getReg]
@@ -126,7 +125,7 @@ theorem dec_spec (s : MachineState) (hpc : s.pc = pcOf 88000) (r : Nat) (hr : r 
         if A = BitVec.ofNat 64 417792 then (eDec.res.toState s).getReg .x6 else s.getMem A := by
       simp only [Result.toState_getMem, Result.toState_getReg, eDec.res]
       t3n []
-    rw [hm, hv, hv']
+    rw [hm, hv]
 
 -- rebinding checked code / machine step
 theorem h_spec (s : MachineState) (hpc : s.pc = pcOf 54644) :

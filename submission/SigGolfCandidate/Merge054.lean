@@ -87,9 +87,10 @@ theorem header0_ne_top (lay tree position index : Nat) {heap : Nat} (h1 : 2 ≤ 
   have hred : (heap - 1) % 4095 + 1 = heap := by omega
   unfold topNodeWord at hm ht
   rw [hred] at hm ht
-  rcases topWordN_cases heap with h | ⟨-, h⟩
-  · rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-      first | omega | simp [topWordN] at hm
+  rcases topWordN_cases heap with ⟨_, hlt⟩ | ⟨_, _⟩ | ⟨_, h⟩
+  · have : ∀ n < 32, 2 ≤ n → ¬ (1 = topWordN n % 256 ∧ 0 = topWordN n / 256 % 256) := by decide
+    exact this heap hlt h1 ⟨hm, ht⟩
+  · omega
   · rw [h] at hm ht
     omega
 
@@ -1020,14 +1021,8 @@ def keygenCode_2 : List (BitVec 32) := bv_list% 32 [16255027,64509715,19429427,1
 def keygenCode_3 : List (BitVec 32) := bv_list% 32 [0x7e3423,0x83dff06f] ++ bv_list% 32 [0x3000f13,0xefe9cc63,0x600a93,0x3200f13,0xefe9c663,0x500a93,0xee4ff06f] ++ List.replicate 3 19 ++ bv_list% 32 [0x141f13,0x1e40433,0x840433,0x803f33,0x1f0f13,0x1cf1f13,0x8f1f33,0x1e36333,0x640413,0x345413,0xe08ff06f,0x141f13,0x1e40433,0x840433,0x803f33,0x1f0f13,0x1cf1f13,0x8f1f33,0x1e36333,0x640413,0x345413,0xcf5ff06f] ++ List.replicate 222 19
 def keygenCode_4 : List (BitVec 32) := bv_list% 32 [0xb1c63,0x63023,0x63423,0x63823,0x63c23,0xcc4ff06f,0x73,0xcbcff06f] ++ bv_list% 32 [0x900713,0x2381813,0xb79ff06f] ++ bv_list% 32 [0xc00c337,0xf30313,0x1031313,0x330313,0x1231313,0x630313,0xbb4ff06f] ++ List.replicate 75 19 ++ bv_list% 32 [3148435,2579093091,4197011,2555375727,787347,267645715,8590099,8639379,6546355,7735,4043181587,29618995,4395795,4445075,29619123,6546355,15927,859704851,29618995,2298643,2347923,29619123,6546355,24119,1432227347,29618995,1250067,1299347,29619123,6546355,50566035,2706370671] ++ bv_list% 32 [0x397f13,0x40f1263,0x21c37,0x295f13,0x1f7e93,0x1f00713,0x2ef0733,0x1d70733,0x175713,0x2071713,0x176713,0xe8c63,0x1f0c3203,0x4c3023,0x1f8c3203,0x4c3423,0x10c0c13,0xf70ff06f,0x993,0x8067,0x397f13,0x6f1f13,0x1e686b3,0x713,0x793,0x215b7,0x1f058513,0xfbcff06f]
 def keygenCode : List (BitVec 32) :=
-  [keygenCode_0, keygenCode_1, keygenCode_2, keygenCode_3, keygenCode_4].foldl (· ++ ·) [] ++ bv_list% 32 [0x1830333,0xfff30193,0x11b193,0x33b7,0x7ff38393,0x403001b3,0x71f1b3,0x330333,0xff930193,0x19663,0x7f337,0x968ff06f,0x80006f,0x960ff06f]
-    ++ bv_list% 32 [0xff830193,0x19863,0x337,0x30313,0x94cff06f,0xff730193,0x2019463,0x71c72337,0xc7130313,0xb31313,0x63830313,0xb31313,0x71c30313,0xa31313,0x1c730313,0x920ff06f,0xff630193,0x19863,0x3337,0xf2030313,0x90cff06f,0xff530193,0x19863,0x3337,0xfd030313,0x8f8ff06f,0xff430193,0x19863,0x3337,0xef030313,0x8e4ff06f,0xff330193,0x19863,0x3337,0xec030313,0x8d0ff06f,0xff230193,0x19863,0x3337,0xf8030313,0x8bcff06f,0xff130193,0x19863,0x3337,0xf5030313,0x8a8ff06f,0x40006f]  -- C40: label remap of heaps 8..15 (1191..1237)
-    -- C42: label remap of heaps 4/5/6 (1238..1255); C46: heap 2 (1256..1261)
-    ++ bv_list% 32 [0xffc30193,0x19863,0xd3337,0xc0430313,0x890ff06f,0xffb30193,0x19863,0xffc337,0xde030313,0x87cff06f,0xffa30193,0x19e63,0xca5ff06f,0x13,0x13,0x13,0x13,0x85cff06f,0xffe30193]
-    -- C46: top-tree heap 2 -> 0xf1b02 (1257..1261)
-    ++ bv_list% 32 [0x19863,0xf2337,0xb0230313,0x848ff06f,0x300006f]
-    -- C47: chain header step code 0<->5 stub (1262..1272); top-tree heap 3 -> K = 0xe7404003 (1273..1280)
-    ++ bv_list% 32 [0xffa7393,0xffb38393,0x38863,0x538393,0x39463,0x500393,0x839393,0x736333,0x809e393,0x736333,0xe31fe06f,0xffd30193,0x19c63,0x73337,0x68130313,0xd31313,0x330313,0xffdfe06f,0xff9fe06f]
+  [keygenCode_0, keygenCode_1, keygenCode_2, keygenCode_3, keygenCode_4].foldl (· ++ ·) []
+    ++ bv_list% 32 [0x1830333,0xfff30193,0x11b193,0x43b7,0x85f38393,0x403001b3,0x71f1b3,0x330333,0xff930193,0x19663,0x7f337,0x968ff06f,0x80006f,0x960ff06f,0xff830193,0x19863,0x337,0x30313,0x94cff06f,0xff730193,0x2019463,0x71c72337,0xc7130313,0xb31313,0x63830313,0xb31313,0x71c30313,0xa31313,0x1c730313,0x920ff06f,0xff630193,0x19863,0x80337,0xc0130313,0x90cff06f,0xff530193,0x19863,0x3337,0xf5030313,0x8f8ff06f,0xff430193,0x19863,0x3337,0xe9030313,0x8e4ff06f,0xff330193,0x19863,0x3337,0xed030313,0x8d0ff06f,0xff230193,0x19863,0x3337,0xef030313,0x8bcff06f,0xff130193,0x19863,0x3337,0xf2030313,0x8a8ff06f,0x40006f,0xffc30193,0x19863,0xd3337,0xc0430313,0x890ff06f,0xffb30193,0x19863,0xffc337,0xde030313,0x87cff06f,0xffa30193,0x19e63,0xca5ff06f,0x13,0x13,0x13,0x13,0x85cff06f,0xffe30193,0x19863,0xf2337,0xb0230313,0x848ff06f,0x300006f,0xffa7393,0xffb38393,0x38863,0x538393,0x39463,0x500393,0x839393,0x736333,0x809e393,0x736333,0xe31fe06f,0xffd30193,0x19c63,0x73337,0x68130313,0xd31313,0x330313,0xffdfe06f,0x40006f,0xff030193,0x19863,0x3337,0xeb030313,0xfe5fe06f,0xfef30193,0x19863,0x3337,0xee030313,0xfd1fe06f,0xfee30193,0x19863,0x3337,0xf3030313,0xfbdfe06f,0xfed30193,0x19863,0x3337,0xfb030313,0xfa9fe06f,0xfec30193,0x19863,0x3337,0xf6030313,0xf95fe06f,0xfeb30193,0x19863,0x3337,0xff030313,0xf81fe06f,0xfea30193,0x19863,0x3337,0xfc030313,0xf6dfe06f,0xfe930193,0x19863,0x3337,0xf8030313,0xf59fe06f,0xfe830193,0x19863,0x3337,0xf1030313,0xf45fe06f,0xfe730193,0x19863,0x3337,0xec030313,0xf31fe06f,0xfe630193,0x19863,0x3337,0xf4030313,0xf1dfe06f,0xfe530193,0x19863,0x3337,0xf0030313,0xf09fe06f,0xfe430193,0x19863,0x3337,0xf9030313,0xef5fe06f,0xfe330193,0x19863,0x3337,0xf7030313,0xee1fe06f,0xfe230193,0x19863,0x3337,0xfa030313,0xecdfe06f,0xfe130193,0x19863,0x3337,0xfd030313,0xeb9fe06f,0xeb5fe06f]
 def keygenData : List (BitVec 8) := [
 ]
 def keygenImage : Riscv.Image := ⟨keygenCode, keygenData⟩
@@ -1044,17 +1039,17 @@ structure Images where
   expand : Riscv.Image
   verify : Riscv.Image
 def submission (I : Images) : Submission where
-  sizes := ⟨5310, 21756, 131072⟩
-  layout := ⟨0x65A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩
+  sizes := ⟨5310, 22012, 131072⟩
+  layout := ⟨0x66A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩
   image
     | .keygen => SigGolfCandidate.T3M.Images.keygenImage
     | .sign => I.sign
     | .expand => I.expand
     | .verify => I.verify
 variable (I : Images)
-@[simp] theorem submission_sizes : (submission I).sizes = ⟨5310, 21756, 131072⟩ := rfl
-@[simp] theorem submission_layout : (submission I).layout = ⟨0x65A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩ := rfl
-theorem message_after_witness : (submission I).layout.message = (submission I).layout.witness + 21760 := by
+@[simp] theorem submission_sizes : (submission I).sizes = ⟨5310, 22012, 131072⟩ := rfl
+@[simp] theorem submission_layout : (submission I).layout = ⟨0x66A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩ := rfl
+theorem message_after_witness : (submission I).layout.message = (submission I).layout.witness + 22016 := by
   rw [submission_layout]
 @[simp] theorem submission_keygen : (submission I).image .keygen = SigGolfCandidate.T3M.Images.keygenImage := rfl
 @[simp] theorem submission_sign : (submission I).image .sign = I.sign := rfl
@@ -1066,13 +1061,13 @@ namespace ClaudeWCT.W9.T3M.Paired
 open SigGolfCandidate.Legacy
 
 def submission (I : Images) : Submission where
-  sizes := ⟨5186, 21756, 131072⟩
-  layout := ⟨0x65A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩
+  sizes := ⟨5186, 22012, 131072⟩
+  layout := ⟨0x66A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩
   image := (ClaudeWCT.W9.T3M.submission I).image
 
 variable (I : Images)
-@[simp] theorem submission_sizes : (submission I).sizes = ⟨5186, 21756, 131072⟩ := rfl
-@[simp] theorem submission_layout : (submission I).layout = ⟨0x65A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩ := rfl
+@[simp] theorem submission_sizes : (submission I).sizes = ⟨5186, 22012, 131072⟩ := rfl
+@[simp] theorem submission_layout : (submission I).layout = ⟨0x66A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩ := rfl
 @[simp] theorem submission_image : (submission I).image = (ClaudeWCT.W9.T3M.submission I).image := rfl
 @[simp] theorem submission_keygen : (submission I).image .keygen = SigGolfCandidate.T3M.Images.keygenImage := rfl
 @[simp] theorem submission_sign : (submission I).image .sign = I.sign := rfl
@@ -1820,7 +1815,7 @@ open SigGolfCandidate.T3M (mrealize countBoth countCalls cacheB cacheDec isHash)
 open ClaudeWCT.W9.T3M (Images submission)
 def verifyCycleBound : Nat := 6997
 def claimedC : Nat := 7082
-def DigestCapOk (hash : Hash) (m : Message) (w : Bytes 21756) : Prop :=
+def DigestCapOk (hash : Hash) (m : Message) (w : Bytes 22012) : Prop :=
   ∀ N, evalWithAnswerFn hash (mrealize 0 (digestP m w)) = some N → WCT9.capOk N = true
 variable (I : Images)
 def KeygenRunCounts : Prop := ∀ sk : SecretKey,
@@ -1848,13 +1843,13 @@ def ExpandRefines : Prop := ∀ (m : Message) (pk : PublicKey) (s : Bytes 5310),
 def ExpandTerminates : Prop := ∀ (hash : Hash) (m : Message) (pk : PublicKey) (s : Bytes 5310),
   ((submission I).runWith hash .expand (m, pk, s)).finished = true ∧
     ((submission I).runWith hash .expand (m, pk, s)).cycles < CYCLE_LIMIT
-def VerifyRefines : Prop := ∀ (m : Message) (pk : PublicKey) (w : Bytes 21756),
+def VerifyRefines : Prop := ∀ (m : Message) (pk : PublicKey) (w : Bytes 22012),
   (fun r => (r.value, r.hashCalls)) <$> (submission I).run .verify (m, pk, w) =
     (fun p => (if p.1 then some () else none, p.2)) <$> countCalls (mrealize 0 (verifyP m pk w))
-def VerifyTerminates : Prop := ∀ (hash : Hash) (m : Message) (pk : PublicKey) (w : Bytes 21756),
+def VerifyTerminates : Prop := ∀ (hash : Hash) (m : Message) (pk : PublicKey) (w : Bytes 22012),
   ((submission I).runWith hash .verify (m, pk, w)).finished = true ∧
     ((submission I).runWith hash .verify (m, pk, w)).cycles < CYCLE_LIMIT
-def VerifyAcceptCycles : Prop := ∀ (hash : Hash) (m : Message) (pk : PublicKey) (w : Bytes 21756),
+def VerifyAcceptCycles : Prop := ∀ (hash : Hash) (m : Message) (pk : PublicKey) (w : Bytes 22012),
   SigGolfCandidate.T3M.Verify.HashOk hash → DigestCapOk hash m w →
   ((submission I).runWith hash .verify (m, pk, w)).value.isSome = true →
     ((submission I).runWith hash .verify (m, pk, w)).cycles ≤ verifyCycleBound
@@ -2213,7 +2208,7 @@ theorem lowerTweak_ne_ground {lay tree heap lay' tree' heap' : Nat} (hp : GP lay
 
 theorem digestHeader_ne_ground (c : BitVec 32) {lay tree heap : Nat} (hh : heap < 128) :
     digestHeader c ≠ ClaudeWCT.WCT9.lowerTweak lay tree heap := by
-  -- C41: no lower node word (pair label or packed word) is the digest label 25984.
+  -- C41: no lower node word (pair label or packed word) is the digest label 26240.
   intro he
   have hl := ClaudeWCT.WCT9.lowerTweak_low_ne_digest hh lay tree
   rw [← he] at hl
@@ -5400,7 +5395,7 @@ abbrev witEncG := ClaudeWCT.W9.T3M.Paired.witEncG
 
 def verifyCycleBound : Nat := 6874
 def claimedC : Nat := 6959
- def DigestCapOk (hash : Hash) (m : Message) (w : Bytes 21756) : Prop :=
+ def DigestCapOk (hash : Hash) (m : Message) (w : Bytes 22012) : Prop :=
   SigGolfCandidate.Research.SharedForest.jointAccountingCost
     (hash (SigGolfCandidate.T3M.toQ (SigGolfCandidate.T3.pad64
       (SigGolfCandidate.T3.digestInput (wrho w) m (wdc w)))))≤776
@@ -5430,15 +5425,15 @@ def KeygenRunWith : Prop := ∀ (hash : Hash) (sk : SecretKey),
  def ExpandTerminates : Prop := ∀ (hash : Hash) (m : Message) (pk : PublicKey) (s : Bytes 5186),
   ((submission I).runWith hash .expand (m,pk,s)).finished=true ∧
     ((submission I).runWith hash .expand (m,pk,s)).cycles<CYCLE_LIMIT
- def VerifyRefines : Prop := ∀ (m : Message) (pk : PublicKey) (w : Bytes 21756),
+ def VerifyRefines : Prop := ∀ (m : Message) (pk : PublicKey) (w : Bytes 22012),
   (fun r => (r.value,r.hashCalls)) <$> (submission I).run .verify (m,pk,w)=
     (fun p => (if p.1 then some () else none,p.2)) <$> countCalls (mrealize 0 (verifyP m pk w))
- def VerifyTerminates : Prop := ∀ (hash : Hash) (m : Message) (pk : PublicKey) (w : Bytes 21756),
+ def VerifyTerminates : Prop := ∀ (hash : Hash) (m : Message) (pk : PublicKey) (w : Bytes 22012),
   ((submission I).runWith hash .verify (m,pk,w)).finished=true ∧
     ((submission I).runWith hash .verify (m,pk,w)).cycles<CYCLE_LIMIT
  def VerifyAcceptCycles : Prop := ∀ (floors : SigGolfCandidate.T3.Layer→Nat),
   SigGolfCandidate.T3M.Verify.CreditFloors floors →
-  ∀ (hash : Hash) (m : Message) (pk : PublicKey) (w : Bytes 21756),
+  ∀ (hash : Hash) (m : Message) (pk : PublicKey) (w : Bytes 22012),
   SigGolfCandidate.T3M.Verify.HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w) hash → DigestCapOk hash m w →
   ((submission I).runWith hash .verify (m,pk,w)).value.isSome=true →
     ((submission I).runWith hash .verify (m,pk,w)).cycles≤verifyCycleBound
@@ -5678,7 +5673,7 @@ theorem hdrBlock_chainInputP (lay : Layer) (tree leaf i step : Nat) (pad0 pad1 :
       bytesLE 16 (chainHeaderP lay tree leaf i step headerPad) := by
   rw [pad64_chainInputP, chainInputP_eq_block4, hdrBlock_block4]
 private theorem canonicalHeader_replace_high (x : Digest) (pad : BitVec 64)
-    (hb : 128 ≤ x.toNat % 256) (hd : x.extractLsb' 0 64 ≠ 25984#64) (hd' : x.extractLsb' 0 64 ≠ 21692#64) :
+    (hb : 128 ≤ x.toNat % 256) (hd : x.extractLsb' 0 64 ≠ 26240#64) (hd' : x.extractLsb' 0 64 ≠ 21692#64) :
     canonicalHeader (bytesLE 16 (pad ++ x.extractLsb' 0 64)) =
       canonicalHeader (bytesLE 16 x) := by
   have hl : 128 ≤ (x.extractLsb' 0 64).toNat % 256 := by
@@ -6844,7 +6839,7 @@ def ckSum (c : Nat) : Nat := (201 + 2 ^ 64 - c % 2 ^ 64) % 2 ^ 64
 0..2 land below the code); for `c < 8` this is the relocated chain-42 cell `101708 - 512 c`. -/
 def ckSlot (c : Nat) : Nat := (2 ^ 62 + 512 * ckSum c - 1201) % 2 ^ 62
 def triBaseTab : List Nat :=
-  [169149,175421,152764,166204,150971,145691,253505,135312,175805,152892,166332,151099,146671,145304,136879,140340,153276,166460,151483,146714,145390,135351,183084,135468,166844,151611,147183,145431,135390,140377,187587,190239,151995,147226,145774,135429,140414,186432,191856,132400,147695,145815,135504,140451,186467,190272,141105,253347,253569,136917,183120,187621,191888,141617,64902,169066,186502,190305,132912,154727,65360,150251,150510,137534,150333,169789,176957,154940,169020,154683,145902,253633,170173,177341,155324,169404,155067,143002,135543,136955,177469,155452,169532,155195,143471,253697,140488,183156,155836,169916,155579,143513,253761,136993,186537,187655,170044,155707,143983,253825,137040,183192,190338,191920,156091,144025,253889,137078,183228,187689,133424,215,145943,135582,140525,186572,190371,133936,151016,65872,253953,137116,183264,187723,191952,983,66384,150638,166589,170301,177853,155964,170428,156219,146286,254017,170685,177981,156348,170556,156603,144495,135621,137154,178365,156476,170940,156731,144537,254081,140562,183300,156860,171068,157115,145007,254145,137192,186607,187757,171452,157243,145049,254209,137230,183336,190404,191984,157627,145519,254273,137268,183372,187791,134448,1239,146327,135660,140624,186642,190437,134960,151144,66896,254337,137306,183408,187825,192016,2007,67408,150766,166717,170813,178493,156988,171580,157755,146414,254401,171197,178877,157372,171964,158139,145561,135699,137344,179005,157500,172092,158267,146031,254465,140661,183444,157884,172476,158651,146073,254529,137382,186677,187859,172604,158779,146543,254593,137420,183480,190470,192048,159163,146585,257089,137458,183516,187893,194448,2263,146455,135738,140698,186712,190503,194479,151528,67920,254657,137496,183552,187927,192080,3031,68432,150894,167101,171325,179389,158012,172988,159291,146798,254721,171709,179517,158396,173116,159675,147055,135777,137552,179901,158524,173500,159803,147097,254785,140735,183588,158908,173628,160187,147567,132432,137590,186747,187961,174012,160315,147609,132472,137628,183624,190536,192112,160699,148079,132512,137666,183660,187995,194510,3287,146839,135816,140772,186782,190569,194541,151656,68944,132552,137704,183696,188029,192144,4055,69456,151278,167229,171837,180029,159036,174140,160827,146926,132592,172221,180413,159420,174524,161211,148121,135855,137742,180541,159548,174652,161339,148335,132632,140809,183732,159932,175036,161723,148377,132672,137780,186817,188063,175164,161851,148463,132712,137818,183768,190602,192176,162235,148505,132752,137856,183804,188097,194572,4311,146967,135894,140846,186852,190635,194603,152040,69968,132792,137894,183840,188131,192208,6103,70480,151406,167613,172349,180925,160060,175548,162363,147310,132832,172733,181053,160444,175676,162747,148591,135933,137932,181437,160572,176060,162875,148633,132872,140883,183876,160956,176188,163259,148847,132944,137970,186887,188165,176572,163387,148889,132984,138008,183912,190668,192240,163771,148975,133024,138064,183948,188199,194634,8151,147351,135972,140920,186922,190701,194665,152168,70992,133064,138102,183984,188233,192272,8407,71504,151790,169277,175933,153404,166972,152123,147738,133104,136016,176317,153788,167356,152507,148719,147438,138140,140957,153916,167484,152635,148762,147479,136055,184020,186957,167868,153019,149104,147822,136094,140994,188267,190734,153147,149147,147863,136133,141031,186992,192304,194696,142191,147950,136172,141068,187027,190767,9175,155111,133144,138178,184056,188301,192336,9431,72016,169450,136211,141136,187062,190800,194727,155239,169578,177007,167741,172861,181565,161084,176700,163899,147991,133184,173245,181949,161468,177084,164283,149017,136250,138216,182077,161596,177212,164411,149359,133224,141173,184092,161980,177596,164795,149401,133264,138254,187097,188335,177724,164923,149487,133304,138292,184128,190833,192368,165307,149529,133344,138330,184164,188369,194758,10199,150128,136289,141210,187132,190866,194789,152552,72528,133384,138368,184200,188403,192400,10455,73040,151918,168125,173373,182461,162108,178108,165435,150169,133456,173757,182589,162492,178236,165819,149615,136328,138406,150460,162620,178620,165947,149657,133496,141247,184236,163004,178748,142064,149743,133536,138444,187167,188437,179132,142108,149785,133576,138482,184272,190899,192432,146160,149871,133616,138520,184308,188471,194820,11223,150210,136367,141284,187202,190932,194851,152680,73552,133656,138576,184344,188505,192464,11479,74064,152302,168253,173885,150588,163132,179260,146204,141648,133696,174269,150716,163516,179644,148208,149913,136406,138614,150844,163644,179772,148252,149999,133736,141321,184380,164028,180156,149232,150041,133776,138652,187237,188539,180284,149276,142702,133816,138690,184416,190965,192496,142575,142744,133856,138728,184452,188573,194882,12247,141689,136445,141358,187272,190998,194913,153064,74576,133896,138766,184488,188607,192528,13271,75088,152430,168637,174397,151228,164156,180668,142619,141730,133968,174781,151356,164540,180796,143087,142830,136484,138804,151740,164668,181180,143131,142872,134008,141395,184524,165052,181308,143599,143214,134048,138842,187307,188641,181692,143643,143256,134088,138880,184560,191031,192560,144111,143342,134128,138918,184596,188675,194944,16343,141771,136528,141432,187342,191064,194975,153192,75600,134168,138956,184632,188709,192592,16599,76112,159596,168765,174909,151868,165180,181820,144155,141812,134208,175293,152252,165564,182204,144623,143384,136567,138994,152380,165692,182332,144667,143726,134248,141469,184668,166076,182716,145135,143768,134288,139032,187377,188743,182844,145179,143854,134328,139088,184704,191097,192624,145647,143896,134368,139126,184740,188777,195006,17367,141853,136606,141506,187412,191130,195037,153576,76624,134408,139164,184776,188811,192656,17623,77136,159980,169661,176445,154300,167996,153531,142234,134480,136645,176829,154428,168380,153659,142319,141894,139202,141543,154812,168508,154043,142362,141935,136684,184812,187447,168892,154171,142447,141976,136723,141580,188845,191163,154555,142490,253377,136762,182973,187482,192688,195068,142959,253441,136801,183010,187517,191196,18391,155623,134520,139240,184848,188879,192720,18647,77648,169962,136840,183047,187552,191229,195099,155751,170090,177391]
+  [129546,167228,180924,160571,176571,132784,150236,141728,167612,181052,160955,176699,132827,136352,133417,65535,181436,161083,177083,132870,136393,141767,148051,65490,161467,177339,132944,136434,141806,146674,166,679,177595,132987,136475,141845,146711,65746,1028,517,133030,136528,141884,146768,67538,130260,215,132,137921,143262,148087,1190,2052,983,64902,1710,67794,99711,138544,388,65360,67150,1503,2532,129800,150352,170812,182844,163131,180283,136569,137961,150864,172732,150971,163515,180667,133628,141923,143300,172860,151099,163643,180795,133670,138001,146805,148123,151483,164027,181179,133712,138064,143338,69586,2214,164155,181307,133754,138104,143376,148159,101759,3076,181691,133796,138144,143414,148195,3238,139056,1239,136610,141962,146842,81874,114047,139568,645,65872,138184,143452,148231,4262,4100,2007,66384,1759,130053,151376,173756,151611,164283,181819,136651,138224,151888,173884,151739,164411,182203,133838,142001,143490,174268,151995,164795,182331,133880,138264,146879,148267,152123,164923,153018,133922,138304,143528,82130,5405,165051,153146,133968,138344,143566,148304,116095,8196,153530,134010,138384,143604,148340,6310,140080,2263,136692,142040,146916,83922,128797,140592,901,66896,138424,143642,148376,6429,9220,3031,67408,5929,132368,152400,174396,152507,165179,153658,136733,138464,152912,174524,152635,165307,155066,134052,142079,143696,174652,152763,165435,155194,134094,138504,146953,148412,153275,165819,155578,134136,138576,143734,184557,7453,165947,155706,134178,138616,143772,148448,185467,10244,156090,134220,138656,143810,148484,8358,141104,3287,136774,142118,146990,184592,185500,141616,27427,67920,138696,143848,148520,8477,11268,4055,68432,56715,166589,154428,175036,153403,167355,156218,136815,138736,158396,175164,153787,167483,156602,134262,142160,143886,175292,153915,167867,156730,134304,138776,147027,148556,154043,167995,157114,134346,138816,143924,184627,9501,168123,157242,134388,138856,143962,148592,185533,12292,157626,134430,138896,144000,148628,10406,188805,4311,136856,142199,147064,184662,185566,188836,77484,68944,138936,144038,148664,10525,16388,5079,69456,81035,166717,158524,175420,154171,168251,157754,136897,138976,162492,175804,154555,168379,159162,134480,142238,144076,175932,154683,168507,159290,134522,139016,147101,148700,154811,168891,159674,134564,139088,144114,184697,11549,169019,159802,134606,139128,144152,148736,185599,17412,160186,134648,139168,144208,148772,12573,188867,6103,136938,142277,147138,184732,185632,188898,97964,69968,139208,144246,148816,13597,18436,8151,70480,81074,174781,162620,176316,154939,169147,160314,136979,139248,164540,176444,155323,169275,160698,134690,142316,144284,176828,155451,169659,160826,134732,139288,147175,148852,155835,169787,161210,134774,139328,144322,184767,14621,170171,161338,134816,139368,144360,148888,185665,19460,161722,134858,139408,144398,148924,15645,188929,8407,137040,142355,147212,184802,185698,188960,102060,70992,139448,144436,148960,16550,24580,9175,71504,82217,152252,167740,181564,161595,177723,133073,139488,142394,168636,181948,161979,178107,133116,137081,144474,147280,182076,162107,178235,133159,137122,142433,148996,184837,162235,178619,133202,137163,142472,147317,16669,185731,178747,133245,137204,142511,147354,184872,25604,188991,133288,137245,142550,147391,184907,185764,9431,472,139528,144512,149032,17574,26628,10199,72016,51722,142589,147428,184942,185797,189022,728,72202,1676,174909,164668,176956,155963,170299,161850,137286,139600,165564,177212,156347,170427,163258,134900,142628,144550,177468,156475,170555,163386,134942,139640,147465,149068,156859,170939,163770,134992,139680,144588,184977,17693,171067,163898,135034,139720,144626,149104,185830,32772,169402,135076,139760,144664,149140,18598,189053,10455,137327,142672,147502,185012,185863,189084,103084,72528,139800,144720,149176,18717,33796,11223,73040,94505,150460,165692,177852,156987,171195,169530,137368,139840,166076,177980,157371,171323,169914,135118,142711,144758,178364,157499,171707,170042,135160,139880,147539,149212,157883,171835,171450,135202,139920,144796,185047,19741,172219,171578,135244,139960,144834,149248,185896,40964,171962,135286,140000,144872,149284,20646,189115,11479,137409,142750,147576,185082,185929,189146,113881,73552,140040,144910,149328,20765,130177,12247,74064,95246,150588,166204,178492,158011,172347,172090,137450,140112,166332,178876,158139,172475,149840,135328,142789,144948,179004,158267,172603,149884,135370,140152,147613,149364,158651,172987,149928,135412,140192,144986,185117,21789,173115,149972,135454,140232,145024,149400,185962,130216,150016,135504,140272,145062,149436,22694,189177,13271,137491,142828,147650,185152,185995,189208,118444,74576,140312,145100,149472,22813,186853,16343,75088,104233,150716,166460,179260,158779,173243,150060,137552,140352,166844,179516,158907,173371,150104,135546,142867,145138,179900,159035,173499,150148,135588,140392,147687,149508,159419,173627,150192,135630,140432,145176,185187,23837,174011,132432,135672,140472,145232,149544,186028,186885,132476,135714,140512,145270,149580,24742,189239,16599,137593,142906,147724,185222,186061,189270,122540,75600,140552,145308,149616,24861,186917,17367,76112,109582,151228,166972,180028,159547,174139,132520,137634,140624,167100,180412,159931,175547,132564,135756,142945,145346,180540,160059,175675,132608,135798,140664,147792,149652,160443,176059,132652,135840,140704,145384,185257,25885,176187,132696,135882,140744,145422,149688,186094,186949,132740,135924,140784,145460,149724,26909,189301,17623,137675,142984,147829,185292,186127,189332,123564,76624,140824,145498,149760,27933,186981,18391,77136,111583,154300,168764,182460,162363,179131,133331,140864,143023,170684,182588,162747,179387,133374,137716,145536,147866,182716,162875,179643,133456,137757,143062,149796,185327,163003,179771,133499,137798,143101,147903,28957,186160,180155,133542,137839,143140,147940,185362,187013,189363,133585,137880,143184,147977,185397,186193,18647,1156,140904,145574,182973,29981,187045,19415,77648,76298,143223,148014,185432,186226,189394,1412,77322,1932]
 def posReg (d : Nat) : Reg :=
   match d with
   | 0 => .x0 | 1 => .x9 | 2 => .x13 | 3 => .x19 | 4 => .x20 | 5 => .x0 | _ => .x26
@@ -7321,17 +7316,17 @@ theorem chainInputP_eq (lay : Layer) (tree leaf i step : Nat) (pad0 pad1 : Diges
 theorem digestInput_length (rho : Digest) (m : T3.Message) (c : BitVec 32) :
     (T3.digestInput rho m c).length = 64 := by
   simp only [T3.digestInput, List.length_append, bytesLE_length]
-theorem digestHeader_lo (c : BitVec 32) : (T3.digestHeader c).extractLsb' 0 64 = 25984 :=
-  dlo_append (0#32 ++ c) 25984#64
+theorem digestHeader_lo (c : BitVec 32) : (T3.digestHeader c).extractLsb' 0 64 = 26240 :=
+  dlo_append (0#32 ++ c) 26240#64
 theorem digestHeader_hi (c : BitVec 32) : (T3.digestHeader c).extractLsb' 64 64 = BitVec.ofNat 64 c.toNat := by
-  have h := dhi_append (0#32 ++ c) 25984#64
+  have h := dhi_append (0#32 ++ c) 26240#64
   refine h.trans ?_
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_append, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.zero_shiftLeft, Nat.zero_or]
   have := c.isLt; omega
 theorem wordsOf_digestInput (rho : Digest) (m : T3.Message) (c : BitVec 32) :
     wordsOf (T3.digestInput rho m c) =
-      [dlo rho, dhi rho, 25984, BitVec.ofNat 64 c.toNat,
+      [dlo rho, dhi rho, 26240, BitVec.ofNat 64 c.toNat,
         m.extractLsb' 0 64, m.extractLsb' 64 64, m.extractLsb' 128 64, m.extractLsb' 192 64] := by
   unfold T3.digestInput
   rw [wordsOf_append _ _ (by simp only [List.length_append, bytesLE_length]),
@@ -7452,13 +7447,13 @@ set_option linter.unusedSimpArgs false
 namespace SigGolfCandidate.T3M.Verify
 open SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGolfCandidate.Rv
 open SigGolfCandidate.T3 (Digest)
-/-- Witness stack (charge 85): the witness starts at absolute 4256 (W 21756, ending at 26012 next to the
+/-- Witness stack (charge 85): the witness starts at absolute 4256 (W 22012, ending at 26012 next to the
 message). -/
 def WIT : Nat := 0x10A0
-def WSZ : Nat := 21756
+def WSZ : Nat := 22012
 /-- Byte bound of the 2752 loaded witness words; the last word is the 4-byte digest counter
-zero-padded by the loader, since the witness itself is `WSZ = 21756` bytes. -/
-def WX : Nat := 21760
+zero-padded by the loader, since the witness itself is `WSZ = 22012` bytes. -/
+def WX : Nat := 22016
 def WLO : Nat := WIT + 48
 theorem ofNat_eq_iff {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     (BitVec.ofNat 64 a = BitVec.ofNat 64 b) ↔ a = b := by
@@ -8560,9 +8555,9 @@ theorem slotL_mono (i j : Nat) (h : i ≤ j) : slotL i ≤ slotL j := by unfold 
 theorem slotL_props (i : Nat) (hi : i ≤ 42) : slotL i % 16 = 0 ∧ 784 ≤ slotL i ∧ slotL i + 32 ≤ 0x5E0 := by
   unfold slotL; split <;> omega
 theorem bufferSlot_props (c : LCtx) (i : Nat) (hi : i ≤ 42) :
-    c.bufferSlot i % 8 = 0 ∧ 15288 ≤ c.bufferSlot i ∧ c.bufferSlot i + 32 ≤ 25984 := by
-  have hb : 11032 ≤ ClaudeWCT.W9.T3M.leafBufferBase c.lay ∧
-      ClaudeWCT.W9.T3M.leafBufferBase c.lay ≤ 21008 ∧
+    c.bufferSlot i % 8 = 0 ∧ 15384 ≤ c.bufferSlot i ∧ c.bufferSlot i + 32 ≤ 26240 := by
+  have hb : 11128 ≤ ClaudeWCT.W9.T3M.leafBufferBase c.lay ∧
+      ClaudeWCT.W9.T3M.leafBufferBase c.lay ≤ 21248 ∧
       ClaudeWCT.W9.T3M.leafBufferBase c.lay % 8 = 0 := by
     generalize c.lay = lay
     fin_cases lay <;> decide +kernel
@@ -8673,7 +8668,7 @@ theorem bufferArea_slot (c : LCtx) : c.S6 - 520 + 2248 ≤ c.bufferSlot 0 := by
   have hs : c.bufferSlot 0 = Verify.WIT + ClaudeWCT.W9.T3M.leafBufferBase c.lay := by
     unfold bufferSlot bufferOffset Verify.WIT
     rw [show slotL 0 = 784 from rfl]
-    have : 11032 ≤ ClaudeWCT.W9.T3M.leafBufferBase c.lay := by
+    have : 11128 ≤ ClaudeWCT.W9.T3M.leafBufferBase c.lay := by
       generalize c.lay = lay; fin_cases lay <;> decide +kernel
     omega
   rw [hs]
@@ -8945,7 +8940,7 @@ theorem prehash_step (c : LCtx) (hc : c.ok) (s0 : MachineState) (hk : ∀ p ∈ 
   have t5 : t.getReg .x5 = 0 := kr _ _ (by simp [known]) (by decide +kernel)
   have t11 : t.getReg .x11 = BitVec.ofNat 64 64 := kr _ _ (by simp [known]) (by decide +kernel)
   obtain ⟨p0, p1⟩ := pads_at hc h0 hi hF
-  have hwb : c.outSlot i % 8 = 0 ∧ c.outSlot i + 32 ≤ 25984 := by
+  have hwb : c.outSlot i % 8 = 0 ∧ c.outSlot i + 32 ≤ 26240 := by
     by_cases hi0 : i = 0
     · subst hi0; omega
     · rw [hwi hi0]; omega
@@ -12836,7 +12831,7 @@ def rankPad : Word := 0x006000c000060000
 structure HeaderBank (u : MachineState) : Prop where
   top : ∀ k, k < 5 → u.getMem (BitVec.ofNat 64 (TOPLOAD + 8 * k)) =
     BitVec.ofNat 64 (topWords.getD k 0)
-  top8 : u.getMem (BitVec.ofNat 64 (TOPLOAD - 8)) = BitVec.ofNat 64 24496
+  top8 : u.getMem (BitVec.ofNat 64 (TOPLOAD - 8)) = BitVec.ofNat 64 24736
 structure SetupMask (u : MachineState) : Prop where
   rankPadAt : u.getMem (BitVec.ofNat 64 (stackBase7 + 48)) = rankPad
   child : u.getMem (BitVec.ofNat 64 (dataBase7 + 368)) = BitVec.ofNat 64 0xf1b00
@@ -12856,7 +12851,7 @@ structure GatePre (pk : Digest) (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput) (
   forest : ForestData u
   digest : DigestAt a u
   bank : HeaderBank u
-  wit : Orig w (fun o => o ≠ 21744) u
+  wit : Orig w (fun o => o ≠ 22000) u
   setupMask : SetupMask u
   sp : u.getReg .x2 = BitVec.ofNat 64 stackBase7
 end W9Drv
@@ -12890,7 +12885,7 @@ structure Pre (pk : Digest) (w : ClaudeWCT.W9.T3M.WBytes) (a : HashOutput) (u : 
   forest : ForestData u
   digest : DigestAt a u
   bank : HeaderBank u
-  wit : Orig w (fun o => o ≠ 21744) u
+  wit : Orig w (fun o => o ≠ 22000) u
   setupMask : SetupMask u
   sp : u.getReg .x2 = BitVec.ofNat 64 stackBase7
   /-- C31: t1 (x6) is never written before the top layer; the FTS coordinate stride is an `addi`. -/
@@ -13005,7 +13000,7 @@ theorem regionOffset_mod (n : Nat) : regionOffset n % 8 = 0 := by unfold regionO
 theorem regionOffset_le (n : Nat) : regionOffset n ≤ 6864 := by unfold regionOffset; omega
 
 /-- A 64-bit witness word of the view: memory on region `n`'s hand-off words, the witness elsewhere. -/
-theorem view_word (w : WBytes) (n : Nat) (u : MachineState) (p : Nat) (hp : p % 8 = 0) (hpn : p + 8 ≤ 21756) :
+theorem view_word (w : WBytes) (n : Nat) (u : MachineState) (p : Nat) (hp : p % 8 = 0) (hpn : p + 8 ≤ 22012) :
     (viewW w n u).extractLsb' (8 * p) 64 =
       if regionOffset n ≤ p ∧ isHand (p - regionOffset n) then u.getMem (BitVec.ofNat 64 (0x10A0 + p))
       else w.extractLsb' (8 * p) 64 := by
@@ -13035,7 +13030,7 @@ theorem view_word (w : WBytes) (n : Nat) (u : MachineState) (p : Nat) (hp : p % 
 
 /-- Outside region `n`'s hand-off words the view is the witness. -/
 theorem view_dig (w : WBytes) (n : Nat) (u : MachineState) (off : Nat) (h8 : off % 8 = 0)
-    (hb : off + 16 ≤ 21756)
+    (hb : off + 16 ≤ 22012)
     (h0 : ¬ (regionOffset n ≤ off ∧ isHand (off - regionOffset n)))
     (h1 : ¬ (regionOffset n ≤ off + 8 ∧ isHand (off + 8 - regionOffset n))) :
     wdig (viewW w n u) off = wdig w off := by
@@ -13244,7 +13239,7 @@ theorem regionOffset_mod (n : Nat) : regionOffset n % 8 = 0 := by unfold regionO
 theorem regionOffset_le (n : Nat) : regionOffset n ≤ 6864 := by unfold regionOffset; omega
 
 /-- A 64-bit witness word of the view: memory on region `n`'s hand-off words, the witness elsewhere. -/
-theorem view_word (w : WBytes) (n : Nat) (u : MachineState) (p : Nat) (hp : p % 8 = 0) (hpn : p + 8 ≤ 21756) :
+theorem view_word (w : WBytes) (n : Nat) (u : MachineState) (p : Nat) (hp : p % 8 = 0) (hpn : p + 8 ≤ 22012) :
     (viewW w n u).extractLsb' (8 * p) 64 =
       if regionOffset n ≤ p ∧ isHand (p - regionOffset n) then u.getMem (BitVec.ofNat 64 (0x10A0 + p))
       else w.extractLsb' (8 * p) 64 := by
@@ -13274,7 +13269,7 @@ theorem view_word (w : WBytes) (n : Nat) (u : MachineState) (p : Nat) (hp : p % 
 
 /-- Outside region `n`'s hand-off words the view is the witness. -/
 theorem view_dig (w : WBytes) (n : Nat) (u : MachineState) (off : Nat) (h8 : off % 8 = 0)
-    (hb : off + 16 ≤ 21756)
+    (hb : off + 16 ≤ 22012)
     (h0 : ¬ (regionOffset n ≤ off ∧ isHand (off - regionOffset n)))
     (h1 : ¬ (regionOffset n ≤ off + 8 ∧ isHand (off + 8 - regionOffset n))) :
     wdig (viewW w n u) off = wdig w off := by
@@ -13473,7 +13468,7 @@ def viewWB (w : WBytes) (n : Nat) (u : MachineState) : WBytes :=
   setWords w (fun b => u.getMem (BitVec.ofNat 64 (B + b / 8))) (handBits n)
 
 /-- A 64-bit witness word of the view: memory on region `n`'s hand-off words, the witness elsewhere. -/
-theorem view_wordB (w : WBytes) (n : Nat) (u : MachineState) (p : Nat) (hp : p % 8 = 0) (hpn : p + 8 ≤ 21756) :
+theorem view_wordB (w : WBytes) (n : Nat) (u : MachineState) (p : Nat) (hp : p % 8 = 0) (hpn : p + 8 ≤ 22012) :
     ((viewWB B) w n u).extractLsb' (8 * p) 64 =
       if regionOffset n ≤ p ∧ isHand (p - regionOffset n) then u.getMem (BitVec.ofNat 64 (B + p))
       else w.extractLsb' (8 * p) 64 := by
@@ -13503,7 +13498,7 @@ theorem view_wordB (w : WBytes) (n : Nat) (u : MachineState) (p : Nat) (hp : p %
 
 /-- Outside region `n`'s hand-off words the view is the witness. -/
 theorem view_digB (w : WBytes) (n : Nat) (u : MachineState) (off : Nat) (h8 : off % 8 = 0)
-    (hb : off + 16 ≤ 21756)
+    (hb : off + 16 ≤ 22012)
     (h0 : ¬ (regionOffset n ≤ off ∧ isHand (off - regionOffset n)))
     (h1 : ¬ (regionOffset n ≤ off + 8 ∧ isHand (off + 8 - regionOffset n))) :
     wdig ((viewWB B) w n u) off = wdig w off := by

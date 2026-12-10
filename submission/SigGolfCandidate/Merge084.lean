@@ -3147,7 +3147,7 @@ theorem trial_spec (m : Bool) [DigestLabel.Code im m] (hl:LookOK im (look m))
       t.pc=DigestLabel.pcAddr (DigestLabel.start m+6) ∧
       t.getReg .x10=BitVec.ofNat 64 DIG ∧ t.getReg .x11=BitVec.ofNat 64 64 ∧
       t.getReg .x12=BitVec.ofNat 64 NBUF ∧
-      t.getMem (BitVec.ofNat 64 (DIG+16))=25984 ∧
+      t.getMem (BitVec.ofNat 64 (DIG+16))=26240 ∧
       t.getMem (BitVec.ofNat 64 (DIG+24))=BitVec.ofNat 64 i ∧
       RegsExcept s t [.x10,.x11,.x12,.x28] ∧ Frame s t (fun A=>A=DIG+24 ∨ A=DIG+16) := by
   obtain ⟨u,hs,hp,h10,h11,h12,h16,h24,hr,hf⟩ := trial_raw_spec m hl s hpc i h19

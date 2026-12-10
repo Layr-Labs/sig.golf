@@ -8,10 +8,10 @@ open SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGol
 
 def start (expand : Bool) : Nat := if expand then 83939 else 25688
 def pcAddr (n : Nat) : Word := BitVec.ofNat 64 (4096 + 4*n)
-def prefixWords : List (BitVec 32) := [0x18593,0x61b7,0x58018193,0x353823,0x58193,0x4000593]
+def prefixWords : List (BitVec 32) := [0x18593,0x61b7,0x68018193,0x353823,0x58193,0x4000593]
 def address : Addr := ⟨some (.reg .x10), 16⟩
 def result (expand : Bool) : Result :=
-  ⟨⟨RegFile.init.set .x11 (.c 64), [(address, .c 25984)], [.valid address 8]⟩,
+  ⟨⟨RegFile.init.set .x11 (.c 64), [(address, .c 26240)], [.valid address 8]⟩,
     .c (pcAddr (start expand + 6)), .fuel, 6, 6⟩
 theorem run_eq (expand : Bool) : symRun {} prefixWords (pcAddr (start expand)) 6 = some (result expand) := by
   cases expand <;> rfl
@@ -26,11 +26,11 @@ theorem pc (expand : Bool) (s : MachineState) :
 
 theorem memory (expand : Bool) (s : MachineState) (a : Word) :
     ((result expand).toState s).getMem a =
-      if a = s.getReg .x10 + 16 then 25984 else s.getMem a := by
+      if a = s.getReg .x10 + 16 then 26240 else s.getMem a := by
   rfl
 
 theorem stored (expand : Bool) (s : MachineState) :
-    ((result expand).toState s).getMem (s.getReg .x10 + 16) = 25984 := by
+    ((result expand).toState s).getMem (s.getReg .x10 + 16) = 26240 := by
   rw [memory, if_pos rfl]
 
 theorem post_regs (expand : Bool) (s : MachineState) (h11 : s.getReg .x11 = 64) :
@@ -125,7 +125,7 @@ theorem prepared_pc (expand : Bool) (s : MachineState) :
     (prepared expand s).pc = pcAddr (start expand + 6) := rfl
 
 theorem prepared_stored (expand : Bool) (s : MachineState) :
-    (prepared expand s).getMem (s.getReg .x10 + 16) = 25984 := by
+    (prepared expand s).getMem (s.getReg .x10 + 16) = 26240 := by
   exact stored expand ((jumpResult (start expand)).toState s)
 
 theorem prepared_frame_at (expand : Bool) (s : MachineState) (a : Nat)

@@ -8858,10 +8858,10 @@ set_option maxHeartbeats 2000000
 set_option maxRecDepth 100000
 def cst (n : Nat) : E := .c (BitVec.ofNat 64 n)
 def rfs (l : List (Reg × E)) : RegFile := l.foldl (fun rf p => rf.set p.1 p.2) RegFile.init
-def thCode : List (BitVec 32) := bv_list% 32 [0xfff40313,0x30e63,0xffe40313,0xc030c63,0x1b00313,0x1c6a7263,0x14c0106f,0x1c00006f,0x4400313,0x1a6a7a63,0xffce37,0xa00e0e13,0x14e0e33,0xe4e83,0x1a40006f,0x1a6a6063,0x200e93,0x313,0x186a6a63,0x300e93,0x313,0x186a6463,0x400e93,0x313,0x166a6e63,0x500e93,0x313,0x166a6863,0x600e93,0x3000313,0x166a6263,0x700e93,0x3000313,0x146a6c63,0x800e93,0x3000313,0x146a6663,0x900e93,0x3000313,0x146a6063,0xa00e93,0x3000313,0x126a6a63,0xb00e93,0x3500313,0x126a6463,0xc00e93,0x3500313,0x106a6e63,0xd00e93,0x3500313,0x106a6863,0xe00e93,0x3800313,0x106a6263,0x1000e93,0xfc0006f,0x3000313,0xe6a7863,0xffce37,0xa48e0e13,0x14e0e33,0xe4e83,0xe00006f,0xc6a6e63,0x200e93,0x313,0xc6a6863,0x300e93,0x313,0xc6a6263,0x400e93,0x313,0xa6a6c63,0x500e93,0x313,0xa6a6663,0x600e93,0x1d00313,0xa6a6063,0x700e93,0x1d00313,0x86a6a63,0x800e93,0x1d00313,0x86a6463,0x900e93,0x1d00313,0x66a6e63,0xa00e93,0x2000313,0x66a6863,0xb00e93,0x2000313,0x66a6263,0xc00e93,0x2300313,0x46a6c63,0xd00e93,0x2300313,0x46a6663,0xe00e93,0x2500313,0x46a6063,0xf00e93,0x2500313,0x26a6a63,0x1000e93,0x2800313,0x26a6463,0x1100e93,0x2800313,0x6a6e63,0x1200e93,0x140006f,0x13,0x13,0x13,0x945fd06f,0xf44fd06f]
-/-- Stage 2B threshold routine `th` (24851..24970): L1 `lbu` from `0xFFBA00` (`r < 68`) at 24859..24865,
-L2 `lbu` from `0xFFBA48` (`r < 48`) at 24908..24914, L3 (`r < 27`, `l3Code` 25964..26116), return 24970 (`jal 22363`). -/
-def l3Code : List (BitVec 32) := bv_list% 32 [0xa0e93,0x800313,0x6a7a63,0x800e93,0x313,0x6a7463,0x800e93,0x2380006f,0x66f37,0xf3f03,0x21100593,0x2bf5633,0x2bf7f33,0x1700593,0x2bf56b3,0x2bf7733,0x300793,0xa63e13,0x41c787b3,0xc63e13,0x41c787b3,0xe63e13,0x41c787b3,0x500593,0xa6be13,0x41c585b3,0xc6be13,0x41c585b3,0xe6be13,0x41c585b3,0x106be13,0x41c585b3,0x126be13,0x41c585b3,0xff870713,0xf73e13,0x3c70733,0x600e13,0x3c787b3,0xb787b3,0xf00e13,0x3c787b3,0xe78f33,0xdb9ff06f,0x7140006f,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x18e3383,0x20e37,0x550e3e03,0xce5e13,0x7e7e13,0x2e00193,0x1c1de33,0x1e7e13,0x63b1b3,0x3e7e33,0x1c383b3,0x66e37,0xcacfc06f,0x18e3383,0x100193,0x340863,0x200193,0x2340c63,0xffcfc06f,0x20e37,0x550e3e03,0x6e5e13,0x3e7e13,0x1e5193,0x3e4e33,0x1e7e13,0x63b1b3,0x3e7e33,0x1c383b3,0x66e37,0xfccfc06f,0x20e37,0x550e3e03,0x3e7e13,0x1e5193,0x3e4e33,0x1e7e13,0x63b1b3,0x3e7e33,0x1c383b3,0x66e37,0xfa0fc06f,0xa80006f,0x13,0x13,0x69e463,0x80006f,0xb00e706f,0xfd0e706f,0xffae0e13,0x1e3e13,0x3fe1e13,0xfff00a13,0x1a5a13,0x700a93,0x35a5a33,0x135e93,0x235f13,0x1eefeb3,0xfff34f13,0x1eefeb3,0x14efeb3,0x1de6e33,0x13de93,0x23df13,0x1eefeb3,0xfff3cf13,0x1eefeb3,0x14efeb3,0x1e9e93,0x1de6e33,0xfffe0e93,0x1de7e33,0xffd40f13,0x663,0xfffe0e93,0x1de7e33,0xfffe0e93,0x1de7e33,0xfffe0e93,0x1de7e33,0xe0463,0xdadfa06f,0xff4e706f,0x143313,0x31a63,0x343313,0x31a63,0x360337,0xf51ff06f,0x200337,0xf49ff06f,0x1c0337,0xf41ff06f,0x9ec313,0x133313,0x6e8eb3,0xe19fe06f]
+def thCode : List (BitVec 32) := bv_list% 32 [0xfff40313,0x30e63,0xffe40313,0xc030c63,0x1b00313,0x1c6a7263,0x14c0106f,0x1c00006f,0x4800313,0x1a6a7a63,0xffce37,0xa00e0e13,0x14e0e33,0xe4e83,0x1a40006f,0x1a6a6063,0x200e93,0x313,0x186a6a63,0x300e93,0x313,0x186a6463,0x400e93,0x313,0x166a6e63,0x500e93,0x313,0x166a6863,0x600e93,0x3000313,0x166a6263,0x700e93,0x3000313,0x146a6c63,0x800e93,0x3000313,0x146a6663,0x900e93,0x3000313,0x146a6063,0xa00e93,0x3000313,0x126a6a63,0xb00e93,0x3500313,0x126a6463,0xc00e93,0x3500313,0x106a6e63,0xd00e93,0x3500313,0x106a6863,0xe00e93,0x3800313,0x106a6263,0x1000e93,0xfc0006f,0x3400313,0xe6a7863,0xffce37,0xa48e0e13,0x14e0e33,0xe4e83,0xe00006f,0xc6a6e63,0x200e93,0x313,0xc6a6863,0x300e93,0x313,0xc6a6263,0x400e93,0x313,0xa6a6c63,0x500e93,0x313,0xa6a6663,0x600e93,0x1d00313,0xa6a6063,0x700e93,0x1d00313,0x86a6a63,0x800e93,0x1d00313,0x86a6463,0x900e93,0x1d00313,0x66a6e63,0xa00e93,0x2000313,0x66a6863,0xb00e93,0x2000313,0x66a6263,0xc00e93,0x2300313,0x46a6c63,0xd00e93,0x2300313,0x46a6663,0xe00e93,0x2500313,0x46a6063,0xf00e93,0x2500313,0x26a6a63,0x1000e93,0x2800313,0x26a6463,0x1100e93,0x2800313,0x6a6e63,0x1200e93,0x140006f,0x13,0x13,0x13,0x945fd06f,0xf44fd06f]
+/-- Stage 2B threshold routine `th` (24851..24970): L1 `lbu` from `0xFFBA00` (`r < 72`) at 24859..24865,
+L2 `lbu` from `0xFFBA48` (`r < 52`) at 24908..24914, L3 (`r < 27`, `l3Code` 25964..26116), return 24970 (`jal 22363`). -/
+def l3Code : List (BitVec 32) := bv_list% 32 [0xa0e93,0x800313,0x6a7a63,0x800e93,0x313,0x6a7463,0x800e93,0x2380006f,0x66f37,0xf3f03,0x21100593,0x2bf5633,0x2bf7f33,0x1700593,0x2bf56b3,0x2bf7733,0x300793,0xa63e13,0x41c787b3,0xc63e13,0x41c787b3,0xe63e13,0x41c787b3,0x500593,0xa6be13,0x41c585b3,0xc6be13,0x41c585b3,0xe6be13,0x41c585b3,0x106be13,0x41c585b3,0x126be13,0x41c585b3,0xff870713,0xf73e13,0x3c70733,0x600e13,0x3c787b3,0xb787b3,0xf00e13,0x3c787b3,0xe78f33,0xdb9ff06f,0x3680206f,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x18e3383,0x20e37,0x550e3e03,0xce5e13,0x7e7e13,0x2e00193,0x1c1de33,0x1e7e13,0x63b1b3,0x3e7e33,0x1c383b3,0x66e37,0xcacfc06f,0x18e3383,0x100193,0x340863,0x200193,0x2340c63,0xffcfc06f,0x4fc0206f,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x5580206f,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0xa80006f,0x13,0x13,0x69e463,0x80006f,0xb00e706f,0xfd0e706f,0xffae0e13,0x1e3e13,0x3fe1e13,0xfff00a13,0x1a5a13,0x700a93,0x35a5a33,0x135e93,0x235f13,0x1eefeb3,0xfff34f13,0x1eefeb3,0x14efeb3,0x1de6e33,0x13de93,0x23df13,0x1eefeb3,0xfff3cf13,0x1eefeb3,0x14efeb3,0x1e9e93,0x1de6e33,0xfffe0e93,0x1de7e33,0xffd40f13,0x663,0xfffe0e93,0x1de7e33,0xfffe0e93,0x1de7e33,0xfffe0e93,0x1de7e33,0xe0463,0xdadfa06f,0xff4e706f,0x143313,0x31a63,0x243313,0x31a63,0x340337,0xf51ff06f,0x120337,0xf49ff06f,0x180337,0xf41ff06f,0x10eb313,0x1d37333,0x6e8eb3,0xe19fe06f]
 def lookT (n : Nat) : Option (BitVec 32) :=
   if 25964 ≤ n then l3Code[n-25964]? else if 24851 ≤ n then thCode[n-24851]? else none
 theorem code_lookT {im : Image} (hc : CodeAt im (pcOf 24851) thCode) (hl : CodeAt im (pcOf 25964) l3Code) :
@@ -8885,11 +8885,11 @@ theorem code_lookT {im : Image} (hc : CodeAt im (pcOf 24851) thCode) (hl : CodeA
       rw [← hpref,List.getElem?_append_left hlen]; exact hw
     simpa [List.getElem?_drop,Nat.add_sub_cancel' hn] using hget
   · cases hw
-def floor1BrCode : List (BitVec 32) := bv_list% 32 [0x4400313,0x1a6a7a63]
+def floor1BrCode : List (BitVec 32) := bv_list% 32 [0x4800313,0x1a6a7a63]
 def floor1AddrCode : List (BitVec 32) := bv_list% 32 [0xffce37,0xa00e0e13,0x14e0e33]
 def floor1LoadCode : List (BitVec 32) := bv_list% 32 [0xe4e83]
 def floor1JumpCode : List (BitVec 32) := bv_list% 32 [0x1a40006f]
-def floor2BrCode : List (BitVec 32) := bv_list% 32 [0x3000313,0xe6a7863]
+def floor2BrCode : List (BitVec 32) := bv_list% 32 [0x3400313,0xe6a7863]
 def floor2AddrCode : List (BitVec 32) := bv_list% 32 [0xffce37,0xa48e0e13,0x14e0e33]
 def floor2LoadCode : List (BitVec 32) := bv_list% 32 [0xe4e83]
 def floor2JumpCode : List (BitVec 32) := bv_list% 32 [0xe00006f]
@@ -8919,7 +8919,7 @@ theorem lbu29_steps {im : Image} {pc0 : Nat} (hc : CodeAt im (pcOf pc0) (bv_list
     rw [MachineState.getReg_setPC, MachineState.getReg_setReg_ne _ _ _ _ (Ne.symm hr)]
   · intro A _ _; simp
 theorem floor1_steps {im : Image} (hc : CodeAt im (pcOf 24851) thCode)
-    (s : MachineState) (hp : s.pc=pcOf 24859) (r : Nat) (hr : r<68)
+    (s : MachineState) (hp : s.pc=pcOf 24859) (r : Nat) (hr : r<72)
     (h20 : s.getReg .x20=BitVec.ofNat 64 r)
     (hm : s.getByte (BitVec.ofNat 64 (0xFFBA00+r))=BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r)) :
     ∃ t, Steps im s 7 7 t ∧ t.pc=pcOf 24970 ∧
@@ -8937,7 +8937,7 @@ theorem floor1_steps {im : Image} (hc : CodeAt im (pcOf 24851) thCode)
     simp only [a0, Result.toState_pc, floor1BrRun.res, rv_simp, h20, BitVec.ult, BitVec.toNat_ofNat,
       Nat.reducePow, Nat.reduceMod]
     rw [Nat.mod_eq_of_lt (show r < 18446744073709551616 by omega)]
-    simp [show r < 68 from hr]
+    simp [show r < 72 from hr]
   have ar0 : RegsExcept s a0 [.x6] := by intro q hq; cases q <;> simp at hq <;> rfl
   have af0 : Frame s a0 (fun _ => False) := by intro A _ _; rfl
   let a := floor1AddrRun.res.toState a0
@@ -8961,7 +8961,7 @@ theorem floor1_steps {im : Image} (hc : CodeAt im (pcOf 24851) thCode)
   refine ⟨t, (sa.trans sb).trans st, rfl, (tr.get (by decide)).trans b29,
     ((ar.trans br).trans tr).mono (by simp), ((af.trans bf).trans tf).mono (by tauto)⟩
 theorem floor2_steps {im : Image} (hc : CodeAt im (pcOf 24851) thCode)
-    (s : MachineState) (hp : s.pc=pcOf 24908) (r : Nat) (hr : r<48)
+    (s : MachineState) (hp : s.pc=pcOf 24908) (r : Nat) (hr : r<52)
     (h20 : s.getReg .x20=BitVec.ofNat 64 r)
     (hm : s.getByte (BitVec.ofNat 64 (0xFFBA48+r))=BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r)) :
     ∃ t, Steps im s 7 7 t ∧ t.pc=pcOf 24970 ∧
@@ -8979,7 +8979,7 @@ theorem floor2_steps {im : Image} (hc : CodeAt im (pcOf 24851) thCode)
     simp only [a0, Result.toState_pc, floor2BrRun.res, rv_simp, h20, BitVec.ult, BitVec.toNat_ofNat,
       Nat.reducePow, Nat.reduceMod]
     rw [Nat.mod_eq_of_lt (show r < 18446744073709551616 by omega)]
-    simp [show r < 48 from hr]
+    simp [show r < 52 from hr]
   have ar0 : RegsExcept s a0 [.x6] := by intro q hq; cases q <;> simp at hq <;> rfl
   have af0 : Frame s a0 (fun _ => False) := by intro A _ _; rfl
   let a := floor2AddrRun.res.toState a0
@@ -9010,9 +9010,9 @@ open SigGolfCandidate.T3M
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 100000
 theorem installed22230 : LocalSignResidual.TopFullCode Images.signImage := by
-  refine ⟨⟨?_,?_,?_⟩,?_,?_,?_⟩ <;> sign_slice_fast
+  refine ⟨⟨?_,?_,?_,?_⟩,?_,?_,?_⟩ <;> sign_slice_fast
 theorem installed22448 : LocalSignResidual.LowerFullCode Images.signImage := by
-  refine ⟨⟨?_,⟨?_,?_,?_,?_,?_⟩,?_⟩,?_,?_,?_⟩ <;> sign_slice_fast
+  refine ⟨⟨?_,⟨?_,?_,?_,?_,?_,?_,?_⟩,?_⟩,?_,?_,?_⟩ <;> sign_slice_fast
 end SigGolfCandidate.T3M.Sign.SharedResidual
 namespace SigGolfCandidate.T3M.Sign.SharedTopDigits
 open SigGolfCandidate.T3M SigGolfCandidate.Rv
@@ -9043,7 +9043,7 @@ sym_block selectB := symRun { noAlias := true } selectBCode (pcOf 24853) 100
 def guard3Code : List (BitVec 32) := bv_list% 32 [0x1b00313,0x1c6a7263]
 sym_block guard3 := symRun { noAlias := true } guard3Code (pcOf 24855) 100
 /-- Stage 2B: word 24857 jumps to the L3 floor routine (25964..25971 + 26113..26116), returning through 24970. -/
-def correction (v : E) : E := .bin .sltu (.bin .xor v (cst 9)) (cst 1)
+def correction (v : E) : E := .bin .and (.bin .sltu v (cst 16)) v
 def l3Res (v : Nat) : PRes :=
   if v ≥ 8 then
     ⟨⟨rfs [(.x29,.bin .add (.reg .x20) (correction (.reg .x20))),(.x6,correction (.reg .x20))],[],[]⟩,pcOf 22363,false,10,10,
@@ -9155,7 +9155,7 @@ structure DispatchCode (im : Image) : Prop where
 
 theorem threshold_steps {im : Image} (hc : DispatchCode im)
     (s : MachineState) (hp : s.pc=pcOf 22240) (lay r : Nat) (hl : 1≤lay ∧ lay≤3)
-    (hr : r < if lay=1 then 68 else if lay=2 then 48 else 27)
+    (hr : r < if lay=1 then 72 else if lay=2 then 52 else 27)
     (h8 : s.getReg .x8=BitVec.ofNat 64 lay)
     (hrm : s.getMem (0x66008#64)=BitVec.ofNat 64 r)
     (hrew : SigGolfCandidate.T3M.Search.Reward.LowerTablesOK s) :
@@ -9169,7 +9169,7 @@ theorem threshold_steps {im : Image} (hc : DispatchCode im)
   have b8 := (br.get (by decide : RiscvZkvm.Rv64.Reg.x8 ∉ [.x6])).trans a8
   rcases hl with ⟨hlo,hhi⟩
   interval_cases lay
-  · have hr1 : r < 68 := by simpa using hr
+  · have hr1 : r < 72 := by simpa using hr
     have bm : b.getByte (BitVec.ofNat 64 (0xFFBA00 + r)) = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r) :=
       (bf.getByte (by omega) (by simp)).trans ((af.getByte (by omega) (by simp)).trans (hrew.2.1 r hr1))
     obtain ⟨c,bc,cp,c29,cr,cf⟩ := floor1_steps hc.th b (by simpa using bp) r hr1 b20 bm
@@ -9178,7 +9178,7 @@ theorem threshold_steps {im : Image} (hc : DispatchCode im)
       (((ar.trans br).trans cr).trans tr).mono (by simp),(((af.trans bf).trans cf).trans tf).mono (by tauto)⟩
   · obtain ⟨c,bc,cp,cr,cf⟩ := selectB_steps hc.selectB b (by simpa using bp) 2 (by simp) b8
     have c20 := (cr.get (by decide : RiscvZkvm.Rv64.Reg.x20 ∉ [.x6])).trans b20
-    have hr2 : r < 48 := by simpa using hr
+    have hr2 : r < 52 := by simpa using hr
     have cm : c.getByte (BitVec.ofNat 64 (0xFFBA48 + r)) = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r) :=
       (cf.getByte (by omega) (by simp)).trans ((bf.getByte (by omega) (by simp)).trans ((af.getByte (by omega) (by simp)).trans (hrew.2.2 r hr2)))
     obtain ⟨d,cd,dp,d29,dr,df⟩ := floor2_steps hc.th c (by simpa using cp) r hr2 c20 cm
@@ -9352,7 +9352,7 @@ theorem initResidual_steps {im : Image} (hc : CodeAt im (pcOf 22226) initResidua
     (hg : TopRoutePool.SignAt im)
     (s : MachineState) (hp : s.pc=pcOf 22226) (leaf : Nat) (hl : leaf<4096)
     (h18 : s.getReg .x18=BitVec.ofNat 64 leaf) :
-    ∃ t,Steps im s 48 48 t ∧ t.pc=pcOf 22230 ∧
+    ∃ t,Steps im s 61 61 t ∧ t.pc=pcOf 22230 ∧
       t.getMem (0x66008#64)=BitVec.ofNat 64 (LocalRouteMachineHelpers.poolForLeaf leaf) ∧
       RegsExcept s t [.x6,.x28] ∧ Frame s t (fun A => A=0x66008) := by
   obtain ⟨u,su,pu,ru,fu⟩ := SigGolfCandidate.T3M.Search.T51.jump_hook (k:=22226) (t:=1970)
@@ -9699,7 +9699,7 @@ structure CallPost (lay index residual hints : Nat) (s t : MachineState) : Prop 
 theorem call_steps {im : Image} (hf : SharedFloor.DispatchCode im) (hh : SharedHints.Code im)
     (hc : SharedLowerRegisters.Code im) (s : MachineState) (hp : s.pc=pcOf 22240)
     (lay index residual hints : Nat) (hl : 1≤lay ∧ lay≤3) (hi : index<2^31)
-    (hr : residual < if lay=1 then 68 else if lay=2 then 48 else 27)
+    (hr : residual < if lay=1 then 72 else if lay=2 then 52 else 27)
     (h8 : s.getReg .x8=BitVec.ofNat 64 lay)
     (hidx : s.getMem (0x20550#64)=BitVec.ofNat 64 index)
     (hrm : s.getMem (0x66008#64)=BitVec.ofNat 64 residual)
@@ -10150,13 +10150,13 @@ structure TopTailSteps (im : Image) : Prop where
       RegsExcept s t [.x6,.x28,.x29] ∧ Frame s t (fun A => 0x66100≤A ∧ A<0x66100+56)
   init : ∀ s : MachineState, s.pc=pcOf 22226 → ∀ leaf : Nat, leaf<4096 →
     s.getReg .x18=BitVec.ofNat 64 leaf →
-    ∃ t,Steps im s 48 48 t ∧ t.pc=pcOf 22230 ∧
+    ∃ t,Steps im s 61 61 t ∧ t.pc=pcOf 22230 ∧
       t.getMem (0x66008#64)=BitVec.ofNat 64 (LocalRouteMachineHelpers.poolForLeaf leaf) ∧
       RegsExcept s t [.x6,.x28] ∧ Frame s t (fun A => A=0x66008)
   residual : ∀ s : MachineState, s.pc=pcOf 22230 → ∀ index r c : Nat, index<2^64 → r<2^32 → c<2^32 →
     s.getMem (0x20550#64)=BitVec.ofNat 64 index →
     s.getMem (0x66008#64)=BitVec.ofNat 64 r → s.getMem (0x66018#64)=BitVec.ofNat 64 c →
-    ∃ t k,Steps im s k k t ∧ k≤27 ∧ t.pc=pcOf 22239 ∧
+    ∃ t k,Steps im s k k t ∧ k≤77 ∧ t.pc=pcOf 22239 ∧
       t.getMem (0x66008#64)=BitVec.ofNat 64 (r-c-LocalRoute.ownSave index 1) ∧
       RegsExcept s t [.x3,.x6,.x7,.x28] ∧ Frame s t (fun A => A=0x66008)
   first : ∀ s : MachineState, s.pc=pcOf 22239 →
@@ -10183,7 +10183,7 @@ theorem top_tail {im : Image} (hc : TopTailSteps im)
     (hidx : s.getMem (0x20550#64)=BitVec.ofNat 64 index)
     (h18 : s.getReg .x18=BitVec.ofNat 64 (route index 0).1) (low : Bool) (ds : List Nat)
     (hcm : s.getMem (0x66018#64)=BitVec.ofNat 64 (CanonicalPolicy.credit 0 low ds)) :
-    ∃ t k,Steps im s k k t ∧ k≤94 ∧ TopTailPost index low ds s t := by
+    ∃ t k,Steps im s k k t ∧ k≤157 ∧ TopTailPost index low ds s t := by
   obtain ⟨a,sa,ap,asaved,ar,af⟩ := hc.save s hp
   have hleaf : (route index 0).1 < 4096 := by
     change index/2^19%4096<4096
@@ -10196,7 +10196,7 @@ theorem top_tail {im : Image} (hc : TopTailSteps im)
   obtain ⟨c,k,bc,hk,cp,crm,cr,cf⟩ := hc.residual b bp index (requiredCredit index) (CanonicalPolicy.credit 0 low ds) hi (by omega) (credit_small _ _ _)
     ((bf.get (by decide) (by simp)).trans ((af.get (by decide) (by omega)).trans hidx)) brm bcm
   obtain ⟨t,ct,tp,t8,tr,tf⟩ := hc.first c cp
-  refine ⟨t,18+48+k+1,((sa.trans ab).trans bc).trans ct,by omega,?_,t8,?_,?_,?_,?_⟩
+  refine ⟨t,18+61+k+1,((sa.trans ab).trans bc).trans ct,by omega,?_,t8,?_,?_,?_,?_⟩
   · exact tp
   · exact (tf.get (by decide) (by simp)).trans crm
   · intro i hi
@@ -10212,7 +10212,7 @@ theorem top_tail {im : Image} (hc : TopTailSteps im)
 
 theorem top_residual_small (index : Nat) {low : Bool} {ds : List Nat}
     (h : ClaudeWCT.WCT9.Policy75Safe23.threshold 0 (requiredCredit index) ≤ CanonicalPolicy.credit 0 low ds) :
-    routeResidual index (requiredCredit index) 0 low ds<68 := by
+    routeResidual index (requiredCredit index) 0 low ds<72 := by
   rw [ClaudeWCT.WCT9.Policy75Safe23.threshold_top] at h
   unfold routeResidual CanonicalPolicy.nextResidual
   omega
@@ -10255,7 +10255,7 @@ structure LowerTailSteps (im : Image) : Prop where
   residual : ∀ s : MachineState, s.pc=pcOf 22448 → ∀ index lay r c : Nat, index<2^64 → (1≤lay ∧ lay≤3) → r<2^32 → c<2^32 →
     s.getReg .x8=BitVec.ofNat 64 lay → s.getMem (0x20550#64)=BitVec.ofNat 64 index →
     s.getMem (0x66008#64)=BitVec.ofNat 64 r → s.getMem (0x66018#64)=BitVec.ofNat 64 c →
-    ∃ t k,Steps im s k k t ∧ k≤24 ∧ t.pc=pcOf 22457 ∧
+    ∃ t k,Steps im s k k t ∧ k≤48 ∧ t.pc=pcOf 22457 ∧
       t.getMem (0x66008#64)=BitVec.ofNat 64 (r-c-LocalRoute.ownSave index (lay+1)) ∧
       RegsExcept s t [.x3,.x6,.x7,.x28] ∧ Frame s t (fun A => A=0x66008)
   next : ∀ s : MachineState, s.pc=pcOf 22457 → ∀ lay : Nat, (1≤lay ∧ lay≤3) →
@@ -10293,7 +10293,7 @@ theorem lower_tail {im : Image} (hc : LowerTailSteps im)
     (ha : DigsAt s (SharedRootControl.sigBase lay.val+688) (preparedPieces lay leaf p ds).2)
     (hr : residual<2^32) (hrm : s.getMem (0x66008#64)=BitVec.ofNat 64 residual)
     (hcm : s.getMem (0x66018#64)=BitVec.ofNat 64 (CanonicalPolicy.credit lay low ds)) :
-    ∃ t k,Steps im s k k t ∧ k≤603 ∧ LowerTailPost lay index leaf residual p low ds s t := by
+    ∃ t k,Steps im s k k t ∧ k≤627 ∧ LowerTailPost lay index leaf residual p low ds s t := by
   have hln : 1≤lay.val ∧ lay.val≤3 := by have := lay.isLt;have : lay.val≠0 := fun h=>hl (Fin.ext h);omega
   have hsbase : SharedRootControl.sigBase lay.val+1024<0x66000 := by unfold SharedRootControl.sigBase;split_ifs <;> omega
   obtain ⟨a,ka,sa,hka,ap,av,aa,ar,af⟩ := hc.reveal lay hl leaf p ds hd s hp h8 hb hv ha
@@ -10488,7 +10488,7 @@ structure TopReady (index : Nat) (p : PreparedRoots) (forest : Digest×Digest) (
   pc : t.pc=pcOf 22240
   layer : t.getReg .x8=1
   residual : t.getMem (0x66008#64)=BitVec.ofNat 64 (routeResidual index (requiredCredit index) 0 low ds)
-  small : routeResidual index (requiredCredit index) 0 low ds<68
+  small : routeResidual index (requiredCredit index) 0 low ds<72
   hints : t.getMem (0x66000#64)=0
   c32 : ∃ c<2^32,t.getMem (BitVec.ofNat 64 (ENC+32))=BitVec.ofNat 64 c
   stable : Stable index p forest t
@@ -10511,7 +10511,7 @@ theorem top_stage {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
     (s : MachineState) (hp : s.pc=pcOf 22182) (hstable : Stable index p forest s)
     (hh : s.getMem (0x66000#64)=0)
     (hc32 : ∃ c<2^32,s.getMem (BitVec.ofNat 64 (ENC+32))=BitVec.ofNat 64 c) :
-    TBSim im sk s (Canonical.csCost 0+120)
+    TBSim im sk s (Canonical.csCost 0+184)
       (CanonicalPolicy.layerCounterSearchAt 0 (ClaudeWCT.WCT9.Policy75Safe23.threshold 0 (requiredCredit index)) (route index 0).2 (route index 0).1
         (.pair (topPair 1 p.one.levels).1 (topPair 1 p.one.levels).2) 0 (searchLimit 0))
       (TopStagePost im index p forest s) := by
@@ -10522,11 +10522,11 @@ theorem top_stage {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
     obtain ⟨c,hc,hcv⟩ := hc32
     exact ⟨c,hc,(ha.frame.get (by unfold ENC;omega) (by unfold ENC;omega)).trans hcv⟩
   have H := hs.call (topArgs index (topPair 1 p.one.levels)) a (top_pre index hi _ s a ha hsta.tables hac)
-  have Htail : TBSim im sk a (Canonical.csCost 0+94)
+  have Htail : TBSim im sk a (Canonical.csCost 0+157)
       (CanonicalPolicy.layerCounterSearchAt 0 (ClaudeWCT.WCT9.Policy75Safe23.threshold 0 (requiredCredit index)) (route index 0).2 (route index 0).1
         (.pair (topPair 1 p.one.levels).1 (topPair 1 p.one.levels).2) 0 (searchLimit 0))
       (TopStagePost im index p forest s) := by
-    have hb := TBSim.bind H (f:=fun r=>pure r) (W₂:=94) (Q₂:=TopStagePost im index p forest s) (by
+    have hb := TBSim.bind H (f:=fun r=>pure r) (W₂:=157) (Q₂:=TopStagePost im index p forest s) (by
       intro r u hu
       cases r with
       | none => exact (TBSim.pure (a:=none) (s:=u) (Q:=TopStagePost im index p forest s) hu).mono (by omega) (fun _ _ h=>h)
@@ -10566,7 +10566,7 @@ open ClaudeWCT.WCT9
 set_option maxHeartbeats 1500000
 set_option maxRecDepth 32768
 
-def stageBound (lay : Layer) : Nat := if lay.val=1 then 68 else if lay.val=2 then 48 else 27
+def stageBound (lay : Layer) : Nat := if lay.val=1 then 72 else if lay.val=2 then 52 else 27
 
 def preparedAt (p : PreparedRoots) (lay : Layer) : PreparedLower :=
   if lay.val=1 then p.one else if lay.val=2 then p.two else p.three
@@ -10597,7 +10597,7 @@ theorem floor_small (lay : Layer) (hl : lay≠0) (r : Nat) (hr : r<stageBound la
     have : ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r<21 := ClaudeWCT.WCT9.Policy75Safe23.lower_one_floor_lt ⟨r,hr⟩
     exact ⟨by omega, fun _ => this⟩
   · change ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r<27 ∧ (2=1 → _)
-    have : ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r≤21 := (ClaudeWCT.WCT9.Policy75Safe23.lower_two_progress ⟨r,hr⟩).1
+    have : ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r≤25 := (ClaudeWCT.WCT9.Policy75Safe23.lower_two_progress ⟨r,hr⟩).1
     exact ⟨by omega, fun h => absurd h (by decide)⟩
   · change ClaudeWCT.WCT9.Policy75Safe23.threshold 3 r<27 ∧ (3=1 → _)
     rw [ClaudeWCT.WCT9.Policy75Safe23.lower_three_progress r hr]
@@ -10610,8 +10610,8 @@ theorem next_stage_bound (index : Nat) (lay : Layer) (hl : lay≠0) (r : Nat) (h
   fin_cases lay
   · exact (hl rfl).elim
   · change ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r≤CanonicalPolicy.credit 1 low ds at hd
-    change (∀ hnext : 1<3, r-CanonicalPolicy.credit 1 low ds-LocalRoute.ownSave index 2<48) ∧ (1=3 → r-CanonicalPolicy.credit 1 low ds-LocalRoute.ownSave index 2=0)
-    have h : r-ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r<48 := (ClaudeWCT.WCT9.Policy75Safe23.lower_one_progress ⟨r,hr⟩).2
+    change (∀ hnext : 1<3, r-CanonicalPolicy.credit 1 low ds-LocalRoute.ownSave index 2<52) ∧ (1=3 → r-CanonicalPolicy.credit 1 low ds-LocalRoute.ownSave index 2=0)
+    have h : r-ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r<52 := (ClaudeWCT.WCT9.Policy75Safe23.lower_one_progress ⟨r,hr⟩).2
     constructor <;> intro hnext <;> omega
   · change ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r≤CanonicalPolicy.credit 2 low ds at hd
     change (∀ hnext : 2<3, r-CanonicalPolicy.credit 2 low ds-LocalRoute.ownSave index 3<27) ∧ (2=3 → r-CanonicalPolicy.credit 2 low ds-LocalRoute.ownSave index 3=0)
@@ -10626,7 +10626,7 @@ theorem next_stage_bound (index : Nat) (lay : Layer) (hl : lay≠0) (r : Nat) (h
 
 structure LowerSetupSteps (im : Image) : Prop where
   setup : ∀ s : MachineState,s.pc=pcOf 22240 → ∀ lay index residual hints : Nat,
-    (1≤lay ∧ lay≤3) → index<2^31 → (residual<(if lay=1 then 68 else if lay=2 then 48 else 27)) →
+    (1≤lay ∧ lay≤3) → index<2^31 → (residual<(if lay=1 then 72 else if lay=2 then 52 else 27)) →
     s.getReg .x8=BitVec.ofNat 64 lay → s.getMem (0x20550#64)=BitVec.ofNat 64 index →
     s.getMem (0x66008#64)=BitVec.ofNat 64 residual → s.getMem (0x66000#64)=BitVec.ofNat 64 hints →
     SigGolfCandidate.T3M.Search.Reward.LowerTablesOK s →
@@ -10658,7 +10658,7 @@ theorem lower_stage {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
     (h8 : s.getReg .x8=BitVec.ofNat 64 lay.val) (hstable : Stable index p forest s)
     (hrm : s.getMem (0x66008#64)=BitVec.ofNat 64 residual) (hhm : s.getMem (0x66000#64)=BitVec.ofNat 64 hints)
     (hc32 : ∃ c<2^32,s.getMem (BitVec.ofNat 64 (ENC+32))=BitVec.ofNat 64 c) :
-    TBSim im sk s (Canonical.csCost lay+723)
+    TBSim im sk s (Canonical.csCost lay+760)
       (CanonicalPolicy.layerCounterSearchAt lay (ClaudeWCT.WCT9.Policy75Safe23.threshold lay.val residual)
         (route index lay).2 (route index lay).1 (.pair (messageAt p forest lay).1 (messageAt p forest lay).2) 0 (searchLimit lay))
       (LowerStagePost im lay index residual hints p forest s) := by
@@ -10672,7 +10672,7 @@ theorem lower_stage {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
   obtain ⟨hp0,hp1⟩ := hstable.message lay hl
   have H := hs.call (lowerArgs lay index (ClaudeWCT.WCT9.Policy75Safe23.threshold lay.val residual) (messageAt p forest lay)) a
     (lower_pre lay hl index residual hints hi _ s a ha hsta.tables hac hp0 hp1 (floor_small lay hl residual hr).1)
-  have HB := TBSim.bind H (f:=fun r=>pure r) (W₂:=603) (Q₂:=LowerStagePost im lay index residual hints p forest s) (by
+  have HB := TBSim.bind H (f:=fun r=>pure r) (W₂:=627) (Q₂:=LowerStagePost im lay index residual hints p forest s) (by
     intro r u hu
     cases r with
     | none => exact (TBSim.pure (a:=none) (s:=u) (Q:=LowerStagePost im lay index residual hints p forest s) hu).mono (by omega) (fun _ _ h=>h)
@@ -10702,7 +10702,7 @@ theorem lower_stage {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
         simpa [lowerArgs,CanonicalPolicy.normalLayer,hl,T3.target] using usum
       · exact ((haf.trans huf).trans htf).mono (fun _ _ h=>by rcases h with (h|h)|h <;> exact h))
   have HC := TBSim.steps sa HB
-  simpa only [bind_pure,topArgs,lowerArgs] using HC.mono (by change ca+(Canonical.csCost lay+603)≤Canonical.csCost lay+723;omega) (fun _ _ h=>h)
+  simpa only [bind_pure,topArgs,lowerArgs] using HC.mono (by change ca+(Canonical.csCost lay+627)≤Canonical.csCost lay+760;omega) (fun _ _ h=>h)
 
 end SigGolfCandidate.T3M.Sign.SharedSearches
 
@@ -10817,7 +10817,7 @@ end SigGolfCandidate.T3M.Sign.SharedSearches
 
 namespace ClaudeWCT.WCT9.Policy75Safe23
 /-- Skip-2 hint codec (soispoke f25ef952): layer-1 floors 1 and 2 never occur. -/
-theorem lower_one_floor_ne : ∀ r : Fin 68, threshold 1 r.val ≠ 1 ∧ threshold 1 r.val ≠ 2 := by decide +kernel
+theorem lower_one_floor_ne : ∀ r : Fin 72, threshold 1 r.val ≠ 1 ∧ threshold 1 r.val ≠ 2 := by decide +kernel
 end ClaudeWCT.WCT9.Policy75Safe23
 namespace SigGolfCandidate.T3M.Sign.SharedSearches
 open RiscvZkvm.Rv64 SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv SigGolfCandidate.Rv
@@ -10899,7 +10899,7 @@ def PrefixPost (im : Image) (index : Nat) (p : PreparedRoots) (forest : Digest×
   | none,t => SearchError im t
   | some a,t => PrefixReady index p forest a s t
 
-def prefixCost : Nat := Canonical.csCost 0+120+((Canonical.csCost 1+723)+((Canonical.csCost 2+723)+((Canonical.csCost 3+723)+30)))
+def prefixCost : Nat := Canonical.csCost 0+184+((Canonical.csCost 1+760)+((Canonical.csCost 2+760)+((Canonical.csCost 3+760)+30)))
 
 theorem prefix_good {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
     (htop : TopSetupSteps im) (htail : TopTailSteps im) (hlower : LowerSetupSteps im)
@@ -10911,7 +10911,7 @@ theorem prefix_good {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
     TBSim im sk s prefixCost (prefixSearch index p forest) (PrefixPost im index p forest s) := by
   unfold prefixSearch
   have H0 := top_stage hs htop htail index hi p forest s hp hstable hh hc32
-  refine (TBSim.bind H0 (W₂:=(Canonical.csCost 1+723)+((Canonical.csCost 2+723)+((Canonical.csCost 3+723)+30))) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=prefixCost) (by unfold prefixCost;omega) (fun _ _ h=>h)
+  refine (TBSim.bind H0 (W₂:=(Canonical.csCost 1+760)+((Canonical.csCost 2+760)+((Canonical.csCost 3+760)+30))) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=prefixCost) (by unfold prefixCost;omega) (fun _ _ h=>h)
   intro r0 t0 h0
   cases r0 with
   | none => exact (TBSim.pure (a:=none) (s:=t0) (Q:=PrefixPost im index p forest s) h0).mono (by omega) (fun _ _ h=>h)
@@ -10925,7 +10925,7 @@ theorem prefix_good {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
     simp only [if_neg (Nat.not_le.mpr hf1)]
     have H1 := lower_stage hs hlower hltail 1 (by decide) index r1 0 hi h0.small p forest t0
       h0.pc h0.layer h0.stable h0.residual h0.hints h0.c32
-    refine (TBSim.bind H1 (W₂:=(Canonical.csCost 2+723)+((Canonical.csCost 3+723)+30)) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=(Canonical.csCost 1+723)+((Canonical.csCost 2+723)+((Canonical.csCost 3+723)+30))) (by omega) (fun _ _ h=>h)
+    refine (TBSim.bind H1 (W₂:=(Canonical.csCost 2+760)+((Canonical.csCost 3+760)+30)) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=(Canonical.csCost 1+760)+((Canonical.csCost 2+760)+((Canonical.csCost 3+760)+30))) (by omega) (fun _ _ h=>h)
     intro r1out t1 h1
     cases r1out with
     | none => exact (TBSim.pure (a:=none) (s:=t1) (Q:=PrefixPost im index p forest s) h1).mono (by omega) (fun _ _ h=>h)
@@ -10934,7 +10934,7 @@ theorem prefix_good {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
       change LowerReady 1 index r1 0 p forest l1 d1 t0 t1 at h1
       let r2 := routeResidual index r1 1 l1 d1
       let f2 := ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r2
-      have hr2 : r2<48 := (next_stage_bound index 1 (by decide) r1 h0.small l1 d1 h1.floor).1 (by decide)
+      have hr2 : r2<52 := (next_stage_bound index 1 (by decide) r1 h0.small l1 d1 h1.floor).1 (by decide)
       have hf2 : f2<27 := (floor_small 2 (by decide) r2 hr2).1
       have hints1 : t1.getMem (0x66000#64)=BitVec.ofNat 64 (729*f1) := by simpa [SharedHints.hintWeight] using h1.hints
       have saved1 : SavedTop d0 t1 := h0.saved.frame h1.frame (lowerWrites_saved 1)
@@ -10942,7 +10942,7 @@ theorem prefix_good {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
       simp only [if_neg (Nat.not_le.mpr hf2)]
       have H2 := lower_stage hs hlower hltail 2 (by decide) index r2 (729*f1) hi hr2 p forest t1
         h1.pc h1.layer h1.stable h1.residualMem hints1 h1.c32
-      refine (TBSim.bind H2 (W₂:=(Canonical.csCost 3+723)+30) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=(Canonical.csCost 2+723)+((Canonical.csCost 3+723)+30)) (by omega) (fun _ _ h=>h)
+      refine (TBSim.bind H2 (W₂:=(Canonical.csCost 3+760)+30) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=(Canonical.csCost 2+760)+((Canonical.csCost 3+760)+30)) (by omega) (fun _ _ h=>h)
       intro r2out t2 h2
       cases r2out with
       | none => exact (TBSim.pure (a:=none) (s:=t2) (Q:=PrefixPost im index p forest s) h2).mono (by omega) (fun _ _ h=>h)
@@ -10962,7 +10962,7 @@ theorem prefix_good {im : Image} {sk : BitVec 256} (hs : SearchCalls im sk)
         simp only [if_neg (Nat.not_le.mpr hf3)]
         have H3 := lower_stage hs hlower hltail 3 (by decide) index r3 (729*f1+27*f2) hi hr3 p forest t2
           h2.pc h2.layer h2.stable h2.residualMem hints2 h2.c32
-        refine (TBSim.bind H3 (W₂:=30) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=(Canonical.csCost 3+723)+30) (by omega) (fun _ _ h=>h)
+        refine (TBSim.bind H3 (W₂:=30) (Q₂:=PrefixPost im index p forest s) ?_).mono (W':=(Canonical.csCost 3+760)+30) (by omega) (fun _ _ h=>h)
         intro r3out t3 h3
         cases r3out with
         | none => exact (TBSim.pure (a:=none) (s:=t3) (Q:=PrefixPost im index p forest s) h3).mono (by omega) (fun _ _ h=>h)
@@ -12596,12 +12596,15 @@ def finishWords : List (BitVec 32) := bv_list% 32 [0xe3303,0x8e3383,0x3e39e13,0x
 def nxW1 : List (BitVec 32) := bv_list% 32 [0x1d39393,0x1f3d393,0x41c0006f]
 /-- Y5: the index code `t = (i1 · 6 + i2) · 15 + i3` of the hint `h` at `0x66000` into `t5` (branch-free; `a1..a5`,
 `t3` scratch); `j 25861`. -/
-def ntW : List (BitVec 32) := bv_list% 32 [0x66f37,0xf3f03,0x2d900593,0x2bf5633,0x2bf7f33,0x1b00593,0x2bf56b3,0x2bf7733,0x300793,0xe63e13,0x41c787b3,0x1163e13,0x41c787b3,0x1463e13,0x41c787b3,0x400593,0xd6be13,0x41c585b3,0x106be13,0x41c585b3,0x136be13,0x41c585b3,0x156be13,0x41c585b3,0x13,0x13,0xff770713,0x1273e13,0x3c70733,0x13,0x13,0x13,0x500e13,0x3c787b3,0xb787b3,0x1200e13,0x3c787b3,0xe78f33,0xb69ff06f]
+def ntLoadW : List (BitVec 32) := bv_list% 32 [0x66f37,0xf3f03]
+def ntBodyW : List (BitVec 32) := bv_list% 32 [0x2d900593,0x2bf5633,0x2bf7f33,0x1b00593,0x2bf56b3,0x2bf7733,0x200793,0x1063e13,0x41c787b3,0x1463e13,0x41c787b3,0xff668e13,0x1e5e13,0xc6b593,0xfff58593,0xbe75b3,0x379793,0xb787b3,0xff870713,0x873e13,0x1c755b3,0xfffe0e13,0x4e7e13,0x41c58733,0xf00e13,0x3c787b3,0xe78f33,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0x13,0xb69ff06f]
+def ntW : List (BitVec 32) := ntLoadW ++ ntBodyW
 /-- N7g, Y5: `N = (hi 2^64 + lo) 360 + t` into slot 0 (`mul`/`mulhu`/`sltu`); `t1 = t2 | (N >> 128) << 33`; `j 24665`. -/
 def nxW3 : List (BitVec 32) := bv_list% 32 [0x7fb7,0xfb583,0x8fb603,0x16800693,0x13,0x2d58733,0x2d5b7b3,0x1e70733,0x1e73e33,0x1c787b3,0x2d60e33,0x2d635b3,0x1c787b3,0x1c7be33,0x1c585b3,0xefb023,0xffb423,0x2159593,0xb3e333,0x593,0x613,0x693,0x713,0x793,0xf93,0xcedfe06f]
 sym_block finishRun := symRun {noAlias:=true} finishWords (pcOf 22526) 20
 sym_block nxRun1 := symRun {noAlias:=true} nxW1 (pcOf 25852) 20
-sym_block ntRun := symRun {noAlias:=true} ntW (pcOf 26117) 60
+sym_block ntLoadRun := symRun {noAlias:=true} ntLoadW (pcOf 26117) 10
+sym_block ntBodyRun := symRun {noAlias:=true} ntBodyW (pcOf 26119) 60
 sym_block nxRun3 := symRun {noAlias:=true} nxW3 (pcOf 25861) 40
 
 theorem finish_steps {im : Image} (hc : CodeAt im (pcOf 22526) finishWords)
@@ -12688,21 +12691,12 @@ theorem nx_mac (lo hi t : Word) :
     simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, m1, m2, Nat.reducePow, Nat.reduceMod,
       Nat.mod_mod] <;> omega
 
-/-- Y5: the index-code routine's value on a hint word `hv` (the symbolic result of `ntW`). -/
-def ntVal (v : Word) : Word :=
-  let a := rv64_divu v 729#64
-  let b := rv64_divu (rv64_remu v 729#64) 27#64
-  let c := rv64_remu (rv64_remu v 729#64) 27#64
-  let bit (x : Bool) : Word := if x then 1#64 else 0#64
-  let ia := ((3#64-bit (a.ult 14#64))-bit (a.ult 17#64))-bit (a.ult 20#64)
-  let ib := (((4#64-bit (b.ult 13#64))-bit (b.ult 16#64))-bit (b.ult 19#64))-bit (b.ult 21#64)
-  let ic := (c+18446744073709551607#64)*bit ((c+18446744073709551607#64).ult 18#64)
-  (ia*5#64+ib)*18#64+ic
-
-
-/-- Y5: on every in-alphabet hint (`packH t`, `t < 360`) the routine computes the index code `t`. -/
+/-- Stage 2C: single-register check of `ntBodyRun` (3×8×15 hint encoder) on all 360 in-alphabet hints. -/
+theorem ntBody_only : SigGolfCandidate.Route16Machine.onlyReg .x30 (ntBodyRun.res.st.regs.get .x30) = true := by decide +kernel
 theorem ntVal_table : ∀ t : Fin 360,
-    ntVal (BitVec.ofNat 64 (ClaudeWCT.W9.T3M.SharedCodec.packH t.val)) = BitVec.ofNat 64 t.val := by decide +kernel
+    (ntBodyRun.res.st.regs.get .x30).eval
+      (SigGolfCandidate.Route16Machine.regState (BitVec.ofNat 64 (ClaudeWCT.W9.T3M.SharedCodec.packH t.val))) =
+      BitVec.ofNat 64 t.val := by decide +kernel
 
 set_option maxHeartbeats 4000000 in
 theorem nx_steps {im : Image} (c1 : CodeAt im (pcOf 25852) nxW1) (cn : CodeAt im (pcOf 26117) ntW)
@@ -12725,19 +12719,30 @@ theorem nx_steps {im : Image} (c1 : CodeAt im (pcOf 25852) nxW1) (cn : CodeAt im
   have ap : a.pc = pcOf 26117 := by rw [ha]; simp [nxRun1.res, rv_simp]
   have a7 : a.getReg .x7 = (s.getReg .x7 <<< 29) >>> 31 := by rw [ha]; simp [nxRun1.res, rv_simp]
   have am : ∀ A : Word, a.getMem A = s.getMem A := fun A => by rw [ha]; simp [nxRun1.res, rv_simp]
-  have sb := symRun_sound ntRun cn a ap (by simp [ntRun.res, rv_simp, accessValid_iff, MEMORY_BYTES])
-  obtain ⟨c, hc⟩ : ∃ c, c = ntRun.res.toState a := ⟨_, rfl⟩
+  obtain ⟨cnL, cnB⟩ := SigGolfCandidate.Route16Machine.codeAt_split cn
+  have cnB' : CodeAt im (pcOf 26119) ntBodyW := cnB
+  have sb1 := symRun_sound ntLoadRun cnL a ap (by simp [ntLoadRun.res, rv_simp, accessValid_iff, MEMORY_BYTES])
+  obtain ⟨b0, hb0⟩ : ∃ b0, b0 = ntLoadRun.res.toState a := ⟨_, rfl⟩
+  rw [← hb0] at sb1
+  have b0p : b0.pc = pcOf 26119 := by rw [hb0]; simp [ntLoadRun.res, rv_simp]
+  have b030 : b0.getReg .x30 = BitVec.ofNat 64 h := by rw [hb0]; simpa [ntLoadRun.res, rv_simp, am] using hm'
+  have sb2 := symRun_sound ntBodyRun cnB' b0 b0p (by simp [ntBodyRun.res, rv_simp])
+  have sb := sb1.trans sb2
+  obtain ⟨c, hc⟩ : ∃ c, c = ntBodyRun.res.toState b0 := ⟨_, rfl⟩
   rw [← hc] at sb
-  have cp : c.pc = pcOf 25861 := by rw [hc]; simp [ntRun.res, rv_simp]
-  have c7 : c.getReg .x7 = a.getReg .x7 := by rw [hc]; simp [ntRun.res, rv_simp]
-  have cm : ∀ A : Word, c.getMem A = a.getMem A := fun A => by rw [hc]; simp [ntRun.res, rv_simp]
-  have c30v : c.getReg .x30 = ntVal (a.getMem 417792#64) := by
-    rw [hc]; simp only [ntRun.res, rv_simp, Result.toState_getReg, ntVal]; rfl
+  have cp : c.pc = pcOf 25861 := by rw [hc]; simp [ntBodyRun.res, rv_simp]
+  have c7 : c.getReg .x7 = a.getReg .x7 := by
+    have b07 : b0.getReg .x7 = a.getReg .x7 := by rw [hb0]; simp [ntLoadRun.res, rv_simp]
+    rw [hc, Result.toState_getReg]; simpa [ntBodyRun.res, rv_simp] using b07
+  have cm : ∀ A : Word, c.getMem A = a.getMem A := fun A => by
+    have b0m : b0.getMem A = a.getMem A := by rw [hb0]; simp [ntLoadRun.res, rv_simp]
+    rw [hc, Result.toState_getMem]; simpa [ntBodyRun.res, rv_simp] using b0m
   have c30 : c.getReg .x30 = BitVec.ofNat 64 (ClaudeWCT.W9.T3M.SharedCodec.hintT h) := by
-    rw [c30v, am, hm', ← hpk]
-    have := ntVal_table ⟨_, ht360⟩
-    simp only at this
-    rw [this, hpk]
+    rw [hc, Result.toState_getReg]
+    rw [SigGolfCandidate.Route16Machine.eval_congr .x30 b0
+      (SigGolfCandidate.Route16Machine.regState (BitVec.ofNat 64 (ClaudeWCT.W9.T3M.SharedCodec.packH (ClaudeWCT.W9.T3M.SharedCodec.hintT h))))
+      (by rw [b030, hpk, SigGolfCandidate.Route16Machine.regState_getReg _ (by decide)]) _ ntBody_only]
+    exact ntVal_table ⟨_, ht360⟩
   have st := symRun_sound nxRun3 c3 c cp (by simp [nxRun3.res, rv_simp, accessValid_iff, MEMORY_BYTES])
   obtain ⟨t, ht⟩ : ∃ t, t = nxRun3.res.toState c := ⟨_, rfl⟩
   rw [← ht] at st
@@ -12748,8 +12753,8 @@ theorem nx_steps {im : Image} (c1 : CodeAt im (pcOf 25852) nxW1) (cn : CodeAt im
   obtain ⟨mlo, mhi, mtop⟩ := nx_mac (c.getMem 28672#64) (c.getMem 28680#64) (c.getReg .x30)
   rw [hT, hlo, hhi] at mlo mhi mtop
   refine ⟨_, _, t, (sa.trans sb).trans st, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · have : nxRun1.res.cycles + ntRun.res.cycles + nxRun3.res.cycles ≤ 101 := by
-      simp [nxRun1.res, ntRun.res, nxRun3.res]
+  · have : nxRun1.res.cycles + (ntLoadRun.res.cycles + ntBodyRun.res.cycles) + nxRun3.res.cycles ≤ 101 := by
+      simp [nxRun1.res, ntLoadRun.res, ntBodyRun.res, nxRun3.res]
     omega
   · rw [ht]; simp [nxRun3.res, rv_simp]
   · have t6 : t.getReg .x6 = c.getReg .x7 ||| (rv64_mulhu (c.getMem 28680#64) 360#64 +
@@ -15154,7 +15159,7 @@ set_option maxRecDepth 100000
 /-- The paired submission's sizes and layout (witness stack: W 21756, witness at 4256 = 0x10A0, message at
 26016 = 0x65A0). -/
 def runtimeSub (imgs : Phase→Image) : Submission :=
-  ⟨⟨5186,21756,131072⟩,⟨0x65A0,0x80,0xa0,0x80000,0x7000,0x10A0⟩,imgs⟩
+  ⟨⟨5186,22012,131072⟩,⟨0x66A0,0x80,0xa0,0x80000,0x7000,0x10A0⟩,imgs⟩
 
 theorem initialState_of_wsub (imgs : Phase→Image)
     (hv : (imgs .sign).Valid (runtimeSub imgs).sizes (runtimeSub imgs).layout)
@@ -15361,8 +15366,11 @@ theorem signCost_lt : signCost+1<CYCLE_LIMIT := by decide +kernel
 
 theorem initialState_paired (sk : SecretKey) (cache : Bytes 131072) (msg : SigGolfCandidate.T3.Message) :
     initialState Paired.submission .sign (sk,cache,msg)=some (sinit sk cache msg) := by
-  exact initialState_of_wsub submission.image Paired.submission_sign_valid submission_sign_valid
-    sk cache msg (initialState_sign sk cache msg)
+  have h := initialState_sign sk cache msg
+  unfold initialState at h ⊢
+  rw [if_pos Paired.submission_sign_valid]
+  rw [if_pos submission_sign_valid] at h
+  exact h
 
 theorem sign_refines (sk : SecretKey) (cache : Bytes 131072) (msg : SigGolfCandidate.T3.Message) :
     (fun r=>(r.value,r.hashCalls,r.hashCompressions)) <$> Paired.submission.run .sign (sk,cache,msg)=

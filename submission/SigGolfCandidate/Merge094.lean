@@ -345,13 +345,9 @@ theorem RecTable.frame {s t : MachineState} {output : HashOutput} {w : SharedFor
     (hk _ (by omega) (by omega)).trans (h lay hl).2.2⟩
 
 /-- The post-pass leaves the record table `[0x700000, 0x700160)` untouched. -/
-theorem ppMem_rec (leaf : Nat) (M : Nat → Word) (A : Nat) (h1 : 0x700000 ≤ A) (h2 : A < 0x700160) :
-    PostPass.ppMem leaf M A = M A := by
-  rw [PostPass.ppMem_out _ _ _ (by omega), PostPass.stage7_unfold, PostPass.zfill_miss _ _ _ _ (by omega),
-    PostPass.bmv_miss _ _ _ _ _ (by omega), PostPass.dmv_miss _ _ _ _ (by omega), PostPass.fcp_miss _ _ _ _ _ (by omega),
-    PostPass.fcp_miss _ _ _ _ _ (by omega), PostPass.fcp_miss _ _ _ _ _ (by omega), PostPass.bmv_miss _ _ _ _ _ (by omega),
-    PostPass.bmv_miss _ _ _ _ _ (by omega), PostPass.bmv_miss _ _ _ _ _ (by omega), PostPass.fcp_miss _ _ _ _ _ (by omega),
-    PostPass.fcp_miss _ _ _ _ _ (by omega), PostPass.fcp_miss _ _ _ _ _ (by omega)]
+theorem ppMem_rec (leaf idx : Nat) (M : Nat → Word) (A : Nat) (h1 : 0x700000 ≤ A) (h2 : A < 0x700160) :
+    PostPass.ppMem leaf idx M A = M A :=
+  PostPass.ppMem_high leaf idx M A (by omega) (Or.inr (by omega))
 
 /-- E8: the nine FTS nonce records `(4256 + ftsNoncePos k, nonce k)` at `slotA (9768 - 848 k)` (written by the
 expand forest pass's `SEARCH`, read by `POST` at the HALT hook). -/
@@ -385,21 +381,13 @@ theorem FtsRecs16.frame {output : HashOutput} {ns : List Nat} {s t : MachineStat
   refine ⟨(hk _ ?_ ?_).trans (h m).1, (hk _ ?_ ?_).trans (h m).2⟩ <;>
     unfold SigGolfCandidate.FtsGrind.slot16 SigGolfCandidate.FtsGrind.SCR16 <;> omega
 
-theorem ppMem_fts16 (leaf : Nat) (M : Nat → Word) (A : Nat) (h1 : 0x7eb870 ≤ A) (h2 : A < 0x7ecc60) :
-    PostPass.ppMem leaf M A = M A := by
-  rw [PostPass.ppMem_out _ _ _ (by omega), PostPass.stage7_unfold, PostPass.zfill_miss _ _ _ _ (by omega),
-    PostPass.bmv_miss _ _ _ _ _ (by omega), PostPass.dmv_miss _ _ _ _ (by omega), PostPass.fcp_miss _ _ _ _ _ (by omega),
-    PostPass.fcp_miss _ _ _ _ _ (by omega), PostPass.fcp_miss _ _ _ _ _ (by omega), PostPass.bmv_miss _ _ _ _ _ (by omega),
-    PostPass.bmv_miss _ _ _ _ _ (by omega), PostPass.bmv_miss _ _ _ _ _ (by omega), PostPass.fcp_miss _ _ _ _ _ (by omega),
-    PostPass.fcp_miss _ _ _ _ _ (by omega), PostPass.fcp_miss _ _ _ _ _ (by omega)]
+theorem ppMem_fts16 (leaf idx : Nat) (M : Nat → Word) (A : Nat) (h1 : 0x7eb870 ≤ A) (h2 : A < 0x7ecc60) :
+    PostPass.ppMem leaf idx M A = M A :=
+  PostPass.ppMem_high leaf idx M A (by omega) (Or.inr (by omega))
 
-theorem ppMem_fts (leaf : Nat) (M : Nat → Word) (A : Nat) (h1 : 0x7e1750 ≤ A) (h2 : A < 0x7e4c60) :
-    PostPass.ppMem leaf M A = M A := by
-  rw [PostPass.ppMem_out _ _ _ (by omega), PostPass.stage7_unfold, PostPass.zfill_miss _ _ _ _ (by omega),
-    PostPass.bmv_miss _ _ _ _ _ (by omega), PostPass.dmv_miss _ _ _ _ (by omega), PostPass.fcp_miss _ _ _ _ _ (by omega),
-    PostPass.fcp_miss _ _ _ _ _ (by omega), PostPass.fcp_miss _ _ _ _ _ (by omega), PostPass.bmv_miss _ _ _ _ _ (by omega),
-    PostPass.bmv_miss _ _ _ _ _ (by omega), PostPass.bmv_miss _ _ _ _ _ (by omega), PostPass.fcp_miss _ _ _ _ _ (by omega),
-    PostPass.fcp_miss _ _ _ _ _ (by omega), PostPass.fcp_miss _ _ _ _ _ (by omega)]
+theorem ppMem_fts (leaf idx : Nat) (M : Nat → Word) (A : Nat) (h1 : 0x7e1750 ≤ A) (h2 : A < 0x7e4c60) :
+    PostPass.ppMem leaf idx M A = M A :=
+  PostPass.ppMem_high leaf idx M A (by omega) (Or.inr (by omega))
 
 /-- E8: the forest pass's records are the nine FTS nonce records. -/
 theorem ftsRecs_of_recInv {output : HashOutput} {ns : List Nat} {t : MachineState}
@@ -489,8 +477,8 @@ theorem postMem16_witEncF16 (output : HashOutput) (w : SharedForest.Witness) (M 
         BitVec.ofNat 64 (4256 + Paired.ftsNonce16Pos output m.val) ∧
       M (BitVec.ofNat 64 (SigGolfCandidate.FtsGrind.slot16 (SigGolfCandidate.FtsGrind.sB m.val) + 8)) =
         BitVec.ofNat 64 (w.ftsNonces16.getD m.val 0))
-    (hbuf : ∀ k, k < 2720 → M (BitVec.ofNat 64 (4256 + 8 * k)) = (Paired.witEncF output w).extractLsb' (64 * k) 64) :
-    ∀ k, k < 2720 → SigGolfCandidate.FtsGrind.postMem16 M (BitVec.ofNat 64 (4256 + 8 * k)) =
+    (hbuf : ∀ k, k < 2752 → M (BitVec.ofNat 64 (4256 + 8 * k)) = (Paired.witEncF output w).extractLsb' (64 * k) 64) :
+    ∀ k, k < 2752 → SigGolfCandidate.FtsGrind.postMem16 M (BitVec.ofNat 64 (4256 + 8 * k)) =
       (Paired.witEncF16 output w).extractLsb' (64 * k) 64 := by
   intro k hk
   unfold SigGolfCandidate.FtsGrind.postMem16
@@ -533,8 +521,8 @@ theorem postMem_witEncF (output : HashOutput) (w : SharedForest.Witness) (M : Wo
         BitVec.ofNat 64 (4256 + Paired.ftsNoncePos output m.val) ∧
       M (BitVec.ofNat 64 (SigGolfCandidate.FtsGrind.slotA (SigGolfCandidate.FtsGrind.sB m.val) + 8)) =
         BitVec.ofNat 64 (w.ftsNonces.getD m.val 0))
-    (hbuf : ∀ k, k < 2720 → M (BitVec.ofNat 64 (4256 + 8 * k)) = (Paired.witEncG output w).extractLsb' (64 * k) 64) :
-    ∀ k, k < 2720 → SigGolfCandidate.FtsGrind.postMem M (BitVec.ofNat 64 (4256 + 8 * k)) =
+    (hbuf : ∀ k, k < 2752 → M (BitVec.ofNat 64 (4256 + 8 * k)) = (Paired.witEncG output w).extractLsb' (64 * k) 64) :
+    ∀ k, k < 2752 → SigGolfCandidate.FtsGrind.postMem M (BitVec.ofNat 64 (4256 + 8 * k)) =
       (Paired.witEncF output w).extractLsb' (64 * k) 64 := by
   intro k hk
   unfold SigGolfCandidate.FtsGrind.postMem
@@ -698,7 +686,7 @@ theorem clear_scatter_finish {im:Image} (hz:SharedZero.ClearCode im)
     ∃v,Steps im s 4984 5161 v ∧ v.pc=pcOf 49400 ∧ v.getReg .x5=1 ∧
       ClaudeWCT.W9.Machine.Expand.SharedCompactMain.Phase1 output witness v ∧
       (∀ A, (0x66700 ≤ A ∧ A < 0x66760 ∨ 0x700000 ≤ A ∧ A < 0x700160 ∨ 0x7e1750 ≤ A ∧ A < 0x7e4c60 ∨
-        0x7eb870 ≤ A ∧ A < 0x7ecc60) → v.getMem (BitVec.ofNat 64 A)=s.getMem (BitVec.ofNat 64 A)) := by
+        0x7eb870 ≤ A ∧ A < 0x7ecc60 ∨ A = 0x20550) → v.getMem (BitVec.ofNat 64 A)=s.getMem (BitVec.ofNat 64 A)) := by
   obtain ⟨t,st,tp,tzero,tctr,tmode,tdigest,tr,tf⟩:=SharedZero.final_clear hz s hp
   have tin:SharedCompact.ForestAt t b:=hin.frame tf (by intros A hA hB hw;omega)
   have tplan:PlanAt t:=hplan.frame tf (by intros A hA hB hw;omega)
@@ -1086,7 +1074,7 @@ theorem finish_steps {im : Image} (hcompact : CompactCodeAt im)
     ∃v,Steps im s 70978 71155 v ∧ v.pc=pcOf 49400 ∧ v.getReg .x5=1 ∧
       ClaudeWCT.W9.Machine.Expand.SharedCompactMain.Phase1 output witness v ∧
       (∀ A, (0x66700 ≤ A ∧ A < 0x66760 ∨ 0x700000 ≤ A ∧ A < 0x700160 ∨ 0x7e1750 ≤ A ∧ A < 0x7e4c60 ∨
-        0x7eb870 ≤ A ∧ A < 0x7ecc60) → v.getMem (BitVec.ofNat 64 A)=s.getMem (BitVec.ofNat 64 A)) := by
+        0x7eb870 ≤ A ∧ A < 0x7ecc60 ∨ A = 0x20550) → v.getMem (BitVec.ofNat 64 A)=s.getMem (BitVec.ofNat 64 A)) := by
   obtain ⟨t,st,pt,main,ctr,keep⟩:=compact_main_steps hcompact output (Paired.mainWitness witness) s hpc hout hp hlp htp hmain
   have tin : SharedCompact.ForestAt t b := by
     intro k hk
@@ -1409,8 +1397,8 @@ structure Stable (output : HashOutput) (b : SharedCodec.CBytes) (pk : Digest) (s
   scatterPlan : SharedScatter.PlanAt s
   pk : DigAt s 0xA0 pk
   index : s.getMem (0x20550#64)=BitVec.ofNat 64 (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex output))
-  threshold1 : ∀r,r<68 → s.getByte (BitVec.ofNat 64 (16759296+r))=BitVec.ofNat 8 (WCT9.Policy75Safe23.threshold 1 r)
-  threshold2 : ∀r,r<48 → s.getByte (BitVec.ofNat 64 (16759368+r))=BitVec.ofNat 8 (WCT9.Policy75Safe23.threshold 2 r)
+  threshold1 : ∀r,r<72 → s.getByte (BitVec.ofNat 64 (16759296+r))=BitVec.ofNat 8 (WCT9.Policy75Safe23.threshold 1 r)
+  threshold2 : ∀r,r<52 → s.getByte (BitVec.ofNat 64 (16759368+r))=BitVec.ofNat 8 (WCT9.Policy75Safe23.threshold 2 r)
   zt : SigGolfCandidate.T3M.Search.ZeroCap.ZtOK 354 s
   t51src : SigGolfCandidate.T3M.Search.T51.T51TableW 0xFFBA80 s
 
@@ -1496,7 +1484,8 @@ def Done (r : Option (HashOutput × SharedForest.Witness)) (s : MachineState) : 
   | none => s.pc=pcOf 354
   | some (output,w) => s.pc=pcOf 49400 ∧ s.getReg .x5=1 ∧ Phase1 output w s ∧
       SigGolfCandidate.T3M.Expand.NoncesAt s w.topNonces (route (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex output)) 0).1 ∧
-      PadWit.RecTable s.getMem output w ∧ FtsRecsN output w.ftsNonces s ∧ FtsRecs16 output w.ftsNonces16 s
+      PadWit.RecTable s.getMem output w ∧ FtsRecsN output w.ftsNonces s ∧ FtsRecs16 output w.ftsNonces16 s ∧
+      s.getMem (BitVec.ofNat 64 0x20550) = BitVec.ofNat 64 (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex output))
 
 structure TopReady (output : HashOutput) (w : SharedForest.Witness) (b : SharedCodec.CBytes)
     (folded root pk : Digest) (s : MachineState) : Prop where
@@ -1592,8 +1581,10 @@ theorem top_good {im : Image} {sk : BitVec 256} (hsearch : SrchCoreAt im)
     have tfts16 : FtsRecs16 output w.ftsNonces16 t := FtsRecs16.frame h.fts16 (fun A h1 h2 => frame.get (by omega) (by
       intro hw; unfold H2Writes at hw; simp only [NODE,NOUT] at hw
       have:=sOff_cases (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex output));omega))
-    have vfts16 : FtsRecs16 output w'.ftsNonces16 v := FtsRecs16.frame tfts16 (fun A h1 h2 => vn A (Or.inr (Or.inr (Or.inr ⟨h1, h2⟩))))
-    exact TBSim.steps (jump.trans tv) (TBSim.pure ⟨vp,v5,vph,vnon,vrec,vfts,vfts16⟩)
+    have vfts16 : FtsRecs16 output w'.ftsNonces16 v := FtsRecs16.frame tfts16 (fun A h1 h2 => vn A (Or.inr (Or.inr (Or.inr (Or.inl ⟨h1, h2⟩)))))
+    have vidx : v.getMem (BitVec.ofNat 64 0x20550) = BitVec.ofNat 64 (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex output)) :=
+      (vn 0x20550 (Or.inr (Or.inr (Or.inr (Or.inr rfl))))).trans stable.index
+    exact TBSim.steps (jump.trans tv) (TBSim.pure ⟨vp,v5,vph,vnon,vrec,vfts,vfts16,vidx⟩)
 end ClaudeWCT.W9.Machine.Expand.SharedCompactMain
 
 namespace ClaudeWCT.W9.Machine.ExpandLink
@@ -1609,7 +1600,7 @@ def PairedExpPost : Option (HashOutput × SigGolfCandidate.Research.SharedForest
   | none,t => (t.pc=pcOf 356 ∨ t.pc=pcOf 45231) ∧ t.getReg .x5=1 ∧ t.getReg .x10=1 ∧
       fetch Images.expandImage t=some (.base .ECALL)
   | some (output,w),t => t.pc=pcOf 84218 ∧ t.getReg .x5=1 ∧ t.getReg .x10=0 ∧
-      readBuffer t 4256 21756=ClaudeWCT.W9.T3M.Paired.witEncF16 output w ∧
+      readBuffer t 4256 22012=ClaudeWCT.W9.T3M.Paired.witEncF16 output w ∧
       fetch Images.expandImage t=some (.base .ECALL)
 end ClaudeWCT.W9.Machine.ExpandLink
 
@@ -1720,18 +1711,7 @@ abbrev PairedExpandSimulation : Prop := ∀(sk : SecretKey)(message : Message)(p
   TBSim Images.expandImage sk (w9init Images.expandImage message pk b) pairedExpandCost
     (ClaudeWCT.W9.T3M.Paired.expandN message pk (ClaudeWCT.W9.T3M.SharedCodec.sigDecC b)) PairedExpPost
 
-theorem ppCycles_le : ClaudeWCT.W9.Machine.Expand.PostPass.ppCycles ≤ 1000000 := by
-  unfold ClaudeWCT.W9.Machine.Expand.PostPass.ppCycles
-  first
-  | decide
-  | (simp only [ClaudeWCT.W9.Machine.Expand.PostPass.RDA.res, ClaudeWCT.W9.Machine.Expand.PostPass.RDAS.res,
-      ClaudeWCT.W9.Machine.Expand.PostPass.RDAB.res, ClaudeWCT.W9.Machine.Expand.PostPass.RDB.res,
-      ClaudeWCT.W9.Machine.Expand.PostPass.RJ.res, ClaudeWCT.W9.Machine.Expand.PostPass.RJA.res,
-      ClaudeWCT.W9.Machine.Expand.PostPass.RJB.res]; omega)
-  | (norm_num [ClaudeWCT.W9.Machine.Expand.PostPass.RDA.res, ClaudeWCT.W9.Machine.Expand.PostPass.RDAS.res,
-      ClaudeWCT.W9.Machine.Expand.PostPass.RDAB.res, ClaudeWCT.W9.Machine.Expand.PostPass.RDB.res,
-      ClaudeWCT.W9.Machine.Expand.PostPass.RJ.res, ClaudeWCT.W9.Machine.Expand.PostPass.RJA.res,
-      ClaudeWCT.W9.Machine.Expand.PostPass.RJB.res])
+theorem ppCycles_le : ClaudeWCT.W9.Machine.Expand.PostPass.ppCycles ≤ 1000000 := by decide
 theorem pairedExpandCost_lt : pairedExpandCost+1<CYCLE_LIMIT := by
   have := ppCycles_le
   unfold pairedExpandCost ClaudeWCT.W9.Machine.Expand.SharedCompactMain.suffixW CYCLE_LIMIT
@@ -2043,9 +2023,9 @@ structure InitialMemory (b : SharedCodec.CBytes) (pk : Digest) (s : MachineState
   toptab : Compact2.TopTabAt s
   scatterPlan : SharedScatter.PlanAt s
   pk : DigAt s 0xA0 pk
-  threshold1 : ∀r,r<68 → s.getByte (BitVec.ofNat 64 (16759296+r))=
+  threshold1 : ∀r,r<72 → s.getByte (BitVec.ofNat 64 (16759296+r))=
     BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r)
-  threshold2 : ∀r,r<48 → s.getByte (BitVec.ofNat 64 (16759368+r))=
+  threshold2 : ∀r,r<52 → s.getByte (BitVec.ofNat 64 (16759368+r))=
     BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r)
   zt : SigGolfCandidate.T3M.Search.ZeroCap.ZtOK 354 s
   c32 : ∃x<2^32,s.getMem (BitVec.ofNat 64 (ENC+32))=BitVec.ofNat 64 x
@@ -2107,10 +2087,10 @@ theorem suffix_done {sk : BitVec 256} {r : Option (HashOutput × SharedForest.Wi
         ⟨Or.inl hp,h5,h10,hfetch⟩).mono (by unfold suffixW; omega) (fun _ _ h=>h)
   | some p =>
     rcases p with ⟨output,w⟩
-    obtain ⟨hp,h5,ph,hn,hrec,hfts,hfts16⟩:=h
-    obtain ⟨t,st,tp,tr,tbuf,tm⟩:=PostEnc.pp_witEnc s hp output w ph.fts ph.old ph.choice ph.leaf
+    obtain ⟨hp,h5,ph,hn,hrec,hfts,hfts16,hidx⟩:=h
+    obtain ⟨t,st,tp,tr,tbuf,tm⟩:=PostEnc.pp_witEnc s hp output w ph.fts ph.old ph.choice ph.leaf hidx
     have hscr (A:Nat) (h1:0x66700 ≤ A) (h2:A<0x66760) : t.getMem (BitVec.ofNat 64 A)=s.getMem (BitVec.ofNat 64 A) := by
-      rw [tm A (by omega)]; exact PostEnc.ppMem_scratch _ _ A h1 h2
+      rw [tm A (by omega)]; exact PostEnc.ppMem_scratch _ _ _ A h1 h2
     have hl : (SigGolfCandidate.T3.route (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex output)) 0).1<4096 := by
       unfold SigGolfCandidate.T3.route; simp [SigGolfCandidate.T3.height]; omega
     have tleaf : (t.getMem (BitVec.ofNat 64 0x66758)).toNat % 4096=(SigGolfCandidate.T3.route (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex output)) 0).1 % 4096 := by
@@ -2121,11 +2101,11 @@ theorem suffix_done {sk : BitVec 256} {r : Option (HashOutput × SharedForest.Wi
       rw [hscr _ (by omega) (by omega)]
       exact hn.2.1 j hj
     have trec : PadWit.RecTable t.getMem output w := RecTable.frame hrec (fun A h1 h2 => by
-      rw [tm A (by omega)]; exact ppMem_rec _ _ A h1 h2)
+      rw [tm A (by omega)]; exact ppMem_rec _ _ _ A h1 h2)
     have tfts : FtsRecsN output w.ftsNonces t := FtsRecsN.frame hfts (fun A h1 h2 => by
-      rw [tm A (by omega)]; exact ppMem_fts _ _ A h1 h2)
+      rw [tm A (by omega)]; exact ppMem_fts _ _ _ A h1 h2)
     have tfts16 : FtsRecs16 output w.ftsNonces16 t := FtsRecs16.frame hfts16 (fun A h1 h2 => by
-      rw [tm A (by omega)]; exact ppMem_fts16 _ _ A h1 h2)
+      rw [tm A (by omega)]; exact ppMem_fts16 _ _ _ A h1 h2)
     obtain ⟨u,su,up,u10,ur,ubuf,ukeep⟩:=PadWit.pad_hook_witEncG t tp output w tleaf tnon trec tbuf
     have u5 : u.getReg .x5=1 := by rw [ur .x5 (by simp),tr .x5 (by simp)]; exact h5
     have ufts : FtsRecsN output w.ftsNonces u := FtsRecsN.frame tfts (fun A h1 h2 => ukeep _
@@ -2190,8 +2170,8 @@ theorem suffix_done {sk : BitVec 256} {r : Option (HashOutput × SharedForest.Wi
         by have := PairedNonce16.ftsNonce16Pos_lt output k (by omega); unfold SigGolfCandidate.FtsGrind.SCR; omega⟩)
     have v5 : v2.getReg .x5=1 := by rw [vr2 .x5 (by simp), vr .x5 (by simp)]; exact u5
     have v10 : v2.getReg .x10=0 := by rw [vr2 .x10 (by simp), vr .x10 (by simp)]; exact u10
-    have rb : readBuffer v2 4256 21756=Paired.witEncF16 output w :=
-      SharedWitnessOutput.readBuffer_words v2 4256 21756 2720 _ (by decide) (by decide) (by decide)
+    have rb : readBuffer v2 4256 22012=Paired.witEncF16 output w :=
+      SharedWitnessOutput.readBuffer_words v2 4256 22012 2752 _ (by decide) (by decide) (by decide)
         (fun k hk => (vm2 _).trans (postMem16_witEncF16 output w v.getMem vrec16
           (fun k hk => (vm _).trans (postMem_witEncF output w u.getMem (fun m => ufts m) ubuf k hk)) k hk))
     exact (TBSim.steps (((st.trans su).trans sv).trans sv2) (TBSim.pure (Q:=ClaudeWCT.W9.Machine.ExpandLink.PairedExpPost)
@@ -4798,7 +4778,7 @@ theorem sdata_zero (A : Nat) (hA : A < SIGN_DATA) : sdata.getMem (BitVec.ofNat 6
 def sinit (sk : SecretKey) (cache : Bytes 131072) (m : Message) : MachineState :=
   (((sdata.writeBytesAsWords
     (BitVec.ofNat 64 0x80) (bytes sk)).writeBytesAsWords (BitVec.ofNat 64 0x80000) (bytes cache)).writeBytesAsWords
-    (BitVec.ofNat 64 0x65A0) (bytes m)).setReg .x2 (BitVec.ofNat 64 SIGN_DATA)
+    (BitVec.ofNat 64 0x66A0) (bytes m)).setReg .x2 (BitVec.ofNat 64 SIGN_DATA)
 theorem sinit_pc (sk : SecretKey) (cache : Bytes 131072) (m : Message) : (sinit sk cache m).pc = pcOf 0 := by
   unfold sinit
   rw [MachineState.pc_setReg, MachineState.pc_writeBytesAsWords, MachineState.pc_writeBytesAsWords,
@@ -4807,13 +4787,13 @@ theorem sinit_pc (sk : SecretKey) (cache : Bytes 131072) (m : Message) : (sinit 
 theorem bytes_length' {n : Nat} (x : Bytes n) : (bytes x).length = n := by simp [bytes]
 theorem sinit_getMem (sk : SecretKey) (cache : Bytes 131072) (m : Message) (A : Nat) (hA : A < 2 ^ 64) :
     (sinit sk cache m).getMem (BitVec.ofNat 64 A) =
-      if 0x65A0 ≤ A ∧ A < 0x65C0 ∧ (A - 0x65A0) % 8 = 0 then bytesToWordLE (((bytes m).drop (A - 0x65A0)).take 8)
+      if 0x66A0 ≤ A ∧ A < 0x66C0 ∧ (A - 0x66A0) % 8 = 0 then bytesToWordLE (((bytes m).drop (A - 0x66A0)).take 8)
       else if 0x80000 ≤ A ∧ A < 0xA0000 ∧ (A - 0x80000) % 8 = 0 then
         bytesToWordLE (((bytes cache).drop (A - 0x80000)).take 8)
       else if 0x80 ≤ A ∧ A < 0xA0 ∧ (A - 0x80) % 8 = 0 then bytesToWordLE (((bytes sk).drop (A - 0x80)).take 8)
       else sdata.getMem (BitVec.ofNat 64 A) := by
   unfold sinit
-  rw [MachineState.getMem_setReg, getMem_writeBytesAsWords _ _ 0x65A0 A (by rw [bytes_length']; decide) hA,
+  rw [MachineState.getMem_setReg, getMem_writeBytesAsWords _ _ 0x66A0 A (by rw [bytes_length']; decide) hA,
     getMem_writeBytesAsWords _ _ 0x80000 A (by rw [bytes_length']; decide) hA,
     getMem_writeBytesAsWords _ _ 0x80 A (by rw [bytes_length']; decide) hA, bytes_length', bytes_length',
     bytes_length']
@@ -4823,14 +4803,14 @@ theorem sinit_sk (sk : SecretKey) (cache : Bytes 131072) (m : Message) (j : Nat)
     show SK + 8 * j - 0x80 = 8 * j by sg_omega, bytesToWordLE_bytes sk j (by omega)]
 theorem sinit_msg (sk : SecretKey) (cache : Bytes 131072) (m : Message) (j : Nat) (hj : j < 4) :
     (sinit sk cache m).getMem (BitVec.ofNat 64 (MSG + 8 * j)) = m.extractLsb' (64 * j) 64 := by
-  rw [sinit_getMem _ _ _ _ (by sg_omega), if_pos (by sg_omega), show MSG + 8 * j - 0x65A0 = 8 * j by sg_omega,
+  rw [sinit_getMem _ _ _ _ (by sg_omega), if_pos (by sg_omega), show MSG + 8 * j - 0x66A0 = 8 * j by sg_omega,
     bytesToWordLE_bytes m j (by omega)]
 theorem sinit_cache (sk : SecretKey) (cache : Bytes 131072) (m : Message) (j : Nat) (hj : j < 16384) :
     (sinit sk cache m).getMem (BitVec.ofNat 64 (CACHE + 8 * j)) = cache.extractLsb' (64 * j) 64 := by
   rw [sinit_getMem _ _ _ _ (by sg_omega), if_neg (by sg_omega), if_pos (by sg_omega),
     show CACHE + 8 * j - 0x80000 = 8 * j by sg_omega, bytesToWordLE_bytes cache j (by omega)]
 theorem sinit_zero (sk : SecretKey) (cache : Bytes 131072) (m : Message) (A : Nat) (hA : A < SIGN_DATA)
-    (h : A < 0x80 ∨ (0xA0 ≤ A ∧ A < 0x65A0) ∨ (0x65C0 ≤ A ∧ A < 0x80000) ∨ 0xA0000 ≤ A) :
+    (h : A < 0x80 ∨ (0xA0 ≤ A ∧ A < 0x66A0) ∨ (0x66C0 ≤ A ∧ A < 0x80000) ∨ 0xA0000 ≤ A) :
     (sinit sk cache m).getMem (BitVec.ofNat 64 A) = 0 := by
   rw [sinit_getMem _ _ _ _ (by unfold SIGN_DATA at hA; omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), sdata_zero A hA]
 theorem sinit_cacheWords (sk : SecretKey) (cache : Bytes 131072) (m : Message) (j : Nat) (hj : j < 16384) :
@@ -5186,32 +5166,6 @@ theorem blk63_spec (s : MachineState) (hpc : s.pc = pcOf 63) :
     repeat rw [if_neg (by omega)]
 theorem fetch_122 (s : MachineState) (hpc : s.pc = pcOf 122) : fetch image s = some (.base .ECALL) :=
   (codeAt_122.fetch s hpc).trans rfl
-theorem blk123_spec (s : MachineState) (hpc : s.pc = pcOf 123) :
-    ∃ t, Steps image s 30 30 t ∧ t.pc = pcOf 153 ∧ t.getReg .x19 = BitVec.ofNat 64 0 ∧
-      t.getMem (BitVec.ofNat 64 SIG) = s.getMem (BitVec.ofNat 64 RHOOUT) ∧
-      t.getMem (BitVec.ofNat 64 (SIG + 8)) = s.getMem (BitVec.ofNat 64 (RHOOUT + 8)) ∧
-      t.getMem (BitVec.ofNat 64 DIG) = s.getMem (BitVec.ofNat 64 RHOOUT) ∧
-      t.getMem (BitVec.ofNat 64 (DIG + 8)) = s.getMem (BitVec.ofNat 64 (RHOOUT + 8)) ∧
-      t.getMem (BitVec.ofNat 64 (DIG + 32)) = s.getMem (BitVec.ofNat 64 MSG) ∧
-      t.getMem (BitVec.ofNat 64 (DIG + 40)) = s.getMem (BitVec.ofNat 64 (MSG + 8)) ∧
-      t.getMem (BitVec.ofNat 64 (DIG + 48)) = s.getMem (BitVec.ofNat 64 (MSG + 16)) ∧
-      t.getMem (BitVec.ofNat 64 (DIG + 56)) = s.getMem (BitVec.ofNat 64 (MSG + 24)) ∧
-      RegsExcept s t [.x6, .x7, .x19, .x29, .x30] ∧
-      Frame s t (fun A => A = SIG ∨ A = SIG + 8 ∨ A = DIG ∨ A = DIG + 8 ∨ A = DIG + 32 ∨ A = DIG + 40 ∨
-        A = DIG + 48 ∨ A = DIG + 56) := by
-  refine ⟨_, symRun_sound blk_123 codeAt_123 s hpc (by simp [blk_123.res, rv_simp]),
-    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · simp [blk_123.res, E.eval]
-  · simp [blk_123.res, rv_simp]
-  all_goals first
-    | (simp only [Result.toState_getMem, blk_123.res, SIG, DIG, RHOOUT, MSG]; t3n [])
-    | skip
-  · intro r hr; simp at hr; cases r <;> simp_all [blk_123.res, rv_simp] <;> rfl
-  · intro A hA hn
-    simp only [SIG, DIG] at hn
-    simp only [Result.toState_getMem, blk_123.res]
-    t3n []
-    repeat rw [if_neg (by omega)]
 end SigGolfCandidate.T3M.Sign
 end
 section
@@ -5483,8 +5437,7 @@ def set2W : List (BitVec 32) := [0x202b7,0x1082bf03,0x4000f93]
 def set3W : List (BitVec 32) := [0x202b7,0x1002bf03,0x4000f93]
 def postW : List (BitVec 32) := [0x7f37,0x6f3023,0x7f3423,0x20f37,0x120f0f13,0x6f3023,0x7f3423,0x20eb7,0x100e8e93,
   0x293,0x3e03,0x803f83,0x3023,0x3423,0xe3de606f]
-def msgW : List (BitVec 32) := [0x6eb7,0x20f37,0x140f0f13,0x5a0eb303,0x5a8eb383,0x6f3023,0x7f3423,0x6eb7,0x20f37,
-  0x150f0f13,0x5b0eb303,0x5b8eb383,0x6f3023,0x7f3423,0x993]
+def msgW : List (BitVec 32) := [0x6eb7,0x20f37,0x140f0f13,0x6a0eb303,0x6a8eb383,0x6f3023,0x7f3423,0x6eb7,0x20f37,0x150f0f13,0x6b0eb303,0x6b8eb383,0x6f3023,0x7f3423,0x993]
 /-- The code of the routine (all in the appended tail of the sign image, except the jump at 123 and the copy at 138). -/
 structure Code (im : Image) : Prop where
   jal : CodeAt im (pcOf 123) jalW

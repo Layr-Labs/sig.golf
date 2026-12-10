@@ -17,7 +17,7 @@ test (top labels, `TopNine`, the layer-1 pair bands; C42: the heap-4/5/6 labels,
 `[2 ^ 56, 193 * 2 ^ 56)`). -/
 theorem not_topLowWord_of_ge {w : Nat} (h : 2 ^ 28 ≤ w) (h' : w < 2 ^ 56 ∨ 193 * 2 ^ 56 ≤ w)
     (hb : 128 ≤ w % 256) :
-    ¬ ((1 ≤ w ∧ w < 4096) ∨ w = 520192 ∨ w = 14336 ∨
+    ¬ ((1 ≤ w ∧ w < 4096) ∨ w = 520192 ∨ w = 14432 ∨
       (SigGolfCandidate.T3.TopNine w ∨ SigGolfCandidate.T3.TopStep w) ∨
       (4096 ≤ w ∧ w < 8192) ∨ (131072 ≤ w ∧ w < 262144 ∧ w % 32 = 0)) := by
   -- C47: the heap-3 label (C51: `0xe6d02003`) lies in `[2 ^ 28, 2 ^ 56)`; it (and heap 6's) has marker byte `< 128`.
@@ -52,14 +52,14 @@ theorem ftsLeafLow_eight_mod (index child : Nat) : WCT9.ftsLeafLow index 8 child
   generalize child % 128 = C at hc ⊢
   omega
 /-- C47 (C): a word `≡ [0x76000, 0x76a00)` (C51) modulo `2 ^ 20` is no top label (their residues are `0`,
-`[11968, 12240]`, `8195`, `14336` and `≥ 520192`). -/
+`[11920, 12240]`, `8195`, `14432` and `≥ 520192`). -/
 theorem not_topLabel_of_low20 {w : Nat} (h1 : 483328 ≤ w % 2 ^ 20) (h2 : w % 2 ^ 20 < 485888) :
-    w ≠ 520192 ∧ w ≠ 14336 ∧ ¬ (SigGolfCandidate.T3.TopNine w ∨ SigGolfCandidate.T3.TopStep w) := by
+    w ≠ 520192 ∧ w ≠ 14432 ∧ ¬ (SigGolfCandidate.T3.TopNine w ∨ SigGolfCandidate.T3.TopStep w) := by
   unfold SigGolfCandidate.T3.TopNine SigGolfCandidate.T3.TopStep; omega
 /-- C31/C47/V6: an FTS chain word (coordinates `< 9`, chains `< 6`) fails `TopLow`'s low-word test. -/
 theorem not_topLow_ftsChainLow (index coord raw t step : Nat) (hc : coord < 9) (ht : t < 6) :
     ¬ ((1 ≤ WCT9.ftsChainLow index coord raw t step ∧ WCT9.ftsChainLow index coord raw t step < 4096) ∨
-      WCT9.ftsChainLow index coord raw t step = 520192 ∨ WCT9.ftsChainLow index coord raw t step = 14336 ∨
+      WCT9.ftsChainLow index coord raw t step = 520192 ∨ WCT9.ftsChainLow index coord raw t step = 14432 ∨
       (SigGolfCandidate.T3.TopNine (WCT9.ftsChainLow index coord raw t step) ∨
         SigGolfCandidate.T3.TopStep (WCT9.ftsChainLow index coord raw t step)) ∨
       (4096 ≤ WCT9.ftsChainLow index coord raw t step ∧ WCT9.ftsChainLow index coord raw t step < 8192) ∨
@@ -629,7 +629,7 @@ theorem hdrBlock_merkleInputH (path pads : Nat → Digest) (hpads : Nat → BitV
   split <;> rw [pad64_block4, hdrBlock_block4W]
 set_option debug.skipKernelTC true in
 theorem canonicalHeader_withHigh_of_ne (t : BitVec 128) (hp : BitVec 64)
-    (hne : t.extractLsb' 0 64 ≠ 25984#64) :
+    (hne : t.extractLsb' 0 64 ≠ 26240#64) :
     Extract.canonicalHeader (bytesLE 16 (withHigh t hp)) = Extract.canonicalHeader (bytesLE 16 t) := by
   unfold withHigh
   split
@@ -14242,14 +14242,14 @@ theorem ftsLeafLow_band46 {coord : Nat} (hc : coord < 16) (h8 : coord ≠ 8) (in
 set_option debug.skipKernelTC false in
 /-- C46/V6: a word `≡ 4 mod 2048` that is at least 770048 is no top label. -/
 theorem not_topLabel_of_band46 {w : Nat} (h0 : w % 2048 = 4) (h1 : 770048 ≤ w) :
-    w ≠ 520192 ∧ w ≠ 14336 ∧ ¬ (SigGolfCandidate.T3.TopNine w ∨ SigGolfCandidate.T3.TopStep w) := by
+    w ≠ 520192 ∧ w ≠ 14432 ∧ ¬ (SigGolfCandidate.T3.TopNine w ∨ SigGolfCandidate.T3.TopStep w) := by
   unfold SigGolfCandidate.T3.TopNine SigGolfCandidate.T3.TopStep
   omega
 /- Every bounded FTS position has a low word above the top-label range. -/
 set_option debug.skipKernelTC true in
 theorem ftsPos_low {p : Extract.Pos} (hb : p.Bounded) (h : FtsPos p) :
-    (2 ^ 18 ≤ tweakLow p.hdr ∨ (8192 ≤ tweakLow p.hdr ∧ tweakLow p.hdr < 11968) ∨ tweakLow p.hdr = 21692) ∧
-      tweakLow p.hdr < 2 ^ 64 ∧ tweakLow p.hdr ≠ 520192 ∧ tweakLow p.hdr ≠ 14336 ∧
+    (2 ^ 18 ≤ tweakLow p.hdr ∨ (8192 ≤ tweakLow p.hdr ∧ tweakLow p.hdr < 11920) ∨ tweakLow p.hdr = 21692) ∧
+      tweakLow p.hdr < 2 ^ 64 ∧ tweakLow p.hdr ≠ 520192 ∧ tweakLow p.hdr ≠ 14432 ∧
       ¬ (SigGolfCandidate.T3.TopNine (tweakLow p.hdr) ∨ SigGolfCandidate.T3.TopStep (tweakLow p.hdr)) := by
   -- C47 (C)/V6: coordinate 8's swapped heap-6 label `21692` lies below `2 ^ 18`, outside both pair bands and the top
   -- labels.
@@ -14658,7 +14658,7 @@ theorem chainStepW_ok (lay : SigGolfCandidate.T3.Layer) (tree leaf i step : Nat)
   unfold SigGolfCandidate.T3.shortHash SigGolfCandidate.T3.publicHash
   apply SourceQueries.bind_allowed
   · apply (allQueriesSatisfy_query_iff _ _).mpr
-    change hdrMarker (SigGolfCandidate.T3.pad64 (ClaudeWCT.WCT9.chainInputW lay tree leaf i step v)) ≠ 25984
+    change hdrMarker (SigGolfCandidate.T3.pad64 (ClaudeWCT.WCT9.chainInputW lay tree leaf i step v)) ≠ 26240
     rw [ClaudeWCT.WCT9.chainInputW_padded]
     rw [hdrMarker_eq (show Extract.hdrBlock (ClaudeWCT.WCT9.chainInputW lay tree leaf i step v) =
       SphincsSecurity.bytesLE 16 (SigGolfCandidate.T3.chainHeader lay tree leaf i step) from

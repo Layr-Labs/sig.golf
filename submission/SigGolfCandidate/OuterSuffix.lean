@@ -27,14 +27,14 @@ theorem suffix_done (ns : List Nat) {sk : BitVec 256} {r : Option (HashOutput ×
   | some p =>
     rcases p with ⟨output,w⟩
     obtain ⟨hd,houter⟩:=h
-    obtain ⟨hp,h5,ph,hn,hrec,hfts,hfts16⟩:=hd
-    obtain ⟨t,st,tp,tr,tbuf,tm⟩:=OuterPostEnc.pp_witEnc s hp output w ph.fts ph.old ph.choice ph.leaf
+    obtain ⟨hp,h5,ph,hn,hrec,hfts,hfts16,hidx⟩:=hd
+    obtain ⟨t,st,tp,tr,tbuf,tm⟩:=OuterPostEnc.pp_witEnc s hp output w ph.fts ph.old ph.choice ph.leaf hidx
     have touter : OuterForestCompactRecords.Inv 9 ns t := OuterPostFrame.of_memory houter (by
       intro m
       have hb:=OuterPostFrame.record_bounds m
-      rw [tm _ (by omega),OuterPostFrame.pp_mem _ _ _ hb.1 hb.2])
+      rw [tm _ (by omega),OuterPostFrame.pp_mem _ _ _ _ hb.1 hb.2])
     have hscr (A:Nat) (h1:0x66700 ≤ A) (h2:A<0x66760) : t.getMem (BitVec.ofNat 64 A)=s.getMem (BitVec.ofNat 64 A) := by
-      rw [tm A (by omega)]; exact PostEnc.ppMem_scratch _ _ A h1 h2
+      rw [tm A (by omega)]; exact PostEnc.ppMem_scratch _ _ _ A h1 h2
     have hl : (SigGolfCandidate.T3.route (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex output)) 0).1<4096 := by
       unfold SigGolfCandidate.T3.route; simp [SigGolfCandidate.T3.height]; omega
     have tleaf : (t.getMem (BitVec.ofNat 64 0x66758)).toNat % 4096=(SigGolfCandidate.T3.route (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex output)) 0).1 % 4096 := by
@@ -45,11 +45,11 @@ theorem suffix_done (ns : List Nat) {sk : BitVec 256} {r : Option (HashOutput ×
       rw [hscr _ (by omega) (by omega)]
       exact hn.2.1 j hj
     have trec : PadWit.RecTable t.getMem output w := RecTable.frame hrec (fun A h1 h2 => by
-      rw [tm A (by omega)]; exact ppMem_rec _ _ A h1 h2)
+      rw [tm A (by omega)]; exact ppMem_rec _ _ _ A h1 h2)
     have tfts : FtsRecsN output w.ftsNonces t := FtsRecsN.frame hfts (fun A h1 h2 => by
-      rw [tm A (by omega)]; exact ppMem_fts _ _ A h1 h2)
+      rw [tm A (by omega)]; exact ppMem_fts _ _ _ A h1 h2)
     have tfts16 : FtsRecs16 output w.ftsNonces16 t := FtsRecs16.frame hfts16 (fun A h1 h2 => by
-      rw [tm A (by omega)]; exact ppMem_fts16 _ _ A h1 h2)
+      rw [tm A (by omega)]; exact ppMem_fts16 _ _ _ A h1 h2)
     obtain ⟨u,su,up,u10,ur,ubuf,ukeep⟩:=OuterPadWitness.pad_hook_witEncG t tp output w tleaf tnon trec tbuf
     have uouter : OuterForestCompactRecords.Inv 9 ns u := OuterPostFrame.of_memory touter (by
       intro m
@@ -152,7 +152,7 @@ theorem suffix_done (ns : List Nat) {sk : BitVec 256} {r : Option (HashOutput ×
         have hn:=PairedNonce16.ftsNonce16Pos_lt output k (by omega)
         simp only [BitVec.toNat_ofNat] at hc
         omega)])
-    have hbuf : ∀ k,k<2720 → v2.getMem (BitVec.ofNat 64 (4256+8*k))=(Paired.witEncF16 output w).extractLsb' (64*k) 64 :=
+    have hbuf : ∀ k,k<2752 → v2.getMem (BitVec.ofNat 64 (4256+8*k))=(Paired.witEncF16 output w).extractLsb' (64*k) 64 :=
       fun k hk=>(vm2 _).trans (postMem16_witEncF16 output w v.getMem vrec16
         (fun k hk=>(vm _).trans (postMem_witEncF output w u.getMem (fun m=>ufts m) ubuf k hk)) k hk)
     obtain ⟨v3,sv3,hpost⟩:=OuterFinalPost.run v2 output w ns vp2 v5 v10 v2outer hbuf

@@ -6,9 +6,9 @@ set_option maxRecDepth 100000
 namespace SigGolfCandidate.T3M.ByteDispatch
 open SigGolfCandidate.Legacy SigGolfCandidate.Rv RiscvZkvm.Rv64 SigGolfCandidate.Legacy.Riscv
 open SigGolfCandidate.T3M.Nonbinary in
- theorem writes_below_source (c : NCtx) (hc : c.ok) (i A : Nat) (hi : i≤51) (hA : 16136≤A) : ¬c.Wr i A := by
+ theorem writes_below_source (c : NCtx) (hc : c.ok) (i A : Nat) (hi : i≤51) (hA : 16232≤A) : ¬c.Wr i A := by
   have hb:=c.bufferEnd_bounds i
-  have hs : slot i+16≤16136 := by unfold slot;split_ifs <;> omega
+  have hs : slot i+16≤16232 := by unfold slot;split_ifs <;> omega
   have hh:=hc.2.2.2.2.1
   unfold NCtx.Wr
   rw [NCtx.slot0,NCtx.slot1]

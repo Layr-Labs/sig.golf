@@ -4184,15 +4184,15 @@ lower fold words `≥ 2 ^ 28`, the digest's is 25984). C42: also the three heap-
 989957 and `0x3003003C000C0006`), written out next to `TopNine`: tags 44, 27, 0 (FTS words have tags `≥ 130`), the
 first two below `2 ^ 28` and not in the pair bands, the third in `[2 ^ 61, 2 ^ 62)`. -/
 instance topNine_decidable (w : Nat) : Decidable (SigGolfCandidate.T3.TopNine w) :=
-  inferInstanceAs (Decidable (w = 0 ∨ w = 8198552921648689607 ∨ w = 12064 ∨ w = 12240 ∨ w = 12016 ∨ w = 11968 ∨
-    w = 12160 ∨ w = 12112))
+  inferInstanceAs (Decidable (w = 0 ∨ w = 8198552921648689607 ∨
+    (11920 ≤ w ∧ w ≤ 12272 ∧ w % 16 = 0 ∧ w ≠ 11936 ∧ w ≠ 12256)))
 def TopLow (b : HashInput) : Prop := (1 ≤ readLE (b.take 8) ∧ readLE (b.take 8) < 4096) ∨ readLE (b.take 8) = 520192 ∨
-  readLE (b.take 8) = 14336 ∨ (SigGolfCandidate.T3.TopNine (readLE (b.take 8)) ∨ SigGolfCandidate.T3.TopStep (readLE (b.take 8))) ∨
+  readLE (b.take 8) = 14432 ∨ (SigGolfCandidate.T3.TopNine (readLE (b.take 8)) ∨ SigGolfCandidate.T3.TopStep (readLE (b.take 8))) ∨
   (4096 ≤ readLE (b.take 8) ∧ readLE (b.take 8) < 8192) ∨
   (131072 ≤ readLE (b.take 8) ∧ readLE (b.take 8) < 262144 ∧ readLE (b.take 8) % 32 = 0)
 instance (b : HashInput) : Decidable (TopLow b) :=
   inferInstanceAs (Decidable ((1 ≤ readLE (b.take 8) ∧ readLE (b.take 8) < 4096) ∨ readLE (b.take 8) = 520192 ∨
-    readLE (b.take 8) = 14336 ∨ (SigGolfCandidate.T3.TopNine (readLE (b.take 8)) ∨ SigGolfCandidate.T3.TopStep (readLE (b.take 8))) ∨
+    readLE (b.take 8) = 14432 ∨ (SigGolfCandidate.T3.TopNine (readLE (b.take 8)) ∨ SigGolfCandidate.T3.TopStep (readLE (b.take 8))) ∨
     (4096 ≤ readLE (b.take 8) ∧ readLE (b.take 8) < 8192) ∨
     (131072 ≤ readLE (b.take 8) ∧ readLE (b.take 8) < 262144 ∧ readLE (b.take 8) % 32 = 0)))
 /-- C3 (FULL, S2-2) + C4: the decoding key of an input's header block. Leaf-length inputs (704 or 832 bytes; C52+Z:
@@ -4818,7 +4818,7 @@ theorem readLE_take8 (h : BitVec 128) : readLE ((bytesLE 16 h).take 8) = tweakLo
   conv_lhs => rw [he, SigGolfCandidate.T3M.Extract.bytesLE_header_words, List.take_left' (bytesLE_length 8 _)]
   rw [SigGolfCandidate.T3M.readLE_bytesLE, tweakLow_eq_low]
 theorem topLow_bytesLE_iff (h : BitVec 128) : TopLow (bytesLE 16 h) ↔ (1 ≤ tweakLow h ∧ tweakLow h < 4096) ∨
-    tweakLow h = 520192 ∨ tweakLow h = 14336 ∨ (SigGolfCandidate.T3.TopNine (tweakLow h) ∨ SigGolfCandidate.T3.TopStep (tweakLow h)) ∨
+    tweakLow h = 520192 ∨ tweakLow h = 14432 ∨ (SigGolfCandidate.T3.TopNine (tweakLow h) ∨ SigGolfCandidate.T3.TopStep (tweakLow h)) ∨
     (4096 ≤ tweakLow h ∧ tweakLow h < 8192) ∨ (131072 ≤ tweakLow h ∧ tweakLow h < 262144 ∧ tweakLow h % 32 = 0) := by
   unfold TopLow; rw [readLE_take8]
 end ClaudeWCT.W9.T3M.Extract
@@ -5346,7 +5346,7 @@ theorem tweakTag_of_low_special {h : BitVec 128} (he : tweakLow h = 520192) : tw
   unfold tweakTag
   norm_num only [Nat.reducePow] at he ⊢
   omega
-theorem tweakTag_of_low_one {h : BitVec 128} (he : tweakLow h = 14336) : tweakTag h = 56 := by
+theorem tweakTag_of_low_one {h : BitVec 128} (he : tweakLow h = 14432) : tweakTag h = 56 := by
   unfold tweakLow at he
   unfold tweakTag
   norm_num only [Nat.reducePow] at he ⊢
@@ -5365,7 +5365,7 @@ theorem TopNine.tag {w : Nat} (h : SigGolfCandidate.T3.TopNine w) :
 theorem TopNS.tag {w : Nat} (h : SigGolfCandidate.T3.TopNine w ∨ SigGolfCandidate.T3.TopStep w) :
     (w < 12288 ∧ (w = 0 ∨ w / 256 % 256 = 46 ∨ w / 256 % 256 = 47)) ∨ w = 8198552921648689607 ∨
       (w < 2 ^ 20 - 2 ^ 15 ∧ 2 ^ 18 ≤ w ∧ w % 2 ^ 16 ≠ 0 ∧ w / 256 % 256 < 52) ∨ w = 3459609196449497094 ∨
-      w = 16760288 ∨ w = 3872399363 := by
+      w = 16760288 ∨ w = 3872399363 ∨ w = 523265 := by
   rcases h with h | h
   · have := TopNine.tag h; omega
   · unfold SigGolfCandidate.T3.TopStep at h; omega
@@ -5462,7 +5462,7 @@ theorem ftsNodeLowN_ge18 (index coord heap : Nat) : 2 ^ 18 ≤ WCT9.ftsNodeLowN 
 /-- C40: a tweak with tag byte `≥ 130`, other than 254 or with low word `≥ 2 ^ 18`, is no height-9 top label. C48g:
 tag 189 (the sp label's, and coordinate 8's packed tag) is excluded by a low word `≥ 2 ^ 24` instead. -/
 theorem not_topNine_of_tag {h : BitVec 128} (ht : 130 ≤ tweakTag h) (hl : tweakTag h ≠ 254 ∨ 2 ^ 18 ≤ tweakLow h)
-    (hs : tweakTag h ≠ 189 ∨ 2 ^ 24 ≤ tweakLow h) :
+    (hs : (tweakTag h ≠ 189 ∧ tweakTag h ≠ 252) ∨ 2 ^ 24 ≤ tweakLow h) :
     ¬ (SigGolfCandidate.T3.TopNine (tweakLow h) ∨ SigGolfCandidate.T3.TopStep (tweakLow h)) := by
   intro hn
   have := TopNS.tag hn
@@ -5474,7 +5474,7 @@ def keyClass (len : Nat) (h : BitVec 128) : Nat :=
   if len = 832 ∨ len = 704 then 2
   else if len = 128 then 4
   else if len = 320 then 6
-  else if (1 ≤ tweakLow h ∧ tweakLow h < 4096) ∨ tweakLow h = 520192 ∨ tweakLow h = 14336 ∨
+  else if (1 ≤ tweakLow h ∧ tweakLow h < 4096) ∨ tweakLow h = 520192 ∨ tweakLow h = 14432 ∨
     (SigGolfCandidate.T3.TopNine (tweakLow h) ∨ SigGolfCandidate.T3.TopStep (tweakLow h)) ∨ (4096 ≤ tweakLow h ∧ tweakLow h < 8192) ∨
     (131072 ≤ tweakLow h ∧ tweakLow h < 262144 ∧ tweakLow h % 32 = 0) then 1
   else if (128 ≤ tweakMarker h ∧ tweakLow h ≠ 21692) ∨
@@ -5490,7 +5490,7 @@ theorem keyClass_of_not_topNine (len : Nat) {h : BitVec 128}
     keyClass len h = if len = 832 ∨ len = 704 then 2
       else if len = 128 then 4
       else if len = 320 then 6
-      else if (1 ≤ tweakLow h ∧ tweakLow h < 4096) ∨ tweakLow h = 520192 ∨ tweakLow h = 14336 then 1
+      else if (1 ≤ tweakLow h ∧ tweakLow h < 4096) ∨ tweakLow h = 520192 ∨ tweakLow h = 14432 then 1
       else if (128 ≤ tweakMarker h ∧ tweakLow h ≠ 21692) ∨
     (tweakMarker h < 4 ∧ (130 ≤ tweakTag h ∨ (98 ≤ tweakTag h ∧ tweakTag h < 104)) ∧ 2 ≤ tweakTag h % 8) ∨
     (tweakMarker h = 4 ∧ (tweakTag h = 96 ∨ tweakTag h = 160 ∨ tweakTag h = 168 ∨ tweakTag h = 176 ∨ tweakTag h = 184)) then 0
@@ -5572,7 +5572,7 @@ theorem top_heap_bounds {level nd : Nat} (hlev : level < height (0 : Layer))
     1 ≤ 2 ^ (height (0 : Layer) - level - 1) + nd ∧ 2 ^ (height (0 : Layer) - level - 1) + nd < 4096 := by
   have := node_heap_bounds hlev hnd
   exact ⟨this.1, by simpa [height] using this.2⟩
-/-- C41: a top fold tweak is no lower node tweak: the top word is `0`, in `[1, 4096)`, 14336, 520192, ra or a window
+/-- C41: a top fold tweak is no lower node tweak: the top word is `0`, in `[1, 4096)`, 14432, 520192, ra or a window
 pointer; a lower word is a pair label (`[4096, 8192)` or a multiple of 32 in `[2 ^ 17, 2 ^ 18)`) or a packed word
 (`≥ 2 ^ 28`, below `2 ^ 48` or in the legacy band). -/
 theorem nodeTweak_top_ne_lowerTweak {lay0 : Nat} (h0 : lay0 = 0) {heap' : Nat} (hh : heap' < 128)
@@ -5683,7 +5683,7 @@ theorem Pos.keyClass_eq {p : Pos} (hb : p.Bounded) : keyClass p.len p.hdr = p.cl
         unfold WCT9.ftsChainHeader tweakTag at this
         rw [Nat.mod_eq_of_lt (by omega : t < 8), Nat.mod_eq_of_lt (by omega : coord < 16)] at htag
         split_ifs at htag <;> omega
-      have hspecialOne : tweakLow (WCT9.ftsChainHeader index coord child t step) ≠ 14336 := by
+      have hspecialOne : tweakLow (WCT9.ftsChainHeader index coord child t step) ≠ 14432 := by
         intro he
         have := tweakTag_of_low_one he
         omega
@@ -5825,7 +5825,7 @@ theorem Pos.keyClass_eq {p : Pos} (hb : p.Bounded) : keyClass p.len p.hdr = p.cl
           intro he
           have := tweakTag_of_low_special he
           omega
-        have hspecialOne : tweakLow (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) ≠ 14336 := by
+        have hspecialOne : tweakLow (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) ≠ 14432 := by
           intro he
           have := tweakTag_of_low_one he
           omega
@@ -5845,7 +5845,7 @@ theorem Pos.keyClass_eq {p : Pos} (hb : p.Bounded) : keyClass p.len p.hdr = p.cl
           have hL : WCT9.ftsNodeLow2 index coord ≠ 520192 := by
             have := ftsNodeLow2_ge32 index coord; omega
           omega
-        have hspecialOne : tweakLow (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) ≠ 14336 := by
+        have hspecialOne : tweakLow (WCT9.wctNodeHeader coord index (2 ^ (7 - level - 1) + nd)) ≠ 14432 := by
           intro he
           have := tweakTag_of_low_one he
           omega
@@ -6380,7 +6380,7 @@ theorem rowTweak_low_ne_hdr (lay : Layer) (tree leaf : Nat) {p : Pos} (hb : p.Bo
   have ht : tweakTag p.hdr ≤ 2 := by rw [← low_tweakTag, ← h, low_tweakTag]; exact rowTweak_tag ..
   -- C40: a hyper word is a multiple of `2 ^ 16` or in the legacy band, so it is no (height-9) top label. C41: and it
   -- is `≥ 2 ^ 28`, above the pair label bands.
-  have hN : ¬ ((1 ≤ tweakLow p.hdr ∧ tweakLow p.hdr < 4096) ∨ tweakLow p.hdr = 520192 ∨ tweakLow p.hdr = 14336 ∨
+  have hN : ¬ ((1 ≤ tweakLow p.hdr ∧ tweakLow p.hdr < 4096) ∨ tweakLow p.hdr = 520192 ∨ tweakLow p.hdr = 14432 ∨
       (SigGolfCandidate.T3.TopNine (tweakLow p.hdr) ∨ SigGolfCandidate.T3.TopStep (tweakLow p.hdr)) ∨ (4096 ≤ tweakLow p.hdr ∧ tweakLow p.hdr < 8192) ∨
       (131072 ≤ tweakLow p.hdr ∧ tweakLow p.hdr < 262144 ∧ tweakLow p.hdr % 32 = 0)) := by
     have := hyperWord_mod_or_ge lay.val (tree * 2 ^ height lay + leaf)
@@ -6905,7 +6905,7 @@ abbrev Credit := Layer → Bool → List Nat → Nat
 /-- Remaining credit after the canonical search at a leaf. The recursion goes
     from a leaf to its ancestors and never depends on a descendant or an FTS
     digest. Failure of an ancestor propagates to the descendant. -/
-def rootPool (leaf : Nat) : Nat := 86-WCT9.CanonicalPolicy.topPathSave leaf
+def rootPool (leaf : Nat) : Nat := 90-WCT9.CanonicalPolicy.topPathSave leaf
 
 def after (search : Search) (credit : Credit) (L : LeafAddr) : Option Nat :=
   ((if L.lay.val = 0 then some (rootPool L.leaf) else after search credit (parent L)).map
@@ -8892,7 +8892,7 @@ theorem ftsQuery_short {index : Nat} {q : Query} (h : FtsQuery index q) : Ref.Sh
 theorem ftsQuery_notDigest {index : Nat} {q : Query} (h : FtsQuery index q) : BPB.NotDigestQ q := by
   rcases q with (coin | input) | (tweak | other)
   · trivial
-  · show BPB.hdrMarker input ≠ 25984
+  · show BPB.hdrMarker input ≠ 26240
     rcases FtsInput.hdrBlock (show FtsInput index input from h) with
       ⟨coord, selected, t, step, ht6, hblock⟩ | ⟨coord, selected, -, -, hblock⟩ | ⟨coord, heap, -, -, -, hblock⟩ | hblock
     · refine BPB.hdrMarker_ne_digest hblock ?_
@@ -11328,7 +11328,7 @@ omit ht in
 is not the digest label 25984 either, and every lower node tweak has high word 0 (no row header). -/
 theorem lowerTweak_not_search (lay tree heap : Nat) (hh : heap < 128) :
     ¬ SearchHdr (ClaudeWCT.WCT9.lowerTweak lay tree heap) := by
-  have hl : tweakLow (ClaudeWCT.WCT9.lowerTweak lay tree heap) ≠ 25984 :=
+  have hl : tweakLow (ClaudeWCT.WCT9.lowerTweak lay tree heap) ≠ 26240 :=
     ClaudeWCT.WCT9.lowerTweak_low_ne_digest hh lay tree
   have hH : tweakHigh (ClaudeWCT.WCT9.lowerTweak lay tree heap) = 0 := ClaudeWCT.WCT9.lowerTweak_high' lay tree heap
   unfold SearchHdr RowHdr
@@ -11915,14 +11915,14 @@ structure Envelope (z : ENNReal) (s2 s3 : Nat) where
   one : Nat → ENNReal
   two : Nat → ENNReal
   three : Nat → ENNReal
-  one_ge : ∀ r, r<68 → 1 ≤ one r
-  two_ge : ∀ r, r<48 → 1 ≤ two r
+  one_ge : ∀ r, r<72 → 1 ≤ one r
+  two_ge : ∀ r, r<52 → 1 ≤ two r
   three_ge : ∀ r, r<27 → 1 ≤ three r
-  one_step : ∀ r, r<68 → z *
+  one_step : ∀ r, r<72 → z *
     (acceptedWeight (decoder 1 (Policy75Safe23.threshold 1 r))
       (fun dl => two (CanonicalPolicy.nextResidual r 1 dl.2 dl.1-s2)) +
      failMass (decoder 1 (Policy75Safe23.threshold 1 r)) * one r)  ≤  one r
-  two_step : ∀ r, r<48 → z *
+  two_step : ∀ r, r<52 → z *
     (acceptedWeight (decoder 2 (Policy75Safe23.threshold 2 r))
       (fun dl => three (CanonicalPolicy.nextResidual r 2 dl.2 dl.1-s3)) +
      failMass (decoder 2 (Policy75Safe23.threshold 2 r)) * two r)  ≤  two r
@@ -12024,7 +12024,7 @@ theorem V_searchPreparedLayers (secret : BitVec 256) (z : ENNReal) (hz : 1 ≤ z
     obtain ⟨ds0, l0⟩ := dl0
     have hd0' := decoder_spec hd0
     have hraw1 := Policy75Safe23.accepted_top_residual_pool (requiredCredit index) hd0'
-    have hres1 : routeResidual index (requiredCredit index) 0 l0 ds0<68 := by unfold routeResidual;omega
+    have hres1 : routeResidual index (requiredCredit index) 0 l0 ds0<72 := by unfold routeResidual;omega
     have hp1 : Policy75Safe23.threshold 1 (routeResidual index (requiredCredit index) 0 l0 ds0) < 21 :=
       Policy75Safe23.lower_one_floor_lt ⟨routeResidual index (requiredCredit index) 0 l0 ds0, hres1⟩
     simp only [show ¬ (Policy75Safe23.threshold 1 (routeResidual index (requiredCredit index) 0 l0 ds0) ≥ 21) by omega, ↓reduceIte]
@@ -12035,11 +12035,11 @@ theorem V_searchPreparedLayers (secret : BitVec 256) (z : ENNReal) (hz : 1 ≤ z
     · intro rc hr counter1 hc1 answer1 dl1 hd1
       obtain ⟨ds1, l1⟩ := dl1
       have hd1' := decoder_spec hd1
-      have hres2 : routeResidual index (routeResidual index (requiredCredit index) 0 l0 ds0) 1 l1 ds1 < 48 :=
+      have hres2 : routeResidual index (routeResidual index (requiredCredit index) 0 l0 ds0) 1 l1 ds1 < 52 :=
         by
         have hraw2 := Policy75Safe23.accepted_one_residual ⟨routeResidual index (requiredCredit index) 0 l0 ds0, hres1⟩ hd1'
         simp only [routeResidual] at hraw2 ⊢;omega
-      have hp2 : Policy75Safe23.threshold 2 (routeResidual index (routeResidual index (requiredCredit index) 0 l0 ds0) 1 l1 ds1) ≤ 21 :=
+      have hp2 : Policy75Safe23.threshold 2 (routeResidual index (routeResidual index (requiredCredit index) 0 l0 ds0) 1 l1 ds1) ≤ 25 :=
         (Policy75Safe23.lower_two_progress ⟨routeResidual index (routeResidual index (requiredCredit index) 0 l0 ds0) 1 l1 ds1, hres2⟩).1
       simp only [show ¬ (Policy75Safe23.threshold 2 (routeResidual index (routeResidual index (requiredCredit index) 0 l0 ds0) 1 l1 ds1) ≥ 27) by omega,
         ↓reduceIte]
@@ -12316,55 +12316,55 @@ open ClaudeWCT.Numerics.CanonicalCompression
 open SigGolfCandidate.Research.SharedForest
 open ClaudeWCT.Numerics.LocalRoute
 
-theorem shift1 (mask r : Nat) (hm : mask<12) (hr : r<68) :
-    (Checks.row1 mask)[r]?.getD 0 = (Checks.row1 (mask%4))[r-mask/4]?.getD 0 := by
+theorem shift1 (mask r : Nat) (hm : mask<48) (hr : r<72) :
+    (Checks.row1 mask)[r]?.getD 0 = (Checks.row1 (mask%12))[r-mask/12]?.getD 0 := by
   have h := (List.all_eq_true.mp Tables.shift1_checked) mask (List.mem_range.mpr hm)
   have hh := (List.all_eq_true.mp h) r (List.mem_range.mpr hr)
   simpa only [Checks.row1,Tables.value1] using of_decide_eq_true hh
-theorem shift2 (mask r : Nat) (hm : mask<4) (hr : r<48) :
-    (Checks.row2 mask)[r]?.getD 0 = (Checks.row2 (mask%2))[r-mask/2]?.getD 0 := by
+theorem shift2 (mask r : Nat) (hm : mask<12) (hr : r<52) :
+    (Checks.row2 mask)[r]?.getD 0 = (Checks.row2 (mask%3))[r-mask/3]?.getD 0 := by
   have h := (List.all_eq_true.mp Tables.shift2_checked) mask (List.mem_range.mpr hm)
   have hh := (List.all_eq_true.mp h) r (List.mem_range.mpr hr)
   simpa only [Checks.row2,Tables.value2] using of_decide_eq_true hh
-theorem shift3 (mask r : Nat) (hm : mask<2) (hr : r<27) :
+theorem shift3 (mask r : Nat) (hm : mask<3) (hr : r<27) :
     (Checks.row3 mask)[r]?.getD 0 = (Checks.row3 (mask%1))[r-mask/1]?.getD 0 := by
   have h := (List.all_eq_true.mp Tables.shift3_checked) mask (List.mem_range.mpr hm)
   have hh := (List.all_eq_true.mp h) r (List.mem_range.mpr hr)
   simpa only [Checks.row3,Tables.value3] using of_decide_eq_true hh
 noncomputable def oneValue (s2 s3 r : Nat) : ENNReal :=
-  ((Checks.row1 (2*s2+s3))[r]?.getD 0 : ENNReal)/ClaudeWCT.Numerics.CanonicalCompression.scale
+  ((Checks.row1 (3*s2+s3))[r]?.getD 0 : ENNReal)/ClaudeWCT.Numerics.CanonicalCompression.scale
 noncomputable def twoValue (s3 r : Nat) : ENNReal :=
   ((Checks.row2 s3)[r]?.getD 0 : ENNReal)/ClaudeWCT.Numerics.CanonicalCompression.scale
 noncomputable def threeValue (r : Nat) : ENNReal :=
   ((Checks.row3 0)[r]?.getD 0 : ENNReal)/ClaudeWCT.Numerics.CanonicalCompression.scale
-theorem step1 (s2 s3 : Nat) (hs2 : s2≤1) (hs3 : s3≤1) (r : Nat) (hr : r<68) :
+theorem step1 (s2 s3 : Nat) (hs2 : s2≤3) (hs3 : s3≤2) (r : Nat) (hr : r<72) :
     1≤oneValue s2 s3 r ∧ ((ClaudeWCT.Numerics.CanonicalCompression.zNum : ENNReal)/ClaudeWCT.Numerics.CanonicalCompression.zDen) *
       (acceptedWeight (decoder 1 (Policy75Safe23.threshold 1 r))
         (fun dl => twoValue s3 (CanonicalPolicy.nextResidual r 1 dl.2 dl.1-s2)) +
        failMass (decoder 1 (Policy75Safe23.threshold 1 r)) * oneValue s2 s3 r) ≤ oneValue s2 s3 r := by
   have h := decoder_recurrence 128 (decoder 1 (Policy75Safe23.threshold 1 r)) (dcredit 1)
     (ClaudeWCT.Numerics.CanonicalCompression.stageHistogram 1) (Policy75Safe23.threshold 1 r) r
-    ClaudeWCT.Numerics.CanonicalCompression.lowerDen (Checks.row2 (2*s2+s3))
-    ((Checks.row1 (2*s2+s3))[r]?.getD 0) (by decide)
+    ClaudeWCT.Numerics.CanonicalCompression.lowerDen (Checks.row2 (3*s2+s3))
+    ((Checks.row1 (3*s2+s3))[r]?.getD 0) (by decide)
     (fun a dl hd => lower_decoder_credit_lt 1 (by decide) hd)
     (by decide +kernel) (selected_lower_probability 1 (by decide) _)
-    (Checks.check1_at (2*s2+s3) r (by omega) hr)
+    (Checks.check1_at (3*s2+s3) r (by omega) hr)
   have he : acceptedWeight (decoder 1 (Policy75Safe23.threshold 1 r))
-      (fun dl => ((Checks.row2 (2*s2+s3))[r-dcredit 1 dl]?.getD 0 : ENNReal)/ClaudeWCT.Numerics.CanonicalCompression.scale) =
+      (fun dl => ((Checks.row2 (3*s2+s3))[r-dcredit 1 dl]?.getD 0 : ENNReal)/ClaudeWCT.Numerics.CanonicalCompression.scale) =
       acceptedWeight (decoder 1 (Policy75Safe23.threshold 1 r))
       (fun dl => twoValue s3 (CanonicalPolicy.nextResidual r 1 dl.2 dl.1-s2)) := by
     apply acceptedWeight_congr_on
     intro answer dl hd
     have hh := Policy75Safe23.accepted_one_residual ⟨r,hr⟩ (decoder_spec hd)
-    have hres : r-dcredit 1 dl<48 := hh
-    have hm : (2*s2+s3)%2 = s3 := by omega
-    have hdiv : (2*s2+s3)/2 = s2 := by omega
-    rw [shift2 (2*s2+s3) _ (by omega) hres,hm,hdiv]
+    have hres : r-dcredit 1 dl<52 := hh
+    have hm : (3*s2+s3)%3 = s3 := by omega
+    have hdiv : (3*s2+s3)/3 = s2 := by omega
+    rw [shift2 (3*s2+s3) _ (by omega) hres,hm,hdiv]
     rfl
   rw [he] at h
   exact h
 #print axioms step1
-theorem step2 (s3 : Nat) (hs3 : s3≤1) (r : Nat) (hr : r<48) :
+theorem step2 (s3 : Nat) (hs3 : s3≤2) (r : Nat) (hr : r<52) :
     1≤twoValue s3 r ∧ ((ClaudeWCT.Numerics.CanonicalCompression.zNum : ENNReal)/ClaudeWCT.Numerics.CanonicalCompression.zDen) *
       (acceptedWeight (decoder 2 (Policy75Safe23.threshold 2 r))
         (fun dl => threeValue (CanonicalPolicy.nextResidual r 2 dl.2 dl.1-s3)) +
@@ -12419,41 +12419,41 @@ theorem step3 (r : Nat) (hr : r<27) :
 #print axioms step3
 
 noncomputable def initialValue (pool s1 s2 s3 : Nat) : ENNReal :=
-  (Tables.initialAt pool (4*s1+2*s2+s3) : ENNReal)/ClaudeWCT.Numerics.CanonicalCompression.scale
+  (Tables.initialAt pool (12*s1+3*s2+s3) : ENNReal)/ClaudeWCT.Numerics.CanonicalCompression.scale
 
 set_option maxHeartbeats 0 in
-theorem root_step (pool s1 s2 s3 : Nat) (hlo : 83 ≤ pool) (hhi : pool ≤ 86)
-    (hs1 : s1 ≤ 2) (hs2 : s2 ≤ 1) (hs3 : s3 ≤ 1) :
+theorem root_step (pool s1 s2 s3 : Nat) (hlo : 84 ≤ pool) (hhi : pool ≤ 90)
+    (hs1 : s1 ≤ 3) (hs2 : s2 ≤ 3) (hs3 : s3 ≤ 2) :
     1 ≤ initialValue pool s1 s2 s3 ∧
     ((ClaudeWCT.Numerics.CanonicalCompression.zNum : ENNReal)/ClaudeWCT.Numerics.CanonicalCompression.zDen) *
-      (acceptedWeight (decoder 0 (max 16 (pool-67)))
+      (acceptedWeight (decoder 0 (max 16 (pool-71)))
         (fun dl => oneValue s2 s3 (CanonicalPolicy.nextResidual pool 0 dl.2 dl.1-s1)) +
-       failMass (decoder 0 (max 16 (pool-67))) * initialValue pool s1 s2 s3)  ≤  initialValue pool s1 s2 s3 := by
-  have hf : 16 ≤ max 16 (pool-67) := Nat.le_max_left _ _
-  have h := decoder_recurrence 220 (decoder 0 (max 16 (pool-67))) (dcredit 0)
-    ClaudeWCT.Numerics.TopZero.topAcceptedHistogram (max 16 (pool-67)) pool
-    ClaudeWCT.Numerics.CanonicalCompression.topDen (Checks.row1 (4*s1+2*s2+s3))
-    (Tables.initialAt pool (4*s1+2*s2+s3)) (by decide)
+       failMass (decoder 0 (max 16 (pool-71))) * initialValue pool s1 s2 s3)  ≤  initialValue pool s1 s2 s3 := by
+  have hf : 16 ≤ max 16 (pool-71) := Nat.le_max_left _ _
+  have h := decoder_recurrence 220 (decoder 0 (max 16 (pool-71))) (dcredit 0)
+    ClaudeWCT.Numerics.TopZero.topAcceptedHistogram (max 16 (pool-71)) pool
+    ClaudeWCT.Numerics.CanonicalCompression.topDen (Checks.row1 (12*s1+3*s2+s3))
+    (Tables.initialAt pool (12*s1+3*s2+s3)) (by decide)
     (fun a dl hd => top_decoder_credit_lt (by omega) hd)
     (by decide +kernel) (selected_top_probability_floor _ (by omega))
     (Checks.root_check_at pool _ hlo hhi (by omega))
-  have he : acceptedWeight (decoder 0 (max 16 (pool-67)))
-      (fun dl => ((Checks.row1 (4*s1+2*s2+s3))[pool-dcredit 0 dl]?.getD 0 : ENNReal)/ClaudeWCT.Numerics.CanonicalCompression.scale) =
-      acceptedWeight (decoder 0 (max 16 (pool-67)))
+  have he : acceptedWeight (decoder 0 (max 16 (pool-71)))
+      (fun dl => ((Checks.row1 (12*s1+3*s2+s3))[pool-dcredit 0 dl]?.getD 0 : ENNReal)/ClaudeWCT.Numerics.CanonicalCompression.scale) =
+      acceptedWeight (decoder 0 (max 16 (pool-71)))
       (fun dl => oneValue s2 s3 (CanonicalPolicy.nextResidual pool 0 dl.2 dl.1-s1)) := by
     apply acceptedWeight_congr_on
     intro answer dl hd
     have hh := Policy75Safe23.accepted_top_residual_pool pool (decoder_spec hd)
-    have hres : pool-dcredit 0 dl<68 := hh
-    have hm : (4*s1+2*s2+s3)%4=2*s2+s3 := by omega
-    have hdiv : (4*s1+2*s2+s3)/4=s1 := by omega
-    rw [shift1 (4*s1+2*s2+s3) _ (by omega) hres,hm,hdiv]
+    have hres : pool-dcredit 0 dl<72 := hh
+    have hm : (12*s1+3*s2+s3)%12=3*s2+s3 := by omega
+    have hdiv : (12*s1+3*s2+s3)/12=s1 := by omega
+    rw [shift1 (12*s1+3*s2+s3) _ (by omega) hres,hm,hdiv]
     rfl
   rw [he] at h
   exact h
 #print axioms root_step
 
-noncomputable def envelope (s2 s3 : Nat) (hs2 : s2 ≤ 1) (hs3 : s3 ≤ 1) :
+noncomputable def envelope (s2 s3 : Nat) (hs2 : s2 ≤ 3) (hs3 : s3 ≤ 2) :
     Envelope ((ClaudeWCT.Numerics.CanonicalCompression.zNum : ENNReal)/ClaudeWCT.Numerics.CanonicalCompression.zDen) s2 s3 where
   one := oneValue s2 s3
   two := twoValue s3
@@ -12517,9 +12517,9 @@ theorem V_searchPreparedLayers_certified (secret : BitVec 256) (cache : SigGolfC
   let s1 := SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1
   let s2 := SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2
   let s3 := SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 3
-  have hs1 : s1≤2 := CanonicalPolicy.lowerPathSave_le_two 1 _
-  have hs2 : s2≤1 := CanonicalPolicy.lowerPathSave_le_one 2 _
-  have hs3 : s3≤1 := CanonicalPolicy.lowerPathSave_le_one 3 _
+  have hs1 : s1≤3 := CanonicalPolicy.lowerPathSave_le_three 1 _
+  have hs2 : s2≤3 := CanonicalPolicy.lowerPathSave_le_three 2 _
+  have hs3 : s3≤2 := CanonicalPolicy.lowerPathSave_three_le_two _
   let E := (LocalRoute.envelope s2 s3 hs2 hs3).mono_z signing_z_ratio
   have hb := SigGolfCandidate.Research.SharedForest.requiredCredit_bounds index
   have hi := LocalRoute.root_step (SigGolfCandidate.Research.SharedForest.requiredCredit index)
@@ -12579,23 +12579,28 @@ theorem ofReal_nat_ratio (n d : Nat) (hd : 0<d) :
   rw [ENNReal.ofReal_div_of_pos (by exact_mod_cast hd), ENNReal.ofReal_natCast, ENNReal.ofReal_natCast]
 
 def topFailureRate : ℚ := (acceptedMass ClaudeWCT.Numerics.TopZero.topAcceptedHistogram 20 : ℚ)/topDen
-/-- P0: L1/L2 (LOW bonus 2), floors up to 18. -/
-def lowerFailureRate : ℚ := (acceptedMass lowerHistogram 21 : ℚ)/lowerDen
-/-- Stage 2B L3: floors up to 26, window `27·2^17`, bonus 3. -/
+/-- Stage 2C L1 (LOW bonus 2), floors up to 20, window `3·2^19` (465.5 > 440 bits). -/
+def lowerFailureRate : ℚ := (acceptedMass lowerHistogram 20 : ℚ)/lowerDen
+/-- Stage 2C L2 (LOW bonus 2), floors up to 25, window `13·2^18` (464.4 > 440 bits). -/
+def lowerTwoFailureRate : ℚ := (acceptedMass lowerHistogram 25 : ℚ)/lowerDen
+/-- Stage 2C L3: floors up to 26, window `13·2^18` (454.4 > 440 bits), bonus 3. -/
 def lowerThreeFailureRate : ℚ := (acceptedMass lowerHistogramThree 26 : ℚ)/lowerDen
 
-/-- The top counter window is the single parameter `topSearchLimit` (2^21, enlarged top window). -/
+/-- The top counter window is `topSearchLimit` (`9·2^17`, 470.5 > 433 bits at floor 20). -/
 theorem top_failure_rate_440_checked : 0≤topFailureRate ∧ topFailureRate≤1 ∧
     (433 : ℚ)*0.6931471808≤(topSearchLimit : ℚ)*topFailureRate := by
   refine ⟨by decide +kernel, by decide +kernel, ?_⟩
-  simp only [topSearchLimit, Nat.cast_pow, Nat.cast_ofNat]
+  simp only [topSearchLimit, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat]
   decide +kernel
 
 theorem lower_failure_rate_440_checked : 0≤lowerFailureRate ∧ lowerFailureRate≤1 ∧
-    (440 : ℚ)*0.6931471808≤(7*2^18)*lowerFailureRate := by decide +kernel
+    (440 : ℚ)*0.6931471808≤(3*2^19)*lowerFailureRate := by decide +kernel
+
+theorem lower_two_failure_rate_440_checked : 0≤lowerTwoFailureRate ∧ lowerTwoFailureRate≤1 ∧
+    (440 : ℚ)*0.6931471808≤(13*2^18)*lowerTwoFailureRate := by decide +kernel
 
 theorem lower_three_failure_rate_440_checked : 0≤lowerThreeFailureRate ∧ lowerThreeFailureRate≤1 ∧
-    (440 : ℚ)*0.6931471808≤(27*2^17)*lowerThreeFailureRate := by decide +kernel
+    (440 : ℚ)*0.6931471808≤(13*2^18)*lowerThreeFailureRate := by decide +kernel
 
 /-- Top search window `topSearchLimit` (= 2^21). Pool 72 (top floor 18): more than 849 bits; the context union charges the top
 contexts 2^-433. -/
@@ -12606,10 +12611,10 @@ theorem top_failure_power_440 (floor : Nat) (hlo : 16 ≤ floor) (hhi : floor �
   gcongr
   exact_mod_cast acceptedMass_antitone ClaudeWCT.Numerics.TopZero.topAcceptedHistogram hhi
 
-theorem lower_failure_power_440 (lay : Layer) (hl : lay≠0) (h3 : lay≠3) (floor : Nat) (hf : floor≤21) :
-    failMass (decoder lay floor)^(7*2^18)≤1/(2:ENNReal)^440 := by
+theorem lower_failure_power_440 (lay : Layer) (hl : lay≠0) (h3 : lay≠3) (floor : Nat) (hf : floor≤20) :
+    failMass (decoder lay floor)^(3*2^19)≤1/(2:ENNReal)^440 := by
   apply ClaudeWCT.W9.T3.Budgets.V5.failure_power_of_rate _ lowerFailureRate
-    (7*2^18) 440 lower_failure_rate_440_checked.1 lower_failure_rate_440_checked.2.1 _ (by exact_mod_cast lower_failure_rate_440_checked.2.2)
+    (3*2^19) 440 lower_failure_rate_440_checked.1 lower_failure_rate_440_checked.2.1 _ (by exact_mod_cast lower_failure_rate_440_checked.2.2)
   have hs : stageHistogram lay.val = lowerHistogram := by
     have h3' : lay.val ≠ 3 := fun h => h3 (Fin.ext h)
     unfold stageHistogram; rw [if_neg h3']
@@ -12617,11 +12622,21 @@ theorem lower_failure_power_440 (lay : Layer) (hl : lay≠0) (h3 : lay≠3) (flo
   gcongr
   exact_mod_cast acceptedMass_antitone lowerHistogram hf
 
-/-- L3: floors up to 22 within the `3·2^20` window. -/
+theorem lower_two_failure_power_440 (floor : Nat) (hf : floor≤25) :
+    failMass (decoder 2 floor)^(13*2^18)≤1/(2:ENNReal)^440 := by
+  apply ClaudeWCT.W9.T3.Budgets.V5.failure_power_of_rate _ lowerTwoFailureRate
+    (13*2^18) 440 lower_two_failure_rate_440_checked.1 lower_two_failure_rate_440_checked.2.1 _
+    (by exact_mod_cast lower_two_failure_rate_440_checked.2.2)
+  rw [lower_acceptance 2 (by decide) floor, show stageHistogram (2 : Layer).val = lowerHistogram from rfl,
+    lowerTwoFailureRate, ofReal_nat_ratio _ _ (by decide)]
+  gcongr
+  exact_mod_cast acceptedMass_antitone lowerHistogram hf
+
+/-- L3: floors up to 26 within the `13·2^18` window. -/
 theorem lower_three_failure_power_440 (floor : Nat) (hf : floor≤26) :
-    failMass (decoder 3 floor)^(27*2^17)≤1/(2:ENNReal)^440 := by
+    failMass (decoder 3 floor)^(13*2^18)≤1/(2:ENNReal)^440 := by
   apply ClaudeWCT.W9.T3.Budgets.V5.failure_power_of_rate _ lowerThreeFailureRate
-    (27*2^17) 440 lower_three_failure_rate_440_checked.1 lower_three_failure_rate_440_checked.2.1 _
+    (13*2^18) 440 lower_three_failure_rate_440_checked.1 lower_three_failure_rate_440_checked.2.1 _
     (by exact_mod_cast lower_three_failure_rate_440_checked.2.2)
   rw [lower_acceptance 3 (by decide) floor, show stageHistogram (3 : Layer).val = lowerHistogramThree from rfl,
     lowerThreeFailureRate, ofReal_nat_ratio _ _ (by decide)]
@@ -12646,7 +12661,7 @@ floors are below 19 (clipped at 18), L3 floors below 22). -/
 abbrev EncodingContext := EncodingFamilyBC × Fin 27
 
 def contextFloor (context : EncodingContext) : Nat :=
-  if context.1.1=0 then max 16 (min context.2.val 20) else if context.1.1=3 then context.2.val else min context.2.val 21
+  if context.1.1=0 then max 16 (min context.2.val 20) else if context.1.1=1 then min context.2.val 20 else if context.1.1=2 then min context.2.val 25 else context.2.val
 
 def ContextFailed (context : EncodingContext) (answers : Correctness.Answers) : Prop :=
   evalWithAnswerFn answers (CanonicalPolicy.layerCounterSearchAt context.1.1 (contextFloor context)
@@ -12707,22 +12722,32 @@ theorem context_table_failure (context : EncodingContext) :
     simpa only [ctxBound,contextFloor,hl,if_pos,searchLimit_top] using
       top_failure_power_440 (max 16 (min context.2.val 20)) hb.1 hb.2
   · rw [ctxBound, if_neg hl]
-    by_cases h3 : context.1.1=3
-    · have hf : context.2.val≤26 := by omega
-      have hlow := lower_three_failure_power_440 context.2.val (by omega)
-      simp only [contextFloor,hl,h3,if_false,if_true]
-      have hs : searchLimit (3 : Layer) = 27*2^17 := searchLimit_values.2.2.2
+    by_cases h1 : context.1.1=1
+    · have hf : min context.2.val 20≤20 := Nat.min_le_right _ _
+      have hlow := lower_failure_power_440 1 (by decide) (by decide) (min context.2.val 20) hf
+      simp only [contextFloor,hl,h1,if_false,if_true]
+      have hs : searchLimit (1 : Layer) = 3*2^19 := searchLimit_values.2.1
       rw [hs]
       exact hlow
-    · have hf : min context.2.val 21≤21 := Nat.min_le_right _ _
-      have hlow := lower_failure_power_440 context.1.1 hl h3 (min context.2.val 21) hf
-      simp only [contextFloor,hl,h3,if_false]
-      refine le_trans ?_ hlow
-      have hone : failMass (decoder context.1.1 (min context.2.val 21))≤1 := by
-        rw [failMass_eq_probEvent]
-        exact probEvent_le_one
-      exact pow_le_pow_right_of_le_one' hone
-        (by simpa only [lowerSearchLimit] using searchLimit_lower hl)
+    · by_cases h2 : context.1.1=2
+      · have hf : min context.2.val 25≤25 := Nat.min_le_right _ _
+        have hlow := lower_two_failure_power_440 (min context.2.val 25) hf
+        simp only [contextFloor,hl,h1,h2,if_false,if_true]
+        have hs : searchLimit (2 : Layer) = 13*2^18 := searchLimit_values.2.2.1
+        rw [hs]
+        exact hlow
+      · have h3 : context.1.1=3 := by
+          have hv := context.1.1.isLt
+          have h0' : context.1.1.val ≠ 0 := fun e => hl (Fin.ext e)
+          have h1' : context.1.1.val ≠ 1 := fun e => h1 (Fin.ext e)
+          have h2' : context.1.1.val ≠ 2 := fun e => h2 (Fin.ext e)
+          exact Fin.ext (by omega)
+        have hf : context.2.val≤26 := by omega
+        have hlow := lower_three_failure_power_440 context.2.val (by omega)
+        simp only [contextFloor,hl,h1,h2,h3,if_false,if_true]
+        have hs : searchLimit (3 : Layer) = 13*2^18 := searchLimit_values.2.2.2
+        rw [hs]
+        exact hlow
 theorem context_family_failure :
     Pr[fun outputs => ∃ context, ContextFailed context (Presampling.tableAnswers outputs zeroAnswers) |
       ($ᵗ (SearchKey → HashOutput) : ProbComp _)] ≤ (2:ENNReal)^301*(1/(2:ENNReal)^440) :=
@@ -12764,7 +12789,7 @@ def ContextGood (answers : Answers) : Prop := ∀ context, ¬ContextFailed conte
 
 theorem context_good_at_route (answers : Answers) (hgood : ContextGood answers)
     (index : Nat) (hi : index<2^31) (lay : Layer) (floor : Nat)
-    (hf : if lay=0 then 16≤floor ∧ floor≤20 else if lay=3 then floor<27 else floor<22) (left right : Digest) :
+    (hf : if lay=0 then 16≤floor ∧ floor≤20 else if lay=1 then floor<21 else if lay=2 then floor<26 else floor<27) (left right : Digest) :
     ∃ found, evalWithAnswerFn answers (CanonicalPolicy.layerCounterSearchAt lay floor
       (route index lay).2 (route index lay).1 (.pair left right) 0 (searchLimit lay))=some found := by
   let routed : Fin (2^32) := ⟨(route index lay).2*2^height lay+(route index lay).1,
@@ -12772,19 +12797,23 @@ theorem context_good_at_route (answers : Answers) (hgood : ContextGood answers)
   let context : EncodingContext := ((lay,routed,left,right),⟨floor,by
     by_cases hl : lay=0
     · rw [if_pos hl] at hf; omega
-    · by_cases h3 : lay=3
-      · rw [if_neg hl, if_pos h3] at hf; exact hf
-      · rw [if_neg hl, if_neg h3] at hf; omega⟩)
+    · by_cases h1 : lay=1
+      · rw [if_neg hl, if_pos h1] at hf; omega
+      · by_cases h2 : lay=2
+        · rw [if_neg hl, if_neg h1, if_pos h2] at hf; omega
+        · rw [if_neg hl, if_neg h1, if_neg h2] at hf; exact hf⟩)
   have hh := hgood context
   have hfloor : contextFloor context=floor := by
     by_cases hl : lay=0
     · have hf' : 16≤floor ∧ floor≤20 := by simpa only [hl,if_true] using hf
       simp only [contextFloor,context,hl,if_true, min_eq_left hf'.2, max_eq_right hf'.1]
-    · by_cases h3 : lay=3
-      · dsimp only [contextFloor,context]; rw [if_neg hl, if_pos h3]
-      · have : floor<22 := by rw [if_neg hl, if_neg h3] at hf; exact hf
-        dsimp only [contextFloor,context]; rw [if_neg hl, if_neg h3]
-        omega
+    · by_cases h1 : lay=1
+      · have : floor<21 := by rw [if_neg hl, if_pos h1] at hf; exact hf
+        dsimp only [contextFloor,context]; rw [if_neg hl, if_pos h1]; omega
+      · by_cases h2 : lay=2
+        · have : floor<26 := by rw [if_neg hl, if_neg h1, if_pos h2] at hf; exact hf
+          dsimp only [contextFloor,context]; rw [if_neg hl, if_neg h1, if_pos h2]; omega
+        · dsimp only [contextFloor,context]; rw [if_neg hl, if_neg h1, if_neg h2]
   have ht := routedTree_of lay (tree:=(route index lay).2) (route_leaf_bound index lay)
   have hl := routedLeaf_of lay (tree:=(route index lay).2) (route_leaf_bound index lay)
   unfold ContextFailed at hh
@@ -12816,31 +12845,30 @@ theorem searchPreparedLayers_complete (answers : Answers) (hgood : ContextGood a
     (.pair (topPair 1 prepared.one.levels).1 (topPair 1 prepared.one.levels).2)
     (searchLimit 0) 0 c0 d0 l0 (by decide) hs0).2.2.2
   let r1 := routeResidual index (requiredCredit index) 0 l0 d0
-  have hr1 : r1<68 := by
+  have hr1 : r1<72 := by
     have hraw := Policy75Safe23.accepted_top_residual_pool (requiredCredit index) hd0
-    change CanonicalPolicy.nextResidual (requiredCredit index) 0 l0 d0 - LocalRoute.ownSave index 1 < 68
+    change CanonicalPolicy.nextResidual (requiredCredit index) 0 l0 d0 - LocalRoute.ownSave index 1 < 72
     omega
-  have hf1' : Policy75Safe23.threshold 1 r1<21 := Policy75Safe23.lower_one_floor_lt ⟨r1,hr1⟩
-  have hf1 : Policy75Safe23.threshold 1 r1<22 := by omega
+  have hf1 : Policy75Safe23.threshold 1 r1<21 := Policy75Safe23.lower_one_floor_lt ⟨r1,hr1⟩
   obtain ⟨⟨c1,d1,l1⟩,hs1⟩ := context_good_at_route answers hgood index hi 1
-    (Policy75Safe23.threshold 1 r1) (by simpa only [show (1:Layer)≠0 by decide, show (1:Layer)≠3 by decide, if_false] using hf1)
+    (Policy75Safe23.threshold 1 r1) (by simpa only [show (1:Layer)≠0 by decide, if_false, if_true] using hf1)
     (topPair 2 prepared.two.levels).1 (topPair 2 prepared.two.levels).2
   have hd1 := (canonical_search_some' answers 1 (Policy75Safe23.threshold 1 r1)
     (route index 1).2 (route index 1).1
     (.pair (topPair 2 prepared.two.levels).1 (topPair 2 prepared.two.levels).2)
     (searchLimit 1) 0 c1 d1 l1 (by decide) hs1).2.2.2
   let r2 := routeResidual index r1 1 l1 d1
-  have hr2 : r2<48 := by
+  have hr2 : r2<52 := by
     have hraw := Policy75Safe23.accepted_one_residual ⟨r1,hr1⟩ hd1
-    change CanonicalPolicy.nextResidual r1 1 l1 d1 < 48 at hraw
-    change CanonicalPolicy.nextResidual r1 1 l1 d1 - LocalRoute.ownSave index 2 < 48
+    change CanonicalPolicy.nextResidual r1 1 l1 d1 < 52 at hraw
+    change CanonicalPolicy.nextResidual r1 1 l1 d1 - LocalRoute.ownSave index 2 < 52
     omega
-  have hf2 : Policy75Safe23.threshold 2 r2<22 := by
+  have hf2 : Policy75Safe23.threshold 2 r2<26 := by
     have h := Policy75Safe23.lower_two_floor_le ⟨r2,hr2⟩
-    change Policy75Safe23.threshold 2 r2≤21 at h
+    change Policy75Safe23.threshold 2 r2≤25 at h
     omega
   obtain ⟨⟨c2,d2,l2⟩,hs2⟩ := context_good_at_route answers hgood index hi 2
-    (Policy75Safe23.threshold 2 r2) (by simpa only [show (2:Layer)≠0 by decide, show (2:Layer)≠3 by decide, if_false] using hf2)
+    (Policy75Safe23.threshold 2 r2) (by simpa only [show (2:Layer)≠0 by decide, show (2:Layer)≠1 by decide, if_false, if_true] using hf2)
     (topPair 3 prepared.three.levels).1 (topPair 3 prepared.three.levels).2
   have hd2 := (canonical_search_some' answers 2 (Policy75Safe23.threshold 2 r2)
     (route index 2).2 (route index 2).1
@@ -12855,7 +12883,7 @@ theorem searchPreparedLayers_complete (answers : Answers) (hgood : ContextGood a
   have hf3 : Policy75Safe23.threshold 3 r3<27 := by
     rw [Policy75Safe23.lower_three_progress r3 hr3]; have := Policy75Safe23.lowerThreeFloor_le r3 hr3; omega
   obtain ⟨⟨c3,d3,l3⟩,hs3⟩ := context_good_at_route answers hgood index hi 3
-    (Policy75Safe23.threshold 3 r3) (by simpa only [show (3:Layer)≠0 by decide, if_false, if_true] using hf3) forest.1 forest.2
+    (Policy75Safe23.threshold 3 r3) (by simpa only [show (3:Layer)≠0 by decide, show (3:Layer)≠1 by decide, show (3:Layer)≠2 by decide, if_false] using hf3) forest.1 forest.2
   have hn1 : ¬Policy75Safe23.threshold 1 r1≥21 := by omega
   have hn2 : ¬Policy75Safe23.threshold 2 r2≥27 := by omega
   have hn3 : ¬Policy75Safe23.threshold 3 r3≥27 := by omega
@@ -13914,7 +13942,7 @@ theorem bound_recoverHintedLayers (sig : Signature) (index : Nat) (other : Diges
           refine (ih _).bind' (l := 0) (fun previous _ => ?_) (by omega)
           cases previous <;> exact .pure _ 0 trivial
 
-theorem recoverWorst_four : recoverWorst 4 = 11403264 := by decide
+theorem recoverWorst_four : recoverWorst 4 = 11665408 := by decide
 
 /-- U16b: an absolute compression bound on every expansion (all searches capped). -/
 def expandWorstCost : Nat := 2 ^ 24
@@ -14445,11 +14473,9 @@ theorem topQ_ne {input target : HashInput} {hdr : BitVec 128} {heap : Nat}
   exact hn (bytesLE_injective (h.symm.trans ht))
 
 theorem topNodeWord_eq {heap : Nat} (h1 : 1 ≤ heap) (h2 : heap < 4096) :
-    topNodeWord heap = if heap = 1 then 14336 else if heap = 7 then 520192
-      else if heap = 4 then 863236 else if heap = 5 then 16760288 else if heap = 6 then 3459609196449497094
-      else if heap = 3 then 3872399363 else if heap = 8 then 0 else if heap = 9 then 8198552921648689607 else if heap = 10 then 12064
-      else if heap = 11 then 12240 else if heap = 12 then 12016 else if heap = 13 then 11968 else if heap = 14 then 12160
-      else if heap = 15 then 12112 else if heap = 2 then 989954 else heap := SigGolfCandidate.T3.topNodeWord_eq h1 h2
+    topNodeWord heap = topWordN heap := by
+  unfold topNodeWord
+  rw [show (heap - 1) % 4095 + 1 = heap by omega]
 
 theorem tweakMarker_top {heap : Nat} (h1 : 1 ≤ heap) (h2 : heap < 4096) :
     tweakMarker (nodeTweak 3 0 0 heap) = topNodeWord heap % 256 := by
@@ -14481,7 +14507,7 @@ theorem tav_privatePair (tag lay tree position index : Nat) :
   · apply avoids_privateHash_of_ne
     obtain ⟨l, t, p, i, hq⟩ := hasTag_privatePair secret tag lay tree position index
     refine topQ_ne hq (ne_top_of_marker (by omega) (by omega) ?_) ht
-    rw [header_marker]; rcases h23 with rfl | rfl <;> norm_num [topNodeWord, topWordN]
+    rw [header_marker]; rcases h23 with rfl | rfl <;> norm_num [topNodeWord, topWordN, topWordTab]
   · intro _; exact avoids_pure _ _ _
 
 theorem tav_chain (lay : Layer) (tree leaf i start count : Nat) (value : Digest) :
@@ -14497,7 +14523,7 @@ theorem tav_chain (lay : Layer) (tree leaf i start count : Nat) (value : Digest)
         (chainHeader lay tree leaf i step)
   refine topQ_ne hh (ne_top_of_marker (by omega) (by omega) ?_) ht
   have := chainHeader_tweakMarker lay tree leaf i step
-  rcases h23 with rfl | rfl <;> norm_num [topNodeWord, topWordN] <;> omega
+  rcases h23 with rfl | rfl <;> norm_num [topNodeWord, topWordN, topWordTab] <;> omega
 
 /-- Witness stack: top chains (G `value | header | 0 | 0`, F `chainInput`) carry the chain header in bytes `16..32`. -/
 theorem tav_topChain (leaf i start count : Nat) (value : Digest) :
@@ -14515,7 +14541,7 @@ theorem tav_topChain (leaf i start count : Nat) (value : Digest) :
         queryHeader_padded zero16 (zero16 ++ bytesLE 16 value) (by simp [zero16]) (chainHeader 0 0 leaf i step)
   refine topQ_ne hh (ne_top_of_marker (by omega) (by omega) ?_) ht
   have := chainHeader_tweakMarker 0 0 leaf i step
-  rcases h23 with rfl | rfl <;> norm_num [topNodeWord, topWordN] <;> omega
+  rcases h23 with rfl | rfl <;> norm_num [topNodeWord, topWordN, topWordTab] <;> omega
 
 theorem tav_leafHash (lay : Layer) (tree leaf : Nat) (ends : List Digest) :
     Avoids secret target (leafHash lay tree leaf ends) := by
@@ -14523,7 +14549,7 @@ theorem tav_leafHash (lay : Layer) (tree leaf : Nat) (ends : List Digest) :
   apply avoids_shortHash_of_ne
   refine topQ_ne (queryHeader_leafInput ..) (ne_top_of_marker (by omega) (by omega) ?_) ht
   have := leafTweak_marker lay tree leaf
-  rcases h23 with rfl | rfl <;> norm_num [topNodeWord, topWordN] <;> omega
+  rcases h23 with rfl | rfl <;> norm_num [topNodeWord, topWordN, topWordTab] <;> omega
 
 theorem tav_topNodeHashN (heap' n : Nat) (left right : Digest) (h1 : 1 ≤ heap') (h2 : heap' < 4096)
     (hne : heap' ≠ heap) : Avoids secret target (topNodeHashN heap' n left right) := by

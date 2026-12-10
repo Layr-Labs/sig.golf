@@ -13,7 +13,7 @@ theorem extract (output : HashOutput) (w : SigGolfCandidate.Research.SharedFores
   apply BitVec.eq_of_getLsbD_eq
   intro j hj
   simp only [BitVec.getLsbD_extractLsb',hj,decide_true,Bool.true_and]
-  by_cases hi : 8*off+j<8*21756
+  by_cases hi : 8*off+j<8*22012
   · have hb:=OuterWitnessOverlay.extract_free output w nonces (off+j/8) 1 (by omega) (by
       intro c hc
       have H:=h c hc
@@ -22,7 +22,7 @@ theorem extract (output : HashOutput) (w : SigGolfCandidate.Research.SharedFores
     simp only [BitVec.getLsbD_extractLsb',show j%8<8 from Nat.mod_lt _ (by decide),decide_true,Bool.true_and] at H
     have he : 8*(off+j/8)+j%8=8*off+j := by omega
     simpa only [he] using H
-  · rw [BitVec.getLsbD_of_ge _ _ (by omega : 8*21756≤8*off+j),BitVec.getLsbD_of_ge _ _ (by omega : 8*21756≤8*off+j)]
+  · rw [BitVec.getLsbD_of_ge _ _ (by omega : 8*22012≤8*off+j),BitVec.getLsbD_of_ge _ _ (by omega : 8*22012≤8*off+j)]
 
 #print axioms extract
 end OuterWitnessFreePadded

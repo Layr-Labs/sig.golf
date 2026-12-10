@@ -84,13 +84,17 @@ theorem lower_save_encodingP (lay : Layer) (tree leaf : Nat)
     CanonicalPolicy.lowerPathSave lay.val
       (qLeaf (toQ (pad64 (ClaudeWCT.W9.T3M.layerEncodingInputP lay tree leaf M c pad padR hi)))) =
       CanonicalPolicy.lowerPathSave lay.val leaf := by
-  apply CanonicalPolicy.lowerPathSave_congr _ _ _ (qLeaf_encodingP_mod8 lay tree leaf hr M c pad padR hi)
-  intro hl
-  have hlay : lay = 1 := Fin.ext hl
-  subst hlay
-  have h := qLeaf_encodingP_mod128 1 tree leaf hr M c pad padR hi
-  rw [h, show height (1 : Layer) = 7 from rfl]
-  omega
+  have h128 := qLeaf_encodingP_mod128 lay tree leaf hr M c pad padR hi
+  apply CanonicalPolicy.lowerPathSave_congr
+  · have h64 : qLeaf (toQ (pad64 (ClaudeWCT.W9.T3M.layerEncodingInputP lay tree leaf M c pad padR hi))) % 64 =
+        (tree * 2 ^ height lay + leaf) % 64 := by omega
+    rw [h64]
+    fin_cases lay <;> norm_num [height] <;> omega
+  · intro hl
+    have hlay : lay = 1 := Fin.ext hl
+    subst hlay
+    rw [h128, show height (1 : Layer) = 7 from rfl]
+    omega
 #print axioms lower_save_encodingP
 end TopRouteQueryLeaf
 
@@ -262,7 +266,7 @@ open SigGolfCandidate.T3 (Digest HashOutput Layer route height chainCount counte
 theorem geomL (lay : Layer) (h : lay ≠ 0) :
     s6v lay.val = 4256 + ClaudeWCT.W9.T3M.layerBase lay + 16 * ClaudeWCT.W9.T3M.pathSlots lay + 520 ∧
       ClaudeWCT.W9.T3M.layerBase lay + 16 * ClaudeWCT.W9.T3M.pathSlots lay + 2248 ≤ layerEnd lay.val ∧
-      7664 ≤ ClaudeWCT.W9.T3M.layerBase lay ∧ layerEnd lay.val < 21137 := by
+      7664 ≤ ClaudeWCT.W9.T3M.layerBase lay ∧ layerEnd lay.val < 21393 := by
   fin_cases lay
   · exact absurd rfl h
   all_goals decide +kernel
@@ -310,9 +314,9 @@ theorem leafL_step (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) (la
     fin_cases lay
     · exact absurd rfl hlay
     all_goals rfl
-  have hBb : bufferBase lay.val % 8 = 0 ∧ 15288 ≤ bufferBase lay.val ∧ bufferBase lay.val ≤ 25264 := by
+  have hBb : bufferBase lay.val % 8 = 0 ∧ 15384 ≤ bufferBase lay.val ∧ bufferBase lay.val ≤ 25504 := by
     fin_cases lay <;> decide +kernel
-  have hBi : 14336 ≤ bufferBias lay.val ∧ bufferBias lay.val ≤ 24496 := by fin_cases lay <;> decide +kernel
+  have hBi : 14432 ≤ bufferBias lay.val ∧ bufferBias lay.val ≤ 24736 := by fin_cases lay <;> decide +kernel
   -- T1: a lower layer's leaf buffer starts at its region end and is 688 bytes long
   have hBE : bufferBase lay.val = WIT + layerEnd lay.val := by
     fin_cases lay
@@ -459,7 +463,7 @@ namespace SigGolfCandidate.T3M
 open SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv RiscvZkvm.Rv64 SigGolfCandidate.Rv
 open SigGolfCandidate.T3M.Verify
 open SigGolfCandidate.T3 (Digest Layer route height)
-theorem plan_eq : planL1 = ClaudeWCT.W9.T3M.lowerPlanL1 ∧ planL32 = ClaudeWCT.W9.T3M.lowerPlanL32 := ⟨rfl, rfl⟩
+theorem plan_eq : planL1 = ClaudeWCT.W9.T3M.lowerPlanL1 ∧ planL2 = ClaudeWCT.W9.T3M.lowerPlanL2 ∧ planL3 = ClaudeWCT.W9.T3M.lowerPlanL3 := ⟨rfl, rfl, rfl⟩
 set_option maxRecDepth 100000 in
 theorem rowA_tab : ∀ lay : Fin 3, ∀ c < 2 ^ hL (lay.val + 1),
     rowA lay.val c = WIT + ClaudeWCT.W9.T3M.merkleBlock (ClaudeWCT.W9.T3M.upLayer lay.castSucc) c
@@ -1291,7 +1295,7 @@ theorem spareBadAt_true {v : Digest} {i : Nat} (h : ClaudeWCT.W9.T3M.spareBadAt 
 the `pathBonus` (`lowerBonus lay`: 2, Z4: 3 on layer 3) over HIGH-b, so the accepted cost stays at most
 `layerCost - floors`. -/
 theorem layer_good_low (floors : Layer → Nat) (hbound : ∀ lay, floors lay ≤ 301) (high : Bool) (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) (lay : Layer) (hlay : lay ≠ 0) (M : ClaudeWCT.WCT9.LayerMsg)
-    (saved : Nat) (hsaved : saved≤2)
+    (saved : Nat) (hsaved : saved≤3)
     (hqsaved : queryPathSave lay (toQ (pad64 (ClaudeWCT.W9.T3M.layerEncodingInputP lay
       (route index lay).2 (route index lay).1 M (ClaudeWCT.W9.T3M.wbcCtr w index lay)
       (ClaudeWCT.W9.T3M.wbcPad w index lay) (ClaudeWCT.W9.T3M.wbcRight w)
@@ -1562,7 +1566,7 @@ theorem layer_good_low (floors : Layer → Nat) (hbound : ∀ lay, floors lay �
 theorem layerIn_of_fts (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (idx : Nat) (left right : Digest) (u : MachineState)
     (hidx : idx < 2 ^ 31) (hglob : Glob [(.x5, 0)] w pk u) (hreg : u.getReg .x22 = BitVec.ofNat 64 idx)
     (hpc : u.pc = pcOf 4905) (hleft : DigAt u WIT left) (hright : DigAt u (WIT + 48) right)
-    (hwit : Verify.Orig w (fun o => (24 ≤ o ∧ o < 48) ∨ (7664 ≤ o ∧ o < 21728)) u)
+    (hwit : Verify.Orig w (fun o => (24 ≤ o ∧ o < 48) ∨ (7664 ≤ o ∧ o < 21984)) u)
     (hbase8 : u.getReg .x8 = BitVec.ofNat 64 (WIT - 161)) (ha1 : u.getReg .x11 = 64)
     (hs10 : u.getReg .x26 = 3459609196449497094) (hTwo : u.getReg .x13 = 989954)
     (hThree : u.getReg .x19 = 3872399363) (hFour : u.getReg .x20 = 863236)
@@ -1570,7 +1574,7 @@ theorem layerIn_of_fts (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (idx : Nat) (
     (hbase : u.getReg .x2 = BitVec.ofNat 64 0xffbde0)
     (htop : ∀ k, k < 5 → u.getMem (BitVec.ofNat 64 (TOPLOAD + 8 * k)) =
       BitVec.ofNat 64 (topWords.getD k 0))
-    (htop8 : u.getMem (BitVec.ofNat 64 (TOPLOAD - 8)) = BitVec.ofNat 64 24496)
+    (htop8 : u.getMem (BitVec.ofNat 64 (TOPLOAD - 8)) = BitVec.ofNat 64 24736)
     (ha2 : u.getReg .x12 = BitVec.ofNat 64 4240 ∨ u.getReg .x12 = BitVec.ofNat 64 4304)
     (hd0 : u.getMem (BitVec.ofNat 64 (TOPB9 - 304)) = 0xFFF) :
     ∃ t, Steps image u 0 0 t ∧ LayerIn w pk (T3.hyperIndex idx) 3 (.pair left right) t := by
@@ -1606,7 +1610,7 @@ theorem layerIn_of_fts (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (idx : Nat) (
     exact ⟨(htop 4 (by decide +kernel)).trans (by decide +kernel), htop8, htop⟩
   · intro h
     exact absurd h (by decide +kernel)
-  · exact hwit.mono (fun o ho => Or.inr ⟨by have hh : 21008 ≤ o := ho.1; omega, lt_of_lt_of_le ho.2 (by decide +kernel)⟩)
+  · exact hwit.mono (fun o ho => Or.inr ⟨by have hh : 21248 ≤ o := ho.1; omega, lt_of_lt_of_le ho.2 (by decide +kernel)⟩)
 theorem tree_next (index : Nat) (L : Layer) (h : L ≠ 0) : (route index L).2 = index / 2 ^ below (L.val - 1) := by
   rw [route_snd]
   fin_cases L
@@ -1742,9 +1746,9 @@ theorem mkBo_eq (lay : Layer) (leaf k : Nat) (hleaf : leaf < 2 ^ hL lay.val) :
     · simp only [hL, List.getD_cons_succ, List.getD_cons_zero] at hleaf
       simp [Nat.mod_eq_of_lt (show leaf < 128 by simpa using hleaf), planL1, ClaudeWCT.W9.T3M.lowerPlanL1]
     · simp only [hL, List.getD_cons_succ, List.getD_cons_zero] at hleaf
-      simp [Nat.mod_eq_of_lt (show leaf < 64 by simpa using hleaf), planL32, ClaudeWCT.W9.T3M.lowerPlanL32]
+      simp [Nat.mod_eq_of_lt (show leaf < 64 by simpa using hleaf), planL2, ClaudeWCT.W9.T3M.lowerPlanL2]
     · simp only [hL, List.getD_cons_succ, List.getD_cons_zero] at hleaf
-      simp [Nat.mod_eq_of_lt (show leaf < 64 by simpa using hleaf), planL32, ClaudeWCT.W9.T3M.lowerPlanL32]
+      simp [Nat.mod_eq_of_lt (show leaf < 64 by simpa using hleaf), planL3, ClaudeWCT.W9.T3M.lowerPlanL3]
 theorem mkCi_ok (lay k : Nat) : lay = 0 ∨ mkCi lay k = 0 := by
   by_cases h : lay = 0
   · exact Or.inl h
@@ -1785,10 +1789,10 @@ theorem mkCur_next (lay leaf k b : Nat) (hlay : lay < 4) (hleaf : leaf < 2 ^ hL 
     (hc : mkCi lay (k + 1) = mkCi lay k) :
     mkCur lay (mkLeafOf lay (mkCi lay k) (mkSh lay (mkCi lay k) leaf)) (k + 1) b = mkCur lay leaf (k + 1) b := by
   rw [← hc]; exact mkCur_sh lay leaf (k + 1) b hlay hleaf hk1
-/-- C39: every line-A row delivers its level-5 input at slot 37 (`a2 = 12512`); the upper copies start from it. -/
+/-- C39: every line-A row delivers its level-5 input at slot 37 (`a2 = 12480`); the upper copies start from it. -/
 theorem mkCur_top5 (sh : Nat) (hsh : sh < 2 ^ mkBits 0 0) :
-    mkCur 0 (mkLeafOf 0 0 sh) (mkLo 0 0 + 5) (sh / 2 ^ 5 % 2) = 12512 := by
-  have h : (List.range 64).all (fun r => mkCur 0 (mkLeafOf 0 0 r) (mkLo 0 0 + 5) (r / 2 ^ 5 % 2) == 12512) = true := by
+    mkCur 0 (mkLeafOf 0 0 sh) (mkLo 0 0 + 5) (sh / 2 ^ 5 % 2) = 12480 := by
+  have h : (List.range 64).all (fun r => mkCur 0 (mkLeafOf 0 0 r) (mkLo 0 0 + 5) (r / 2 ^ 5 % 2) == 12480) = true := by
     decide +kernel
   have := List.all_eq_true.mp h sh (List.mem_range.mpr hsh)
   simpa only [beq_iff_eq] using this
@@ -1837,7 +1841,7 @@ theorem mkKS_succ (lay leaf k s : Nat) (h : s ∈ mkKS lay leaf (k + 1)) : s ∈
   obtain ⟨j, ⟨hj, hkj⟩, hs⟩ := h
   exact ⟨j, ⟨hj, by omega⟩, hs⟩
 theorem mkBo_facts (lay leaf k : Nat) (hlay : lay < 4) (hleaf : leaf < 2 ^ hL lay) (hk : k < hL lay) :
-    mkBo lay leaf k % 8 = 0 ∧ 7664 ≤ mkBo lay leaf k ∧ mkBo lay leaf k + 80 ≤ 18776 ∧ mkBase lay ≤ mkBo lay leaf k ∧
+    mkBo lay leaf k % 8 = 0 ∧ 7664 ≤ mkBo lay leaf k ∧ mkBo lay leaf k + 80 ≤ 19016 ∧ mkBase lay ≤ mkBo lay leaf k ∧
       mkBo lay leaf k + 64 ≤ mkBase lay + 16 * mkPS lay := by
   have hp := ((route_facts lay leaf hlay hleaf).1 k hk).1
   rw [mkBo_plan]
@@ -2189,7 +2193,7 @@ theorem lvl_input (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) (lay
         rfl
       · have hm : ¬ mkHeap lay.val (mkCi lay.val k) (mkSh lay.val (mkCi lay.val k) (route index lay).1) k < 64 := by
           intro h; have := (hcase _ h).mp rfl; omega
-        rw [if_neg hm, T3.topNodeWord_ge16 (by omega) hp1.2, hev]
+        rw [if_neg hm, T3.topNodeWord_ge32 (by omega) hp1.2, hev]
     · have hh := mkHdrE_eval lay.val k (route index lay).2 hlay (fun h0 => tree_lt_hyperW index lay h0 hidx) s
         (fun h0 _ => (hs.keep .x31 (by simp [mkKeep]) (Or.inl (by decide))).trans (ht5 h0))
         (fun h0 hk0 => by
@@ -2355,7 +2359,7 @@ theorem mk_node_at (lay leaf j : Nat) (hlay : lay < 4) (hleaf : leaf < 2 ^ hL la
       rwa [show mkBlk lay leaf j + 48 * 1 + 16 * 1 - 16 = mkVal lay leaf j 1 by unfold mkVal mkBlk; omega] at h
 theorem mkCur_bounds (lay leaf j b : Nat) (hlay : lay < 4) (hleaf : leaf < 2 ^ hL lay) (hj : j < hL lay)
     (hb : b < 2) :
-    WLO ≤ mkCur lay leaf j b ∧ mkCur lay leaf j b % 8 = 0 ∧ mkCur lay leaf j b + 32 ≤ 0x10A0 + 18776 := by
+    WLO ≤ mkCur lay leaf j b ∧ mkCur lay leaf j b % 8 = 0 ∧ mkCur lay leaf j b + 32 ≤ 0x10A0 + 19016 := by
   obtain ⟨hB16, hBlo, hBhi, -, -⟩ := mkBo_facts lay leaf j hlay hleaf hj
   unfold mkCur mkVal mkBlk WLO WIT
   omega
@@ -2709,9 +2713,11 @@ theorem mkLevelSkip_zero (lay k : Nat) : mkLevelSkip lay 0 k = 0 := by
   have hA : topSkipA.getD 0 0 = 0 := rfl
   have hB : topSkipB.getD 0 0 = 0 := rfl
   have hL : l1SkipMask.getD 0 0 = 0 := rfl
+  have hL2 : l2SkipMask.getD 0 0 = 0 := rfl
+  have hL3 : l3SkipMask.getD 0 0 = 0 := rfl
   unfold mkLevelSkip mkPairSkip lowerSkipAt
   simp only [mkSh, Nat.zero_div, Nat.zero_mod]
-  split_ifs <;> first | omega | simp only [hA, hB, hL, Nat.zero_div, Nat.zero_mod] | simp_all
+  split_ifs <;> first | omega | simp only [hA, hB, hL, hL2, hL3, Nat.zero_div, Nat.zero_mod] | simp_all
 theorem mkLvlSt_le_zero (lay leaf k : Nat) : mkLvlSt lay leaf k ≤ mkLvlSt lay 0 k := by
   unfold mkLvlSt
   rw [mkLevelSkip_zero]
@@ -2791,7 +2797,7 @@ set_option maxHeartbeats 0
 set_option maxRecDepth 1000000
 def mkCycAt (lay leaf : Nat) : Nat := 1 + 8 * lfBlocks lay + mkCycR lay leaf 0 (mkStop lay)
 theorem mkCycAt_top_checked : ∀ leaf : Fin 4096, mkCycAt 0 leaf.val =
-    246 - ClaudeWCT.WCT9.CanonicalPolicy.topPathSave leaf.val := by decide +kernel
+    245 - ClaudeWCT.WCT9.CanonicalPolicy.topPathSave leaf.val := by decide +kernel
 theorem mkCycAt_lower1_checked : ∀ leaf : Fin 128, mkCycAt 1 leaf.val = 163-ClaudeWCT.WCT9.CanonicalPolicy.lowerPathSave 1 leaf.val := by decide +kernel
 theorem mkCycAt_lower2_checked : ∀ leaf : Fin 64, mkCycAt 2 leaf.val = 151-ClaudeWCT.WCT9.CanonicalPolicy.lowerPathSave 2 leaf.val := by decide +kernel
 theorem mkCycAt_lower3_checked : ∀ leaf : Fin 64, mkCycAt 3 leaf.val = 151-ClaudeWCT.WCT9.CanonicalPolicy.lowerPathSave 3 leaf.val := by decide +kernel
@@ -2803,21 +2809,21 @@ theorem mkCycAt_lower_saved (lay : T3.Layer) (leaf : Nat) (hl : lay≠0)
   · change leaf<128 at hLeaf
     have h := mkCycAt_lower1_checked ⟨leaf,hLeaf⟩
     simp only [Fin.val_mk] at h
-    have hs := ClaudeWCT.WCT9.CanonicalPolicy.lowerPathSave_le_two 1 leaf
+    have hs := ClaudeWCT.WCT9.CanonicalPolicy.lowerPathSave_le_three 1 leaf
     have hm : mkCyc 1=163 := by decide +kernel
     change mkCycAt 1 leaf+ClaudeWCT.WCT9.CanonicalPolicy.lowerPathSave 1 leaf=mkCyc 1
     omega
   · change leaf<64 at hLeaf
     have h := mkCycAt_lower2_checked ⟨leaf,hLeaf⟩
     simp only [Fin.val_mk] at h
-    have hs := ClaudeWCT.WCT9.CanonicalPolicy.lowerPathSave_le_two 2 leaf
+    have hs := ClaudeWCT.WCT9.CanonicalPolicy.lowerPathSave_le_three 2 leaf
     have hm : mkCyc 2=151 := by decide +kernel
     change mkCycAt 2 leaf+ClaudeWCT.WCT9.CanonicalPolicy.lowerPathSave 2 leaf=mkCyc 2
     omega
   · change leaf<64 at hLeaf
     have h := mkCycAt_lower3_checked ⟨leaf,hLeaf⟩
     simp only [Fin.val_mk] at h
-    have hs := ClaudeWCT.WCT9.CanonicalPolicy.lowerPathSave_le_two 3 leaf
+    have hs := ClaudeWCT.WCT9.CanonicalPolicy.lowerPathSave_le_three 3 leaf
     have hm : mkCyc 3=151 := by decide +kernel
     change mkCycAt 3 leaf+ClaudeWCT.WCT9.CanonicalPolicy.lowerPathSave 3 leaf=mkCyc 3
     omega
@@ -2829,8 +2835,8 @@ end
 /-- C4: the top path is 12 instructions shorter (one label store per fold): 268 -> 256 cycles, 73 -> 61 fuel.
 Campaign T51: the top leaf has 13 blocks (832 B), including the direct final-chunk dispatch: 247 cycles (C40: 246,
 the height-9 label is stored from a register). -/
-theorem mkCyc_vals : mkCyc 0 = 246 ∧ mkCyc 1 = 163 ∧ mkCyc 2 = 151 ∧ mkCyc 3 = 151 := by decide +kernel
-theorem mkFuel_vals : mkFuel 0 = 59 ∧ mkFuel 1 = 34 ∧ mkFuel 2 = 29 ∧ mkFuel 3 = 29 := by decide +kernel
+theorem mkCyc_vals : mkCyc 0 = 245 ∧ mkCyc 1 = 163 ∧ mkCyc 2 = 151 ∧ mkCyc 3 = 151 := by decide +kernel
+theorem mkFuel_vals : mkFuel 0 = 58 ∧ mkFuel 1 = 34 ∧ mkFuel 2 = 29 ∧ mkFuel 3 = 29 := by decide +kernel
 theorem mkBits_stabBits (lay : Nat) (hlay : lay < 4) : mkBits lay 0 = stabBits lay := by
   interval_cases lay <;> decide +kernel
 theorem merkle_good (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) (lay : Layer) (ends : List Digest) (u : MachineState)
@@ -3276,7 +3282,7 @@ theorem nctx_ck (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (v : Digest) (p : Na
   rw [if_neg (by omega), if_pos rfl, ht, hds]
   unfold Nonbinary.topT at h1 h2 ⊢
   omega
-theorem top_chain_frame (c : NCtx) (hc : c.S3 = 14336) {s t : MachineState}
+theorem top_chain_frame (c : NCtx) (hc : c.S3 = 14432) {s t : MachineState}
     (hf : Frame s t (c.Wr 51)) : Frame s t topChainWrites := by
   apply hf.mono
   intro A _ hA
@@ -3452,8 +3458,8 @@ theorem mkEnd_top (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) (u :
     rw [ht.pc]
     congr 1
     simp [mkFin, cmpPc, mkOffOpt, mkPairSkip, lowerSkipAt, show mkNch 0 - 1 = 1 from rfl, show mkBits 0 1 = 6 from rfl,
-      show mkOff 0 1 6 = 26 from rfl, BC.mkShp, mkShp]
-    have hs := ClaudeWCT.WCT9.CanonicalPolicy.topSaveB_le_one (mkSh 0 1 (route index 0).1)
+      show mkOff 0 1 6 = 25 from rfl, BC.mkShp, mkShp]
+    have hs := ClaudeWCT.WCT9.CanonicalPolicy.topSaveB_le_three (mkSh 0 1 (route index 0).1)
     have hsk := root_skip_prefix_six (mkSh 0 1 (route index 0).1)
     omega
   refine ⟨⟨mkSh 0 1 (route index 0).1, mkSh_lt _ _ _, ?_, ?_, ?_⟩, ht.glob.2.2.1⟩
@@ -3571,7 +3577,7 @@ theorem topEntry_data (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : Nat
     DataOK s0 := by
   have hc' : c < 128 := by have := BC.nCopy_eq; omega
   have ha := topRowA_mem c hc'
-  have hal : 16104 ≤ topRowA c ∧ topRowA c ≤ 16376 ∧ topRowA c % 8 = 0 := by
+  have hal : 16200 ≤ topRowA c ∧ topRowA c ≤ 16472 ∧ topRowA c % 8 = 0 := by
     simp only [Nonbinary.aVals, List.mem_cons, List.not_mem_nil, or_false] at ha; omega
   obtain ⟨d, h12, hd⟩ := hpre.dst (by decide +kernel)
   change (d + 16 = topRowA c ∧ WIT + BC.bufferTop 0 + 16 ≤ topRowA c) ∨ d = topRowA c + 48 at hd
@@ -3585,7 +3591,7 @@ theorem top_leaf_tail (P : Hash → Prop) (w : ClaudeWCT.W9.T3M.WBytes) (pk : Di
     (he : TopEntry (writeHash t a) (T3.TopChoice.read (ClaudeWCT.W9.T3M.wtopHigh w) a) (trPc 0 c) s0)
     (Q : Prop) (hQ : Q) (ends : List Digest) (z : MachineState)
     (hz : (nctxOf w index (T3.TopChoice.read (ClaudeWCT.W9.T3M.wtopHigh w) a) (trPc 0 c)).TopOut s0 ends z) :
-    GoodQP P z 76 261 Q (259 - ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1)
+    GoodQP P z 76 261 Q (258 - ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1)
       (ccM (ClaudeWCT.WCT9.leafHashW 0 (route index 0).2 (route index 0).1 (ClaudeWCT.W9.T3M.wtopLeafPad w)
         (ClaudeWCT.W9.T3M.wleafHigh w 0) ends >>= merkleP w index 0)
         (fun r => kFin pk (some r))) := by
@@ -3613,13 +3619,13 @@ theorem top_leaf_tail (P : Hash → Prop) (w : ClaudeWCT.W9.T3M.WBytes) (pk : Di
   have := GoodQP.steps st hm
   have hl : (route index 0).1 < 4096 := by simpa [hL] using leaf_lt index 0
   have hc := mkCycAt_top_checked ⟨(route index 0).1,hl⟩
-  change mkCycAt 0 (route index 0).1 = 246 - ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1 at hc
-  have hsv : ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1 ≤ 3 :=
-    ClaudeWCT.WCT9.CanonicalPolicy.topPathSave_le_three _
+  change mkCycAt 0 (route index 0).1 = 245 - ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1 at hc
+  have hsv : ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1 ≤ 6 :=
+    ClaudeWCT.WCT9.CanonicalPolicy.topPathSave_le_six _
   refine this.mono ?_ ?_ (fun h => ⟨h, ?_⟩)
   · simp [mkFuel_vals]
   · simp [mkCyc_vals]
-  · change 7 + mkCycAt 0 (route index 0).1 + 6 ≤ 259 - ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1
+  · change 7 + mkCycAt 0 (route index 0).1 + 6 ≤ 258 - ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1
     rw [hc]
     omega
 
@@ -3631,11 +3637,11 @@ theorem top_after_hash (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay
     (t : MachineState) (hpre : BC.EncPre w pk index 0 c t) (Q : Prop) (hQ : Q) (q : Query) (hq : EncQ 0 q)
     (a : BitVec 256) (hqs : queryPathSave 0 q = ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1) :
     GoodQP (fun hash => hash q = a ∧ HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w) hash) (writeHash t a) 2370 2704 Q
-      (1303 - floors 0)
+      (1302 - floors 0)
       (ccM (ClaudeWCT.W9.T3M.topLayerP w index (T3.TopChoice.read (ClaudeWCT.W9.T3M.wtopHigh w) a)) (kFin pk)) := by
   have hfloor := hbound 0
   let saved := ClaudeWCT.WCT9.CanonicalPolicy.topPathSave (route index 0).1
-  have hsv : saved ≤ 3 := ClaudeWCT.WCT9.CanonicalPolicy.topPathSave_le_three _
+  have hsv : saved ≤ 6 := ClaudeWCT.WCT9.CanonicalPolicy.topPathSave_le_six _
   obtain ⟨n0, s0, st0, hn0, hn0e, he⟩ := topTransition w pk index c hc t hpre a
   set v := T3.TopChoice.read (ClaudeWCT.W9.T3M.wtopHigh w) a with hvdef
   have hsel := top_sel_bonus_le (ClaudeWCT.W9.T3M.wtopHigh w) a
@@ -3669,7 +3675,7 @@ theorem top_after_hash (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay
       ← nctx_prefix_eq w index v (trPc 0 c) _ 51 (le_refl _) (fun j hj => hdig j hj)]
     have hg0 := nctx_group0 w index v (trPc 0 c) _ s0 he (hval 0 (by omega))
     have body : GoodQP (HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) (writeHash t a) 2370 2704 Q
-        (L.chainsCost 0 51 + L.ov 0 16 + 267 + Verify.Nonbinary.selCost (ClaudeWCT.W9.T3M.wtopHigh w) a - saved)
+        (L.chainsCost 0 51 + L.ov 0 16 + 266 + Verify.Nonbinary.selCost (ClaudeWCT.W9.T3M.wtopHigh w) a - saved)
         (ccM ((List.range' 0 51).foldlM L.chainF [])
           (fun ends => ccM (ClaudeWCT.WCT9.leafHashW 0 (route index 0).2 (route index 0).1 (ClaudeWCT.W9.T3M.wtopLeafPad w)
             (ClaudeWCT.W9.T3M.wleafHigh w 0) ends >>= merkleP w index 0)
@@ -3677,7 +3683,7 @@ theorem top_after_hash (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay
       have H := L.top_full (P := HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) hLok hds hck hkn hO hEnc hf hmask hval hin
         (fun ends => ccM (ClaudeWCT.WCT9.leafHashW 0 (route index 0).2 (route index 0).1 (ClaudeWCT.W9.T3M.wtopLeafPad w)
             (ClaudeWCT.W9.T3M.wleafHigh w 0) ends >>= merkleP w index 0)
-          (fun r => kFin pk (some r))) 76 261 (259 - saved) Q
+          (fun r => kFin pk (some r))) 76 261 (258 - saved) Q
         (fun ends z hz => top_leaf_tail (HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) w pk index c hc hidx t s0 a hpre he Q hQ ends z hz)
         s0 hg0
       have H2 := GoodQP.steps st0 H
@@ -3704,7 +3710,7 @@ theorem top_after_hash (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay
       exact hcr (by omega)
   | none =>
     refine GoodQP.pre_mono (P := HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) ?_ (fun _ h => h.2)
-    refine Nonbinary.NCtx.goodQ_vacuous (A := 0) ?_ Q (1303 - floors 0)
+    refine Nonbinary.NCtx.goodQ_vacuous (A := 0) ?_ Q (1302 - floors 0)
     rw [ClaudeWCT.W9.T3M.topLayerP_of_decode_none w index hdec, ccM_map]
     simp only [kFin_none]
     have hv' : v.toNat < 2 ^ T3.encodedBits 0 := by simpa [T3.encodedBits] using v.isLt
@@ -3764,7 +3770,7 @@ def topFuel : Nat := 4 + 1 + 2370
 def topCyc : Nat := 4 + 8 + 2704
 /-- C41: the top head lost its `slli s7,t6,5` (4 -> 3 steps; `topCyc`/`topFuel` keep the old upper bounds).
 C48c: the r7-pair checksum dispatch lost its `slli` (top base 1305 -> 1304). -/
-def topCycA (floors : T3.Layer → Nat) : Nat := 3 + 8 + (1303 - floors 0)
+def topCycA (floors : T3.Layer → Nat) : Nat := 3 + 8 + (1302 - floors 0)
 theorem top_layer_good (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay ≤ 301) (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) (hidx : index < 2 ^ 31) (Q : Prop) (hQ : Q)
     (M : ClaudeWCT.WCT9.LayerMsg) (s : MachineState) (hs : LayerIn w pk index 0 M s) :
     GoodQP (HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) s topFuel topCyc Q (topCycA floors)
@@ -3824,14 +3830,14 @@ def lFuel : Nat → Nat
 theorem lCyc_4 : lCyc 4 = 12385 := by decide +kernel
 /-- Stage 2: floor-free constant 5303 (stage 1: 5334; C2 −13, C3 −7). Configuration (1)+(2): 5295 (top −9 + 3); d6b 5295; tail+q16 5293; L3 tp link 5292. C47 (B): L3 head `xori` 5288. C48c: top checksum dispatch 5287. -/
 theorem lCycA_4 (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay ≤ 301) :
-    lCycA floors 4 = 5286 - ((List.finRange 4).map floors).sum := by
+    lCycA floors 4 = 5285 - ((List.finRange 4).map floors).sum := by
   have h0 := hbound 0
   have h1 := hbound 1
   have h2 := hbound 2
   have h3 := hbound 3
   change (1173 - floors 3) + 151 + ((1167 - floors 2) + 151 +
-    ((1167 - floors 1) + 163 + (3 + 8 + (1303 - floors 0)))) =
-      5286 - (floors 0 + (floors 1 + (floors 2 + (floors 3 + 0))))
+    ((1167 - floors 1) + 163 + (3 + 8 + (1302 - floors 0)))) =
+      5285 - (floors 0 + (floors 1 + (floors 2 + (floors 3 + 0))))
   omega
 theorem lFuel_4 : lFuel 4 = 7729 := by decide +kernel
 theorem layers_good (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay ≤ 301) (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) (hidx : index < 2 ^ 31) (Q : Prop) (hQ : Q) :
@@ -3856,8 +3862,8 @@ theorem layers_good (floors : T3.Layer → Nat) (hbound : ∀ lay, floors lay �
     have hv : (Fin.ofNat 4 n : Layer).val = n := by simp [Fin.val_ofNat, Nat.mod_eq_of_lt (show n < 4 by omega)]
     have hlay : (Fin.ofNat 4 n : Layer) ≠ 0 := fun h => hn0 (by rw [← hv, h]; rfl)
     let saved := ClaudeWCT.WCT9.CanonicalPolicy.lowerPathSave n (route index (Fin.ofNat 4 n)).1
-    have hsaved : saved≤2 := ClaudeWCT.WCT9.CanonicalPolicy.lowerPathSave_le_two _ _
-    have hmkle : 2 ≤ mkCyc n := by
+    have hsaved : saved≤3 := ClaudeWCT.WCT9.CanonicalPolicy.lowerPathSave_le_three _ _
+    have hmkle : 3 ≤ mkCyc n := by
       have hnlt : n<4 := by omega
       interval_cases n <;> first | exact (hn0 rfl).elim | decide +kernel
     have hlocal := TopRouteQueryLeaf.lower_save_encodingP (Fin.ofNat 4 n)
@@ -4034,7 +4040,7 @@ def k0 : List (Reg × Word) :=
    (.x21, 0), (.x22, 0), (.x23, 0), (.x24, 0), (.x25, 0), (.x26, 0), (.x27, 0), (.x28, 0), (.x29, 0),
    (.x30, 0), (.x31, 0)]
 def VERIFY_DATA : Nat := 0xffbde0
-def MSGADDR : Nat := 26016
+def MSGADDR : Nat := 26272
 structure InitOK (m : T3.Message) (pk : Digest) (w : ClaudeWCT.W9.T3M.WBytes) (s : MachineState) : Prop where
   known : KnownOK k0 s
   pc : s.pc = pcOf 0
@@ -4065,7 +4071,7 @@ theorem verifyData_initialMask :
     bytesToWordLE ((((submission.image .verify).data).take 8)) = 0xfff#64 := by
   decide +kernel
 set_option maxRecDepth 200000 in
-theorem init_ok (m : Legacy.Message) (pk : PublicKey) (w : Bytes 21756) (s : MachineState)
+theorem init_ok (m : Legacy.Message) (pk : PublicKey) (w : Bytes 22012) (s : MachineState)
     (h : initialState submission .verify (m, pk, w) = some s) : InitOK m pk w s := by
   unfold initialState at h
   simp only [submission_admissible.2 .verify, if_true, Option.some.injEq] at h
@@ -4076,7 +4082,7 @@ theorem init_ok (m : Legacy.Message) (pk : PublicKey) (w : Bytes 21756) (s : Mac
   simp only [List.foldl_cons, List.foldl_nil]
   have lm : (bytes m).length = 32 := length_bytes m
   have lp : (bytes pk).length = 16 := length_bytes pk
-  have lw : (bytes w).length = 21756 := length_bytes w
+  have lw : (bytes w).length = 22012 := length_bytes w
   have lD := verifyData_length
   have eD := dataBase_verify
   set blank : MachineState := { regs := fun _ => 0, mem := fun _ => 0, pc := 0x1000 }
@@ -4107,7 +4113,7 @@ theorem init_ok (m : Legacy.Message) (pk : PublicKey) (w : Bytes 21756) (s : Mac
     intro A hA
     rw [getMem_writeBytesAsWords _ s1 0xA0 A (by rw [lp]; omega) hA, lp]
   have g3 : ∀ A, A < 2 ^ 64 → s3.getMem (BitVec.ofNat 64 A) =
-      if 0x10A0 ≤ A ∧ A < 0x10A0 + 8 * ((21756 + 7) / 8) ∧ (A - 0x10A0) % 8 = 0 then
+      if 0x10A0 ≤ A ∧ A < 0x10A0 + 8 * ((22012 + 7) / 8) ∧ (A - 0x10A0) % 8 = 0 then
         bytesToWordLE (((bytes w).drop (A - 0x10A0)).take 8) else s2.getMem (BitVec.ofNat 64 A) := by
     intro A hA
     rw [getMem_writeBytesAsWords _ s2 0x10A0 A (by rw [lw]; omega) hA, lw]
@@ -4165,7 +4171,7 @@ theorem init_ok (m : Legacy.Message) (pk : PublicKey) (w : Bytes 21756) (s : Mac
   · intro k hk
     unfold MSGADDR
     rw [gm, g3 _ (by omega), if_neg (by omega), g2 _ (by omega), if_neg (by omega), g1 _ (by omega),
-      if_pos (by unfold MSGADDR; omega), show 26016 + 8 * k - MSGADDR = 8 * k by unfold MSGADDR; omega,
+      if_pos (by unfold MSGADDR; omega), show 26272 + 8 * k - MSGADDR = 8 * k by unfold MSGADDR; omega,
       bytes_word m k (by omega)]
   · refine ⟨?_, ?_⟩
     · show (s3.setReg .x2 _).getMem (BitVec.ofNat 64 0xA0) = _

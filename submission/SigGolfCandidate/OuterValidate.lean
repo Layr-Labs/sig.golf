@@ -15,7 +15,7 @@ theorem init_steps {im : Image} (hc : CodeAt im (pcOf 46929) initCode)
     (s : MachineState) (hp : s.pc=pcOf 46929) (index H : Nat) (hi : index<2^31)
     (hmidx : s.getMem (0x20550#64)=BitVec.ofNat 64 index)
     (hm : s.getMem (0x66000#64)=BitVec.ofNat 64 H) :
-    ∃t,Steps im s 51 51 t ∧ t.pc=pcOf 46933 ∧ t.getReg .x20=BitVec.ofNat 64 H ∧
+    ∃t,Steps im s 64 64 t ∧ t.pc=pcOf 46933 ∧ t.getReg .x20=BitVec.ofNat 64 H ∧
       t.getReg .x21=BitVec.ofNat 64 (OuterSigning.requiredCredit index) ∧
       RegsExcept s t [.x20,.x21,.x28] ∧ Frame s t (fun _=>False) := by
   obtain ⟨u,su,pu,ru,fu⟩ := SigGolfCandidate.T3M.Search.T51.jump_hook (k:=46929) (t:=54324)
@@ -59,20 +59,20 @@ structure Code (im : Image) : Prop where
 
 def regs : List Reg := [.x6,.x7,.x21,.x28,.x29]
 theorem phase1_steps {im : Image} (hc : Code im)
-    (s : MachineState) (hp : s.pc=pcOf 46933) (index R C H : Nat) (hi : index<2^64) (hR : R≤86) (hC : C<2^64) (hH : H<16384)
+    (s : MachineState) (hp : s.pc=pcOf 46933) (index R C H : Nat) (hi : index<2^64) (hR : R≤90) (hC : C<2^64) (hH : H<16384)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (h20 : s.getReg .x20=BitVec.ofNat 64 H)
     (hindex : s.getMem (0x20550#64)=BitVec.ofNat 64 index)
     (hm : s.getMem (417856#64)=BitVec.ofNat 64 C)
-    (T : Nat→Nat) (hT : ∀ r,r<68 → T r<27)
-    (hbytes : ∀ r,r<68 → s.getByte (BitVec.ofNat 64 (16759296+r))=BitVec.ofNat 8 (T r)) :
-    ∃t n c,n≤33 ∧ c≤36 ∧ Steps im s n c t ∧
-      t.pc=(if (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)<68 ∧ H/729=T ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)) then pcOf 46949 else pcOf 46979) ∧
+    (T : Nat→Nat) (hT : ∀ r,r<72 → T r<27)
+    (hbytes : ∀ r,r<72 → s.getByte (BitVec.ofNat 64 (16759296+r))=BitVec.ofNat 8 (T r)) :
+    ∃t n c,n≤83 ∧ c≤86 ∧ Steps im s n c t ∧
+      t.pc=(if (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)<72 ∧ H/729=T ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)) then pcOf 46949 else pcOf 46979) ∧
       t.getReg .x21=BitVec.ofNat 64 ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)) ∧ RegsExcept s t regs ∧ Frame s t (fun _=>False) := by
   obtain ⟨u,n,hn,su,pu,u21,ru,fu⟩:=LocalRouteResiduals.residual0_steps hc.r0 s hp index R C hi hR hC h21 hm hindex
   simp only [Nat.reducePow,Nat.div_one] at u21
   rw [← SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave_one_div] at u21
   obtain ⟨v,sv,pv,rv,fv⟩:=range1_steps hc.range1 u pu ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)) (by omega) u21
-  by_cases hlt : (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)<68
+  by_cases hlt : (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)<72
   · rw [if_pos hlt] at pv
     obtain ⟨t,st,pt,rt,ft⟩:=lookup1_steps hc.lookup1Pre hc.lookup1Load hc.lookup1Post v pv
       ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)) H (T ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1))) hlt hH (hT _ hlt)
@@ -91,20 +91,20 @@ theorem phase1_steps {im : Image} (hc : Code im)
     · exact (ru.trans rv).mono (by decide)
     · exact (fu.trans fv).mono (by simp)
 theorem phase2_steps {im : Image} (hc : Code im)
-    (s : MachineState) (hp : s.pc=pcOf 46949) (index R C H : Nat) (hi : index<2^64) (hR : R≤86) (hC : C<2^64) (hH : H<16384)
+    (s : MachineState) (hp : s.pc=pcOf 46949) (index R C H : Nat) (hi : index<2^64) (hR : R≤90) (hC : C<2^64) (hH : H<16384)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (h20 : s.getReg .x20=BitVec.ofNat 64 H)
     (hindex : s.getMem (0x20550#64)=BitVec.ofNat 64 index)
     (hm : s.getMem (417864#64)=BitVec.ofNat 64 C)
-    (T : Nat→Nat) (hT : ∀ r,r<48 → T r<27)
-    (hbytes : ∀ r,r<48 → s.getByte (BitVec.ofNat 64 (16759368+r))=BitVec.ofNat 8 (T r)) :
-    ∃t n c,n≤28 ∧ c≤34 ∧ Steps im s n c t ∧
-      t.pc=(if (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)<48 ∧ H/27%27=T ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)) then pcOf 46966 else pcOf 46979) ∧
+    (T : Nat→Nat) (hT : ∀ r,r<52 → T r<27)
+    (hbytes : ∀ r,r<52 → s.getByte (BitVec.ofNat 64 (16759368+r))=BitVec.ofNat 8 (T r)) :
+    ∃t n c,n≤54 ∧ c≤60 ∧ Steps im s n c t ∧
+      t.pc=(if (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)<52 ∧ H/27%27=T ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)) then pcOf 46966 else pcOf 46979) ∧
       t.getReg .x21=BitVec.ofNat 64 ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)) ∧ RegsExcept s t regs ∧ Frame s t (fun _=>False) := by
   obtain ⟨u,n,hn,su,pu,u21,ru,fu⟩:=LocalRouteResiduals.residual1_steps hc.r1 s hp index R C hi hR hC h21 hm hindex
   simp only [Nat.reducePow,Nat.div_one] at u21
   rw [← SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave_two_div] at u21
   obtain ⟨v,sv,pv,rv,fv⟩:=range2_steps hc.range2 u pu ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)) (by omega) u21
-  by_cases hlt : (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)<48
+  by_cases hlt : (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)<52
   · rw [if_pos hlt] at pv
     obtain ⟨t,st,pt,rt,ft⟩:=lookup2_steps hc.lookup2Pre hc.lookup2Load hc.lookup2Post v pv
       ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)) H (T ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2))) hlt hH (hT _ hlt)
@@ -123,11 +123,11 @@ theorem phase2_steps {im : Image} (hc : Code im)
     · exact (ru.trans rv).mono (by decide)
     · exact (fu.trans fv).mono (by simp)
 theorem phase3_steps {im : Image} (hc : Code im)
-    (s : MachineState) (hp : s.pc=pcOf 46966) (index R C H : Nat) (hi : index<2^64) (hR : R≤86) (hC : C<2^64) (hH : H<16384)
+    (s : MachineState) (hp : s.pc=pcOf 46966) (index R C H : Nat) (hi : index<2^64) (hR : R≤90) (hC : C<2^64) (hH : H<16384)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (h20 : s.getReg .x20=BitVec.ofNat 64 H)
     (hindex : s.getMem (0x20550#64)=BitVec.ofNat 64 index)
     (hm : s.getMem (417872#64)=BitVec.ofNat 64 C) :
-    ∃t n c,n≤38 ∧ c≤54 ∧ Steps im s n c t ∧
+    ∃t n c,n≤64 ∧ c≤80 ∧ Steps im s n c t ∧
       t.pc=(if (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 3)<27 ∧ H%27=ClaudeWCT.WCT9.Policy75Safe23.lowerThreeFloor ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 3)) then pcOf 42795 else pcOf 46979) ∧
       t.getReg .x21=BitVec.ofNat 64 ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 3)) ∧ RegsExcept s t regs ∧ Frame s t (fun _=>False) := by
   obtain ⟨u,n,hn,su,pu,u21,ru,fu⟩:=LocalRouteResiduals.residual2_steps hc.r2 s hp index R C hi hR hC h21 hm hindex
@@ -154,7 +154,7 @@ abbrev Condition (index H C0 C1 C2 : Nat) (T1 T2 : Nat→Nat) : Prop :=
   let R1:=(OuterSigning.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1
   let R2:=R1-C1-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2
   let R3:=R2-C2-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 3
-  R1<68 ∧ R2<48 ∧ R3<27 ∧ H/729=T1 R1 ∧ H/27%27=T2 R2 ∧ H%27=ClaudeWCT.WCT9.Policy75Safe23.lowerThreeFloor R3
+  R1<72 ∧ R2<52 ∧ R3<27 ∧ H/729=T1 R1 ∧ H/27%27=T2 R2 ∧ H%27=ClaudeWCT.WCT9.Policy75Safe23.lowerThreeFloor R3
 
 theorem validate_steps {im : Image} (hc : Code im)
     (s : MachineState) (hp : s.pc=pcOf 46929) (index : Nat) (hi : index<2^31)
@@ -164,10 +164,10 @@ theorem validate_steps {im : Image} (hc : Code im)
     (hm0 : s.getMem (417856#64)=BitVec.ofNat 64 C0)
     (hm1 : s.getMem (417864#64)=BitVec.ofNat 64 C1)
     (hm2 : s.getMem (417872#64)=BitVec.ofNat 64 C2)
-    (T1 T2 : Nat→Nat) (ht1 : ∀r,r<68→T1 r<27) (ht2 : ∀r,r<48→T2 r<27)
-    (hb1 : ∀r,r<68→s.getByte (BitVec.ofNat 64 (16759296+r))=BitVec.ofNat 8 (T1 r))
-    (hb2 : ∀r,r<48→s.getByte (BitVec.ofNat 64 (16759368+r))=BitVec.ofNat 8 (T2 r)) :
-    ∃t n c,n≤151 ∧ c≤176 ∧ Steps im s n c t ∧
+    (T1 T2 : Nat→Nat) (ht1 : ∀r,r<72→T1 r<27) (ht2 : ∀r,r<52→T2 r<27)
+    (hb1 : ∀r,r<72→s.getByte (BitVec.ofNat 64 (16759296+r))=BitVec.ofNat 8 (T1 r))
+    (hb2 : ∀r,r<52→s.getByte (BitVec.ofNat 64 (16759368+r))=BitVec.ofNat 8 (T2 r)) :
+    ∃t n c,n≤266 ∧ c≤291 ∧ Steps im s n c t ∧
       t.pc=(if Condition index H C0 C1 C2 T1 T2 then pcOf 42795 else pcOf 354) ∧
       RegsExcept s t [.x6,.x7,.x20,.x21,.x28,.x29] ∧ Frame s t (fun _=>False) := by
   obtain ⟨u,su,pu,u20,u21,ru,fu⟩:=init_steps hc.init hc.poolHelper s hp index H hi hmidx hm
@@ -176,14 +176,14 @@ theorem validate_steps {im : Image} (hc : Code im)
     (by rw [fu.get (by decide) (by simp)];exact hmidx)
     (by rw [fu.get (by decide) (by simp)];exact hm0) T1 ht1
     (fun r hr=>by rw [fu.getByte (by omega) (by simp)];exact hb1 r hr)
-  by_cases h1 : (OuterSigning.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1<68 ∧ H/729=T1 ((OuterSigning.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)
+  by_cases h1 : (OuterSigning.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1<72 ∧ H/729=T1 ((OuterSigning.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)
   · rw [if_pos h1] at pv
     obtain ⟨w,n2,c2,hn2,hc2,sw,pw,w21,rw_,fw⟩:=phase2_steps hc v pv index ((OuterSigning.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1) C1 H (by omega) (by omega) hC1 hH v21
       (by rw [rv.get (by decide)];exact u20)
       (by rw [fv.get (by decide) (by simp),fu.get (by decide) (by simp)];exact hmidx)
       (by rw [fv.get (by decide) (by simp),fu.get (by decide) (by simp)];exact hm1) T2 ht2
       (fun r hr=>by rw [fv.getByte (by omega) (by simp),fu.getByte (by omega) (by simp)];exact hb2 r hr)
-    by_cases h2 : (OuterSigning.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1-C1-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2<48 ∧ H/27%27=T2 ((OuterSigning.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1-C1-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)
+    by_cases h2 : (OuterSigning.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1-C1-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2<52 ∧ H/27%27=T2 ((OuterSigning.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1-C1-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)
     · rw [if_pos h2] at pw
       obtain ⟨x,n3,c3,hn3,hc3,sx,px,x21,rx,fx⟩:=phase3_steps hc w pw index ((OuterSigning.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1-C1-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2) C2 H (by omega) (by omega) hC2 hH w21
         (by rw [rw_.get (by decide),rv.get (by decide)];exact u20)
@@ -192,28 +192,28 @@ theorem validate_steps {im : Image} (hc : Code im)
       by_cases h3 : (OuterSigning.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1-C1-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2-C2-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 3<27 ∧ H%27=ClaudeWCT.WCT9.Policy75Safe23.lowerThreeFloor ((OuterSigning.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1-C1-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2-C2-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 3)
       · rw [if_pos h3] at px
         -- Y5: the L3 check at 87812 jumps to 42795 directly (word 46978 is not visited on success).
-        refine ⟨x,51+n1+n2+n3,51+c1+c2+c3,by omega,by omega,((su.trans sv).trans sw).trans sx,?_,?_,?_⟩
+        refine ⟨x,64+n1+n2+n3,64+c1+c2+c3,by omega,by omega,((su.trans sv).trans sw).trans sx,?_,?_,?_⟩
         · have hcond : Condition index H C0 C1 C2 T1 T2 := by exact ⟨h1.1,h2.1,h3.1,h1.2,h2.2,h3.2⟩
           simpa only [if_pos hcond] using px
         · exact (((ru.trans rv).trans rw_).trans rx).mono (by decide)
         · exact (((fu.trans fv).trans fw).trans fx).mono (by simp)
       · rw [if_neg h3] at px
         obtain ⟨t,st,pt,rt,ft⟩:=bad_steps hc.bad x px
-        refine ⟨t,51+n1+n2+n3+1,51+c1+c2+c3+1,by omega,by omega,(((su.trans sv).trans sw).trans sx).trans st,?_,?_,?_⟩
+        refine ⟨t,64+n1+n2+n3+1,64+c1+c2+c3+1,by omega,by omega,(((su.trans sv).trans sw).trans sx).trans st,?_,?_,?_⟩
         · have hcond : ¬Condition index H C0 C1 C2 T1 T2 := by intro h;exact h3 ⟨h.2.2.1,h.2.2.2.2.2⟩
           simpa [hcond] using pt
         · exact ((((ru.trans rv).trans rw_).trans rx).trans rt).mono (by decide)
         · exact ((((fu.trans fv).trans fw).trans fx).trans ft).mono (by simp)
     · rw [if_neg h2] at pw
       obtain ⟨t,st,pt,rt,ft⟩:=bad_steps hc.bad w pw
-      refine ⟨t,51+n1+n2+1,51+c1+c2+1,by omega,by omega,((su.trans sv).trans sw).trans st,?_,?_,?_⟩
+      refine ⟨t,64+n1+n2+1,64+c1+c2+1,by omega,by omega,((su.trans sv).trans sw).trans st,?_,?_,?_⟩
       · have hcond : ¬Condition index H C0 C1 C2 T1 T2 := by intro h;exact h2 ⟨h.2.1,h.2.2.2.2.1⟩
         simpa [hcond] using pt
       · exact (((ru.trans rv).trans rw_).trans rt).mono (by decide)
       · exact (((fu.trans fv).trans fw).trans ft).mono (by simp)
   · rw [if_neg h1] at pv
     obtain ⟨t,st,pt,rt,ft⟩:=bad_steps hc.bad v pv
-    refine ⟨t,51+n1+1,51+c1+1,by omega,by omega,(su.trans sv).trans st,?_,?_,?_⟩
+    refine ⟨t,64+n1+1,64+c1+1,by omega,by omega,(su.trans sv).trans st,?_,?_,?_⟩
     · have hcond : ¬Condition index H C0 C1 C2 T1 T2 := by intro h;exact h1 ⟨h.1,h.2.2.2.1⟩
       simpa [hcond] using pt
     · exact ((ru.trans rv).trans rt).mono (by decide)
@@ -227,11 +227,11 @@ theorem validate_source_steps {im : Image} (hc : Code im)
     (hm : s.getMem (0x66000#64)=BitVec.ofNat 64 hints.toNat)
     (hcredits : ∀lay:SigGolfCandidate.T3.Layer,s.getMem (BitVec.ofNat 64 (417856+8*lay.val))=
       BitVec.ofNat 64 (CanonicalPolicy.credit lay (lows.getD lay.val true) (digits.getD lay.val [])))
-    (ht1 : ∀r,r<68→ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r<27)
-    (ht2 : ∀r,r<48→ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r<27)
-    (hb1 : ∀r,r<68→s.getByte (BitVec.ofNat 64 (16759296+r))=BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r))
-    (hb2 : ∀r,r<48→s.getByte (BitVec.ofNat 64 (16759368+r))=BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r)) :
-    ∃t n c,n≤151 ∧ c≤176 ∧ Steps im s n c t ∧
+    (ht1 : ∀r,r<72→ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r<27)
+    (ht2 : ∀r,r<52→ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r<27)
+    (hb1 : ∀r,r<72→s.getByte (BitVec.ofNat 64 (16759296+r))=BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r))
+    (hb2 : ∀r,r<52→s.getByte (BitVec.ofNat 64 (16759368+r))=BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r)) :
+    ∃t n c,n≤266 ∧ c≤291 ∧ Steps im s n c t ∧
       t.pc=(if OuterSigning.policyHintsValid index hints digits lows then pcOf 42795 else pcOf 354) ∧
       RegsExcept s t [.x6,.x7,.x20,.x21,.x28,.x29] ∧ Frame s t (fun _=>False) := by
   obtain ⟨t,n,c,hn,hc',st,pt,rt,ft⟩:=validate_steps hc s hp index hi hmidx hints.toNat

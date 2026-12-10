@@ -217,7 +217,7 @@ C51: `s4 := 863236`, `s10 := M'` (a 6-word stub at 88980), `s2 := S2' = 0x3dfc08
 C52+Z: the exit `88830: jalr zero,0(ra)` becomes `jal zero,88994` onto `sd zero,905(s0); jalr zero,0(ra)` (88994..88995):
 the leaf header high word of the frame being dispatched (`base + 664`, s0 = `base - 241`) is zeroed once per coordinate
 (the bank routines no longer store it). V6: adds `addi t6,t6,4; addi s2,s2,4; addi s11,s11,4` before `jalr` (88995..88998). -/
-def stub : List (BitVec 32) := [0xd3a37,0xc04a0a13,0xf2ab7,0xb05a8a93,0x3100006f,0x13,0x13,0x13,0x13,0xf26b7,0xb0268693,0x2840006f,0x13,0x7c937,0xf8190913,0x1391913,0x7f00db7,0x1004b7,0xf0148493,0x640006f,0xffc30193,0x19863,0xd3337,0xc0430313,0xe14aa06f,0xffb30193,0x19863,0xffc337,0xde030313,0xe00aa06f,0xffa30193,0x19e63,0x2bc0006f,0x13,0x13,0x13,0x13,0xde0aa06f,0xffe30193,0x19863,0xf2337,0xb0230313,0xdccaa06f,0x200006f,0xffc137,0xde010113,0x739b7,0x68198993,0xd99993,0x398993,0x2900006f,0xffd30193,0x19c63,0x73337,0x68130313,0xd31313,0x330313,0xd90aa06f,0xd8caa06f,0xffa7393,0xffb38393,0x38863,0x538393,0x39463,0x500393,0x839393,0x736333,0x809e393,0x736333,0xbf4aa06f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4c99806f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4dd9806f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4f19806f,0xfffb4b13,0x21b1b13,0x21b5b13,0x16eb023,0xfffb4b13,0x21b1b13,0x21b5b13,0xe3cd506f,0xfffb4b13,0x21b5b13,0xf2cd206f,0xfff34313,0x3435313,0xaf5d306f,0xfff54513,0x3455513,0x95cda06f,0xc5f00313,0x1731313,0x1d30313,0xd31313,0xb6330313,0xe31313,0x80030313,0xa05d606f,0xc5f00313,0x1731313,0x1d30313,0xd31313,0xb6330313,0xe31313,0x80030313,0xa89d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0xb09d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0xb89d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0x80030313,0xc05d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0x80030313,0xc81d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xd01d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xd81d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xdfdd606f,0x3a100e93,0x1ae9e93,0xf19e8e93,0xce9e93,0x275e8e93,0xce9e93,0x800e8e93,0xd69ff06f,0x78337,0x130313,0x1331313,0x6f8fb3,0x9c5d606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xae9d606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xc0dd606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xd31d606f,0xc00cd37,0xfd0d13,0x10d1d13,0x3d0d13,0x12d1d13,0x6d0d13,0xcedff06f,0xc00c337,0xf30313,0x1031313,0x330313,0x1231313,0x630313,0xb20aa06f,0x380434a3,0x4f8f93,0x490913,0x4d8d93,0x8067]
+def stub : List (BitVec 32) := [0xd3a37,0xc04a0a13,0xf2ab7,0xb05a8a93,0x3100006f,0x13,0x13,0x13,0x13,0xf26b7,0xb0268693,0x2840006f,0x13,0x7c937,0xf8190913,0x1391913,0x7f00db7,0x1004b7,0xf0148493,0x640006f,0xffc30193,0x19863,0xd3337,0xc0430313,0xe14aa06f,0xffb30193,0x19863,0xffc337,0xde030313,0xe00aa06f,0xffa30193,0x19e63,0x2bc0006f,0x13,0x13,0x13,0x13,0xde0aa06f,0xffe30193,0x19863,0xf2337,0xb0230313,0xdccaa06f,0x200006f,0xffc137,0xde010113,0x739b7,0x68198993,0xd99993,0x398993,0x2900006f,0xffd30193,0x19c63,0x73337,0x68130313,0xd31313,0x330313,0xd90aa06f,0x5480106f,0xffa7393,0xffb38393,0x38863,0x538393,0x39463,0x500393,0x839393,0x736333,0x809e393,0x736333,0xbf4aa06f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4c99806f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4dd9806f,0xfee40413,0x41463,0x41e00f33,0x1240413,0x1e36333,0x4f19806f,0xfffb4b13,0x21b1b13,0x21b5b13,0x16eb023,0xfffb4b13,0x21b1b13,0x21b5b13,0xe3cd506f,0xfffb4b13,0x21b5b13,0xf2cd206f,0xfff34313,0x3435313,0xaf5d306f,0xfff54513,0x3455513,0x95cda06f,0xc5f00313,0x1731313,0x1d30313,0xd31313,0xb6330313,0xe31313,0x80030313,0xa05d606f,0xc5f00313,0x1731313,0x1d30313,0xd31313,0xb6330313,0xe31313,0x80030313,0xa89d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0xb09d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0xb89d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0x80030313,0xc05d606f,0xc5f00313,0x1a31313,0xe730313,0xc31313,0xd8b30313,0xc31313,0x80030313,0xc81d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xd01d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xd81d606f,0xc5f00313,0x1931313,0x7330313,0xc31313,0x6c530313,0xd31313,0xdfdd606f,0x3a100e93,0x1ae9e93,0xf19e8e93,0xce9e93,0x275e8e93,0xce9e93,0x800e8e93,0xd69ff06f,0x78337,0x130313,0x1331313,0x6f8fb3,0x9c5d606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xae9d606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xc0dd606f,0x78337,0x130313,0x1331313,0x6f8fb3,0xd31d606f,0xc00cd37,0xfd0d13,0x10d1d13,0x3d0d13,0x12d1d13,0x6d0d13,0xcedff06f,0xc00c337,0xf30313,0x1031313,0x330313,0x1231313,0x630313,0xb20aa06f,0x380434a3,0x4f8f93,0x490913,0x4d8d93,0x8067]
 def look (k : Nat) (n : Nat) : Option (BitVec 32) :=
   if start k ≤ n ∧ n < endWord k then (words k)[n-start k]?
   else if 88780 ≤ n ∧ n < 88999 then stub[n-88780]? else none
@@ -1153,7 +1153,7 @@ theorem stage_good {sig : WCT9.Signature} {hints : BitVec 16} {index n : Nat} {v
       floorLt := hintFloor_lt (route index lay).1 hints lay,
       floorTop := fun he => by
         change lay=0 at he
-        change hintFloor leaf hints lay = max 16 (LocalRouteMachineHelpers.poolForLeaf leaf-67)
+        change hintFloor leaf hints lay = max 16 (LocalRouteMachineHelpers.poolForLeaf leaf-71)
         rw [he]
         exact SigGolfCandidate.T3M.Search.CanonicalExpandHooks.hintFloor_top leaf hints,
       hintsLt := hI.hintsLt, floorEq := rfl,
@@ -1780,7 +1780,7 @@ def policyCondition (index : Nat) (hints : BitVec 16) (digits : List (List Nat))
   let r1:=(SharedForest.requiredCredit index)-CanonicalPolicy.credit 0 (lows.getD 0 true) (digits.getD 0 [])-SharedForest.LocalRoute.ownSave index 1
   let r2:=r1-CanonicalPolicy.credit 1 (lows.getD 1 true) (digits.getD 1 [])-SharedForest.LocalRoute.ownSave index 2
   let r3:=r2-CanonicalPolicy.credit 2 (lows.getD 2 true) (digits.getD 2 [])-SharedForest.LocalRoute.ownSave index 3
-  r1<68 ∧ r2<48 ∧ r3<27 ∧
+  r1<72 ∧ r2<52 ∧ r3<27 ∧
     hints.toNat/729=ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r1 ∧
     hints.toNat/27%27=ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r2 ∧ hints.toNat%27=ClaudeWCT.WCT9.Policy75Safe23.lowerThreeFloor r3
 
@@ -1813,11 +1813,11 @@ theorem policyCondition_iff (index : Nat) (hints : BitVec 16) (digits : List (Li
     rw [ClaudeWCT.WCT9.Policy75Safe23.lower_three_progress _ hR3]
     exact he3
   · rintro ⟨hH,he1,he2,he3⟩
-    have hr1 : (SharedForest.requiredCredit index)-CanonicalPolicy.credit 0 (lows.getD 0 true) (digits.getD 0 [])-SharedForest.LocalRoute.ownSave index 1<68 := by omega
+    have hr1 : (SharedForest.requiredCredit index)-CanonicalPolicy.credit 0 (lows.getD 0 true) (digits.getD 0 [])-SharedForest.LocalRoute.ownSave index 1<72 := by omega
     have ht1 := (ClaudeWCT.WCT9.Policy75Safe23.lower_one_progress ⟨_,hr1⟩).2
     simp only [Fin.val_mk] at ht1
     have hr2 : (SharedForest.requiredCredit index)-CanonicalPolicy.credit 0 (lows.getD 0 true) (digits.getD 0 [])-SharedForest.LocalRoute.ownSave index 1-
-        CanonicalPolicy.credit 1 (lows.getD 1 true) (digits.getD 1 [])-SharedForest.LocalRoute.ownSave index 2<48 := by
+        CanonicalPolicy.credit 1 (lows.getD 1 true) (digits.getD 1 [])-SharedForest.LocalRoute.ownSave index 2<52 := by
       rw [←he1] at ht1
       omega
     have ht2 := (ClaudeWCT.WCT9.Policy75Safe23.lower_two_progress ⟨_,hr2⟩).2
@@ -1865,11 +1865,11 @@ set_option Elab.async false
 def Tables (s : MachineState) : Prop :=
   ∀i,i<2160 → s.getByte (BitVec.ofNat 64 (16747408+i))=Images.expandSharedData.getD i 0
 
-theorem threshold1_lt (r : Nat) (hr : r<68) : ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r<27 := by
-  have h : ∀r:Fin 68,ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r.val<27 := by decide +kernel
+theorem threshold1_lt (r : Nat) (hr : r<72) : ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r<27 := by
+  have h : ∀r:Fin 72,ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r.val<27 := by decide +kernel
   exact h ⟨r,hr⟩
-theorem threshold2_lt (r : Nat) (hr : r<48) : ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r<27 := by
-  have h : ∀r:Fin 48,ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r.val<27 := by decide +kernel
+theorem threshold2_lt (r : Nat) (hr : r<52) : ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r<27 := by
+  have h : ∀r:Fin 52,ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r.val<27 := by decide +kernel
   exact h ⟨r,hr⟩
 end ClaudeWCT.W9.Machine.Expand.SharedValidate
 
@@ -5580,7 +5580,7 @@ sym_block zero0Run := symRun {noAlias:=true} zero0Code (pcOf 46937) 20
 def sub0Code : List (BitVec 32) := [0x406a8ab3]
 sym_block sub0Run := symRun {noAlias:=true} sub0Code (pcOf 46939) 20
 theorem first0_steps {im : Image} (hc : CodeAt im (pcOf 46933) first0Code)
-    (s : MachineState) (hp : s.pc=pcOf 46933) (R C : Nat) (hR : R≤86) (hC : C<2^64)
+    (s : MachineState) (hp : s.pc=pcOf 46933) (R C : Nat) (hR : R≤90) (hC : C<2^64)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (hm : s.getMem 417856=BitVec.ofNat 64 C) :
     ∃t,Steps im s 4 4 t ∧ t.pc=(if C<R then pcOf 46939 else pcOf 46937) ∧
       t.getReg .x6=BitVec.ofNat 64 C ∧ RegsExcept s t [.x6,.x28] ∧ Frame s t (fun _=>False) := by
@@ -5606,7 +5606,7 @@ theorem zero0_steps {im : Image} (hc : CodeAt im (pcOf 46937) zero0Code)
   · intro A hA hn;rfl
 
 theorem sub0_steps {im : Image} (hc : CodeAt im (pcOf 46939) sub0Code)
-    (s : MachineState) (hp : s.pc=pcOf 46939) (R C : Nat) (hR : R≤86) (hC : C<R)
+    (s : MachineState) (hp : s.pc=pcOf 46939) (R C : Nat) (hR : R≤90) (hC : C<R)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (h6 : s.getReg .x6=BitVec.ofNat 64 C) :
     ∃t,Steps im s 1 1 t ∧ t.pc=pcOf 46940 ∧ t.getReg .x21=BitVec.ofNat 64 (R-C) ∧
       RegsExcept s t [.x21] ∧ Frame s t (fun _=>False) := by
@@ -5624,7 +5624,7 @@ class Residual0Code (im : Image) : Prop where
   sub : CodeAt im (pcOf 46939) sub0Code
 
 theorem residual0_steps {im : Image} [hc : Residual0Code im]
-    (s : MachineState) (hp : s.pc=pcOf 46933) (R C : Nat) (hR : R≤86) (hC : C<2^64)
+    (s : MachineState) (hp : s.pc=pcOf 46933) (R C : Nat) (hR : R≤90) (hC : C<2^64)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (hm : s.getMem 417856=BitVec.ofNat 64 C) :
     ∃t n,n≤6 ∧ Steps im s n n t ∧ t.pc=pcOf 46940 ∧ t.getReg .x21=BitVec.ofNat 64 (R-C) ∧
       RegsExcept s t [.x6,.x21,.x28] ∧ Frame s t (fun _=>False) := by
@@ -5644,7 +5644,7 @@ sym_block zero1Run := symRun {noAlias:=true} zero1Code (pcOf 46953) 20
 def sub1Code : List (BitVec 32) := [0x406a8ab3]
 sym_block sub1Run := symRun {noAlias:=true} sub1Code (pcOf 46955) 20
 theorem first1_steps {im : Image} (hc : CodeAt im (pcOf 46949) first1Code)
-    (s : MachineState) (hp : s.pc=pcOf 46949) (R C : Nat) (hR : R≤86) (hC : C<2^64)
+    (s : MachineState) (hp : s.pc=pcOf 46949) (R C : Nat) (hR : R≤90) (hC : C<2^64)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (hm : s.getMem 417864=BitVec.ofNat 64 C) :
     ∃t,Steps im s 4 4 t ∧ t.pc=(if C<R then pcOf 46955 else pcOf 46953) ∧
       t.getReg .x6=BitVec.ofNat 64 C ∧ RegsExcept s t [.x6,.x28] ∧ Frame s t (fun _=>False) := by
@@ -5670,7 +5670,7 @@ theorem zero1_steps {im : Image} (hc : CodeAt im (pcOf 46953) zero1Code)
   · intro A hA hn;rfl
 
 theorem sub1_steps {im : Image} (hc : CodeAt im (pcOf 46955) sub1Code)
-    (s : MachineState) (hp : s.pc=pcOf 46955) (R C : Nat) (hR : R≤86) (hC : C<R)
+    (s : MachineState) (hp : s.pc=pcOf 46955) (R C : Nat) (hR : R≤90) (hC : C<R)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (h6 : s.getReg .x6=BitVec.ofNat 64 C) :
     ∃t,Steps im s 1 1 t ∧ t.pc=pcOf 46956 ∧ t.getReg .x21=BitVec.ofNat 64 (R-C) ∧
       RegsExcept s t [.x21] ∧ Frame s t (fun _=>False) := by
@@ -5688,7 +5688,7 @@ class Residual1Code (im : Image) : Prop where
   sub : CodeAt im (pcOf 46955) sub1Code
 
 theorem residual1_steps {im : Image} [hc : Residual1Code im]
-    (s : MachineState) (hp : s.pc=pcOf 46949) (R C : Nat) (hR : R≤86) (hC : C<2^64)
+    (s : MachineState) (hp : s.pc=pcOf 46949) (R C : Nat) (hR : R≤90) (hC : C<2^64)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (hm : s.getMem 417864=BitVec.ofNat 64 C) :
     ∃t n,n≤6 ∧ Steps im s n n t ∧ t.pc=pcOf 46956 ∧ t.getReg .x21=BitVec.ofNat 64 (R-C) ∧
       RegsExcept s t [.x6,.x21,.x28] ∧ Frame s t (fun _=>False) := by
@@ -5708,7 +5708,7 @@ sym_block zero2Run := symRun {noAlias:=true} zero2Code (pcOf 46970) 20
 def sub2Code : List (BitVec 32) := [0x406a8ab3]
 sym_block sub2Run := symRun {noAlias:=true} sub2Code (pcOf 46972) 20
 theorem first2_steps {im : Image} (hc : CodeAt im (pcOf 46966) first2Code)
-    (s : MachineState) (hp : s.pc=pcOf 46966) (R C : Nat) (hR : R≤86) (hC : C<2^64)
+    (s : MachineState) (hp : s.pc=pcOf 46966) (R C : Nat) (hR : R≤90) (hC : C<2^64)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (hm : s.getMem 417872=BitVec.ofNat 64 C) :
     ∃t,Steps im s 4 4 t ∧ t.pc=(if C<R then pcOf 46972 else pcOf 46970) ∧
       t.getReg .x6=BitVec.ofNat 64 C ∧ RegsExcept s t [.x6,.x28] ∧ Frame s t (fun _=>False) := by
@@ -5734,7 +5734,7 @@ theorem zero2_steps {im : Image} (hc : CodeAt im (pcOf 46970) zero2Code)
   · intro A hA hn;rfl
 
 theorem sub2_steps {im : Image} (hc : CodeAt im (pcOf 46972) sub2Code)
-    (s : MachineState) (hp : s.pc=pcOf 46972) (R C : Nat) (hR : R≤86) (hC : C<R)
+    (s : MachineState) (hp : s.pc=pcOf 46972) (R C : Nat) (hR : R≤90) (hC : C<R)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (h6 : s.getReg .x6=BitVec.ofNat 64 C) :
     ∃t,Steps im s 1 1 t ∧ t.pc=pcOf 46973 ∧ t.getReg .x21=BitVec.ofNat 64 (R-C) ∧
       RegsExcept s t [.x21] ∧ Frame s t (fun _=>False) := by
@@ -5752,7 +5752,7 @@ class Residual2Code (im : Image) : Prop where
   sub : CodeAt im (pcOf 46972) sub2Code
 
 theorem residual2_steps {im : Image} [hc : Residual2Code im]
-    (s : MachineState) (hp : s.pc=pcOf 46966) (R C : Nat) (hR : R≤86) (hC : C<2^64)
+    (s : MachineState) (hp : s.pc=pcOf 46966) (R C : Nat) (hR : R≤90) (hC : C<2^64)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (hm : s.getMem 417872=BitVec.ofNat 64 C) :
     ∃t n,n≤6 ∧ Steps im s n n t ∧ t.pc=pcOf 46973 ∧ t.getReg .x21=BitVec.ofNat 64 (R-C) ∧
       RegsExcept s t [.x6,.x21,.x28] ∧ Frame s t (fun _=>False) := by
@@ -5774,9 +5774,9 @@ set_option maxHeartbeats 1500000
 set_option maxRecDepth 10000
 def initCode : List (BitVec 32) := [0x38c0706f]
 sym_block initRun := symRun {noAlias:=true} initCode (pcOf 46929) 100
-def range1Code : List (BitVec 32) := [0x4400393,0x87afc63]
+def range1Code : List (BitVec 32) := [0x4800393,0x87afc63]
 sym_block range1Run := symRun {noAlias:=true} range1Code (pcOf 46940) 100
-def range2Code : List (BitVec 32) := [0x3000393,0x47afc63]
+def range2Code : List (BitVec 32) := [0x3400393,0x47afc63]
 sym_block range2Run := symRun {noAlias:=true} range2Code (pcOf 46956) 100
 def range3Code : List (BitVec 32) := [0x1b00393,0x7afa63]
 sym_block range3Run := symRun {noAlias:=true} range3Code (pcOf 46973) 100
@@ -5786,7 +5786,7 @@ def lastCode : List (BitVec 32) := [0x5e52706f]
 sym_block lastRun := symRun {noAlias:=true} lastCode (pcOf 46975) 100
 def l3eCode : List (BitVec 32) := [0x8abe13,0x800e93,0x415e8eb3,0x3ce8eb3,0x15e8eb3,0x13,0x13,0x13,0x13,0x57c0006f]
 sym_block l3eRun := symRun {noAlias:=true} l3eCode (pcOf 87800) 100
-def l3HelperCode : List (BitVec 32) := [0x9ec393,0x13b393,0x7e8eb3,0x1b00393,0x27a7e33,0xa9de10e3,0xa79ff06f]
+def l3HelperCode : List (BitVec 32) := [0x10eb393,0x1d3f3b3,0x7e8eb3,0x1b00393,0x27a7e33,0xa9de10e3,0xa79ff06f]
 sym_block l3HelperRun := symRun {noAlias:=true} (l3HelperCode.take 6) (pcOf 88160) 100
 sym_block l3HelperJump := symRun {noAlias:=true} (l3HelperCode.drop 6) (pcOf 88166) 10
 def l3OkCode : List (BitVec 32) := [0x89cd406f]
@@ -5798,31 +5798,31 @@ sym_block goodRun := symRun {noAlias:=true} goodCode (pcOf 46978) 100
 def badCode : List (BitVec 32) := [0xf7cd206f]
 sym_block badRun := symRun {noAlias:=true} badCode (pcOf 46979) 100
 theorem range1_steps {im : Image} (hc : CodeAt im (pcOf 46940) range1Code)
-    (s : MachineState) (hp : s.pc=pcOf 46940) (R : Nat) (hR : R≤86)
+    (s : MachineState) (hp : s.pc=pcOf 46940) (R : Nat) (hR : R≤90)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) :
-    ∃t,Steps im s 2 2 t ∧ t.pc=(if R<68 then pcOf 46942 else pcOf 46979) ∧
+    ∃t,Steps im s 2 2 t ∧ t.pc=(if R<72 then pcOf 46942 else pcOf 46979) ∧
       RegsExcept s t [.x7] ∧ Frame s t (fun _=>False) := by
   refine ⟨_,symRun_sound range1Run hc s hp (by simp [range1Run.res,rv_simp]),?_,?_,?_⟩
   · simp only [Result.toState_pc,range1Run.res]
     t3n [h21]
     simp only [BitVec.ult,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (show R<2^64 by omega),decide_eq_true_eq]
-    by_cases h : R<68 <;> simp [h]
+    by_cases h : R<72 <;> simp [h]
   · intro r hr;cases r <;> first | exact (hr (by decide)).elim | rfl
   · intro A hA hn;rfl
 theorem range2_steps {im : Image} (hc : CodeAt im (pcOf 46956) range2Code)
-    (s : MachineState) (hp : s.pc=pcOf 46956) (R : Nat) (hR : R≤86)
+    (s : MachineState) (hp : s.pc=pcOf 46956) (R : Nat) (hR : R≤90)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) :
-    ∃t,Steps im s 2 2 t ∧ t.pc=(if R<48 then pcOf 46958 else pcOf 46979) ∧
+    ∃t,Steps im s 2 2 t ∧ t.pc=(if R<52 then pcOf 46958 else pcOf 46979) ∧
       RegsExcept s t [.x7] ∧ Frame s t (fun _=>False) := by
   refine ⟨_,symRun_sound range2Run hc s hp (by simp [range2Run.res,rv_simp]),?_,?_,?_⟩
   · simp only [Result.toState_pc,range2Run.res]
     t3n [h21]
     simp only [BitVec.ult,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (show R<2^64 by omega),decide_eq_true_eq]
-    by_cases h : R<48 <;> simp [h]
+    by_cases h : R<52 <;> simp [h]
   · intro r hr;cases r <;> first | exact (hr (by decide)).elim | rfl
   · intro A hA hn;rfl
 theorem range3_steps {im : Image} (hc : CodeAt im (pcOf 46973) range3Code)
-    (s : MachineState) (hp : s.pc=pcOf 46973) (R : Nat) (hR : R≤86)
+    (s : MachineState) (hp : s.pc=pcOf 46973) (R : Nat) (hR : R≤90)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) :
     ∃t,Steps im s 2 2 t ∧ t.pc=(if R<27 then pcOf 46975 else pcOf 46979) ∧
       RegsExcept s t [.x7] ∧ Frame s t (fun _=>False) := by
@@ -5838,7 +5838,7 @@ theorem init_steps {im : Image} (hc : CodeAt im (pcOf 46929) initCode)
     (s : MachineState) (hp : s.pc=pcOf 46929) (index H : Nat) (hi : index<2^31)
     (hmidx : s.getMem (0x20550#64)=BitVec.ofNat 64 index)
     (hm : s.getMem (0x66000#64)=BitVec.ofNat 64 H) :
-    ∃t,Steps im s 51 51 t ∧ t.pc=pcOf 46933 ∧ t.getReg .x20=BitVec.ofNat 64 H ∧
+    ∃t,Steps im s 64 64 t ∧ t.pc=pcOf 46933 ∧ t.getReg .x20=BitVec.ofNat 64 H ∧
       t.getReg .x21=BitVec.ofNat 64 (SigGolfCandidate.Research.SharedForest.requiredCredit index) ∧
       RegsExcept s t [.x20,.x21,.x28] ∧ Frame s t (fun _=>False) := by
   obtain ⟨u,su,pu,ru,fu⟩ := SigGolfCandidate.T3M.Search.T51.jump_hook (k:=46929) (t:=54324)
@@ -5882,8 +5882,8 @@ def l3BaseVal (R : Word) : Word :=
   (8#64 - R) * (if R.ult 8#64 then 1#64 else 0#64) + R
 def l3Val (R : Word) : Word :=
   let f := l3BaseVal R
-  f + (if (f ^^^ 9#64).ult 1#64 then 1#64 else 0#64)
-theorem l3Val_table : ∀ R : Fin 87,
+  f + ((if f.ult 16#64 then 1#64 else 0#64) &&& f)
+theorem l3Val_table : ∀ R : Fin 91,
     l3Val (BitVec.ofNat 64 R.val) = BitVec.ofNat 64 (ClaudeWCT.WCT9.Policy75Safe23.lowerThreeFloor R.val) := by
   decide +kernel
 end ClaudeWCT.W9.Machine.Expand.SharedValidateV6
@@ -6006,7 +6006,7 @@ theorem lookup1_steps {im : Image}
     (hpre : CodeAt im (pcOf 46942) lookup1PreCode)
     (hload : CodeAt im (pcOf 46945) lookup1LoadCode)
     (hpost : CodeAt im (pcOf 46946) lookup1PostCode)
-    (s : MachineState) (hp : s.pc=pcOf 46942) (R H F : Nat) (hR : R<68) (hH : H<16384) (hF : F<27)
+    (s : MachineState) (hp : s.pc=pcOf 46942) (R H F : Nat) (hR : R<72) (hH : H<16384) (hF : F<27)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (h20 : s.getReg .x20=BitVec.ofNat 64 H)
     (hm : s.getByte (BitVec.ofNat 64 (16759296+R))=BitVec.ofNat 8 F) :
     ∃t,Steps im s 7 10 t ∧ t.pc=(if F=H/729 then pcOf 46949 else pcOf 46979) ∧
@@ -6022,7 +6022,7 @@ theorem lookup2_steps {im : Image}
     (hpre : CodeAt im (pcOf 46958) lookup2PreCode)
     (hload : CodeAt im (pcOf 46961) lookup2LoadCode)
     (hpost : CodeAt im (pcOf 46962) lookup2PostCode)
-    (s : MachineState) (hp : s.pc=pcOf 46958) (R H F : Nat) (hR : R<48) (hH : H<16384) (hF : F<27)
+    (s : MachineState) (hp : s.pc=pcOf 46958) (R H F : Nat) (hR : R<52) (hH : H<16384) (hF : F<27)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (h20 : s.getReg .x20=BitVec.ofNat 64 H)
     (hm : s.getByte (BitVec.ofNat 64 (16759368+R))=BitVec.ofNat 8 F) :
     ∃t,Steps im s 8 14 t ∧ t.pc=(if F=H/27%27 then pcOf 46966 else pcOf 46979) ∧
@@ -6037,7 +6037,7 @@ theorem lookup2_steps {im : Image}
 theorem last_steps {im : Image} (hc : CodeAt im (pcOf 46975) lastCode) (he : CodeAt im (pcOf 87800) l3eCode)
     (hh : CodeAt im (pcOf 88160) l3HelperCode)
     (hok : CodeAt im (pcOf 87812) l3OkCode) (hbad : CodeAt im (pcOf 87813) l3BadCode)
-    (s : MachineState) (hp : s.pc=pcOf 46975) (R H : Nat) (hR : R≤86) (hH : H<16384)
+    (s : MachineState) (hp : s.pc=pcOf 46975) (R H : Nat) (hR : R≤90) (hH : H<16384)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (h20 : s.getReg .x20=BitVec.ofNat 64 H) :
     ∃t n c,n≤19 ∧ c≤35 ∧ Steps im s n c t ∧
       t.pc=(if H%27=ClaudeWCT.WCT9.Policy75Safe23.lowerThreeFloor R then pcOf 42795 else pcOf 46979) ∧
@@ -6060,7 +6060,7 @@ theorem last_steps {im : Image} (hc : CodeAt im (pcOf 46975) lastCode) (he : Cod
   have s3 := symRun_sound l3HelperRun hc6 w pw (by simp [l3HelperRun.res,rv_simp])
   let v := l3HelperRun.res.toState w
   have v29 : v.getReg .x29=BitVec.ofNat 64 (ClaudeWCT.WCT9.Policy75Safe23.lowerThreeFloor R) := by
-    have hv : v.getReg .x29=w.getReg .x29+(if ((w.getReg .x29) ^^^ 9#64).ult 1#64 then 1#64 else 0#64) := by
+    have hv : v.getReg .x29=w.getReg .x29+((if (w.getReg .x29).ult 16#64 then 1#64 else 0#64) &&& w.getReg .x29) := by
       simp only [v,Result.toState_getReg,l3HelperRun.res,rv_simp] <;> rfl
     rw [hv,hw,ru.get (by decide),h21]
     exact l3Val_table ⟨R,by omega⟩
@@ -6139,20 +6139,20 @@ structure Code (im : Image) : Prop where
 
 def regs : List Reg := [.x6,.x7,.x21,.x28,.x29]
 theorem phase1_steps {im : Image} (hc : Code im)
-    (s : MachineState) (hp : s.pc=pcOf 46933) (index R C H : Nat) (hi : index<2^64) (hR : R≤86) (hC : C<2^64) (hH : H<16384)
+    (s : MachineState) (hp : s.pc=pcOf 46933) (index R C H : Nat) (hi : index<2^64) (hR : R≤90) (hC : C<2^64) (hH : H<16384)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (h20 : s.getReg .x20=BitVec.ofNat 64 H)
     (hindex : s.getMem (0x20550#64)=BitVec.ofNat 64 index)
     (hm : s.getMem (417856#64)=BitVec.ofNat 64 C)
-    (T : Nat→Nat) (hT : ∀ r,r<68 → T r<27)
-    (hbytes : ∀ r,r<68 → s.getByte (BitVec.ofNat 64 (16759296+r))=BitVec.ofNat 8 (T r)) :
-    ∃t n c,n≤33 ∧ c≤36 ∧ Steps im s n c t ∧
-      t.pc=(if (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)<68 ∧ H/729=T ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)) then pcOf 46949 else pcOf 46979) ∧
+    (T : Nat→Nat) (hT : ∀ r,r<72 → T r<27)
+    (hbytes : ∀ r,r<72 → s.getByte (BitVec.ofNat 64 (16759296+r))=BitVec.ofNat 8 (T r)) :
+    ∃t n c,n≤83 ∧ c≤86 ∧ Steps im s n c t ∧
+      t.pc=(if (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)<72 ∧ H/729=T ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)) then pcOf 46949 else pcOf 46979) ∧
       t.getReg .x21=BitVec.ofNat 64 ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)) ∧ RegsExcept s t regs ∧ Frame s t (fun _=>False) := by
   obtain ⟨u,n,hn,su,pu,u21,ru,fu⟩:=LocalRouteResiduals.residual0_steps hc.r0 s hp index R C hi hR hC h21 hm hindex
   simp only [Nat.reducePow,Nat.div_one] at u21
   rw [← SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave_one_div] at u21
   obtain ⟨v,sv,pv,rv,fv⟩:=range1_steps hc.range1 u pu ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)) (by omega) u21
-  by_cases hlt : (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)<68
+  by_cases hlt : (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)<72
   · rw [if_pos hlt] at pv
     obtain ⟨t,st,pt,rt,ft⟩:=lookup1_steps hc.lookup1Pre hc.lookup1Load hc.lookup1Post v pv
       ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)) H (T ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1))) hlt hH (hT _ hlt)
@@ -6171,20 +6171,20 @@ theorem phase1_steps {im : Image} (hc : Code im)
     · exact (ru.trans rv).mono (by decide)
     · exact (fu.trans fv).mono (by simp)
 theorem phase2_steps {im : Image} (hc : Code im)
-    (s : MachineState) (hp : s.pc=pcOf 46949) (index R C H : Nat) (hi : index<2^64) (hR : R≤86) (hC : C<2^64) (hH : H<16384)
+    (s : MachineState) (hp : s.pc=pcOf 46949) (index R C H : Nat) (hi : index<2^64) (hR : R≤90) (hC : C<2^64) (hH : H<16384)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (h20 : s.getReg .x20=BitVec.ofNat 64 H)
     (hindex : s.getMem (0x20550#64)=BitVec.ofNat 64 index)
     (hm : s.getMem (417864#64)=BitVec.ofNat 64 C)
-    (T : Nat→Nat) (hT : ∀ r,r<48 → T r<27)
-    (hbytes : ∀ r,r<48 → s.getByte (BitVec.ofNat 64 (16759368+r))=BitVec.ofNat 8 (T r)) :
-    ∃t n c,n≤28 ∧ c≤34 ∧ Steps im s n c t ∧
-      t.pc=(if (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)<48 ∧ H/27%27=T ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)) then pcOf 46966 else pcOf 46979) ∧
+    (T : Nat→Nat) (hT : ∀ r,r<52 → T r<27)
+    (hbytes : ∀ r,r<52 → s.getByte (BitVec.ofNat 64 (16759368+r))=BitVec.ofNat 8 (T r)) :
+    ∃t n c,n≤54 ∧ c≤60 ∧ Steps im s n c t ∧
+      t.pc=(if (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)<52 ∧ H/27%27=T ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)) then pcOf 46966 else pcOf 46979) ∧
       t.getReg .x21=BitVec.ofNat 64 ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)) ∧ RegsExcept s t regs ∧ Frame s t (fun _=>False) := by
   obtain ⟨u,n,hn,su,pu,u21,ru,fu⟩:=LocalRouteResiduals.residual1_steps hc.r1 s hp index R C hi hR hC h21 hm hindex
   simp only [Nat.reducePow,Nat.div_one] at u21
   rw [← SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave_two_div] at u21
   obtain ⟨v,sv,pv,rv,fv⟩:=range2_steps hc.range2 u pu ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)) (by omega) u21
-  by_cases hlt : (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)<48
+  by_cases hlt : (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)<52
   · rw [if_pos hlt] at pv
     obtain ⟨t,st,pt,rt,ft⟩:=lookup2_steps hc.lookup2Pre hc.lookup2Load hc.lookup2Post v pv
       ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)) H (T ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2))) hlt hH (hT _ hlt)
@@ -6203,11 +6203,11 @@ theorem phase2_steps {im : Image} (hc : Code im)
     · exact (ru.trans rv).mono (by decide)
     · exact (fu.trans fv).mono (by simp)
 theorem phase3_steps {im : Image} (hc : Code im)
-    (s : MachineState) (hp : s.pc=pcOf 46966) (index R C H : Nat) (hi : index<2^64) (hR : R≤86) (hC : C<2^64) (hH : H<16384)
+    (s : MachineState) (hp : s.pc=pcOf 46966) (index R C H : Nat) (hi : index<2^64) (hR : R≤90) (hC : C<2^64) (hH : H<16384)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (h20 : s.getReg .x20=BitVec.ofNat 64 H)
     (hindex : s.getMem (0x20550#64)=BitVec.ofNat 64 index)
     (hm : s.getMem (417872#64)=BitVec.ofNat 64 C) :
-    ∃t n c,n≤38 ∧ c≤54 ∧ Steps im s n c t ∧
+    ∃t n c,n≤64 ∧ c≤80 ∧ Steps im s n c t ∧
       t.pc=(if (R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 3)<27 ∧ H%27=ClaudeWCT.WCT9.Policy75Safe23.lowerThreeFloor ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 3)) then pcOf 42795 else pcOf 46979) ∧
       t.getReg .x21=BitVec.ofNat 64 ((R-C-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 3)) ∧ RegsExcept s t regs ∧ Frame s t (fun _=>False) := by
   obtain ⟨u,n,hn,su,pu,u21,ru,fu⟩:=LocalRouteResiduals.residual2_steps hc.r2 s hp index R C hi hR hC h21 hm hindex
@@ -6242,7 +6242,7 @@ abbrev Condition (index H C0 C1 C2 : Nat) (T1 T2 : Nat→Nat) : Prop :=
   let R1:=(SigGolfCandidate.Research.SharedForest.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1
   let R2:=R1-C1-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2
   let R3:=R2-C2-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 3
-  R1<68 ∧ R2<48 ∧ R3<27 ∧ H/729=T1 R1 ∧ H/27%27=T2 R2 ∧ H%27=ClaudeWCT.WCT9.Policy75Safe23.lowerThreeFloor R3
+  R1<72 ∧ R2<52 ∧ R3<27 ∧ H/729=T1 R1 ∧ H/27%27=T2 R2 ∧ H%27=ClaudeWCT.WCT9.Policy75Safe23.lowerThreeFloor R3
 
 theorem validate_steps {im : Image} (hc : Code im)
     (s : MachineState) (hp : s.pc=pcOf 46929) (index : Nat) (hi : index<2^31)
@@ -6252,10 +6252,10 @@ theorem validate_steps {im : Image} (hc : Code im)
     (hm0 : s.getMem (417856#64)=BitVec.ofNat 64 C0)
     (hm1 : s.getMem (417864#64)=BitVec.ofNat 64 C1)
     (hm2 : s.getMem (417872#64)=BitVec.ofNat 64 C2)
-    (T1 T2 : Nat→Nat) (ht1 : ∀r,r<68→T1 r<27) (ht2 : ∀r,r<48→T2 r<27)
-    (hb1 : ∀r,r<68→s.getByte (BitVec.ofNat 64 (16759296+r))=BitVec.ofNat 8 (T1 r))
-    (hb2 : ∀r,r<48→s.getByte (BitVec.ofNat 64 (16759368+r))=BitVec.ofNat 8 (T2 r)) :
-    ∃t n c,n≤151 ∧ c≤176 ∧ Steps im s n c t ∧
+    (T1 T2 : Nat→Nat) (ht1 : ∀r,r<72→T1 r<27) (ht2 : ∀r,r<52→T2 r<27)
+    (hb1 : ∀r,r<72→s.getByte (BitVec.ofNat 64 (16759296+r))=BitVec.ofNat 8 (T1 r))
+    (hb2 : ∀r,r<52→s.getByte (BitVec.ofNat 64 (16759368+r))=BitVec.ofNat 8 (T2 r)) :
+    ∃t n c,n≤266 ∧ c≤291 ∧ Steps im s n c t ∧
       t.pc=(if Condition index H C0 C1 C2 T1 T2 then pcOf 42795 else pcOf 354) ∧
       RegsExcept s t [.x6,.x7,.x20,.x21,.x28,.x29] ∧ Frame s t (fun _=>False) := by
   obtain ⟨u,su,pu,u20,u21,ru,fu⟩:=init_steps hc.init hc.poolHelper s hp index H hi hmidx hm
@@ -6264,14 +6264,14 @@ theorem validate_steps {im : Image} (hc : Code im)
     (by rw [fu.get (by decide) (by simp)];exact hmidx)
     (by rw [fu.get (by decide) (by simp)];exact hm0) T1 ht1
     (fun r hr=>by rw [fu.getByte (by omega) (by simp)];exact hb1 r hr)
-  by_cases h1 : (SigGolfCandidate.Research.SharedForest.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1<68 ∧ H/729=T1 ((SigGolfCandidate.Research.SharedForest.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)
+  by_cases h1 : (SigGolfCandidate.Research.SharedForest.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1<72 ∧ H/729=T1 ((SigGolfCandidate.Research.SharedForest.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1)
   · rw [if_pos h1] at pv
     obtain ⟨w,n2,c2,hn2,hc2,sw,pw,w21,rw_,fw⟩:=phase2_steps hc v pv index ((SigGolfCandidate.Research.SharedForest.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1) C1 H (by omega) (by omega) hC1 hH v21
       (by rw [rv.get (by decide)];exact u20)
       (by rw [fv.get (by decide) (by simp),fu.get (by decide) (by simp)];exact hmidx)
       (by rw [fv.get (by decide) (by simp),fu.get (by decide) (by simp)];exact hm1) T2 ht2
       (fun r hr=>by rw [fv.getByte (by omega) (by simp),fu.getByte (by omega) (by simp)];exact hb2 r hr)
-    by_cases h2 : (SigGolfCandidate.Research.SharedForest.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1-C1-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2<48 ∧ H/27%27=T2 ((SigGolfCandidate.Research.SharedForest.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1-C1-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)
+    by_cases h2 : (SigGolfCandidate.Research.SharedForest.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1-C1-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2<52 ∧ H/27%27=T2 ((SigGolfCandidate.Research.SharedForest.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1-C1-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2)
     · rw [if_pos h2] at pw
       obtain ⟨x,n3,c3,hn3,hc3,sx,px,x21,rx,fx⟩:=phase3_steps hc w pw index ((SigGolfCandidate.Research.SharedForest.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1-C1-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2) C2 H (by omega) (by omega) hC2 hH w21
         (by rw [rw_.get (by decide),rv.get (by decide)];exact u20)
@@ -6280,28 +6280,28 @@ theorem validate_steps {im : Image} (hc : Code im)
       by_cases h3 : (SigGolfCandidate.Research.SharedForest.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1-C1-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2-C2-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 3<27 ∧ H%27=ClaudeWCT.WCT9.Policy75Safe23.lowerThreeFloor ((SigGolfCandidate.Research.SharedForest.requiredCredit index)-C0-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1-C1-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2-C2-SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 3)
       · rw [if_pos h3] at px
         -- Y5: the L3 check at 87812 jumps to 42795 directly (word 46978 is not visited on success).
-        refine ⟨x,51+n1+n2+n3,51+c1+c2+c3,by omega,by omega,((su.trans sv).trans sw).trans sx,?_,?_,?_⟩
+        refine ⟨x,64+n1+n2+n3,64+c1+c2+c3,by omega,by omega,((su.trans sv).trans sw).trans sx,?_,?_,?_⟩
         · have hcond : Condition index H C0 C1 C2 T1 T2 := by exact ⟨h1.1,h2.1,h3.1,h1.2,h2.2,h3.2⟩
           simpa only [if_pos hcond] using px
         · exact (((ru.trans rv).trans rw_).trans rx).mono (by decide)
         · exact (((fu.trans fv).trans fw).trans fx).mono (by simp)
       · rw [if_neg h3] at px
         obtain ⟨t,st,pt,rt,ft⟩:=bad_steps hc.bad x px
-        refine ⟨t,51+n1+n2+n3+1,51+c1+c2+c3+1,by omega,by omega,(((su.trans sv).trans sw).trans sx).trans st,?_,?_,?_⟩
+        refine ⟨t,64+n1+n2+n3+1,64+c1+c2+c3+1,by omega,by omega,(((su.trans sv).trans sw).trans sx).trans st,?_,?_,?_⟩
         · have hcond : ¬Condition index H C0 C1 C2 T1 T2 := by intro h;exact h3 ⟨h.2.2.1,h.2.2.2.2.2⟩
           simpa [hcond] using pt
         · exact ((((ru.trans rv).trans rw_).trans rx).trans rt).mono (by decide)
         · exact ((((fu.trans fv).trans fw).trans fx).trans ft).mono (by simp)
     · rw [if_neg h2] at pw
       obtain ⟨t,st,pt,rt,ft⟩:=bad_steps hc.bad w pw
-      refine ⟨t,51+n1+n2+1,51+c1+c2+1,by omega,by omega,((su.trans sv).trans sw).trans st,?_,?_,?_⟩
+      refine ⟨t,64+n1+n2+1,64+c1+c2+1,by omega,by omega,((su.trans sv).trans sw).trans st,?_,?_,?_⟩
       · have hcond : ¬Condition index H C0 C1 C2 T1 T2 := by intro h;exact h2 ⟨h.2.1,h.2.2.2.2.1⟩
         simpa [hcond] using pt
       · exact (((ru.trans rv).trans rw_).trans rt).mono (by decide)
       · exact (((fu.trans fv).trans fw).trans ft).mono (by simp)
   · rw [if_neg h1] at pv
     obtain ⟨t,st,pt,rt,ft⟩:=bad_steps hc.bad v pv
-    refine ⟨t,51+n1+1,51+c1+1,by omega,by omega,(su.trans sv).trans st,?_,?_,?_⟩
+    refine ⟨t,64+n1+1,64+c1+1,by omega,by omega,(su.trans sv).trans st,?_,?_,?_⟩
     · have hcond : ¬Condition index H C0 C1 C2 T1 T2 := by intro h;exact h1 ⟨h.1,h.2.2.2.1⟩
       simpa [hcond] using pt
     · exact ((ru.trans rv).trans rt).mono (by decide)
@@ -6318,8 +6318,11 @@ theorem code_of_driver {im : Image}
     (hy : CodeAt im (pcOf 84000) Images.expandY5Code)
     (hp : TopRoutePool.ExpandAt im)
     (hh0 : CodeAt im (pcOf 88106) LocalRouteMachineHelpers.expand1Code)
+    (hh0t : CodeAt im (pcOf 90281) LocalRouteMachineHelpers.expand1TailCode)
     (hh1 : CodeAt im (pcOf 88072) LocalRouteMachineHelpers.expand2Code)
+    (hh1t : CodeAt im (pcOf 90348) LocalRouteMachineHelpers.expand2TailCode)
     (hh2 : CodeAt im (pcOf 88084) LocalRouteMachineHelpers.expand3Code)
+    (hh2t : CodeAt im (pcOf 90385) LocalRouteMachineHelpers.expand3TailCode)
     (he : CodeAt im (pcOf 88160) l3HelperCode)
     : Code im := by
   constructor
@@ -6328,18 +6331,21 @@ theorem code_of_driver {im : Image}
   · constructor
     · exact SharedCounterHooks.code_slice (off:=1877) hc (by decide +kernel) (by decide +kernel)
     · exact hh0
+    · exact hh0t
     · exact SharedCounterHooks.code_slice (off:=1880) hc (by decide +kernel) (by decide +kernel)
     · exact SharedCounterHooks.code_slice (off:=1881) hc (by decide +kernel) (by decide +kernel)
     · exact SharedCounterHooks.code_slice (off:=1883) hc (by decide +kernel) (by decide +kernel)
   · constructor
     · exact SharedCounterHooks.code_slice (off:=1893) hc (by decide +kernel) (by decide +kernel)
     · exact hh1
+    · exact hh1t
     · exact SharedCounterHooks.code_slice (off:=1896) hc (by decide +kernel) (by decide +kernel)
     · exact SharedCounterHooks.code_slice (off:=1897) hc (by decide +kernel) (by decide +kernel)
     · exact SharedCounterHooks.code_slice (off:=1899) hc (by decide +kernel) (by decide +kernel)
   · constructor
     · exact SharedCounterHooks.code_slice (off:=1910) hc (by decide +kernel) (by decide +kernel)
     · exact hh2
+    · exact hh2t
     · exact SharedCounterHooks.code_slice (off:=1913) hc (by decide +kernel) (by decide +kernel)
     · exact SharedCounterHooks.code_slice (off:=1914) hc (by decide +kernel) (by decide +kernel)
     · exact SharedCounterHooks.code_slice (off:=1916) hc (by decide +kernel) (by decide +kernel)
@@ -6362,6 +6368,9 @@ theorem code_of_driver {im : Image}
 theorem installed_poolHelper : TopRoutePool.ExpandAt Images.expandImage :=
   And.intro (by apply codeAt_t51_at <;> decide +kernel) (by apply codeAt_expand_lastR <;> decide +kernel)
 theorem installed_code : Code Images.expandImage := code_of_driver codeAt_expand_shared_driver ClaudeWCT.W9.Machine.Expand.PrePass.codeAt_y5 installed_poolHelper
+  (by apply codeAt_expand_lastR <;> decide +kernel)
+  (by apply codeAt_expand_lastR <;> decide +kernel)
+  (by apply codeAt_expand_lastR <;> decide +kernel)
   (by apply codeAt_expand_lastR <;> decide +kernel)
   (by apply codeAt_expand_lastR <;> decide +kernel)
   (by apply codeAt_expand_lastR <;> decide +kernel)
@@ -6406,11 +6415,11 @@ theorem validate_source_steps {im : Image} (hc : Code im)
     (hm : s.getMem (0x66000#64)=BitVec.ofNat 64 hints.toNat)
     (hcredits : ∀lay:SigGolfCandidate.T3.Layer,s.getMem (BitVec.ofNat 64 (417856+8*lay.val))=
       BitVec.ofNat 64 (CanonicalPolicy.credit lay (lows.getD lay.val true) (digits.getD lay.val [])))
-    (ht1 : ∀r,r<68→ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r<27)
-    (ht2 : ∀r,r<48→ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r<27)
-    (hb1 : ∀r,r<68→s.getByte (BitVec.ofNat 64 (16759296+r))=BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r))
-    (hb2 : ∀r,r<48→s.getByte (BitVec.ofNat 64 (16759368+r))=BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r)) :
-    ∃t n c,n≤151 ∧ c≤176 ∧ Steps im s n c t ∧
+    (ht1 : ∀r,r<72→ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r<27)
+    (ht2 : ∀r,r<52→ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r<27)
+    (hb1 : ∀r,r<72→s.getByte (BitVec.ofNat 64 (16759296+r))=BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r))
+    (hb2 : ∀r,r<52→s.getByte (BitVec.ofNat 64 (16759368+r))=BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r)) :
+    ∃t n c,n≤266 ∧ c≤291 ∧ Steps im s n c t ∧
       t.pc=(if SharedForest.policyHintsValid index hints digits lows then pcOf 42795 else pcOf 354) ∧
       RegsExcept s t [.x6,.x7,.x20,.x21,.x28,.x29] ∧ Frame s t (fun _=>False) := by
   obtain ⟨t,n,c,hn,hc',st,pt,rt,ft⟩:=validate_steps hc s hp index hi hmidx hints.toNat

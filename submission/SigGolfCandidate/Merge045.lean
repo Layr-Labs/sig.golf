@@ -57,18 +57,17 @@ def xOfB (b : CBytes) : Nat :=
   topBits 7 (cDig b 174) * 2 ^ 21 + topBits 8 (cDig b 175) * 2 ^ 28
 /-- Y5 (hint trim): the hint alphabets `A1 = {6, 11, 14, 16}`, `A2 = {6, 10, 12, 14, 16, 18}`, `A3 = {6, 9, 11..23}`, read
 from an index (the expand decode's additive form). -/
-def hintA1 (i : Nat) : Nat := 10 + (if 1 ≤ i then 4 else 0) + (if 2 ≤ i then 3 else 0) + (if 3 ≤ i then 3 else 0)
-def hintA2 (i : Nat) : Nat := 8 + (if 1 ≤ i then 5 else 0) + (if 2 ≤ i then 3 else 0) + (if 3 ≤ i then 3 else 0) + (if 4 ≤ i then 2 else 0)
-def hintA3 (i : Nat) : Nat := if i = 0 then 8 else i + 9
-/-- Stage 2B: index of a floor in its alphabet (`A1={10,14,17,20}`, `A2={8,13,16,19,21}`, `A3={8,10..26}`). -/
-def hintI1 (f : Nat) : Nat := (if 14 ≤ f then 1 else 0) + (if 17 ≤ f then 1 else 0) + (if 20 ≤ f then 1 else 0)
-def hintI2 (f : Nat) : Nat :=
-  (if 13 ≤ f then 1 else 0) + (if 16 ≤ f then 1 else 0) + (if 19 ≤ f then 1 else 0) + (if 21 ≤ f then 1 else 0)
-def hintI3 (f : Nat) : Nat := if 9 ≤ f ∧ f < 27 then f - 9 else 0
-/-- Stage 2B: radix-27 hint digits `h = 729 f1 + 27 f2 + f3` as index code `t = (i1 * 5 + i2) * 18 + i3 < 360`. -/
-def hintT (h : Nat) : Nat := if h < 16384 then (hintI1 (h / 729) * 5 + hintI2 (h % 729 / 27)) * 18 + hintI3 (h % 27) else h - 16384
-/-- Stage 2B: re-pack index code `t < 360` to `729 A1[t / 90] + 27 A2[t / 18 % 5] + A3[t % 18]`. -/
-def packH (t : Nat) : Nat := 729 * hintA1 (t / 90) + 27 * hintA2 (t / 18 % 5) + hintA3 (t % 18)
+def hintA1 (i : Nat) : Nat := 10 + (if 1 ≤ i then 6 else 0) + (if 2 ≤ i then 4 else 0)
+def hintA2 (i : Nat) : Nat := 11 + 2 * i - (if i < 2 then 1 else 0) - (if i < 1 then 2 else 0)
+def hintA3 (i : Nat) : Nat := if i < 4 then 8 + 2 * i else 12 + i
+/-- Stage 2C: index of a floor in its alphabet (`A1={10,16,20}`, `A2={8,12,15,17,19,21,23,25}`, `A3={8,10,12,14,16..26}`). -/
+def hintI1 (f : Nat) : Nat := (if 16 ≤ f then 1 else 0) + (if 20 ≤ f then 1 else 0)
+def hintI2 (f : Nat) : Nat := if 12 ≤ f then (f - 10) / 2 else 0
+def hintI3 (f : Nat) : Nat := if f < 16 then (f - 8) / 2 else f - 12
+/-- Stage 2C: radix-27 hint digits `h = 729 f1 + 27 f2 + f3` as index code `t = (i1 * 8 + i2) * 15 + i3 < 360`. -/
+def hintT (h : Nat) : Nat := if h < 16384 then (hintI1 (h / 729) * 8 + hintI2 (h % 729 / 27)) * 15 + hintI3 (h % 27) else h - 16384
+/-- Stage 2C: re-pack index code `t < 360` to `729 A1[t / 120] + 27 A2[t / 15 % 8] + A3[t % 15]`. -/
+def packH (t : Nat) : Nat := 729 * hintA1 (t / 120) + 27 * hintA2 (t / 15 % 8) + hintA3 (t % 15)
 /-- R6 (F4), Y5: the 131-bit compact rho/hint field `N = rho * 360 + t` of compact bytes: slot 0 (`N mod 2^128`)
 plus X bits 33..35 (`N / 2^128`). -/
 def nOfB (b : CBytes) : Nat := (cDig b 0).toNat + xOfB b / 2 ^ 33 * 2 ^ 128
@@ -354,12 +353,12 @@ theorem encList_getD (s : SharedSignature) (k : Nat) (hk : k < 324) :
   rw [encList, List.getD_eq_getElem _ _ (by simp [hk]), List.getElem_map, List.getElem_range]
 
 /-- Y5: `packH` of an index code `t < 360` is a hint `≤ 9671 < 12288`. -/
-theorem packH_le_9671 (t : Nat) (ht : t < 360) : packH t ≤ 15173 := by
-  have h1 : t / 90 < 4 := by omega
-  have h2 : t / 18 % 5 < 5 := Nat.mod_lt _ (by decide)
-  have h3 : t % 18 < 18 := Nat.mod_lt _ (by decide)
+theorem packH_le_9671 (t : Nat) (ht : t < 360) : packH t ≤ 15281 := by
+  have h1 : t / 120 < 3 := by omega
+  have h2 : t / 15 % 8 < 8 := Nat.mod_lt _ (by decide)
+  have h3 : t % 15 < 15 := Nat.mod_lt _ (by decide)
   unfold packH hintA1 hintA2 hintA3
-  generalize t / 90 = a at *; generalize t / 18 % 5 = b at *; generalize t % 18 = c at *
+  generalize t / 120 = a at *; generalize t / 15 % 8 = b at *; generalize t % 15 = c at *
   split_ifs <;> omega
 
 /-- Y5: every index code `t < 360` re-packs to an in-alphabet hint, and `hintT` inverts `packH` (checked on all 360
@@ -1749,25 +1748,25 @@ theorem getD_mem_or_default (l : List Nat) (r d : Nat) : l.getD r d ∈ l ∨ l.
 
 /-- Y5: the signer's hint `529 f1 + 23 f2 + f3` from admissible floors (`threshold 1 r1 < 15`,
 `threshold 2 r2 < 23`, `threshold 3 r3 < 23`) is in the alphabet (`HintOK`; every table value is checked). -/
-private theorem threshold1_index : ∀ r : Fin 68, ∃ i : Fin 4,
+private theorem threshold1_index : ∀ r : Fin 72, ∃ i : Fin 3,
     ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r.val = hintA1 i.val := by decide +kernel
-private theorem threshold2_index : ∀ r : Fin 48, ∃ i : Fin 5,
+private theorem threshold2_index : ∀ r : Fin 52, ∃ i : Fin 8,
     ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r.val = hintA2 i.val := by decide +kernel
-private theorem threshold3_index : ∀ r : Fin 27, ∃ i : Fin 18,
+private theorem threshold3_index : ∀ r : Fin 27, ∃ i : Fin 15,
     ClaudeWCT.WCT9.Policy75Safe23.threshold 3 r.val = hintA3 i.val := by decide +kernel
-private theorem hintOK_alphabet (i : Fin 4) (j : Fin 5) (k : Fin 18) :
+private theorem hintOK_alphabet (i : Fin 3) (j : Fin 8) (k : Fin 15) :
     HintOK (729 * hintA1 i.val + 27 * hintA2 j.val + hintA3 k.val) := by
-  let t := (i.val * 5 + j.val) * 18 + k.val
+  let t := (i.val * 8 + j.val) * 15 + k.val
   have hi := i.isLt
   have hj := j.isLt
   have hk := k.isLt
   have ht : t < 360 := by dsimp [t]; omega
-  have h1 : t / 90 = i.val := by dsimp [t]; omega
-  have h2 : t / 18 % 5 = j.val := by dsimp [t]; omega
-  have h3 : t % 18 = k.val := by dsimp [t]; omega
+  have h1 : t / 120 = i.val := by dsimp [t]; omega
+  have h2 : t / 15 % 8 = j.val := by dsimp [t]; omega
+  have h3 : t % 15 = k.val := by dsimp [t]; omega
   have h := hintOK_packH t ht
   simpa only [packH, h1, h2, h3] using h
- theorem hints_ok_table (r1 : Fin 68) (r2 : Fin 48) (r3 : Fin 27) :
+ theorem hints_ok_table (r1 : Fin 72) (r2 : Fin 52) (r3 : Fin 27) :
     HintOK (729 * ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r1.val +
       27 * ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r2.val +
       ClaudeWCT.WCT9.Policy75Safe23.threshold 3 r3.val) := by
@@ -1780,7 +1779,7 @@ private theorem hintOK_alphabet (i : Fin 4) (j : Fin 5) (k : Fin 18) :
 
 theorem threshold_lt_ranges (lay r : Nat) (hl : lay = 1 ∨ lay = 2 ∨ lay = 3)
     (h : ClaudeWCT.WCT9.Policy75Safe23.threshold lay r < 27) :
-    r < (if lay = 1 then 68 else if lay = 2 then 48 else 27) := by
+    r < (if lay = 1 then 72 else if lay = 2 then 52 else 27) := by
   unfold ClaudeWCT.WCT9.Policy75Safe23.threshold at h
   rcases hl with rfl | rfl | rfl
   · simp only [show (1 : Nat) ≠ 0 by decide, if_false, if_true] at h ⊢

@@ -13,28 +13,28 @@ open OuterExpandedCap (DigestCapOk767)
 open W9Fin.V7.Canonical.Runtime
 open OuterImageValidity
 
-theorem initial_eq (m : Message) (pk : PublicKey) (w : Bytes 21756) :
+theorem initial_eq (m : Message) (pk : PublicKey) (w : Bytes 22012) :
     initialState sub .verify (m,pk,w)=initialState SigGolfCandidate.T3M.submission .verify (m,pk,w) := by
   unfold initialState
   rw [if_pos OuterAdmissible.verify,if_pos SigGolfCandidate.T3M.submission_verify_valid]
   dsimp only [sub,OuterRuntime.runtimeSub,OuterImageValidity.images,SigGolfCandidate.T3M.submission,inputBuffers,List.foldl_cons,List.foldl_nil]
 
-theorem fixed74 : OuterVerifyBudget.CreditFloors74 (fun _=>22) := by
+theorem fixed74 : OuterVerifyBudget.CreditFloors74 (fun _=>23) := by
   constructor
   · intro lay;norm_num
   · decide
 
 def Inputs : Prop:=∀ (floors : SigGolfCandidate.T3.Layer→Nat),OuterVerifyBudget.CreditFloors74 floors →
-  ∀(m : Message)(pk : PublicKey)(w : Bytes 21756)(s : MachineState),
+  ∀(m : Message)(pk : PublicKey)(w : Bytes 22012)(s : MachineState),
   initialState SigGolfCandidate.T3M.submission .verify (m,pk,w)=some s →
   GoodQP (fun hash=>HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w) hash ∧ DigestCapOk767 hash m w)
-    s 10083 15784 True 6807 (ccM (ClaudeWCT.W9.T3M.Paired.verifyP m (decD pk) w) Kb)
+    s 10083 15784 True 6802 (ccM (ClaudeWCT.W9.T3M.Paired.verifyP m (decD pk) w) Kb)
 
 theorem inputs : Inputs := by
   intro floors hcredit message pk witness state hstate
   exact OuterVerifyBudget.installed_good floors hcredit message pk witness state hstate
 
-theorem refines : ∀ (m : Message) (pk : PublicKey) (w : Bytes 21756),
+theorem refines : ∀ (m : Message) (pk : PublicKey) (w : Bytes 22012),
   (fun r=>(r.value,r.hashCalls)) <$> sub.run .verify (m,pk,w)=
     (fun p=>(if p.1 then some () else none,p.2)) <$> countCalls (mrealize 0 (ClaudeWCT.W9.T3M.Paired.verifyP m (decD pk) w)) := by
   intro m pk w
@@ -53,7 +53,7 @@ theorem refines : ∀ (m : Message) (pk : PublicKey) (w : Bytes 21756),
   · simp only [h,decide_true,if_true];rfl
   · simp only [h,decide_false,if_false,Bool.false_eq_true];rfl
 
-theorem terminates : ∀ (hash : Hash) (m : Message) (pk : PublicKey) (w : Bytes 21756),
+theorem terminates : ∀ (hash : Hash) (m : Message) (pk : PublicKey) (w : Bytes 22012),
   (sub.runWith hash .verify (m,pk,w)).finished=true ∧ (sub.runWith hash .verify (m,pk,w)).cycles<CYCLE_LIMIT := by
   intro hash m pk w
   obtain ⟨s,hs⟩ := W9Fin.V7.init_exists m pk w
@@ -65,9 +65,9 @@ theorem terminates : ∀ (hash : Hash) (m : Message) (pk : PublicKey) (w : Bytes
   simpa using hg.1
 
 theorem accept_cycles : ∀ (floors : SigGolfCandidate.T3.Layer→Nat), OuterVerifyBudget.CreditFloors74 floors →
-  ∀ (hash : Hash) (m : Message) (pk : PublicKey) (w : Bytes 21756),
+  ∀ (hash : Hash) (m : Message) (pk : PublicKey) (w : Bytes 22012),
   HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w) hash → DigestCapOk767 hash m w →
-  (sub.runWith hash .verify (m,pk,w)).value.isSome=true → (sub.runWith hash .verify (m,pk,w)).cycles≤6807 := by
+  (sub.runWith hash .verify (m,pk,w)).value.isSome=true → (sub.runWith hash .verify (m,pk,w)).cycles≤6802 := by
   intro floors hcredit hash m pk w hok hcap h
   obtain ⟨s,hs⟩ := W9Fin.V7.init_exists m pk w
   have hs' := (initial_eq m pk w).trans hs

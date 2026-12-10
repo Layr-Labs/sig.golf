@@ -11,12 +11,12 @@ open SigGolfCandidate.T3 (Digest HashOutput Layer route leafHash pad64)
 open ClaudeWCT.WCT9 (LayerMsg)
 
 def CreditFloors74 (floors : Layer→Nat) : Prop:=
-  (∀lay,floors lay≤301) ∧ 86≤((List.finRange 4).map floors).sum
+  (∀lay,floors lay≤301) ∧ 90≤((List.finRange 4).map floors).sum
 
 theorem after_good (floors : SigGolfCandidate.T3.Layer → Nat) (hcredit : CreditFloors74 floors) (pk : Digest) (w : ClaudeWCT.W9.T3M.WBytes) (Q : Prop) (hQ : Q) (a : HashOutput)
     (top : Digest × Digest) (u : MachineState)
     (h : FtsOut ⟨pk, w, a⟩ top u) :
-    GoodQP (HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) u 8050 13750 Q 5200
+    GoodQP (HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) u 8050 13750 Q 5195
       (ccM (afterFts (decD pk) w (ClaudeWCT.WCT9.digestIndex a) (some top)) Kb) := by
   have hidx : ClaudeWCT.WCT9.digestIndex a < 2 ^ 31 := ClaudeWCT.WCT9.digestIndex_lt a
   obtain ⟨t, hst, hL3⟩ := layerIn_of_fts w pk _ top.1 top.2 u hidx h.glob h.idx h.pc h.left h.right h.wit h.base h.a1
@@ -42,9 +42,9 @@ theorem installed_good (floors : Layer→Nat) (hcredit : CreditFloors74 floors)
     GoodQP
       (W9Fin.V7.Canonical.Pre (HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh witness))
         SigGolfCandidate.Research.SharedForest.jointAccountingCost 758 message witness)
-      state 10083 15784 True 6807
+      state 10083 15784 True 6802
       (ccM (ClaudeWCT.W9.T3M.Paired.verifyP message (decD pk) witness) Kb) := by
-  have H:=W9Fin.V7.Canonical.verify_good (cap:=758) (ovh:=838) (aG:=5200)
+  have H:=W9Fin.V7.Canonical.verify_good (cap:=758) (ovh:=838) (aG:=5195)
     (P:=fun w=>HashOkBy floors (ClaudeWCT.W9.T3M.wtopHigh w)) (afterProgram:=fun p=>afterFts (decD p)) W9Fin.V7.prefixGood
     (fun _=>W9Fin.V7.Canonical.fts_installed)
     (fun pk w Q hQ answer top state hstate=>after_good floors hcredit pk w Q hQ answer top state hstate)

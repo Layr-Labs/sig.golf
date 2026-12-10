@@ -15,7 +15,7 @@ open OuterImageValidity
 set_option allowUnsafeReducibility true in
 attribute [local reducible] OuterRuntime.runtimeSub SigGolfCandidate.Legacy.Output SigGolfCandidate.Legacy.Input
 
-theorem verify (m : Message) (pk : PublicKey) (w : Bytes 21756) :
+theorem verify (m : Message) (pk : PublicKey) (w : Bytes 22012) :
     (fun r=>r.value.isSome) <$> sub.run .verify (m,pk,w)=
       mrealize 0 (ClaudeWCT.W9.T3M.Paired.verifyP m (SigGolfCandidate.T3M.Verify.decD pk) w) := by
   have h:=congrArg (fun x=>(fun p : Option Unit×Nat=>p.1.isSome) <$> x) (OuterVerifyRun.refines m pk w)

@@ -24,7 +24,7 @@ theorem path : ∀ j : Fin 128,∀ l : Fin 6,
 theorem hand : WinFree 160 16 ∧ WinFree 672 16 := by decide +kernel
 
 theorem topOther : ∀ coord : Fin 9,∀ j : Fin 128,
-    SharedV3.topOtherOff coord.val j.val+16≤21756 ∧
+    SharedV3.topOtherOff coord.val j.val+16≤22012 ∧
     ∀ c : Fin 5,SharedV3.topOtherOff coord.val j.val+16≤outerNoncePos c.val ∨
       outerNoncePos c.val+8≤SharedV3.topOtherOff coord.val j.val := by decide +kernel
 

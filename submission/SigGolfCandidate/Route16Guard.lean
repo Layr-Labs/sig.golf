@@ -4,18 +4,14 @@ set_option maxHeartbeats 0
 set_option maxRecDepth 1000000
 namespace SigGolfCandidate.Route16Guard
 open ClaudeWCT.WCT9
-/-- C39: the top floor `max 16 (pool-57)` for the root pool `75 - topPathSave leaf` (18/17/16/16 for saves 0..3). -/
+/-- Stage 2C: the top floor `max 16 (pool-71)` for the root pool `90 - topPathSave leaf` (19/18/17/16 for saves 0..6). -/
 def floor (leaf : Nat) : Nat := max 16 (19-CanonicalPolicy.topPathSave leaf)
-theorem floor_eq_threshold (leaf : Nat) : floor leaf = max 16 ((86-CanonicalPolicy.topPathSave leaf)-67) := by
-  have h := CanonicalPolicy.topPathSave_le_three leaf
+theorem floor_eq_threshold (leaf : Nat) : floor leaf = max 16 ((90-CanonicalPolicy.topPathSave leaf)-71) := by
+  have h := CanonicalPolicy.topPathSave_le_six leaf
   unfold floor;omega
-/-- C39 `save_code(s2,t4,t5)`: 41 straight-line words computing `topPathSave leaf` of `x18` into `x29` with `x30` as
-scratch (`d = leaf & 63`; two line-A mask bits of row `d` added at bit 6; `64*saveA + (leaf>>6 & 63)`; the line-B mask
-bit of row `leaf>>6 & 63` added to `saveA`; the three 64-bit masks are built in-register). -/
-def saveWords : List (BitVec 32) := [0x3f97e93,0x7e7f0f37,0xffef0f13,0xbf1f13,0x7fff0f13,0xbf1f13,0x7fff0f13,
-  0xaf1f13,0x3fef0f13,0x1df5f33,0x1f7f13,0x6f1f13,0x1ee8eb3,0x6f37,0x666f0f13,0xbf1f13,0x333f0f13,0xbf1f13,0x199f0f13,
-  0xaf1f13,0x260f0f13,0x1df5f33,0x1f7f13,0x6f1f13,0x1ee8eb3,0xfc0efe93,0x695f13,0x3ff7f13,0x1ee8eb3,0x6e66ff37,
-  0xeeef0f13,0xbf1f13,0x333f0f13,0xbf1f13,0x3bbf0f13,0xaf1f13,0x2eef0f13,0x1df5f33,0x1f7f13,0x6ede93,0x1ee8eb3]
-/-- `addi t5,zero,18; sub t4,t5,t4; sltiu t5,t4,16; add t4,t4,t5`: `x29 = max 16 (18 - x29)` for `x29 ≤ 3`. -/
-def floorWords : List (BitVec 32) := [0x1300f13,0x41df0eb3,0x10ebf13,0x1ee8eb3]
+/-- Stage 2C `save_code(s2,t4,t5)`: 54 straight-line words computing `topPathSave leaf` of `x18` into `x29` with `x30` as
+scratch (four 64-bit masks for A and B line saves, total 0..6). -/
+def saveWords : List (BitVec 32) := [0x3f97e93,0x79818f37,0x662f0f13,0xbf1f13,0xc33f0f13,0xbf1f13,0x60f0f13,0xaf1f13,0x19ef0f13,0x1df5f33,0x1f7f13,0x6f1f13,0x1ee8eb3,0x67e8f37,0xffff0f13,0xbf1f13,0xc00f0f13,0xbf1f13,0xfa0f0f13,0xaf1f13,0xe60f0f13,0x1df5f33,0x1f7f13,0x7f1f13,0x1ee8eb3,0xfc0efe93,0x695f13,0x3ff7f13,0x1ee8eb3,0x79818f37,0x662f0f13,0xbf1f13,0xc35f0f13,0xbf1f13,0xc60f0f13,0xaf1f13,0x19ef0f13,0x1df5f33,0x1f7f13,0x6f1f13,0x1ee8eb3,0x67e8f37,0xffef0f13,0xbf1f13,0x3fbf0f13,0xbf1f13,0x3a0f0f13,0xaf1f13,0xe60f0f13,0x1df5f33,0x1f7f13,0x1f1f13,0x6ede93,0x1ee8eb3]
+/-- Stage 2C `floorWords`: `x29 = max 16 (19 - x29)` for `x29 ≤ 6` (branch-free: `max(0, 3 - save) + 16`). -/
+def floorWords : List (BitVec 32) := [0x300f13,0x41df0eb3,0x43fedf13,0x1eeff33,0x41ee8eb3,0x10e8e93]
 end SigGolfCandidate.Route16Guard

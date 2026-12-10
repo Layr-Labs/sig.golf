@@ -95,16 +95,18 @@ theorem top_good {im : Image} {sk : BitVec 256} (hsearch : SrchCoreAt im)
     have tfts16 : FtsRecs16 output w.ftsNonces16 t := FtsRecs16.frame h.fts16 (fun A h1 h2 => frame.get (by omega) (by
       intro hw; unfold H2Writes at hw; simp only [NODE,NOUT] at hw
       have:=sOff_cases (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex output));omega))
-    have vfts16 : FtsRecs16 output w'.ftsNonces16 v := FtsRecs16.frame tfts16 (fun A h1 h2 => vn A (Or.inr (Or.inr (Or.inr ⟨h1, by omega⟩))))
+    have vfts16 : FtsRecs16 output w'.ftsNonces16 v := FtsRecs16.frame tfts16 (fun A h1 h2 => vn A (Or.inr (Or.inr (Or.inr (Or.inl ⟨h1, by omega⟩)))))
+    have vidx : v.getMem (BitVec.ofNat 64 0x20550) = BitVec.ofNat 64 (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex output)) :=
+      (vn 0x20550 (Or.inr (Or.inr (Or.inr (Or.inr rfl))))).trans stable.index
     have vouter : OuterForestCompactRecords.Inv 9 ns v := by
       refine ⟨houter.len,?_⟩
       intro m hm hfirst
-      rw [vn _ (Or.inr (Or.inr (Or.inr (by
+      rw [vn _ (Or.inr (Or.inr (Or.inr (Or.inl (by
         unfold OuterSharedPost.record
         have:=m.isLt
-        omega))))]
+        omega)))))]
       exact touter.record m hm hfirst
-    exact TBSim.steps (jump.trans tv) (TBSim.pure ⟨⟨vp,v5,vph,vnon,vrec,vfts,vfts16⟩,vouter⟩)
+    exact TBSim.steps (jump.trans tv) (TBSim.pure ⟨⟨vp,v5,vph,vnon,vrec,vfts,vfts16,vidx⟩,vouter⟩)
 
 #print axioms top_good
 end OuterTopRecovery

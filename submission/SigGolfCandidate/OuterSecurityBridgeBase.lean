@@ -43,7 +43,7 @@ structure Pending (_ : Images) : Prop where
   sign_refines : ∀(sk : SecretKey)(cache : Bytes 131072)(m : Message),
     (fun r=>(r.value,r.hashCalls,r.hashCompressions)) <$> OuterImageValidity.sub.run .sign (sk,cache,m)=
       (fun p=>(p.1.map sigBC,p.2.1,p.2.2)) <$> countBoth (mrealize sk (sign (cacheDec cache) m))
-  verify_refines : ∀(m : Message)(pk : PublicKey)(w : Bytes 21756),
+  verify_refines : ∀(m : Message)(pk : PublicKey)(w : Bytes 22012),
     (fun r=>(r.value,r.hashCalls)) <$> OuterImageValidity.sub.run .verify (m,pk,w)=
       (fun p=>(if p.1 then some () else none,p.2)) <$> SigGolfCandidate.T3M.countCalls (mrealize 0 (verifyP m (SigGolfCandidate.T3M.Verify.decD pk) w))
 
@@ -122,7 +122,7 @@ theorem expand_eq (P : Pending I) (m : Message) (pk : PublicKey) (s : Bytes 5183
   simp only [hi,id_map] at h
   exact h
 set_option maxRecDepth 100000 in
-theorem verify_eq (P : Pending I) (m : Message) (pk : PublicKey) (w : Bytes 21756) :
+theorem verify_eq (P : Pending I) (m : Message) (pk : PublicKey) (w : Bytes 22012) :
     (fun r => (r.value, r.hashCalls)) <$> (submission I).run .verify (m, pk, w) =
       (fun p => (if p.1 then some () else none, p.2)) <$>
         SigGolfCandidate.Bridge.countCalls (relabel toQ (hrealize 0 (verifyP m (SigGolfCandidate.T3M.Verify.decD pk) w))) := by

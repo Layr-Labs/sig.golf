@@ -142,20 +142,15 @@ height-9 heaps 8..15: the constants 0 (heap 8, C41: the zero register, which fre
 layer-1 pair labels) and ra = 0x71c71c71c71c71c7 (heap 9), and for heaps 10..15 the fold's own window/answer pointer
 `11920 + 16 * slot` (slots 9, 20, 6, 3, 15, 12). -/
 /-- C42: the top label as a function of the reduced heap `n = (heap - 1) % 4095 + 1`. -/
-def topWordN (n : Nat) : Nat :=
-  if n = 1 then 14336 else if n = 7 then 520192
-  else if n = 4 then 863236 else if n = 5 then 16760288 else if n = 6 then 3459609196449497094
-  else if n = 3 then 3872399363 else if n = 8 then 0 else if n = 9 then 8198552921648689607 else if n = 10 then 12064
-  else if n = 11 then 12240 else if n = 12 then 12016 else if n = 13 then 11968 else if n = 14 then 12160
-  else if n = 15 then 12112 else if n = 2 then 989954 else n
+def topWordTab : List Nat := [0,14432,989954,3872399363,863236,16760288,3459609196449497094,520192,0,8198552921648689607,523265,12112,11920,11984,12016,12064,11952,12000,12080,12208,12128,12272,12224,12160,12048,11968,12096,12032,12176,12144,12192,12240]
+def topWordN (n : Nat) : Nat := if n < 32 then topWordTab.getD n n else n
 def topNodeWord (heap : Nat) : Nat := topWordN ((heap - 1) % 4095 + 1)
 /-- Inverse of the special top-node label on the valid top-label image. -/
 def topNodeHeap (word : Nat) : Nat :=
-  if word = 14336 then 1 else if word = 520192 then 7
-  else if word = 863236 then 4 else if word = 16760288 then 5 else if word = 3459609196449497094 then 6
-  else if word = 3872399363 then 3 else if word = 0 then 8 else if word = 8198552921648689607 then 9 else if word = 12064 then 10
-  else if word = 12240 then 11 else if word = 12016 then 12 else if word = 11968 then 13 else if word = 12160 then 14
-  else if word = 12112 then 15 else if word = 989954 then 2 else word
+  if word = 0 then 8 else if word < 32 then word else
+  match topWordTab.findIdx? (fun w => w == word) with
+  | some idx => if idx = 0 then word else idx
+  | none => word
 def privatePair (tag lay tree position index : Nat) : M (Digest × Digest) := do
   let output ← privateHash (.inl (header tag lay tree position index))
   pure (output.extractLsb' 0 128, output.extractLsb' 128 128)
@@ -669,7 +664,7 @@ def digestGate (output : HashOutput) : Bool := decide (output.toNat / 2^206 % 8 
 def digestAdmissible (output : HashOutput) : Bool :=
   admissible (selections output) && digestGate output
 def digestHeader (counter : BitVec 32) : Digest :=
-  (0#32 ++ counter) ++ 25984#64
+  (0#32 ++ counter) ++ 26240#64
 def digestInput (rho : Digest) (message : Message) (counter : BitVec 32) : HashInput :=
   bytesLE 16 rho ++ bytesLE 16 (digestHeader counter) ++ bytesLE 32 message
 def digest (rho : Digest) (message : Message) (counter : BitVec 32) : M HashOutput :=

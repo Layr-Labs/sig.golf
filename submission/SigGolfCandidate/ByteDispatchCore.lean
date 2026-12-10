@@ -28,7 +28,7 @@ theorem byte_extract (v : BitVec 128) (k : Fin 16) :
     BitVec.toNat_ushiftRight,Nat.shiftRight_eq_div_pow,Nat.div_div_eq_div_mul]
   all_goals omega
 def Source (v : BitVec 128) (s : MachineState) : Prop :=
-  ∃ d : Nat, 16136 ≤ d ∧ d%8=0 ∧ d+16≤MEMORY_BYTES ∧
+  ∃ d : Nat, 16232 ≤ d ∧ d%8=0 ∧ d+16≤MEMORY_BYTES ∧
     s.getReg .x16=BitVec.ofNat 64 d ∧ DigAt s d v
 
 theorem source_read (v : BitVec 128) (s : MachineState) (hs : Source v s) (h : Fin 8) :
@@ -97,7 +97,7 @@ def initialTarget (v : BitVec 128) : Word :=
 theorem prefix_end {im : Image} (s : MachineState) (hi : Bool) (v : BitVec 128) (d q : Nat)
     (hpc : s.pc=pcOf q) (hc : CodeAt im (pcOf q) (prefixCode hi))
     (h12 : s.getReg .x12=BitVec.ofNat 64 d)
-    (hd : d%8=0 ∧ 16136≤d ∧ d+32≤0x7000)
+    (hd : d%8=0 ∧ 16232≤d ∧ d+32≤0x7000)
     (hv : DigAt s (d+(if hi then 16 else 0)) v) :
     ∃t,Steps im s 5 5 t ∧ t.pc=initialTarget v ∧ Source v t ∧
       t.getReg .x17=v.extractLsb' 64 64 ∧ RegsExcept s t [.x16,.x17,.x14] ∧ Frame s t (fun _=>False) := by

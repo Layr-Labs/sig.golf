@@ -7,15 +7,15 @@ def submission : SigGolf.Submission := OuterCertificate.submission
 
 theorem signature_bytes : submission.sizes.signature = 5183 := rfl
 
-theorem witness_bytes : submission.sizes.witness = 21756 := rfl
+theorem witness_bytes : submission.sizes.witness = 22012 := rfl
 
 theorem cache_bytes : submission.sizes.cache = 131072 := rfl
 
 theorem layout_offsets : submission.layout =
-  { message := 26016, secretKey := 128, publicKey := 160,
+  { message := 26272, secretKey := 128, publicKey := 160,
     cache := 524288, signature := 28672, witness := 4256 } := rfl
 
-theorem certificate : SigGolf.Certificate submission 6892 := OuterCertificate.certificate
+theorem certificate : SigGolf.Certificate submission 6888 := OuterCertificate.certificate
 
 end SigGolf.Challenge
 

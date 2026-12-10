@@ -254,7 +254,7 @@ section
 namespace SigGolfCandidate.T3M.Expand
 open RiscvZkvm.Rv64 SigGolfCandidate.Legacy SigGolfCandidate.Legacy.Riscv SigGolfCandidate.Rv
 set_option linter.unusedVariables false
-def seg_0 : List (BitVec 32) := [1179816047,32439,7991,2148470547,963331,9352067,7286819,8336419,32439,134967,302976787,963331,9352067,7286819,8336419,28343,134967,336531219,1510912771,1519301507,7286819,8336419,28343,134967,353308435,1527689987,1536078723,7286819,8336419,814911599]
+def seg_0 : List (BitVec 32) := [990208111,32439,7991,2148470547,963331,9352067,7286819,8336419,32439,134967,302976787,963331,9352067,7286819,8336419,28343,134967,336531219,1779348227,1787736963,7286819,8336419,28343,134967,353308435,1796125443,1804514179,7286819,8336419,814911599]
 def seg_68 : List (BitVec 32) := [3146515,74045539]
 def seg_104 : List (BitVec 32) := [4789907,32311,370019859,29787827,1640723,4462355,3415571,29820723,134711,1242435091,29820723,472835,7821075,20405811,1998355,101581411]
 def seg_203 : List (BitVec 32) := [17698323]
@@ -377,30 +377,68 @@ private theorem shared_flatten_length (cs : List (List (BitVec 32)))
 
 private theorem unpack_length (w p n : Nat) : (SigGolfCandidate.ImageLiteral.unpack w p n).length = n := by
   simp only [SigGolfCandidate.ImageLiteral.unpack,List.length_map,List.length_range]
-theorem expand_driver_prefix_banks : ∃ P, expandCode_172=P++expandSharedBanks ∧ P.length=151552 := by
-  refine ⟨_,rfl,?_⟩
-  simp only [List.length_append,List.length_replicate,unpack_length,
-    SigGolfCandidate.T3M.Images.expandSharedLowTail,
-    SigGolfCandidate.T3M.Images.expandSharedDriver,
-    SigGolfCandidate.T3M.Images.expandE11Code,
-    SigGolfCandidate.T3M.Images.expandR6Code,
-    SigGolfCandidate.T3M.Images.expandFtsSearch,
-    SigGolfCandidate.T3M.Images.expandFtsPost,
-    SigGolfCandidate.T3M.Images.expandFtsTramp,
-    SigGolfCandidate.T3M.Images.expandFtsCopyFirst,
-    SigGolfCandidate.T3M.Images.expandFtsCopyK8,
-    SigGolfCandidate.T3M.Images.expandFtsCopyOdd,
-    SigGolfCandidate.T3M.Images.expandY5Code,
-    SigGolfCandidate.T3M.Images.expandShiftedUnpack]
-  simp only [List.length_append,List.length_nil,List.length_cons,List.length_replicate,unpack_length]
-  <;> decide +kernel
-
 /-- C51: expand's own copies of chunks 957..962 (C48g words; expand-only code in bank slots 791..810). -/
 def expandOwnSix : List (BitVec 32) :=
   expandOwnBank_957 ++ expandOwnBank_958 ++ expandOwnBank_959 ++ expandOwnBank_960 ++ expandOwnBank_961 ++
     expandOwnBank_962
 /-- C51: the rest of expand's bank chunk list (verify's chunks 963..994; expand overrides those words). -/
 def expandOwnRest : List (BitVec 32) := ([verifyCode_963, verifyCode_964, verifyCode_965, verifyCode_966, verifyCode_967, verifyCode_968, verifyCode_969, verifyCode_970, verifyCode_971, verifyCode_972, verifyCode_973, verifyCode_974, verifyCode_975, verifyCode_976, verifyCode_977, verifyCode_978, verifyCode_979, verifyCode_980, verifyCode_981, verifyCode_982, verifyCode_983, verifyCode_984, verifyCode_985, verifyCode_986, verifyCode_987, verifyCode_988, verifyCode_989, verifyCode_990, verifyCode_991, verifyCode_992, verifyCode_993, verifyCode_994.take 192] : List (List (BitVec 32))).flatten
+
+private theorem expandCode_172_length : expandCode_172.length = 210624 := by
+  let front : List (List (BitVec 32)) := [expandCode_0, expandCode_1, expandCode_2, expandCode_3, expandCode_4, expandCode_5, expandCode_6, expandCode_7, expandCode_8, expandCode_9, expandCode_10, expandCode_11, expandCode_12, expandCode_13, expandCode_14, expandCode_15, expandCode_16, expandCode_17, expandCode_18, expandCode_19, expandCode_20, expandCode_21, expandCode_22, expandCode_23, expandCode_24, expandCode_25, expandCode_26, expandCode_27, expandCode_28, expandCode_29, expandCode_30, expandCode_31, expandCode_32, expandCode_33, expandCode_34, expandCode_35, expandCode_36, expandCode_37, expandCode_38, expandCode_39, expandCode_40, expandCode_41, expandCode_42, expandCode_43, expandCode_44, expandCode_45, expandCode_46, expandCode_47, expandCode_48, expandCode_49, expandCode_50, expandCode_51, expandCode_52, expandCode_53, expandCode_54, expandCode_55, expandCode_56, expandCode_57, expandCode_58, expandCode_59, expandCode_60, expandCode_61, expandCode_62, expandCode_63, expandCode_64, expandCode_65, expandCode_66, expandCode_67, expandCode_68, expandCode_69, expandCode_70, expandCode_71, expandCode_72, expandCode_73, expandCode_74, expandCode_75, expandCode_76, expandCode_77, expandCode_78, expandCode_79, expandCode_80, expandCode_81, expandCode_82, expandCode_83, expandCode_84, expandCode_85, expandCode_86, expandCode_87, expandCode_88, expandCode_89, expandCode_90, expandCode_91, expandCode_92, expandCode_93, expandCode_94, expandCode_95, expandCode_96, expandCode_97, expandCode_98, expandCode_99, expandCode_100, expandCode_101, expandCode_102, expandCode_103, expandCode_104, expandCode_105, expandCode_106, expandCode_107, expandCode_108, expandCode_109, expandCode_110, expandCode_111, expandCode_112, expandCode_113, expandCode_114, expandCode_115, expandCode_116, expandCode_117, expandCode_118, expandCode_119, expandCode_120, expandCode_121, expandCode_122, expandCode_123, expandCode_124, expandCode_125, expandCode_126, expandCode_127, expandCode_128, expandCode_129, expandCode_130, expandCode_131, expandCode_132, expandCode_133, expandCode_134, expandCode_135, expandCode_136, expandCode_137, expandCode_138, expandCode_139, expandCode_140, expandCode_141, expandCode_142, expandCode_143, expandCode_144, expandCode_145, expandCode_146, expandCode_147, expandCode_148, expandCode_149, expandCode_150, expandCode_151, expandCode_152, expandCode_153, expandCode_154, expandCode_155, expandCode_156, expandCode_157, expandCode_158, expandCode_159, expandCode_160, expandCode_161, expandCode_162, expandCode_163, expandCode_164, expandCode_165, expandCode_166, expandCode_167, expandCode_168, expandCode_169, expandCode_170, expandCode_171]
+  have hf : front.flatten.length = 44032 := by
+    rw [List.length_flatten]; decide +kernel
+  have he : expandCode = front.flatten ++ expandCode_172 := by
+    rw [expandCode, shared_foldl_chunks, List.nil_append]
+    change (front ++ [expandCode_172]).flatten = _
+    rw [List.flatten_append, show [expandCode_172].flatten = expandCode_172 by
+      simp only [List.flatten_cons, List.flatten_nil, List.append_nil]]
+  have hlen := expandCode_length
+  rw [he, List.length_append, hf] at hlen
+  omega
+
+private theorem expandSharedBanks_length : expandSharedBanks.length = 59072 := by
+  let middle : List (List (BitVec 32)) := [verifyCode_764, verifyCode_765, verifyCode_766, verifyCode_767, verifyCode_768, verifyCode_769, verifyCode_770, verifyCode_771, verifyCode_772, verifyCode_773, verifyCode_774, verifyCode_775, verifyCode_776, verifyCode_777, verifyCode_778, verifyCode_779, verifyCode_780, verifyCode_781, verifyCode_782, verifyCode_783, verifyCode_784, verifyCode_785, verifyCode_786, verifyCode_787, verifyCode_788, verifyCode_789, verifyCode_790, verifyCode_791, verifyCode_792, verifyCode_793, verifyCode_794, verifyCode_795, verifyCode_796, verifyCode_797, verifyCode_798, verifyCode_799, verifyCode_800, verifyCode_801, verifyCode_802, verifyCode_803, verifyCode_804, verifyCode_805, verifyCode_806, verifyCode_807, verifyCode_808, verifyCode_809, verifyCode_810, verifyCode_811, verifyCode_812, verifyCode_813, verifyCode_814, verifyCode_815, verifyCode_816, verifyCode_817, verifyCode_818, verifyCode_819, verifyCode_820, verifyCode_821, verifyCode_822, verifyCode_823, verifyCode_824, verifyCode_825, verifyCode_826, verifyCode_827, verifyCode_828, verifyCode_829, verifyCode_830, verifyCode_831, verifyCode_832, verifyCode_833, verifyCode_834, verifyCode_835, verifyCode_836, verifyCode_837, verifyCode_838, verifyCode_839, verifyCode_840, verifyCode_841, verifyCode_842, verifyCode_843, verifyCode_844, verifyCode_845, verifyCode_846, verifyCode_847, verifyCode_848, verifyCode_849, verifyCode_850, verifyCode_851, verifyCode_852, verifyCode_853, verifyCode_854, verifyCode_855, verifyCode_856, verifyCode_857, verifyCode_858, verifyCode_859, verifyCode_860, verifyCode_861, verifyCode_862, verifyCode_863, verifyCode_864, verifyCode_865, verifyCode_866, verifyCode_867, verifyCode_868, verifyCode_869, verifyCode_870, verifyCode_871, verifyCode_872, verifyCode_873, verifyCode_874, verifyCode_875, verifyCode_876, verifyCode_877, verifyCode_878, verifyCode_879, verifyCode_880, verifyCode_881, verifyCode_882, verifyCode_883, verifyCode_884, verifyCode_885, verifyCode_886, verifyCode_887, verifyCode_888, verifyCode_889, verifyCode_890, verifyCode_891, verifyCode_892, verifyCode_893, verifyCode_894, verifyCode_895, verifyCode_896, verifyCode_897, verifyCode_898, verifyCode_899, verifyCode_900, verifyCode_901, verifyCode_902, verifyCode_903, verifyCode_904, verifyCode_905, verifyCode_906, verifyCode_907, verifyCode_908, verifyCode_909, verifyCode_910, verifyCode_911, verifyCode_912, verifyCode_913, verifyCode_914, verifyCode_915, verifyCode_916, verifyCode_917, verifyCode_918, verifyCode_919, verifyCode_920, verifyCode_921, verifyCode_922, verifyCode_923, verifyCode_924, verifyCode_925, verifyCode_926, verifyCode_927, verifyCode_928, verifyCode_929, verifyCode_930, verifyCode_931, verifyCode_932, verifyCode_933, verifyCode_934, verifyCode_935, verifyCode_936, verifyCode_937, verifyCode_938, verifyCode_939, verifyCode_940, verifyCode_941, verifyCode_942, verifyCode_943, verifyCode_944, verifyCode_945, verifyCode_946, verifyCode_947, verifyCode_948, verifyCode_949, verifyCode_950, verifyCode_951, verifyCode_952, verifyCode_953, verifyCode_954, verifyCode_955, verifyCode_956]
+  let etail : List (List (BitVec 32)) := [expandOwnBank_957, expandOwnBank_958, expandOwnBank_959, expandOwnBank_960, expandOwnBank_961, expandOwnBank_962, verifyCode_963, verifyCode_964, verifyCode_965, verifyCode_966, verifyCode_967, verifyCode_968, verifyCode_969, verifyCode_970, verifyCode_971, verifyCode_972, verifyCode_973, verifyCode_974, verifyCode_975, verifyCode_976, verifyCode_977, verifyCode_978, verifyCode_979, verifyCode_980, verifyCode_981, verifyCode_982, verifyCode_983, verifyCode_984, verifyCode_985, verifyCode_986, verifyCode_987, verifyCode_988, verifyCode_989, verifyCode_990, verifyCode_991, verifyCode_992, verifyCode_993, verifyCode_994.take 192]
+  have hmid : middle.flatten.length = 49408 := by
+    have hl := shared_flatten_length middle (fun c hc => by
+      have hm : c ∈ SigGolfCandidate.T3M.Verify.vChunks.dropLast := by
+        have hdrop : middle = (SigGolfCandidate.T3M.Verify.vChunks.dropLast.drop 764).take 193 := rfl
+        rw [hdrop] at hc
+        exact List.mem_of_mem_drop (List.mem_of_mem_take hc)
+      exact beq_iff_eq.mp ((List.all_eq_true.mp SigGolfCandidate.T3M.Verify.vChunks_ok) c hm))
+    simpa only [show middle.length = 193 by rfl] using hl
+  have het : etail.flatten.length = 9664 := by
+    rw [List.length_flatten]; decide +kernel
+  have hshape : expandSharedBanks = middle.flatten ++ etail.flatten := by
+    change (middle ++ etail).flatten = _
+    rw [List.flatten_append]
+  rw [hshape, List.length_append, hmid, het]
+
+theorem expandStage2C_length : expandStage2C.length = 9130 := by decide +kernel
+theorem expand_driver_prefix_banks : ∃ P, expandCode_172 = P ++ expandSharedBanks ∧ P.length = 151552 := by
+  have hsplit : ∃ P, expandCode_172 = P ++ expandSharedBanks := by
+    unfold expandCode_172; exact ⟨_, rfl⟩
+  obtain ⟨P, hP⟩ := hsplit
+  refine ⟨P, hP, ?_⟩
+  have hlen := congrArg List.length hP
+  rw [expandCode_172_length, List.length_append, expandSharedBanks_length] at hlen
+  omega
+theorem expand_stage2c_split :
+    ∃ P, expandCode_172 = P ++ expandStage2C ++ List.replicate 96254 (0x13 : BitVec 32) ++ expandSharedBanks ∧
+      P.length = 46168 := by
+  have hW : ∃ P, expandCode_172 = P ++ expandStage2C ++ List.replicate 96254 (0x13 : BitVec 32) ++ expandSharedBanks := by
+    unfold expandCode_172
+    simp only [← List.append_assoc]
+    exact ⟨_, rfl⟩
+  obtain ⟨P, hP⟩ := hW
+  refine ⟨P, hP, ?_⟩
+  obtain ⟨W, hW', hWlen⟩ := expand_driver_prefix_banks
+  have heq : W = P ++ expandStage2C ++ List.replicate 96254 (0x13 : BitVec 32) :=
+    List.append_cancel_right (by rw [← hW', hP])
+  have hlen := congrArg List.length heq
+  simp only [List.length_append, List.length_replicate, hWlen, expandStage2C_length] at hlen
+  omega
 
 set_option maxHeartbeats 4000000 in
 /-- The producer executes the exact proved verifier chain and child banks (C51: on words 195584..244992, chunks
@@ -544,4 +582,10 @@ theorem codeAt_lh_tramp_at {seg : List (BitVec 32)} (b : Nat) (hb : 245313 ≤ b
     (h : (expandLhTramp.drop (b - 245313)).take seg.length = seg) : CodeAt Images.expandImage (pcOf b) seg := by
   have := codeAt_sub (b - 245313) codeAt_lh_tramp hlen h
   rwa [show 245313 + (b - 245313) = b by omega] at this
+
+theorem codeAt_expand_stage2c : CodeAt Images.expandImage (pcOf 90200) Images.expandStage2C := by
+  obtain ⟨P, hP, hPlen⟩ := Images.expand_stage2c_split
+  apply codeAt_expand_last (by decide) (by rw [Images.expandStage2C_length]; decide)
+  rw [hP, show (90200 : Nat) - 44032 = P.length by omega, List.append_assoc, List.append_assoc,
+    List.drop_left, List.take_left]
 end SigGolfCandidate.T3M

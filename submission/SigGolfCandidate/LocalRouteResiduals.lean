@@ -19,16 +19,17 @@ sym_block sub0 := symRun {noAlias:=true} sub0Code (pcOf 46939) 10
 structure Code0 (im : Image) : Prop where
   pre : CodeAt im (pcOf 46933) pre0Code
   helper : CodeAt im (pcOf 88106) LocalRouteMachineHelpers.expand1Code
+  helperTail : CodeAt im (pcOf 90281) LocalRouteMachineHelpers.expand1TailCode
   test : CodeAt im (pcOf 46936) test0Code
   zero : CodeAt im (pcOf 46937) zero0Code
   sub : CodeAt im (pcOf 46939) sub0Code
 
 theorem first0_steps {im : Image} (hc : Code0 im)
     (s : MachineState) (hp : s.pc=pcOf 46933) (index R C : Nat)
-    (hi : index<2^64) (hR : R≤86) (hC : C<2^64)
+    (hi : index<2^64) (hR : R≤90) (hC : C<2^64)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (hm : s.getMem 417856#64=BitVec.ofNat 64 C)
     (hindex : s.getMem 0x20550#64=BitVec.ofNat 64 index) :
-    ∃ t, Steps im s 22 22 t ∧
+    ∃ t, Steps im s 72 72 t ∧
       t.pc=(if guardedCredit R C (lowerPathSave 1 (index/2^12))<R then pcOf 46939 else pcOf 46937) ∧
       t.getReg .x6=BitVec.ofNat 64 (guardedCredit R C (lowerPathSave 1 (index/2^12))) ∧
       RegsExcept s t [.x6,.x7,.x28] ∧ Frame s t (fun _=>False) := by
@@ -41,7 +42,7 @@ theorem first0_steps {im : Image} (hc : Code0 im)
   have ui : u.getMem 0x20550#64=BitVec.ofNat 64 index := by simpa [u,pre0.res,rv_simp] using hindex
   have ru : RegsExcept s u [.x28] := by intro r hr;cases r <;> simp at hr <;> rfl
   have fu : Frame s u (fun _=>False) := by intro A ha hn;rfl
-  obtain ⟨v,sv,pv,v6,rv,fv⟩ := LocalRouteMachineHelpers.expand1_steps hc.helper u pu index C R
+  obtain ⟨v,sv,pv,v6,rv,fv⟩ := LocalRouteMachineHelpers.expand1_steps hc.helper hc.helperTail u pu index C R
     hi hC (by omega) u28 u21 um ui
   let t := test0.res.toState v
   have st : Steps im v 1 1 t := symRun_sound test0 hc.test v pv (by simp [test0.res,rv_simp])
@@ -52,7 +53,7 @@ theorem first0_steps {im : Image} (hc : Code0 im)
   refine ⟨t,(su.trans sv).trans st,?_,ht6,((ru.trans rv).trans rt).mono (by decide),((fu.trans fv).trans ft).mono (by simp)⟩
   have v21 : v.getReg .x21=BitVec.ofNat 64 R := (rv .x21 (by decide)).trans u21
   have hcG : guardedCredit R C (lowerPathSave 1 (index/2^12))<2^64 :=
-    guardedCredit_lt R C _ _ (by omega) hC (lowerPathSave_le_two _ _)
+    guardedCredit_lt R C _ _ (by omega) hC (lowerPathSave_le_three _ _)
   simp only [t,Result.toState_pc,test0.res,rv_simp,v21,v6]
   simp only [BitVec.ult_eq_decide,BitVec.toNat_ofNat,Nat.mod_eq_of_lt hcG,
     Nat.mod_eq_of_lt (show R<2^64 by omega),decide_eq_true_eq]
@@ -69,16 +70,17 @@ sym_block sub1 := symRun {noAlias:=true} sub1Code (pcOf 46955) 10
 structure Code1 (im : Image) : Prop where
   pre : CodeAt im (pcOf 46949) pre1Code
   helper : CodeAt im (pcOf 88072) LocalRouteMachineHelpers.expand2Code
+  helperTail : CodeAt im (pcOf 90348) LocalRouteMachineHelpers.expand2TailCode
   test : CodeAt im (pcOf 46952) test1Code
   zero : CodeAt im (pcOf 46953) zero1Code
   sub : CodeAt im (pcOf 46955) sub1Code
 
 theorem first1_steps {im : Image} (hc : Code1 im)
     (s : MachineState) (hp : s.pc=pcOf 46949) (index R C : Nat)
-    (hi : index<2^64) (hR : R≤86) (hC : C<2^64)
+    (hi : index<2^64) (hR : R≤90) (hC : C<2^64)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (hm : s.getMem 417864#64=BitVec.ofNat 64 C)
     (hindex : s.getMem 0x20550#64=BitVec.ofNat 64 index) :
-    ∃ t, Steps im s 16 16 t ∧
+    ∃ t, Steps im s 42 42 t ∧
       t.pc=(if guardedCredit R C (lowerPathSave 2 (index/2^6))<R then pcOf 46955 else pcOf 46953) ∧
       t.getReg .x6=BitVec.ofNat 64 (guardedCredit R C (lowerPathSave 2 (index/2^6))) ∧
       RegsExcept s t [.x6,.x7,.x28] ∧ Frame s t (fun _=>False) := by
@@ -91,7 +93,7 @@ theorem first1_steps {im : Image} (hc : Code1 im)
   have ui : u.getMem 0x20550#64=BitVec.ofNat 64 index := by simpa [u,pre1.res,rv_simp] using hindex
   have ru : RegsExcept s u [.x28] := by intro r hr;cases r <;> simp at hr <;> rfl
   have fu : Frame s u (fun _=>False) := by intro A ha hn;rfl
-  obtain ⟨v,sv,pv,v6,rv,fv⟩ := LocalRouteMachineHelpers.expand2_steps hc.helper u pu index C R
+  obtain ⟨v,sv,pv,v6,rv,fv⟩ := LocalRouteMachineHelpers.expand2_steps hc.helper hc.helperTail u pu index C R
     hi hC (by omega) u28 u21 um ui
   let t := test1.res.toState v
   have st : Steps im v 1 1 t := symRun_sound test1 hc.test v pv (by simp [test1.res,rv_simp])
@@ -102,7 +104,7 @@ theorem first1_steps {im : Image} (hc : Code1 im)
   refine ⟨t,(su.trans sv).trans st,?_,ht6,((ru.trans rv).trans rt).mono (by decide),((fu.trans fv).trans ft).mono (by simp)⟩
   have v21 : v.getReg .x21=BitVec.ofNat 64 R := (rv .x21 (by decide)).trans u21
   have hcG : guardedCredit R C (lowerPathSave 2 (index/2^6))<2^64 :=
-    guardedCredit_lt R C _ _ (by omega) hC (lowerPathSave_le_two _ _)
+    guardedCredit_lt R C _ _ (by omega) hC (lowerPathSave_le_three _ _)
   simp only [t,Result.toState_pc,test1.res,rv_simp,v21,v6]
   simp only [BitVec.ult_eq_decide,BitVec.toNat_ofNat,Nat.mod_eq_of_lt hcG,
     Nat.mod_eq_of_lt (show R<2^64 by omega),decide_eq_true_eq]
@@ -119,16 +121,17 @@ sym_block sub2 := symRun {noAlias:=true} sub2Code (pcOf 46972) 10
 structure Code2 (im : Image) : Prop where
   pre : CodeAt im (pcOf 46966) pre2Code
   helper : CodeAt im (pcOf 88084) LocalRouteMachineHelpers.expand3Code
+  helperTail : CodeAt im (pcOf 90385) LocalRouteMachineHelpers.expand3TailCode
   test : CodeAt im (pcOf 46969) test2Code
   zero : CodeAt im (pcOf 46970) zero2Code
   sub : CodeAt im (pcOf 46972) sub2Code
 
 theorem first2_steps {im : Image} (hc : Code2 im)
     (s : MachineState) (hp : s.pc=pcOf 46966) (index R C : Nat)
-    (hi : index<2^64) (hR : R≤86) (hC : C<2^64)
+    (hi : index<2^64) (hR : R≤90) (hC : C<2^64)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (hm : s.getMem 417872#64=BitVec.ofNat 64 C)
     (hindex : s.getMem 0x20550#64=BitVec.ofNat 64 index) :
-    ∃ t, Steps im s 15 15 t ∧
+    ∃ t, Steps im s 41 41 t ∧
       t.pc=(if guardedCredit R C (lowerPathSave 3 (index/2^0))<R then pcOf 46972 else pcOf 46970) ∧
       t.getReg .x6=BitVec.ofNat 64 (guardedCredit R C (lowerPathSave 3 (index/2^0))) ∧
       RegsExcept s t [.x6,.x7,.x28] ∧ Frame s t (fun _=>False) := by
@@ -141,7 +144,7 @@ theorem first2_steps {im : Image} (hc : Code2 im)
   have ui : u.getMem 0x20550#64=BitVec.ofNat 64 index := by simpa [u,pre2.res,rv_simp] using hindex
   have ru : RegsExcept s u [.x28] := by intro r hr;cases r <;> simp at hr <;> rfl
   have fu : Frame s u (fun _=>False) := by intro A ha hn;rfl
-  obtain ⟨v,sv,pv,v6,rv,fv⟩ := LocalRouteMachineHelpers.expand3_steps hc.helper u pu index C R
+  obtain ⟨v,sv,pv,v6,rv,fv⟩ := LocalRouteMachineHelpers.expand3_steps hc.helper hc.helperTail u pu index C R
     hi hC (by omega) u28 u21 um ui
   let t := test2.res.toState v
   have st : Steps im v 1 1 t := symRun_sound test2 hc.test v pv (by simp [test2.res,rv_simp])
@@ -152,7 +155,7 @@ theorem first2_steps {im : Image} (hc : Code2 im)
   refine ⟨t,(su.trans sv).trans st,?_,ht6,((ru.trans rv).trans rt).mono (by decide),((fu.trans fv).trans ft).mono (by simp)⟩
   have v21 : v.getReg .x21=BitVec.ofNat 64 R := (rv .x21 (by decide)).trans u21
   have hcG : guardedCredit R C (lowerPathSave 3 (index/2^0))<2^64 :=
-    guardedCredit_lt R C _ _ (by omega) hC (lowerPathSave_le_two _ _)
+    guardedCredit_lt R C _ _ (by omega) hC (lowerPathSave_le_three _ _)
   simp only [t,Result.toState_pc,test2.res,rv_simp,v21,v6]
   simp only [BitVec.ult_eq_decide,BitVec.toNat_ofNat,Nat.mod_eq_of_lt hcG,
     Nat.mod_eq_of_lt (show R<2^64 by omega),decide_eq_true_eq]
@@ -160,10 +163,10 @@ theorem first2_steps {im : Image} (hc : Code2 im)
 #print axioms first2_steps
 theorem residual0_steps {im : Image} (hc : Code0 im)
     (s : MachineState) (hp : s.pc=pcOf 46933) (index R C : Nat)
-    (hi : index<2^64) (hR : R≤86) (hC : C<2^64)
+    (hi : index<2^64) (hR : R≤90) (hC : C<2^64)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (hm : s.getMem 417856#64=BitVec.ofNat 64 C)
     (hindex : s.getMem 0x20550#64=BitVec.ofNat 64 index) :
-    ∃ t n, n≤24 ∧ Steps im s n n t ∧ t.pc=pcOf 46940 ∧
+    ∃ t n, n≤74 ∧ Steps im s n n t ∧ t.pc=pcOf 46940 ∧
       t.getReg .x21=BitVec.ofNat 64 (R-C-lowerPathSave 1 (index/2^12)) ∧
       RegsExcept s t [.x6,.x7,.x21,.x28] ∧ Frame s t (fun _=>False) := by
   let G := guardedCredit R C (lowerPathSave 1 (index/2^12))
@@ -180,24 +183,24 @@ theorem residual0_steps {im : Image} (hc : Code0 im)
       exact BitVec.ofNat_sub_ofNat_of_le R G (by omega) (by omega)
     have rt : RegsExcept u t [.x21] := by intro r hr;cases r <;> simp at hr <;> rfl
     have ft : Frame u t (fun _=>False) := by intro A ha hn;rfl
-    refine ⟨t,22+1,by omega,su.trans st,rfl,?_,(ru.trans rt).mono (by decide),(fu.trans ft).mono (by simp)⟩
+    refine ⟨t,72+1,by omega,su.trans st,rfl,?_,(ru.trans rt).mono (by decide),(fu.trans ft).mono (by simp)⟩
     simpa only [hg] using t21
   · rw [if_neg h] at pu
     let t := zero0.res.toState u
     have st : Steps im u 2 2 t := symRun_sound zero0 hc.zero u pu (by simp [zero0.res,rv_simp])
     have rt : RegsExcept u t [.x21] := by intro r hr;cases r <;> simp at hr <;> rfl
     have ft : Frame u t (fun _=>False) := by intro A ha hn;rfl
-    refine ⟨t,22+2,by omega,su.trans st,rfl,?_,(ru.trans rt).mono (by decide),(fu.trans ft).mono (by simp)⟩
+    refine ⟨t,72+2,by omega,su.trans st,rfl,?_,(ru.trans rt).mono (by decide),(fu.trans ft).mono (by simp)⟩
     have hz : R-G=0 := by omega
     rw [←hg,hz]
     rfl
 #print axioms residual0_steps
 theorem residual1_steps {im : Image} (hc : Code1 im)
     (s : MachineState) (hp : s.pc=pcOf 46949) (index R C : Nat)
-    (hi : index<2^64) (hR : R≤86) (hC : C<2^64)
+    (hi : index<2^64) (hR : R≤90) (hC : C<2^64)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (hm : s.getMem 417864#64=BitVec.ofNat 64 C)
     (hindex : s.getMem 0x20550#64=BitVec.ofNat 64 index) :
-    ∃ t n, n≤18 ∧ Steps im s n n t ∧ t.pc=pcOf 46956 ∧
+    ∃ t n, n≤44 ∧ Steps im s n n t ∧ t.pc=pcOf 46956 ∧
       t.getReg .x21=BitVec.ofNat 64 (R-C-lowerPathSave 2 (index/2^6)) ∧
       RegsExcept s t [.x6,.x7,.x21,.x28] ∧ Frame s t (fun _=>False) := by
   let G := guardedCredit R C (lowerPathSave 2 (index/2^6))
@@ -214,24 +217,24 @@ theorem residual1_steps {im : Image} (hc : Code1 im)
       exact BitVec.ofNat_sub_ofNat_of_le R G (by omega) (by omega)
     have rt : RegsExcept u t [.x21] := by intro r hr;cases r <;> simp at hr <;> rfl
     have ft : Frame u t (fun _=>False) := by intro A ha hn;rfl
-    refine ⟨t,16+1,by omega,su.trans st,rfl,?_,(ru.trans rt).mono (by decide),(fu.trans ft).mono (by simp)⟩
+    refine ⟨t,42+1,by omega,su.trans st,rfl,?_,(ru.trans rt).mono (by decide),(fu.trans ft).mono (by simp)⟩
     simpa only [hg] using t21
   · rw [if_neg h] at pu
     let t := zero1.res.toState u
     have st : Steps im u 2 2 t := symRun_sound zero1 hc.zero u pu (by simp [zero1.res,rv_simp])
     have rt : RegsExcept u t [.x21] := by intro r hr;cases r <;> simp at hr <;> rfl
     have ft : Frame u t (fun _=>False) := by intro A ha hn;rfl
-    refine ⟨t,16+2,by omega,su.trans st,rfl,?_,(ru.trans rt).mono (by decide),(fu.trans ft).mono (by simp)⟩
+    refine ⟨t,42+2,by omega,su.trans st,rfl,?_,(ru.trans rt).mono (by decide),(fu.trans ft).mono (by simp)⟩
     have hz : R-G=0 := by omega
     rw [←hg,hz]
     rfl
 #print axioms residual1_steps
 theorem residual2_steps {im : Image} (hc : Code2 im)
     (s : MachineState) (hp : s.pc=pcOf 46966) (index R C : Nat)
-    (hi : index<2^64) (hR : R≤86) (hC : C<2^64)
+    (hi : index<2^64) (hR : R≤90) (hC : C<2^64)
     (h21 : s.getReg .x21=BitVec.ofNat 64 R) (hm : s.getMem 417872#64=BitVec.ofNat 64 C)
     (hindex : s.getMem 0x20550#64=BitVec.ofNat 64 index) :
-    ∃ t n, n≤17 ∧ Steps im s n n t ∧ t.pc=pcOf 46973 ∧
+    ∃ t n, n≤43 ∧ Steps im s n n t ∧ t.pc=pcOf 46973 ∧
       t.getReg .x21=BitVec.ofNat 64 (R-C-lowerPathSave 3 (index/2^0)) ∧
       RegsExcept s t [.x6,.x7,.x21,.x28] ∧ Frame s t (fun _=>False) := by
   let G := guardedCredit R C (lowerPathSave 3 (index/2^0))
@@ -248,14 +251,14 @@ theorem residual2_steps {im : Image} (hc : Code2 im)
       exact BitVec.ofNat_sub_ofNat_of_le R G (by omega) (by omega)
     have rt : RegsExcept u t [.x21] := by intro r hr;cases r <;> simp at hr <;> rfl
     have ft : Frame u t (fun _=>False) := by intro A ha hn;rfl
-    refine ⟨t,15+1,by omega,su.trans st,rfl,?_,(ru.trans rt).mono (by decide),(fu.trans ft).mono (by simp)⟩
+    refine ⟨t,41+1,by omega,su.trans st,rfl,?_,(ru.trans rt).mono (by decide),(fu.trans ft).mono (by simp)⟩
     simpa only [hg] using t21
   · rw [if_neg h] at pu
     let t := zero2.res.toState u
     have st : Steps im u 2 2 t := symRun_sound zero2 hc.zero u pu (by simp [zero2.res,rv_simp])
     have rt : RegsExcept u t [.x21] := by intro r hr;cases r <;> simp at hr <;> rfl
     have ft : Frame u t (fun _=>False) := by intro A ha hn;rfl
-    refine ⟨t,15+2,by omega,su.trans st,rfl,?_,(ru.trans rt).mono (by decide),(fu.trans ft).mono (by simp)⟩
+    refine ⟨t,41+2,by omega,su.trans st,rfl,?_,(ru.trans rt).mono (by decide),(fu.trans ft).mono (by simp)⟩
     have hz : R-G=0 := by omega
     rw [←hg,hz]
     rfl

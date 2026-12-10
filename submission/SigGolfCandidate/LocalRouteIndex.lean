@@ -9,13 +9,15 @@ theorem own1_index (index : Nat) : ownSave index 1=LocalRouteUniform.oneSave (in
   change CanonicalPolicy.lowerPathSave 1 ((index/4096)%128)=LocalRouteUniform.oneSave (index/4096)
   exact (CanonicalPolicy.lowerPathSave_one_mod (index/4096)).symm
 
-theorem own2_index (index : Nat) : ownSave index 2=LocalRouteUniform.pairSave (index/64) := by
-  have hm : ((index/64)%64)%4=(index/64)%4 := by omega
-  simp [ownSave,CanonicalPolicy.lowerPathSave,route,height,LocalRouteUniform.pairSave,hm]
+theorem own2_index (index : Nat) : ownSave index 2=LocalRouteUniform.twoSave (index/64) := by
+  change CanonicalPolicy.lowerPathSave 2 ((index/64)%64)=LocalRouteUniform.twoSave (index/64)
+  exact (CanonicalPolicy.lowerPathSave_two_mod (index/64)).symm
 
-theorem own3_index (index : Nat) : ownSave index 3=LocalRouteUniform.pairSave index := by
-  have hm : (index%64)%4=index%4 := by omega
-  simp [ownSave,CanonicalPolicy.lowerPathSave,route,height,LocalRouteUniform.pairSave,hm]
+theorem own3_index (index : Nat) : ownSave index 3=LocalRouteUniform.threeSave index := by
+  have h : ownSave index 3 = CanonicalPolicy.lowerPathSave 3 (index % 64) := by
+    simp [ownSave, route, height]
+  rw [h]
+  exact (CanonicalPolicy.lowerPathSave_three_mod index).symm
 
 theorem root_index (index : Nat) :
     CanonicalPolicy.topPathSave (route index 0).1 =
@@ -31,7 +33,7 @@ theorem root_index (index : Nat) :
 theorem index_initial_matches (index : Nat) :
     ClaudeWCT.Numerics.LocalRoute.Tables.indexInitial index =
       ClaudeWCT.Numerics.LocalRoute.Tables.initialAt (pool index)
-        (4*ownSave index 1+2*ownSave index 2+ownSave index 3) := by
+        (12*ownSave index 1+3*ownSave index 2+ownSave index 3) := by
   unfold ClaudeWCT.Numerics.LocalRoute.Tables.indexInitial LocalRouteUniform.evalIndex
     ClaudeWCT.Numerics.LocalRoute.Tables.initialF pool
   rw [own1_index,own2_index,own3_index,root_index index]

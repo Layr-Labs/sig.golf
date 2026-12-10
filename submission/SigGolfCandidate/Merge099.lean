@@ -1064,7 +1064,7 @@ step cost ~85 s and ~8 GiB of kernel replay. -/
       (ClaudeWCT.WCT9.builtPair T 1 (route index 1).2).2)
     (WCT9.searchLimit 0) 0 c0 d0 l0 (ClaudeWCT.W9.T3.Security.Wots.searchLimit_fits _) hs0).2.2.2
   let r1 := SigGolfCandidate.Research.SharedForest.routeResidual index (SigGolfCandidate.Research.SharedForest.requiredCredit index) 0 l0 d0
-  have hr1 : r1<68 := by
+  have hr1 : r1<72 := by
     have h := WCT9.Policy75Safe23.accepted_top_residual_pool (SigGolfCandidate.Research.SharedForest.requiredCredit index)
       (by rwa [WCT9.Policy75Safe23.threshold_top] at hd0)
     dsimp only [r1,SigGolfCandidate.Research.SharedForest.routeResidual]
@@ -1082,14 +1082,14 @@ step cost ~85 s and ~8 GiB of kernel replay. -/
       (ClaudeWCT.WCT9.builtPair T 2 (route index 2).2).2)
     (WCT9.searchLimit 1) 0 c1 d1 l1 (ClaudeWCT.W9.T3.Security.Wots.searchLimit_fits _) hs1).2.2.2
   let r2 := SigGolfCandidate.Research.SharedForest.routeResidual index r1 1 l1 d1
-  have hr2 : r2<48 := by
+  have hr2 : r2<52 := by
     have h := WCT9.Policy75Safe23.accepted_one_residual ⟨r1,hr1⟩ hd1
     simp only [Fin.val_mk] at h
     dsimp only [r2,SigGolfCandidate.Research.SharedForest.routeResidual]
     omega
   have hf2 : WCT9.Policy75Safe23.threshold 2 r2<27 := by
     have h := (WCT9.Policy75Safe23.lower_two_progress ⟨r2,hr2⟩).1
-    change WCT9.Policy75Safe23.threshold 2 r2≤21 at h
+    change WCT9.Policy75Safe23.threshold 2 r2≤25 at h
     omega
   have hc2 : referenceContext T (sourceMessages T) (sourceLeaf index 2)=some r2 := by
     apply context_parent_success (leaf:=sourceLeaf index 2) (by change 2≠0;decide)

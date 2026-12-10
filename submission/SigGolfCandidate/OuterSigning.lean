@@ -8,23 +8,23 @@ open ClaudeWCT.WCT9 SigGolfCandidate.Research.SharedForest
 abbrev Signature := SigGolfCandidate.Research.SharedForest.Signature
 abbrev Witness := SigGolfCandidate.Research.SharedForest.Witness
 
-def rootPool (leaf : Nat) : Nat := 86-CanonicalPolicy.topPathSave leaf
+def rootPool (leaf : Nat) : Nat := 90-CanonicalPolicy.topPathSave leaf
 def requiredCredit (index : Nat) : Nat := rootPool (route index 0).1
 
-theorem rootPool_bounds (leaf : Nat) : 83≤rootPool leaf ∧ rootPool leaf≤86 := by
-  have := CanonicalPolicy.topPathSave_le_three leaf
+theorem rootPool_bounds (leaf : Nat) : 84≤rootPool leaf ∧ rootPool leaf≤90 := by
+  have := CanonicalPolicy.topPathSave_le_six leaf
   unfold rootPool
   omega
 
-theorem requiredCredit_bounds (index : Nat) : 83≤requiredCredit index ∧ requiredCredit index≤86 := rootPool_bounds _
+theorem requiredCredit_bounds (index : Nat) : 84≤requiredCredit index ∧ requiredCredit index≤90 := rootPool_bounds _
 
-/-- Stage 2B top floor `max 16 (pool-67)`: 19/18/17/16 for pools 86/85/84/83. -/
+/-- Stage 2B top floor `max 16 (pool-71)`: 19/18/17/16 for pools 86/85/84/83. -/
 theorem rootPool_floor (leaf : Nat) :
     Policy75Safe23.threshold 0 (rootPool leaf)=
       if CanonicalPolicy.topPathSave leaf=0 then 19
       else if CanonicalPolicy.topPathSave leaf=1 then 18
       else if CanonicalPolicy.topPathSave leaf=2 then 17 else 16 := by
-  have h := CanonicalPolicy.topPathSave_le_three leaf
+  have h := CanonicalPolicy.topPathSave_le_six leaf
   rw [Policy75Safe23.threshold_top]
   unfold rootPool
   split_ifs <;> omega

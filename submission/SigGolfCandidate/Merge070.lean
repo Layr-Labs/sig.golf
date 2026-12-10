@@ -1216,7 +1216,7 @@ theorem choiceByte_extract (output : HashOutput) (witness : SharedForest.Witness
   have hlen : choiceOff < (Paired.witListBase output witness).length := by
     rw [witListBase_length]; decide
   unfold Paired.witEnc
-  rw [extract_readLE _ 21756 choiceOff 1 (by decide)]
+  rw [extract_readLE _ 22012 choiceOff 1 (by decide)]
   have hd : ((Paired.witList output witness).drop choiceOff).take 1 = [choiceByte witness.topHigh] := by
     unfold Paired.witList
     rw [List.drop_set, if_neg (lt_irrefl _), Nat.sub_self]
@@ -1229,17 +1229,17 @@ theorem choiceByte_extract (output : HashOutput) (witness : SharedForest.Witness
   cases witness.topHigh <;> decide
 
 theorem choiceWord_witEnc (output : HashOutput) (witness : SharedForest.Witness) :
-    (Paired.witEnc output witness).extractLsb' (8*(8*1381)) 64 =
-      replaceByte ((ClaudeWCT.W9.T3M.witEnc output (Paired.mainWitness witness)).extractLsb' (8*(8*1381)) 64) 0
+    (Paired.witEnc output witness).extractLsb' (8*(8*1393)) 64 =
+      replaceByte ((ClaudeWCT.W9.T3M.witEnc output (Paired.mainWitness witness)).extractLsb' (8*(8*1393)) 64) 0
         (choiceByte witness.topHigh).toBitVec := by
-  have hb : (baseEnc output witness).extractLsb' (8*(8*1381)) 64 =
-      (ClaudeWCT.W9.T3M.witEnc output (Paired.mainWitness witness)).extractLsb' (8*(8*1381)) 64 :=
-    word_prefixEnc _ (Paired.forestBytes_length output witness) _ _ (8*1381) (by norm_num)
+  have hb : (baseEnc output witness).extractLsb' (8*(8*1393)) 64 =
+      (ClaudeWCT.W9.T3M.witEnc output (Paired.mainWitness witness)).extractLsb' (8*(8*1393)) 64 :=
+    word_prefixEnc _ (Paired.forestBytes_length output witness) _ _ (8*1393) (by norm_num)
   have hc := choiceByte_extract output witness
   rw [← hb]
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
-  have hco : choiceOff = 8*1381 := rfl
+  have hco : choiceOff = 8*1393 := rfl
   simp only [replaceByte, BitVec.getLsbD_or, BitVec.getLsbD_and, BitVec.getLsbD_not,
     BitVec.getLsbD_shiftLeft, BitVec.getLsbD_setWidth, BitVec.getLsbD_extractLsb', hi, decide_true, Bool.true_and,
     Nat.zero_mul, Nat.sub_zero, show ¬ (i < 0) by omega, decide_false, Bool.not_false]

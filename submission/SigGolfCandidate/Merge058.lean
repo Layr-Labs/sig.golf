@@ -14260,7 +14260,7 @@ theorem not_digest_of_marker {x : HashInput} {h : BitVec 128}
 set_option debug.skipKernelTC true in
 theorem not_digest_of_low {x : HashInput} {h : BitVec 128}
     (hx : SigGolfCandidate.T3M.Extract.hdrBlock x = bytesLE 16 h)
-    (hlow : h.toNat % 2 ^ 64 ≠ 25984) : x ∉ digestInputs := by
+    (hlow : h.toNat % 2 ^ 64 ≠ 26240) : x ∉ digestInputs := by
   intro hm
   obtain ⟨rho, m, ctr, rfl⟩ := SigGolfCandidate.T3.Security.BPair.mem_digestInputs.mp hm
   rw [SigGolfCandidate.T3M.Extract.hdrBlock_pad64 _
@@ -14276,7 +14276,7 @@ theorem not_digest_of_low {x : HashInput} {h : BitVec 128}
 set_option debug.skipKernelTC true in
 theorem not_digest_of_tag {x : HashInput} {h : BitVec 128}
     (hx : SigGolfCandidate.T3M.Extract.hdrBlock x = bytesLE 16 h)
-    (htag : tweakTag h ≠ 101) : x ∉ digestInputs := by
+    (htag : tweakTag h ≠ 102) : x ∉ digestInputs := by
   apply not_digest_of_low hx
   unfold tweakTag at htag
   omega
@@ -19680,10 +19680,10 @@ theorem lowerScoreS2B_slot (q r : Nat) (hq : q < 14) :
 `floor1` (`0xFFBA00`, 68 B), and `floor2` (`0xFFBA48`, 48 B). -/
 def LowerTablesOK (s : MachineState) : Prop :=
   (∀ i < 4608, s.getByte (BitVec.ofNat 64 (0xFFA800 + i)) = lowerTableByte i) ∧
-  (∀ r < 68, s.getByte (BitVec.ofNat 64 (0xFFBA00 + r)) = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r)) ∧
-  (∀ r < 48, s.getByte (BitVec.ofNat 64 (0xFFBA48 + r)) = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r))
+  (∀ r < 72, s.getByte (BitVec.ofNat 64 (0xFFBA00 + r)) = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r)) ∧
+  (∀ r < 52, s.getByte (BitVec.ofNat 64 (0xFFBA48 + r)) = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r))
 theorem LowerTablesOK.frame {s t : MachineState} {W : Nat → Prop} (h : LowerTablesOK s)
-    (hf : Frame s t W) (hd : ∀ i, 0xFFA800 ≤ i → i < 0xFFBA78 → ¬ W (i / 8 * 8)) : LowerTablesOK t := by
+    (hf : Frame s t W) (hd : ∀ i, 0xFFA800 ≤ i → i < 0xFFBA7C → ¬ W (i / 8 * 8)) : LowerTablesOK t := by
   refine ⟨fun i hi => (hf.getByte (by omega) (hd (0xFFA800 + i) (by omega) (by omega))).trans (h.1 i hi),
     fun r hr => (hf.getByte (by omega) (hd (0xFFBA00 + r) (by omega) (by omega))).trans (h.2.1 r hr),
     fun r hr => (hf.getByte (by omega) (hd (0xFFBA48 + r) (by omega) (by omega))).trans (h.2.2 r hr)⟩
@@ -28971,11 +28971,11 @@ set_option Elab.async false
 `pool = 75 - save` stored at `0x66008`). -/
 abbrev signCode : List (BitVec 32) := SigGolfCandidate.Route16Machine.signPoolCode
 abbrev signTailCode : List (BitVec 32) := SigGolfCandidate.Route16Machine.signPoolTailCode
-def SignAt (im : Image) : Prop := CodeAt im (pcOf 1970) signCode ∧ CodeAt im (pcOf 26415) signTailCode
+def SignAt (im : Image) : Prop := CodeAt im (pcOf 1970) signCode ∧ CodeAt im (pcOf 28215) signTailCode
 theorem sign_steps {im : Image} (hc : SignAt im)
     (s : MachineState) (hp : s.pc=pcOf 1970) (leaf : Nat) (hl : leaf<4096)
     (h18 : s.getReg .x18=BitVec.ofNat 64 leaf) :
-    ∃ t, Steps im s 47 47 t ∧ t.pc=pcOf 22230 ∧
+    ∃ t, Steps im s 60 60 t ∧ t.pc=pcOf 22230 ∧
       t.getMem 0x66008=BitVec.ofNat 64 (LocalRouteMachineHelpers.poolForLeaf leaf) ∧
       RegsExcept s t [.x6,.x28] ∧ Frame s t (fun A=>A=0x66008) :=
   SigGolfCandidate.Route16Machine.signPool_steps hc.1 hc.2 s hp leaf hl h18
@@ -28987,7 +28987,7 @@ def ExpandAt (im : Image) : Prop := CodeAt im (pcOf 54324) expandIndexCode ∧ C
 theorem expandIndex_steps {im : Image} (hc : ExpandAt im)
     (s : MachineState) (hp : s.pc=pcOf 54324) (index H : Nat) (hi : index<2^31)
     (hmidx : s.getMem 0x20550=BitVec.ofNat 64 index) (hm : s.getMem 0x66000=BitVec.ofNat 64 H) :
-    ∃ t, Steps im s 50 50 t ∧ t.pc=pcOf 46933 ∧
+    ∃ t, Steps im s 63 63 t ∧ t.pc=pcOf 46933 ∧
       t.getReg .x21=BitVec.ofNat 64 (LocalRouteMachineHelpers.poolForLeaf (index/2^19)) ∧
       t.getReg .x20=BitVec.ofNat 64 H ∧ RegsExcept s t [.x20,.x21,.x28] ∧ Frame s t (fun _=>False) :=
   SigGolfCandidate.Route16Machine.expandPool_steps hc.1 hc.2 s hp index H hi hmidx hm
@@ -29006,7 +29006,7 @@ theorem prep_steps {im : Image} (hc : Code im)
     (s : MachineState) (hp : s.pc=pcOf 54310) (leaf credit : Nat)
     (hleaf : leaf<4096) (h18 : s.getReg .x18=BitVec.ofNat 64 leaf)
     (hm : s.getMem 417856=BitVec.ofNat 64 credit) :
-    ∃ t, Steps im s 50 50 t ∧ t.pc=pcOf 54317 ∧
+    ∃ t, Steps im s 65 65 t ∧ t.pc=pcOf 54317 ∧
       t.getReg .x29=BitVec.ofNat 64 (LocalRouteMachineHelpers.rootFloor leaf) ∧
       t.getReg .x30=BitVec.ofNat 64 credit ∧
       RegsExcept s t [.x29,.x30] ∧ Frame s t (fun _=>False) := by
@@ -29025,7 +29025,7 @@ theorem guard_steps {im : Image} (hc : Code im)
     (hleaf : leaf<4096) (hcredit : credit<2^64)
     (h18 : s.getReg .x18=BitVec.ofNat 64 leaf)
     (hm : s.getMem 0x66040=BitVec.ofNat 64 credit) :
-    ∃ t, Steps im s 52 52 t ∧
+    ∃ t, Steps im s 67 67 t ∧
       t.pc=(if credit < LocalRouteMachineHelpers.rootFloor leaf then pcOf 822 else pcOf 90000) ∧
       RegsExcept s t [.x29,.x30] ∧ Frame s t (fun _=>False) := by
   let floor := LocalRouteMachineHelpers.rootFloor leaf
@@ -29070,7 +29070,7 @@ theorem prep_steps {im : Image} (hc : Code im)
     (s : MachineState) (hp : s.pc=pcOf 1952) (leaf credit : Nat)
     (hleaf : leaf<4096) (h18 : s.getReg .x18=BitVec.ofNat 64 leaf)
     (hm : s.getMem 417816=BitVec.ofNat 64 credit) :
-    ∃ t, Steps im s 50 50 t ∧ t.pc=pcOf 1959 ∧
+    ∃ t, Steps im s 65 65 t ∧ t.pc=pcOf 1959 ∧
       t.getReg .x29=BitVec.ofNat 64 (LocalRouteMachineHelpers.rootFloor leaf) ∧
       t.getReg .x30=BitVec.ofNat 64 credit ∧
       RegsExcept s t [.x29,.x30] ∧ Frame s t (fun _=>False) := by
@@ -29089,7 +29089,7 @@ theorem guard_steps {im : Image} (hc : Code im)
     (hleaf : leaf<4096) (hcredit : credit<2^64)
     (h18 : s.getReg .x18=BitVec.ofNat 64 leaf)
     (hm : s.getMem 0x66018=BitVec.ofNat 64 credit) :
-    ∃ t, Steps im s 52 52 t ∧
+    ∃ t, Steps im s 67 67 t ∧
       t.pc=(if credit < LocalRouteMachineHelpers.rootFloor leaf then pcOf 1011 else pcOf 26241) ∧
       RegsExcept s t [.x29,.x30] ∧ Frame s t (fun _=>False) := by
   let floor := LocalRouteMachineHelpers.rootFloor leaf
@@ -29957,7 +29957,7 @@ set_option linter.unnecessarySeqFocus false
 set_option Elab.async false
 set_option maxRecDepth 8192
 /-- Per-layer window of the three-instruction test `((s0 < 3) xor 3) << 20`. -/
-def capLimit (lay : Nat) : Nat := if min lay 3 = 0 then 2 ^ 21 else if min lay 3 = 3 then 27 * 2 ^ 17 else 7 * 2 ^ 18
+def capLimit (lay : Nat) : Nat := if min lay 3 = 0 then 9 * 2 ^ 17 else if min lay 3 = 1 then 3 * 2 ^ 19 else 13 * 2 ^ 18
 def scanM : BitVec 64 := 1317624576693539401#64
 def lanes6 (x : BitVec 64) : BitVec 64 := x >>> 1 &&& x >>> 2 &&& (x ^^^ 18446744073709551615#64) &&& scanM
 def scanX (c lo hi : BitVec 64) : BitVec 64 :=
@@ -30487,7 +30487,7 @@ theorem capA0_spec {rewardCondition : Prop} (hK : KernAt image b rewardCondition
   have hc_last : CodeAt image (pcOf (capBase b + 46)) cap_last := codeAt_sublayout hK.1.2 (appL_ok hK.2.1) (i:=11) rfl
   have hc_top : CodeAt image (pcOf (capBase b + 48)) cap_top := codeAt_sublayout hK.1.2 (appL_ok hK.2.1) (i:=12) rfl
   have hc_mid : CodeAt image (pcOf (capBase b + 50)) cap_mid := codeAt_sublayout hK.1.2 (appL_ok hK.2.1) (i:=13) rfl
-  have heq : (if lay=0 then 2^21 else if lay=3 then 27*2^17 else 7*2^18) = capLimit lay := by unfold capLimit; interval_cases lay <;> rfl
+  have heq : (if lay = 0 then 9 * 2 ^ 17 else if lay = 1 then 3 * 2 ^ 19 else 13 * 2 ^ 18) = capLimit lay := by unfold capLimit; interval_cases lay <;> rfl
   have hcl : capLimit lay < 2^64 := by unfold capLimit; split_ifs <;> omega
   rcases hK.2.1 with rfl | rfl
   · obtain ⟨k,u,hs,hk,hpu,h6,hr,hf⟩ := MachineCounterCaps.expand.selector_steps s lay hl
@@ -31357,7 +31357,7 @@ structure CsArgs where
   msg : WCT9.LayerMsg
   ret : Nat
   floor : Nat
-def csT (lay : Layer) : Nat := if lay = 0 then 359 else 395
+def csT (lay : Layer) : Nat := if lay = 0 then 374 else 382
 def csOk (lay : Layer) : Nat := if lay = 0 then 4096 else 4096
 theorem capLimit_le (n : Nat) : capLimit n ≤ 2 ^ 22 := by unfold capLimit; split_ifs <;> omega
 theorem capLimit_eq (lay : Layer) : capLimit lay.val = WCT9.searchLimit lay := by

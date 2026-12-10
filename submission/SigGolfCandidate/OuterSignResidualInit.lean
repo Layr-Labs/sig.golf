@@ -12,7 +12,7 @@ theorem initResidual_steps {im : Image} (hc : CodeAt im (pcOf 22226) initResidua
     (hg : OuterRoutePool.SignAt im)
     (s : MachineState) (hp : s.pc=pcOf 22226) (leaf : Nat) (hl : leaf<4096)
     (h18 : s.getReg .x18=BitVec.ofNat 64 leaf) :
-    ∃ t,Steps im s 48 48 t ∧ t.pc=pcOf 22230 ∧
+    ∃ t,Steps im s 61 61 t ∧ t.pc=pcOf 22230 ∧
       t.getMem (0x66008#64)=BitVec.ofNat 64 (OuterSigning.rootPool leaf) ∧
       RegsExcept s t [.x6,.x28] ∧ Frame s t (fun A => A=0x66008) := by
   obtain ⟨u,su,pu,ru,fu⟩ := SigGolfCandidate.T3M.Search.T51.jump_hook (k:=22226) (t:=1970)
@@ -26,7 +26,7 @@ theorem initResidual_steps {im : Image} (hc : CodeAt im (pcOf 22226) initResidua
 
 theorem installed (s : MachineState) (hp : s.pc=pcOf 22226) (leaf : Nat) (hl : leaf<4096)
     (h18 : s.getReg .x18=BitVec.ofNat 64 leaf) :
-    ∃ t,Steps OuterImages.signImage s 48 48 t ∧ t.pc=pcOf 22230 ∧
+    ∃ t,Steps OuterImages.signImage s 61 61 t ∧ t.pc=pcOf 22230 ∧
       t.getMem (0x66008#64)=BitVec.ofNat 64 (OuterSigning.rootPool leaf) ∧
       RegsExcept s t [.x6,.x28] ∧ Frame s t (fun A=>A=0x66008) :=
   initResidual_steps (OuterSignTransfers.code (b:=22226) (words:=initResidualCode) (by decide +kernel)

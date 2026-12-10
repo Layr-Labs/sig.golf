@@ -133,6 +133,7 @@ theorem code : SigGolfCandidate.T3M.Expand.SharedRecover.Code OuterImages.expand
   · exact OuterImageTransfers.code (b:=88800) (words:=ExpandLabel.chain2) (by decide +kernel) SigGolfCandidate.T3M.Expand.SharedRecover.installed_code.e_hdrChain2_at
   · exact OuterImageTransfers.code (b:=88831) (words:=ExpandLabel.chain3) (by decide +kernel) SigGolfCandidate.T3M.Expand.SharedRecover.installed_code.e_hdrChain3_at
   · exact OuterImageTransfers.code (b:=88987) (words:=ExpandLabel.chain6) (by decide +kernel) SigGolfCandidate.T3M.Expand.SharedRecover.installed_code.e_hdrChain6_at
+  · exact OuterImageTransfers.code (b:=90200) (words:=ExpandLabel.chain16) (by decide +kernel) SigGolfCandidate.T3M.Expand.SharedRecover.installed_code.e_hdrChain16_at
   · exact OuterImageTransfers.code (b:=88700) (words:=e_l1) (by decide +kernel) SigGolfCandidate.T3M.Expand.SharedRecover.installed_code.e_l1_at
   · exact OuterImageTransfers.code (b:=88730) (words:=cBand) (by decide +kernel) SigGolfCandidate.T3M.Expand.SharedRecover.installed_code.codeAt_band
   · exact OuterImageTransfers.code (b:=88760) (words:=cSlot) (by decide +kernel) SigGolfCandidate.T3M.Expand.SharedRecover.installed_code.codeAt_slot

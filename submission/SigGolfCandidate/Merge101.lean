@@ -16,10 +16,10 @@ open SigGolfCandidate.T3 SphincsSecurity
 set_option debug.skipKernelTC false in
 theorem canonicalHeader_digest (counter : BitVec 32) :
     canonicalHeader (bytesLE 16 (digestHeader counter)) = bytesLE 16 (digestHeader counter) := by
-  have hd : digestHeader counter = (digestHeader counter).extractLsb' 64 64 ++ (25984#64) := by
+  have hd : digestHeader counter = (digestHeader counter).extractLsb' 64 64 ++ (26240#64) := by
     have h := (BitVec.extractLsb'_append_extractLsb' (w := 64) (len := 64) (x := digestHeader counter)).symm
     simpa [digestHeader_low] using h
-  have ht : (bytesLE 16 (digestHeader counter)).take 8 = bytesLE 8 (25984#64) := by
+  have ht : (bytesLE 16 (digestHeader counter)).take 8 = bytesLE 8 (26240#64) := by
     rw [hd, bytesLE_header_words, List.take_left' (bytesLE_length 8 _)]
   unfold canonicalHeader
   rw [if_neg (by simp [headerMarked, ht])]
@@ -181,7 +181,7 @@ theorem posOf_digest (rho : Digest) (message : Message) (counter : BitVec 32) :
         rw [show ((0 : Layer).val) = 0 from rfl, WCT9.merkleTweak_top] at hh
         exact digestHeader_ne_nodeTweak _ _ _ _ _ hh
       · -- C2: a lower node word has marker `128 + heap`, the digest header marker 0. C41: no lower node word (pair
-        -- label or packed word) is the digest label 25984.
+        -- label or packed word) is the digest label 26240.
         obtain ⟨-, -, -, -, hnd⟩ := hb
         have h7 : height lay ≤ 7 := by revert h0; fin_cases lay <;> decide
         have hhp := Extract.node_heap_lt128 hnd h7
@@ -1041,7 +1041,7 @@ theorem posOf_digest (rho : Digest) (message : Message) (counter : BitVec 32) :
         rw [show ((0 : Layer).val) = 0 from rfl, WCT9.merkleTweak_top] at hh
         exact digestHeader_ne_nodeTweak _ _ _ _ _ hh
       · -- C2: a lower node word has marker `128 + heap`, the digest header marker 0. C41: no lower node word (pair
-        -- label or packed word) is the digest label 25984.
+        -- label or packed word) is the digest label 26240.
         obtain ⟨-, -, -, -, hnd⟩ := hb
         have h7 : height lay ≤ 7 := by revert h0; fin_cases lay <;> decide
         have hhp := Extract.node_heap_lt128 hnd h7

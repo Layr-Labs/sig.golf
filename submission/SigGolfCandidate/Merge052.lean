@@ -18,29 +18,30 @@ Witness trim: the witness starts at absolute 1312 (W 24924 -> 24828, same end 26
 Pairing stage 1: the lower chain blocks are paired (G chain + F chain in 104 bytes), the dead FTS region-0 top block
 (64 B) and the layer-1 leaf-buffer tail (16 B) are removed: W 24828 -> 23236.
 Witness stack (charge 86): top chains paired (27 pairs), FTS chains paired (G1/F2, G3/F4), stride 848, the three
-leaf-buffer tails removed, 42-slot top window: W 23236 -> 21756, the witness starts at absolute 4256. -/
-def wsize : Nat := 21756
-abbrev WBytes := BitVec (8 * 21756)
+leaf-buffer tails removed, 42-slot top window: W 23236 -> 22012, the witness starts at absolute 4256. -/
+def wsize : Nat := 22012
+abbrev WBytes := BitVec (8 * 22012)
 def wbyte (w : WBytes) (i : Nat) : UInt8 := UInt8.ofBitVec (w.extractLsb' (8 * i) 8)
 def wdig (w : WBytes) (off : Nat) : Digest := w.extractLsb' (8 * off) 128
 def wle32 (w : WBytes) (off : Nat) : BitVec 32 := w.extractLsb' (8 * off) 32
-def rhoOff : Nat := 21728
-def dcOff : Nat := 21752
-def layerBase (lay : Layer) : Nat := (![7664, 11848, 15184, 18440] : Layer → Nat) lay
-def pathSlots (lay : Layer) : Nat := (![42, 25, 20, 20] : Layer → Nat) lay
-def lowerPlanL1 : List (List Nat) :=[[1,4,7,10,13,21,16],[0,4,7,10,13,21,16],[1,8,12,15,18,21,4],[0,8,12,15,18,21,4],[1,4,11,15,18,21,7],[0,4,11,15,18,21,7],[4,0,11,15,18,21,7],[3,0,11,15,18,21,7],[1,4,7,14,18,21,10],[0,4,7,14,18,21,10],[4,0,7,14,18,21,10],[3,0,7,14,18,21,10],[4,7,0,14,18,21,10],[3,7,0,14,18,21,10],[7,3,0,14,18,21,10],[6,3,0,14,18,21,10],[1,4,7,10,17,21,13],[0,4,7,10,17,21,13],[4,0,7,10,17,21,13],[3,0,7,10,17,21,13],[1,4,14,18,11,21,7],[0,4,14,18,11,21,7],[4,0,14,18,11,21,7],[3,0,14,18,11,21,7],[1,4,18,14,11,21,7],[0,4,18,14,11,21,7],[4,0,18,14,11,21,7],[3,0,18,14,11,21,7],[7,10,3,0,17,21,13],[6,10,3,0,17,21,13],[10,6,3,0,17,21,13],[9,6,3,0,17,21,13],[1,4,7,10,21,17,13],[0,4,7,10,21,17,13],[4,0,7,10,21,17,13],[3,0,7,10,21,17,13],[1,4,14,18,21,11,7],[0,4,14,18,21,11,7],[4,0,14,18,21,11,7],[3,0,14,18,21,11,7],[1,4,7,17,21,14,10],[0,4,7,17,21,14,10],[4,0,7,17,21,14,10],[3,0,7,17,21,14,10],[4,7,0,17,21,14,10],[3,7,0,17,21,14,10],[7,3,0,17,21,14,10],[6,3,0,17,21,14,10],[1,4,7,21,17,14,10],[0,4,7,21,17,14,10],[4,0,7,21,17,14,10],[3,0,7,21,17,14,10],[1,4,17,21,14,11,7],[0,4,17,21,14,11,7],[4,0,17,21,14,11,7],[3,0,17,21,14,11,7],[1,4,21,17,14,11,7],[0,4,21,17,14,11,7],[4,0,21,17,14,11,7],[3,0,21,17,14,11,7],[18,21,14,11,8,0,4],[17,21,14,11,8,0,4],[21,17,14,11,8,0,4],[20,17,14,11,8,0,4],[1,4,7,10,13,21,17],[0,4,7,10,13,21,17],[4,0,7,10,13,21,17],[3,0,7,10,13,21,17],[1,4,11,15,18,21,8],[0,4,11,15,18,21,8],[4,0,11,15,18,21,8],[3,0,11,15,18,21,8],[1,4,7,14,18,21,11],[0,4,7,14,18,21,11],[4,0,7,14,18,21,11],[3,0,7,14,18,21,11],[4,7,0,14,18,21,11],[3,7,0,14,18,21,11],[7,3,0,14,18,21,11],[6,3,0,14,18,21,11],[1,4,7,10,17,21,14],[0,4,7,10,17,21,14],[4,0,7,10,17,21,14],[3,0,7,10,17,21,14],[1,4,14,18,11,21,8],[0,4,14,18,11,21,8],[4,0,14,18,11,21,8],[3,0,14,18,11,21,8],[1,4,18,14,11,21,8],[0,4,18,14,11,21,8],[4,0,18,14,11,21,8],[3,0,18,14,11,21,8],[7,10,3,0,17,21,14],[6,10,3,0,17,21,14],[10,6,3,0,17,21,14],[9,6,3,0,17,21,14],[1,4,7,10,21,17,14],[0,4,7,10,21,17,14],[4,0,7,10,21,17,14],[3,0,7,10,21,17,14],[1,4,14,18,21,11,8],[0,4,14,18,21,11,8],[4,0,14,18,21,11,8],[3,0,14,18,21,11,8],[1,4,7,17,21,14,11],[0,4,7,17,21,14,11],[4,0,7,17,21,14,11],[3,0,7,17,21,14,11],[4,7,0,17,21,14,11],[3,7,0,17,21,14,11],[7,3,0,17,21,14,11],[6,3,0,17,21,14,11],[1,4,7,21,17,14,11],[0,4,7,21,17,14,11],[4,0,7,21,17,14,11],[3,0,7,21,17,14,11],[1,4,17,21,14,11,8],[0,4,17,21,14,11,8],[4,0,17,21,14,11,8],[3,0,17,21,14,11,8],[1,4,21,17,14,11,8],[0,4,21,17,14,11,8],[4,0,21,17,14,11,8],[3,0,21,17,14,11,8],[21,4,0,17,14,11,8],[20,4,0,17,14,11,8],[4,0,20,17,14,11,8],[3,0,20,17,14,11,8]]
-def lowerPlanL32 : List (List Nat) :=[[1,4,7,10,13,16],[0,4,7,10,13,16],[4,0,7,10,13,16],[3,0,7,10,13,16],[4,7,0,10,13,16],[3,7,0,10,13,16],[7,3,0,10,13,16],[6,3,0,10,13,16],[4,7,10,0,13,16],[3,7,10,0,13,16],[7,3,10,0,13,16],[6,3,10,0,13,16],[7,10,3,0,13,16],[6,10,3,0,13,16],[10,6,3,0,13,16],[9,6,3,0,13,16],[4,7,10,13,0,16],[3,7,10,13,0,16],[7,3,10,13,0,16],[6,3,10,13,0,16],[7,10,3,13,0,16],[6,10,3,13,0,16],[10,6,3,13,0,16],[9,6,3,13,0,16],[7,10,13,3,0,16],[6,10,13,3,0,16],[10,6,13,3,0,16],[9,6,13,3,0,16],[10,13,6,3,0,16],[9,13,6,3,0,16],[13,9,6,3,0,16],[12,9,6,3,0,16],[4,7,10,13,16,0],[3,7,10,13,16,0],[7,3,10,13,16,0],[6,3,10,13,16,0],[7,10,3,13,16,0],[6,10,3,13,16,0],[10,6,3,13,16,0],[9,6,3,13,16,0],[7,10,13,3,16,0],[6,10,13,3,16,0],[10,6,13,3,16,0],[9,6,13,3,16,0],[10,13,6,3,16,0],[9,13,6,3,16,0],[13,9,6,3,16,0],[12,9,6,3,16,0],[7,10,13,16,3,0],[6,10,13,16,3,0],[10,6,13,16,3,0],[9,6,13,16,3,0],[10,13,6,16,3,0],[9,13,6,16,3,0],[13,9,6,16,3,0],[12,9,6,16,3,0],[10,13,16,6,3,0],[9,13,16,6,3,0],[13,9,16,6,3,0],[12,9,16,6,3,0],[13,16,9,6,3,0],[12,16,9,6,3,0],[16,12,9,6,3,0],[15,12,9,6,3,0]]
+def rhoOff : Nat := 21984
+def dcOff : Nat := 22008
+def layerBase (lay : Layer) : Nat := (![7664, 11944, 15312, 18632] : Layer → Nat) lay
+def pathSlots (lay : Layer) : Nat := (![48, 27, 24, 23] : Layer → Nat) lay
+def lowerPlanL1 : List (List Nat) :=[[1,4,7,10,13,21,16],[0,4,7,10,13,21,16],[1,5,9,12,20,23,15],[0,5,9,12,20,23,15],[1,4,8,12,20,23,15],[0,4,8,12,20,23,15],[4,0,8,12,20,23,15],[0,16,8,12,20,23,4],[1,4,7,14,18,21,10],[0,4,7,14,18,21,10],[1,5,9,16,20,23,12],[0,5,9,16,20,23,12],[1,9,5,16,20,23,12],[0,9,5,16,20,23,12],[4,0,8,16,20,23,12],[0,11,8,16,20,23,4],[1,4,7,10,17,21,13],[0,4,7,10,17,21,13],[1,5,9,12,19,23,15],[0,5,9,12,19,23,15],[1,4,8,12,19,23,15],[0,4,8,12,19,23,15],[4,0,8,12,19,23,15],[3,0,8,12,19,23,15],[1,4,12,8,19,23,15],[0,4,12,8,19,23,15],[4,0,12,8,19,23,15],[3,0,12,8,19,23,15],[1,12,8,5,19,23,15],[0,12,8,5,19,23,15],[4,0,11,8,19,23,15],[0,14,11,8,19,23,4],[1,4,7,10,21,17,13],[0,4,7,10,21,17,13],[1,5,9,12,23,19,15],[0,5,9,12,23,19,15],[1,4,8,12,23,19,15],[0,4,8,12,23,19,15],[4,0,8,12,23,19,15],[3,0,8,12,23,19,15],[1,4,7,19,23,11,15],[0,4,7,19,23,11,15],[4,0,7,19,23,11,15],[3,0,7,19,23,11,15],[4,7,0,19,23,11,15],[3,7,0,19,23,11,15],[7,3,0,19,23,11,15],[6,3,0,19,23,11,15],[1,4,7,23,19,11,15],[0,4,7,23,19,11,15],[4,0,7,23,19,11,15],[3,0,7,23,19,11,15],[1,4,19,23,16,8,12],[0,4,19,23,16,8,12],[4,0,19,23,16,8,12],[3,0,19,23,16,8,12],[1,4,23,19,16,8,12],[0,4,23,19,16,8,12],[4,0,23,19,16,8,12],[3,0,23,19,16,8,12],[1,23,19,16,13,5,9],[0,23,19,16,13,5,9],[4,0,22,19,16,8,12],[3,0,22,19,16,8,12],[1,4,7,10,13,21,17],[0,4,7,10,13,21,17],[1,13,17,20,23,9,5],[0,13,17,20,23,9,5],[1,4,16,20,23,12,8],[0,4,16,20,23,12,8],[4,0,16,20,23,12,8],[3,0,16,20,23,12,8],[1,4,7,19,23,15,11],[0,4,7,19,23,15,11],[4,0,7,19,23,15,11],[3,0,7,19,23,15,11],[4,7,0,19,23,15,11],[3,7,0,19,23,15,11],[7,3,0,19,23,15,11],[6,3,0,19,23,15,11],[1,4,7,23,19,15,11],[0,4,7,23,19,15,11],[4,0,7,23,19,15,11],[3,0,7,23,19,15,11],[1,4,8,12,19,23,16],[0,4,8,12,19,23,16],[4,0,8,12,19,23,16],[3,0,8,12,19,23,16],[1,4,12,8,19,23,16],[0,4,12,8,19,23,16],[4,0,12,8,19,23,16],[3,0,12,8,19,23,16],[1,12,8,5,19,23,16],[0,12,8,5,19,23,16],[4,0,11,8,19,23,16],[0,14,11,8,19,23,5],[1,4,7,10,21,17,14],[0,4,7,10,21,17,14],[1,5,9,12,23,19,16],[0,5,9,12,23,19,16],[1,4,8,12,23,19,16],[0,4,8,12,23,19,16],[4,0,8,12,23,19,16],[3,0,8,12,23,19,16],[1,4,12,8,23,19,16],[0,4,12,8,23,19,16],[4,0,12,8,23,19,16],[3,0,12,8,23,19,16],[1,9,5,19,23,16,13],[0,9,5,19,23,16,13],[4,0,8,19,23,16,13],[0,11,8,19,23,16,5],[1,4,7,18,14,22,11],[0,4,7,18,14,22,11],[1,5,9,23,19,16,13],[0,5,9,23,19,16,13],[1,9,5,23,19,16,13],[0,9,5,23,19,16,13],[4,0,8,12,22,19,16],[3,0,8,12,22,19,16],[1,4,12,8,22,19,16],[0,4,12,8,22,19,16],[4,0,12,8,22,19,16],[3,0,12,8,22,19,16],[1,9,5,22,19,16,13],[0,9,5,22,19,16,13],[4,0,8,22,19,16,13],[0,11,8,22,19,16,5]]
+def lowerPlanL2 : List (List Nat) :=[[1,4,7,10,13,16],[0,4,7,10,13,16],[1,5,9,12,15,18],[0,5,9,12,15,18],[1,4,8,12,15,18],[0,4,8,12,15,18],[4,0,8,12,15,18],[3,0,8,12,15,18],[1,4,7,11,15,18],[0,4,7,11,15,18],[1,5,9,13,17,20],[0,5,9,13,17,20],[1,9,5,13,17,20],[0,9,5,13,17,20],[4,0,8,13,17,20],[3,0,8,13,17,20],[1,4,7,10,14,18],[0,4,7,10,14,18],[1,5,9,12,16,20],[0,5,9,12,16,20],[1,4,8,12,16,20],[0,4,8,12,16,20],[4,0,8,12,16,20],[3,0,8,12,16,20],[1,4,12,8,16,20],[0,4,12,8,16,20],[4,0,12,8,16,20],[3,0,12,8,16,20],[1,12,8,5,16,20],[0,12,8,5,16,20],[4,0,11,8,16,20],[3,0,11,8,16,20],[1,4,7,10,18,14],[0,4,7,10,18,14],[1,5,9,12,20,16],[0,5,9,12,20,16],[1,4,8,12,20,16],[0,4,8,12,20,16],[4,0,8,12,20,16],[3,0,8,12,20,16],[1,4,12,8,20,16],[0,4,12,8,20,16],[4,0,12,8,20,16],[3,0,12,8,20,16],[1,9,5,16,20,13],[0,9,5,16,20,13],[4,0,8,16,20,13],[3,0,8,16,20,13],[1,4,7,15,11,19],[0,4,7,15,11,19],[1,5,9,20,16,13],[0,5,9,20,16,13],[1,9,5,20,16,13],[0,9,5,20,16,13],[4,0,8,12,19,16],[3,0,8,12,19,16],[1,4,12,8,19,16],[0,4,12,8,19,16],[4,0,12,8,19,16],[3,0,12,8,19,16],[1,9,5,19,16,13],[0,9,5,19,16,13],[4,0,8,19,16,13],[3,0,8,19,16,13]]
+def lowerPlanL3 : List (List Nat) :=[[1,4,7,10,13,16],[0,4,7,10,13,16],[15,0,4,7,10,18],[14,0,4,7,10,18],[1,4,8,12,15,18],[0,4,8,12,15,18],[4,0,8,12,15,18],[3,0,8,12,15,18],[1,4,7,11,15,18],[0,4,7,11,15,18],[4,0,7,11,15,18],[3,0,7,11,15,18],[1,4,19,8,12,15],[0,4,19,8,12,15],[4,0,19,8,12,15],[3,0,19,8,12,15],[1,4,7,10,14,18],[0,4,7,10,14,18],[15,0,4,7,11,18],[19,0,4,7,11,15],[15,4,0,7,11,18],[19,4,0,7,11,15],[4,0,8,12,19,15],[3,0,8,12,19,15],[1,4,7,19,11,15],[0,4,7,19,11,15],[4,0,7,19,11,15],[3,0,7,19,11,15],[1,4,19,16,8,12],[0,4,19,16,8,12],[4,0,19,16,8,12],[3,0,19,16,8,12],[1,4,7,10,18,14],[0,4,7,10,18,14],[12,0,4,7,15,19],[19,0,4,7,15,11],[12,4,0,7,15,19],[19,4,0,7,15,11],[4,0,8,12,15,19],[3,0,8,12,15,19],[1,4,7,11,15,19],[0,4,7,11,15,19],[4,0,7,11,15,19],[3,0,7,11,15,19],[1,4,19,8,12,16],[0,4,19,8,12,16],[4,0,19,8,12,16],[3,0,19,8,12,16],[1,4,7,15,11,19],[0,4,7,15,11,19],[4,0,7,15,11,19],[3,0,7,15,11,19],[1,4,8,12,19,16],[0,4,8,12,19,16],[4,0,8,12,19,16],[3,0,8,12,19,16],[1,4,12,8,19,16],[0,4,12,8,19,16],[4,0,12,8,19,16],[3,0,12,8,19,16],[12,4,0,8,19,16],[11,4,0,8,19,16],[4,0,8,19,16,13],[3,0,8,19,16,13]]
 def lowerPlan (lay : Layer) (leaf : Nat) : List Nat :=
-  if lay.val = 1 then lowerPlanL1.getD (leaf % 128) [] else lowerPlanL32.getD (leaf % 64) []
+  if lay.val = 1 then lowerPlanL1.getD (leaf % 128) [] else if lay.val = 2 then lowerPlanL2.getD (leaf % 64) [] else lowerPlanL3.getD (leaf % 64) []
 /-! ### C4 top window plan (witness stack: the a08a5843/b12e3be7 42-slot plan; two lines; rows from c4-top/topplan_lean.txt, generated from logs/plan_c4.json)
 Slot `s` is witness offset `layerBase 0 + 16 * s`. Line A (`topPlanA`, row `leaf % 64`) places the windows of levels
 0..5, line B (`topPlanB`, row `leaf / 64 % 64`) those of levels 6..11. A window at slot `A` holds the left input at
 `A`, the label word at `A + 1` (bytes 0..8 written by the verifier, bytes 8..16 the witness high pad), the Z pad at
 `A + 2` and the right input at `A + 3`; the sibling sits at `A + 3` when the node bit is 0 and at `A` when it is 1
 (`sibOff`). `topRootSlot k` is the slot of the root answer read by the compare of upper copy `k` (machine only). -/
-def topPlanA : List (List Nat) :=[[26,21,29,32,35,38],[22,26,29,32,35,38],[26,22,29,32,35,38],[20,25,29,32,35,38],[29,24,20,32,35,38],[28,32,20,24,35,38],[32,28,20,24,35,38],[31,28,20,24,35,38],[29,32,24,20,35,38],[28,32,24,20,35,38],[32,28,24,20,35,38],[20,28,32,25,35,38],[24,32,28,20,35,38],[31,35,28,20,24,38],[35,31,28,20,24,38],[34,31,28,20,24,38],[29,32,35,24,20,38],[28,32,35,24,20,38],[32,28,35,24,20,38],[20,28,32,35,25,38],[24,32,28,35,20,38],[31,35,28,24,20,38],[35,31,28,24,20,38],[34,31,28,24,20,38],[32,35,27,23,20,38],[31,35,27,23,20,38],[35,31,27,23,20,38],[20,31,35,28,25,38],[24,35,31,28,20,38],[26,30,23,20,34,38],[30,26,23,20,34,38],[29,26,23,20,34,38],[38,21,24,27,30,34],[20,24,27,30,38,34],[24,20,27,30,38,34],[23,20,27,30,38,34],[24,27,20,30,38,34],[23,27,20,30,38,34],[27,23,20,30,38,34],[26,23,20,30,38,34],[24,27,30,20,38,34],[23,27,30,20,38,34],[27,23,30,20,38,34],[26,23,30,20,38,34],[27,30,23,20,38,34],[26,30,23,20,38,34],[30,26,23,20,38,34],[29,26,23,20,38,34],[24,27,30,38,20,34],[23,27,30,38,20,34],[27,23,30,38,20,34],[37,23,27,30,20,34],[38,27,23,30,20,34],[26,30,23,38,20,34],[30,26,23,38,20,34],[29,26,23,38,20,34],[27,30,38,23,20,34],[26,30,38,23,20,34],[30,26,38,23,20,34],[37,26,30,23,20,34],[38,30,26,23,20,34],[37,30,26,23,20,34],[30,26,37,23,20,34],[37,29,26,23,20,34]]
-def topPlanB : List (List Nat) :=[[0,3,6,9,12,15],[0,4,7,10,13,16],[4,0,7,10,13,16],[17,0,4,7,10,13],[4,7,0,10,13,16],[3,7,0,10,13,16],[7,3,0,10,13,16],[17,14,0,4,7,10],[4,7,10,0,13,16],[3,7,10,0,13,16],[7,3,10,0,13,16],[17,3,7,0,10,13],[7,10,3,0,13,16],[6,10,3,0,13,16],[10,6,3,0,13,16],[17,14,11,0,4,7],[4,7,10,13,0,16],[3,7,10,13,0,16],[7,3,10,13,0,16],[17,3,7,10,0,13],[4,7,17,10,0,13],[17,7,3,10,0,13],[7,3,17,10,0,13],[17,6,3,10,0,13],[4,7,10,17,0,13],[3,7,10,17,0,13],[7,3,10,17,0,13],[6,3,10,17,0,13],[7,10,17,3,0,13],[6,10,17,3,0,13],[10,6,17,3,0,13],[9,6,17,3,0,13],[0,3,6,9,12,16],[0,4,7,10,13,17],[4,0,7,10,13,17],[17,3,7,10,13,0],[7,10,3,13,16,0],[6,10,3,13,16,0],[10,6,3,13,16,0],[17,14,3,7,10,0],[4,7,10,0,13,17],[3,7,10,0,13,17],[7,3,10,0,13,17],[17,3,7,0,10,14],[7,10,3,17,13,0],[6,10,3,17,13,0],[10,6,3,17,13,0],[17,14,11,0,4,8],[7,10,13,16,3,0],[6,10,13,16,3,0],[10,6,13,16,3,0],[9,6,13,16,3,0],[10,13,6,16,3,0],[9,13,6,16,3,0],[13,9,6,16,3,0],[12,9,6,16,3,0],[7,10,13,17,3,0],[6,10,13,17,3,0],[10,6,13,17,3,0],[17,9,13,6,3,0],[13,16,9,6,3,0],[12,16,9,6,3,0],[16,12,9,6,3,0],[15,12,9,6,3,0]]
-def topRootSlot : List Nat :=[14,15,15,12,15,15,15,9,15,15,15,12,15,15,15,6,15,15,15,12,12,12,12,12,12,12,12,12,12,12,12,12,19,20,20,3,3,3,3,3,20,20,20,17,3,3,3,11,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]
+def topPlanA : List (List Nat) :=[[30,25,33,41,44,36],[26,30,33,41,44,36],[30,26,33,41,44,36],[26,40,44,30,33,36],[30,25,40,44,33,36],[26,30,40,44,33,36],[30,26,40,44,33,36],[27,24,40,44,31,36],[30,25,33,40,44,36],[26,30,33,40,44,36],[30,26,33,40,44,36],[32,24,28,40,44,36],[33,28,24,40,44,36],[27,31,24,40,44,36],[31,27,24,40,44,36],[27,24,32,40,44,36],[30,25,33,44,40,36],[26,30,33,44,40,36],[30,26,33,44,40,36],[32,24,28,44,40,36],[33,28,24,44,40,36],[40,44,24,28,32,36],[44,40,24,28,32,36],[27,24,40,44,32,36],[41,44,28,24,32,36],[40,44,28,24,32,36],[44,40,28,24,32,36],[27,24,44,40,32,36],[44,28,24,40,32,36],[27,44,40,24,32,36],[44,40,27,24,32,36],[27,24,43,40,32,36],[41,25,28,44,36,32],[40,44,25,28,36,32],[41,24,28,44,36,32],[40,24,28,44,36,32],[41,28,24,44,36,32],[40,44,24,28,36,32],[44,40,24,28,36,32],[27,24,40,44,36,32],[41,44,28,24,36,32],[40,44,28,24,36,32],[44,40,28,24,36,32],[27,24,44,40,36,32],[36,28,24,40,44,32],[27,44,40,24,36,32],[39,35,43,24,28,32],[27,24,35,40,44,32],[36,25,28,44,40,32],[35,39,42,28,24,32],[36,24,28,44,40,32],[35,24,28,44,40,32],[36,28,24,44,40,32],[35,39,24,28,43,32],[39,35,24,28,43,32],[27,24,35,39,43,32],[36,28,44,40,24,32],[35,39,28,24,43,32],[39,35,28,24,43,32],[27,24,39,35,43,32],[36,28,24,43,40,32],[27,39,35,24,43,32],[39,35,27,24,43,32],[27,24,35,43,40,32]]
+def topPlanB : List (List Nat) :=[[0,3,6,9,12,15],[7,11,3,14,17,20],[6,2,9,12,15,18],[10,2,6,14,17,20],[0,5,9,13,16,19],[1,5,9,13,16,19],[6,2,10,14,17,20],[0,5,10,14,17,20],[0,3,11,7,14,17],[4,8,11,15,19,0],[0,7,11,15,19,3],[21,10,14,0,4,17],[0,19,15,4,8,11],[14,18,11,0,4,7],[19,15,11,0,4,7],[18,15,11,0,4,7],[9,13,16,4,0,19],[9,13,16,4,0,19],[9,13,17,4,0,20],[8,13,17,4,0,20],[1,4,19,7,11,15],[0,4,19,7,11,15],[4,0,19,12,8,15],[0,19,5,9,16,12],[17,20,12,8,0,4],[16,20,12,8,0,4],[20,16,12,8,0,4],[19,16,12,8,0,4],[0,16,12,20,4,8],[12,16,9,20,0,4],[16,12,9,20,0,4],[15,12,9,20,0,4],[5,8,0,11,19,15],[4,8,0,11,19,15],[9,5,0,12,20,16],[21,5,9,1,17,13],[9,4,0,12,20,16],[8,12,0,4,20,16],[12,8,0,4,20,16],[8,21,0,4,17,13],[9,12,4,0,20,16],[8,12,4,0,20,16],[12,8,4,0,20,16],[11,8,4,0,20,16],[0,8,4,12,16,20],[4,8,1,12,16,20],[8,4,1,12,16,20],[7,4,1,12,16,20],[12,16,19,7,3,0],[12,16,19,7,3,0],[12,16,20,7,3,0],[11,16,20,7,3,0],[20,15,11,7,3,0],[11,15,3,7,0,19],[15,11,3,7,0,19],[6,11,3,20,16,0],[0,17,9,5,13,21],[13,17,9,5,0,21],[18,14,10,6,3,0],[9,14,18,6,3,0],[10,20,16,6,3,0],[9,13,17,6,3,0],[13,9,17,6,3,0],[0,20,6,17,14,11]]
+def topRootSlot : List Int :=[14,19,17,19,18,18,19,19,16,-1,2,16,10,6,6,6,18,18,19,19,14,14,14,11,3,3,3,3,7,3,3,3,18,18,19,16,19,19,19,16,19,19,19,19,23,23,23,23,3,3,3,3,3,22,22,3,24,24,3,3,3,3,3,14]
 /-- C4: slot of the level-`j` top window of leaf `leaf`. -/
 def topPlanSlot (leaf j : Nat) : Nat :=
   if j < 6 then (topPlanA.getD (leaf % 64) []).getD j 0 else (topPlanB.getD (leaf / 64 % 64) []).getD (j - 6) 0
@@ -72,7 +73,7 @@ def pad0Off (lay : Layer) (i : Nat) : Nat := if WCT9.isG lay i then 32 else 0
 def pad1Off (lay : Layer) (i : Nat) : Nat := if WCT9.isG lay i then 48 else 32
 def wvalue (w : WBytes) (lay : Layer) (i : Nat) : Digest := wdig w (chainBlock lay i + valueOff lay i)
 /-- Offsets in expanded witness memory, before its 2048-byte machine base. -/
-def leafBufferBase (lay : Layer) : Nat := (![11032,14496,17752,21008] : Layer → Nat) lay
+def leafBufferBase (lay : Layer) : Nat := (![11128,14624,17944,21248] : Layer → Nat) lay
 
 /-- Leaf-buffer slot of chain `i`: every layer (T51: the top included, "endpad") stores `end_0 | tweak | end_1 ..`, so
 end `i ≥ 1` sits at `base + 16 + 16 i` (top: end_0 at 21088, tweak at 21104, end_i at 21120 + 16 (i - 1)). -/
@@ -119,11 +120,11 @@ theorem leafBufferSlot_head_gap (lay : Layer) :
   simp [leafBufferSlot]
 
 theorem leafBufferBase_bounds (lay : Layer) :
-    11032 ≤ leafBufferBase lay ∧ leafBufferBase lay ≤ 21008 ∧ leafBufferBase lay % 8 = 0 := by
+    11128 ≤ leafBufferBase lay ∧ leafBufferBase lay ≤ 21248 ∧ leafBufferBase lay % 8 = 0 := by
   fin_cases lay <;> decide +kernel
 
 theorem leafBufferSlot_bounds (lay : Layer) (i : Nat) (hi : i < chainCount lay) :
-    11032 ≤ leafBufferSlot lay i ∧ leafBufferSlot lay i + 16 ≤ 21728 ∧
+    11128 ≤ leafBufferSlot lay i ∧ leafBufferSlot lay i + 16 ≤ 21984 ∧
       leafBufferSlot lay i % 8 = 0 := by
   fin_cases lay <;> simp only [chainCount, Fin.isValue, Matrix.cons_val_zero,
     Matrix.cons_val_succ] at hi
@@ -214,7 +215,7 @@ def wleafHigh (w : WBytes) (lay : Layer) : BitVec 64 := (wdig w (leafBufferBase 
 `choiceOff = 11048` (= `leafBufferBase 0 + 16`, the low byte of the top leaf tweak's low word, which the verifier
 overwrites with the leaf label after reading the hint; absolute 4256 + 21104 = 25232). The hint is bit 7; expand
 writes 128 (HIGH) or 0 (LOW). -/
-def choiceOff : Nat := 11048
+def choiceOff : Nat := 11144
 theorem choiceOff_eq : choiceOff = leafBufferBase 0 + 16 := rfl
 /-- The raw choice hint byte. -/
 def wchoice (w : WBytes) : BitVec 8 := w.extractLsb' (8 * choiceOff) 8
@@ -306,7 +307,7 @@ theorem chainPW_top_F {i : Nat} (hG : SigGolfCandidate.T3.topIsG i = false) (tre
       chainP 0 tree leaf i start count pad0 pad1 headerPad value :=
   chainPW_of_low (by rw [WCT9.isG_top_eq, hG])
     (fun _ _ _ => by rw [WCT9.chainHigh_top_eq, WCT9.topChainHigh_of_F hG]) tree leaf pad0 pad1 headerPad value
-theorem layerBase_values : List.ofFn (fun lay : Layer => layerBase lay) = [7664, 11848, 15184, 18440] := rfl
+theorem layerBase_values : List.ofFn (fun lay : Layer => layerBase lay) = [7664, 11944, 15312, 18632] := rfl
 /-- T1 (interleaved layout): every lower layer's leaf buffer starts right after its region. -/
 theorem layerBase_tiles : ∀ lay : Fin 3,
     layerBase lay.succ + 16 * pathSlots lay.succ + chainArea lay.succ = leafBufferBase lay.succ := by
@@ -1648,7 +1649,7 @@ def layerCell (N : HashOutput) (w : WCT9.Witness) (lay : Layer) : List UInt8 :=
 def tailBytes (w : WCT9.Witness) : List UInt8 :=
   bytesLE 16 w.signature.rho ++ zeros 8 ++ bytesLE 4 w.digestCounter ++ zeros 4
 def witList (N : HashOutput) (w : WCT9.Witness) : List UInt8 :=
-  headerBytes N w ++ wctBytes N w.signature ++ (List.finRange 4).flatMap (layerCell N w) ++ zeros 32 ++ tailBytes w
+  headerBytes N w ++ wctBytes N w.signature ++ (List.finRange 4).flatMap (layerCell N w) ++ zeros 48 ++ tailBytes w
 def witEnc (N : HashOutput) (w : WCT9.Witness) : WBytes := BitVec.ofNat _ (readLE (witList N w))
 def expandB (message : Message) (pk : Digest) (sig : WCT9.Signature) : M (Option WBytes) :=
   (Option.map fun x => witEnc x.1 x.2) <$> expandN message pk sig
@@ -2838,10 +2839,10 @@ theorem layerCell_length (N : HashOutput) (w : WCT9.Witness) (lay : Layer) :
     Nat.min_eq_left (leafBufferLen_le lay)]
   simp [zeros, Nat.add_assoc]
 theorem layers_length (N : HashOutput) (w : WCT9.Witness) :
-    ((List.finRange 4).flatMap (layerCell N w)).length = 14032 := by
+    ((List.finRange 4).flatMap (layerCell N w)).length = 14272 := by
   simp only [List.length_flatMap, layerCell_length]
   decide
-theorem witList_length_eq (N : HashOutput) (w : WCT9.Witness) : (witList N w).length = 21760 := by
+theorem witList_length_eq (N : HashOutput) (w : WCT9.Witness) : (witList N w).length = 22016 := by
   unfold witList
   simp only [List.length_append, headerBytes_length, wctBytes_length, layers_length, tailBytes_length, zeros,
     List.length_replicate]
@@ -2858,15 +2859,15 @@ theorem extract_readLE_lt (L : List UInt8) (n : Nat) (hlt : readLE L < 2 ^ (8 * 
   calc readLE ((L.drop off).take k) < 256 ^ ((L.drop off).take k).length := this
     _ ≤ 256 ^ k := Nat.pow_le_pow_right (by norm_num) (by simp)
 /-- The serialized list keeps 4 trailing zero bytes after the 32-bit digest counter (the expand
-machine still writes whole words); the witness is its first `wsize = 21756` bytes. -/
-theorem witList_readLE_lt (N : HashOutput) (w : WCT9.Witness) : readLE (witList N w) < 2 ^ (8 * 21756) := by
+machine still writes whole words); the witness is its first `wsize = 22012` bytes. -/
+theorem witList_readLE_lt (N : HashOutput) (w : WCT9.Witness) : readLE (witList N w) < 2 ^ (8 * 22012) := by
   have hsplit : witList N w = ((headerBytes N w ++ wctBytes N w.signature ++ (List.finRange 4).flatMap (layerCell N w) ++
-      zeros 32) ++ (bytesLE 16 w.signature.rho ++ zeros 8 ++ bytesLE 4 w.digestCounter)) ++
+      zeros 48) ++ (bytesLE 16 w.signature.rho ++ zeros 8 ++ bytesLE 4 w.digestCounter)) ++
       zeros 4 := by
     simp only [witList, tailBytes, List.append_assoc]
   have hlen : ((headerBytes N w ++ wctBytes N w.signature ++ (List.finRange 4).flatMap (layerCell N w) ++
-      zeros 32) ++ (bytesLE 16 w.signature.rho ++ zeros 8 ++ bytesLE 4 w.digestCounter)).length =
-      21756 := by
+      zeros 48) ++ (bytesLE 16 w.signature.rho ++ zeros 8 ++ bytesLE 4 w.digestCounter)).length =
+      22012 := by
     simp only [List.length_append, headerBytes_length, wctBytes_length, layers_length,
       bytesLE_length, zeros, List.length_replicate]
   have hz : readLE (zeros 4) = 0 := by decide
@@ -2876,11 +2877,11 @@ theorem witList_readLE_lt (N : HashOutput) (w : WCT9.Witness) : readLE (witList 
 theorem wdig_witEnc (N : HashOutput) (w : WCT9.Witness) (off : Nat) :
     wdig (witEnc N w) off = readDigest (window (witList N w) off 16) := by
   unfold wdig witEnc readDigest window
-  exact extract_readLE_lt (witList N w) 21756 (witList_readLE_lt N w) off 16
+  exact extract_readLE_lt (witList N w) 22012 (witList_readLE_lt N w) off 16
 theorem wle32_witEnc (N : HashOutput) (w : WCT9.Witness) (off : Nat) :
     wle32 (witEnc N w) off = BitVec.ofNat 32 (readLE (window (witList N w) off 4)) := by
   unfold wle32 witEnc window
-  exact extract_readLE_lt (witList N w) 21756 (witList_readLE_lt N w) off 4
+  exact extract_readLE_lt (witList N w) 22012 (witList_readLE_lt N w) off 4
 theorem extractLsb'_extractLsb'_add {n : Nat} (x : BitVec n) (a b c : Nat) (h : b + c ≤ 128) :
     (x.extractLsb' a 128).extractLsb' b c = x.extractLsb' (a + b) c := by
   ext k hk
@@ -2894,10 +2895,10 @@ theorem wdig_high (x : WBytes) (off : Nat) : (wdig x off).extractLsb' 64 64 = x.
 theorem wword_witEnc (N : HashOutput) (w : WCT9.Witness) (off : Nat) :
     (witEnc N w).extractLsb' (8 * off) 64 = BitVec.ofNat 64 (readLE (window (witList N w) off 8)) := by
   unfold witEnc window
-  exact extract_readLE_lt (witList N w) 21756 (witList_readLE_lt N w) off 8
+  exact extract_readLE_lt (witList N w) 22012 (witList_readLE_lt N w) off 8
 theorem witList_split (N : HashOutput) (w : WCT9.Witness) :
     witList N w = ((headerBytes N w ++ wctBytes N w.signature) ++ (List.finRange 4).flatMap (layerCell N w)) ++
-      (zeros 32 ++ tailBytes w) := by simp only [witList, List.append_assoc]
+      (zeros 48 ++ tailBytes w) := by simp only [witList, List.append_assoc]
 section header
 variable (N : HashOutput) (w : WCT9.Witness)
 theorem win_header (off n : Nat) (h : off + n ≤ 80) :
@@ -2929,7 +2930,7 @@ theorem wctr3_witEnc : wle32 (witEnc N w) 32 = w.counters 3 := by
     show 32 - 16 - (zeros 8 ++ bytesLE 8 (1 : BitVec 64)).length = 0 by simp [zeros, bytesLE_length],
     window_full _ _ (bytesLE_length _ _), readLE_bytesLE_32]
 theorem wpad3_witEnc : (witEnc N w).extractLsb' (8 * 36) 96 = 0 := by
-  have h := extract_readLE_lt (witList N w) 21756 (witList_readLE_lt N w) 36 12
+  have h := extract_readLE_lt (witList N w) 22012 (witList_readLE_lt N w) 36 12
   unfold witEnc
   rw [show (96 : Nat) = 8 * 12 from rfl, h, show ((witList N w).drop 36).take 12 = window (witList N w) 36 12 from rfl,
     win_header_mid _ _ _ _ le_rfl (by omega)]
@@ -2947,17 +2948,17 @@ end header
 section tail
 variable (N : HashOutput) (w : WCT9.Witness)
 theorem win_tail (off n : Nat) (h : off + n ≤ 32) :
-    window (witList N w) (21728 + off) n = window (tailBytes w) off n := by
+    window (witList N w) (21984 + off) n = window (tailBytes w) off n := by
   rw [witList_split, window_append_right _ _ _ _ (by
       simp only [List.length_append, headerBytes_length, wctBytes_length, layers_length]; omega)]
   simp only [List.length_append, headerBytes_length, wctBytes_length, layers_length]
   rw [window_append_right _ _ _ _ (by simp only [zeros, List.length_replicate]; omega)]
   exact congrArg (fun k : Nat => window (tailBytes w) k n)
-    (show 21728 + off - (80 + 7584 + 14032) - (zeros 32).length = off by
+    (show 21984 + off - (80 + 7584 + 14272) - (zeros 48).length = off by
       simp only [zeros, List.length_replicate]; omega)
 theorem wrho_witEnc : wrho (witEnc N w) = w.signature.rho := by
   unfold wrho rhoOff
-  rw [wdig_witEnc, show (21728 : Nat) = 21728 + 0 from rfl, win_tail _ _ _ _ (by omega)]
+  rw [wdig_witEnc, show (21984 : Nat) = 21984 + 0 from rfl, win_tail _ _ _ _ (by omega)]
   unfold tailBytes
   rw [window_append_left _ _ _ _ (by simp [bytesLE_length, zeros]),
     window_append_left _ _ _ _ (by simp [bytesLE_length, zeros]),
@@ -2971,15 +2972,15 @@ theorem tail_counter_window : window (tailBytes w) 24 8 = bytesLE 4 w.digestCoun
   exact window_full _ _ (by simp [bytesLE_length, zeros])
 theorem wdc_witEnc : wdc (witEnc N w) = w.digestCounter := by
   unfold wdc dcOff
-  rw [wle32_witEnc, show (21752 : Nat) = 21728 + 24 from rfl, win_tail _ _ _ _ (by omega)]
+  rw [wle32_witEnc, show (22008 : Nat) = 21984 + 24 from rfl, win_tail _ _ _ _ (by omega)]
   have h : window (tailBytes w) 24 4 = window (window (tailBytes w) 24 8) 0 4 := by
     unfold window; rw [List.drop_zero, List.take_take, Nat.min_eq_left (by omega)]
   rw [h, tail_counter_window, window_append_left _ _ _ _ (by simp [bytesLE_length]),
     window_full _ _ (bytesLE_length _ _), readLE_bytesLE_32]
 theorem wdcWord_witEnc : (wdcWord (witEnc N w)).toNat = w.digestCounter.toNat := by
   unfold wdcWord witEnc dcOff
-  rw [show (64 : Nat) = 8 * 8 from rfl, extract_readLE_lt (witList N w) 21756 (witList_readLE_lt N w) 21752 8,
-    show ((witList N w).drop 21752).take 8 = window (witList N w) (21728 + 24) 8 from rfl,
+  rw [show (64 : Nat) = 8 * 8 from rfl, extract_readLE_lt (witList N w) 22012 (witList_readLE_lt N w) 22008 8,
+    show ((witList N w).drop 22008).take 8 = window (witList N w) (21984 + 24) 8 from rfl,
     win_tail _ _ _ _ (by omega), tail_counter_window, readLE_append, bytesLE_length,
     Correctness.readLE_bytesLE]
   have hz : readLE (zeros 4) = 0 := by decide
@@ -2988,7 +2989,7 @@ theorem wdcWord_witEnc : (wdcWord (witEnc N w)).toNat = w.digestCounter.toNat :=
 end tail
 theorem layerBase_ge (lay : Layer) : 7664 ≤ layerBase lay := by
   fin_cases lay <;> simp [layerBase]
-theorem layerEnd_le (lay : Layer) : layerBase lay + (16 * pathSlots lay + chainArea lay) ≤ 21008 := by
+theorem layerEnd_le (lay : Layer) : layerBase lay + (16 * pathSlots lay + chainArea lay) ≤ 21248 := by
   fin_cases lay <;> decide
 theorem layer_prefix (N : HashOutput) (w : WCT9.Witness) (lay : Layer) :
     (((List.finRange 4).take lay.val).map fun l => (layerCell N w l).length).sum = layerBase lay - 7664 := by
@@ -3387,8 +3388,8 @@ def topSlotA (r j : Nat) : Nat := (topPlanA.getD r []).getD j 0
 def topSlotB (r j : Nat) : Nat := (topPlanB.getD r []).getD j 0
 def topSibA (r j : Nat) : Nat := 16 * topSlotA r j + sibOff (r / 2 ^ j % 2)
 def topSibB (r j : Nat) : Nat := 16 * topSlotB r j + sibOff (r / 2 ^ j % 2)
-theorem topA_range : ∀ r < 64, ∀ j < 6, 320 ≤ 16 * topSlotA r j ∧ 16 * topSlotA r j + 64 ≤ 672 := by decide
-theorem topB_range : ∀ r < 64, ∀ j < 6, 16 * topSlotB r j + 48 ≤ 320 ∧ topSibB r j + 16 ≤ 320 := by decide
+theorem topA_range : ∀ r < 64, ∀ j < 6, 384 ≤ 16 * topSlotA r j ∧ 16 * topSlotA r j + 64 ≤ 768 := by decide
+theorem topB_range : ∀ r < 64, ∀ j < 6, 16 * topSlotB r j + 48 ≤ 384 ∧ topSibB r j + 16 ≤ 384 := by decide
 theorem topA_sib : ∀ r < 64, ∀ j < 6, ∀ j' < 6, j ≠ j' →
     topSibA r j + 16 ≤ topSibA r j' ∨ topSibA r j' + 16 ≤ topSibA r j := by decide
 theorem topB_sib : ∀ r < 64, ∀ j < 6, ∀ j' < 6, j ≠ j' →
@@ -3412,12 +3413,12 @@ theorem topSibSlot_hi {leaf j : Nat} (h1 : 6 ≤ j) (h2 : j < 12) :
     topSibSlot leaf j = topSibB (leaf / 64 % 64) (j - 6) := by
   unfold topSibSlot topSibB; rw [topPlanSlot_hi h1, bit_hi leaf j h1 h2]
 theorem height_top : height (0 : Layer) = 12 := rfl
-theorem pathSlots_top : 16 * pathSlots (0 : Layer) = 672 := rfl
+theorem pathSlots_top : 16 * pathSlots (0 : Layer) = 768 := rfl
 /-- Every top window's sibling slot and pad area lie in its line's range. -/
 theorem top_ranges (leaf j : Nat) (hj : j < height 0) :
-    (j < 6 → 320 ≤ topSibSlot leaf j ∧ topSibSlot leaf j + 16 ≤ 672 ∧
-      320 ≤ 16 * topPlanSlot leaf j ∧ 16 * topPlanSlot leaf j + 48 ≤ 672) ∧
-    (6 ≤ j → topSibSlot leaf j + 16 ≤ 320 ∧ 16 * topPlanSlot leaf j + 48 ≤ 320) := by
+    (j < 6 → 384 ≤ topSibSlot leaf j ∧ topSibSlot leaf j + 16 ≤ 768 ∧
+      384 ≤ 16 * topPlanSlot leaf j ∧ 16 * topPlanSlot leaf j + 48 ≤ 768) ∧
+    (6 ≤ j → topSibSlot leaf j + 16 ≤ 384 ∧ 16 * topPlanSlot leaf j + 48 ≤ 384) := by
   rw [height_top] at hj
   have hr : leaf % 64 < 64 := Nat.mod_lt _ (by decide)
   have hr' : leaf / 64 % 64 < 64 := Nat.mod_lt _ (by decide)
@@ -3430,12 +3431,12 @@ theorem top_ranges (leaf j : Nat) (hj : j < height 0) :
   · have := topB_range _ hr' (j - 6) (by omega)
     rw [topSibSlot_hi h6 hj, topPlanSlot_hi h6]
     exact ⟨this.2, this.1⟩
-theorem top_sib_bound (leaf j : Nat) (hj : j < height 0) : topSibSlot leaf j + 16 ≤ 672 := by
+theorem top_sib_bound (leaf j : Nat) (hj : j < height 0) : topSibSlot leaf j + 16 ≤ 768 := by
   have h := top_ranges leaf j hj
   by_cases h6 : j < 6
   · exact (h.1 h6).2.1
   · have := (h.2 (by omega)).1; omega
-theorem top_pad_bound (leaf j : Nat) (hj : j < height 0) : 16 * topPlanSlot leaf j + 48 ≤ 672 := by
+theorem top_pad_bound (leaf j : Nat) (hj : j < height 0) : 16 * topPlanSlot leaf j + 48 ≤ 768 := by
   have h := top_ranges leaf j hj
   by_cases h6 : j < 6
   · exact (h.1 h6).2.2.2
@@ -3500,7 +3501,7 @@ theorem topPath_sib (j : Fin (height 0)) :
   rw [window_map_range _ _ _ _ (by rw [pathSlots_top]; exact top_sib_bound leaf j.val j.isLt),
     List.map_congr_left (fun i hi => topPathByte_sib leaf ls j (List.mem_range.mp hi))]
   exact map_range_getD _ _ (bytesLE_length _ _)
-theorem topPath_zero {a m : Nat} (hb : a + m ≤ 672)
+theorem topPath_zero {a m : Nat} (hb : a + m ≤ 768)
     (hc : ∀ j : Fin (height 0), a + m ≤ topSibSlot leaf j.val ∨ topSibSlot leaf j.val + 16 ≤ a) :
     window (topPathBytes leaf ls) a m = zeros m := by
   have hz : ∀ i, i < m → topPathByte leaf ls (a + i) = 0 := by
@@ -3519,7 +3520,7 @@ theorem topPath_hp {j : Nat} (hj : j < height 0) :
   topPath_zero leaf ls (by have := top_pad_bound leaf j hj; omega)
     (fun j' => by have := top_pad_sib leaf j j'.val hj j'.isLt; omega)
 end topPath
-theorem win_topPath (N : HashOutput) (w : WCT9.Witness) (o m : Nat) (h : o + m ≤ 672) :
+theorem win_topPath (N : HashOutput) (w : WCT9.Witness) (o m : Nat) (h : o + m ≤ 768) :
     window (witList N w) (layerBase 0 + o) m =
       window (topPathBytes (route (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex N)) 0).1 (w.signature.layers 0)) o m := by
   rw [win_layerRegion N w 0 o m (by rw [pathSlots_top]; omega)]
@@ -3598,7 +3599,7 @@ theorem wbcPad_witEnc (lay : Layer) : wbcPad (witEnc N w) (SigGolfCandidate.T3.h
       (by have := height_pos' (upLayer lay); omega)
     unfold wbcPad witEnc bcCounterOff
     rw [rowBlock_upper _ _ hlt, show (96 : Nat) = 8 * 12 from rfl,
-      extract_readLE_lt (witList N w) 21756 (witList_readLE_lt N w) _ 12,
+      extract_readLE_lt (witList N w) 22012 (witList_readLE_lt N w) _ 12,
       show ((witList N w).drop (layerBase (upLayer lay) +
           lowerCtrSlot (upLayer lay) (route (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex N)) (upLayer lay)).1 + 4)).take 12 =
         window (witList N w) (layerBase (upLayer lay) +
@@ -4175,7 +4176,7 @@ theorem win_leafBuffer (N : HashOutput) (w : WCT9.Witness) (lay : Layer) (o n : 
   clear hlen
   have hb := layerBase_ge lay
   have hbb := leafBufferBase_bounds lay
-  have hend : leafBufferBase lay + leafBufferLen lay ≤ 21696 := by fin_cases lay <;> decide
+  have hend : leafBufferBase lay + leafBufferLen lay ≤ 21936 := by fin_cases lay <;> decide
   rw [witList_split, window_append_left _ _ _ _ (by
       simp only [List.length_append, headerBytes_length, wctBytes_length, layers_length]; omega),
     window_append_right _ _ _ _ (by simp only [List.length_append, headerBytes_length, wctBytes_length]; omega)]
@@ -4188,9 +4189,9 @@ theorem win_leafBuffer (N : HashOutput) (w : WCT9.Witness) (lay : Layer) (o n : 
   simp only [zeros, List.length_replicate]
   rw [show 16 * pathSlots lay + chainArea lay + bufGap lay + o - (16 * pathSlots lay + chainArea lay) - bufGap lay = o
     by omega, window_take _ _ _ _ h]
-/-- T1: the two zero bands of the interleaved layout (`[11016, 11032)` before the top leaf buffer and
-`[21696, 21728)` before the tail) are encoded as zero bytes. -/
-theorem win_gap0 (N : HashOutput) (w : WCT9.Witness) (o n : Nat) (h1 : 11016 ≤ o) (h2 : o + n ≤ 11032) :
+/-- T1: the two zero bands of the interleaved layout (`[11112, 11128)` before the top leaf buffer and
+`[21936, 21984)` before the tail) are encoded as zero bytes. -/
+theorem win_gap0 (N : HashOutput) (w : WCT9.Witness) (o n : Nat) (h1 : 11112 ≤ o) (h2 : o + n ≤ 11128) :
     window (witList N w) o n = zeros n := by
   have hlen : ((List.finRange 4)[(0 : Layer).val]'(by simp)) = 0 := by simp
   have key := window_flatMap (List.finRange 4) (layerCell N w) (0 : Layer).val (by simp)
@@ -4208,7 +4209,7 @@ theorem win_gap0 (N : HashOutput) (w : WCT9.Witness) (o n : Nat) (h1 : 11016 ≤
   rw [window_append_right _ _ _ _ (by rw [layerRegion_length]; simp [pathSlots, chainArea]; omega), layerRegion_length,
     window_append_left _ _ _ _ (by simp [pathSlots, chainArea, bufGap, zeros]; omega)]
   exact window_zeros _ _ _ (by simp [pathSlots, chainArea, bufGap]; omega)
-theorem win_gap1 (N : HashOutput) (w : WCT9.Witness) (o n : Nat) (h1 : 21696 ≤ o) (h2 : o + n ≤ 21728) :
+theorem win_gap1 (N : HashOutput) (w : WCT9.Witness) (o n : Nat) (h1 : 21936 ≤ o) (h2 : o + n ≤ 21984) :
     window (witList N w) o n = zeros n := by
   rw [witList_split, window_append_right _ _ _ _ (by
       simp only [List.length_append, headerBytes_length, wctBytes_length, layers_length]; omega)]
@@ -4448,16 +4449,16 @@ def prefixEnc (p : List UInt8) (N : HashOutput) (w : WCT9.Witness) : WBytes :=
   BitVec.ofNat _ (readLE (prefixList p N w))
 
 theorem prefixList_readLE_lt (p : List UInt8) (hp : p.length=7664)
-    (N : HashOutput) (w : WCT9.Witness) : readLE (prefixList p N w)<2^(8*21756) := by
+    (N : HashOutput) (w : WCT9.Witness) : readLE (prefixList p N w)<2^(8*22012) := by
   let pre := (headerBytes N w ++ wctBytes N w.signature ++ (List.finRange 4).flatMap (layerCell N w) ++
-      zeros 32) ++ (bytesLE 16 w.signature.rho ++ zeros 8 ++ bytesLE 4 w.digestCounter)
+      zeros 48) ++ (bytesLE 16 w.signature.rho ++ zeros 8 ++ bytesLE 4 w.digestCounter)
   have hs : witList N w=pre++zeros 4 := by simp only [pre,witList,tailBytes,List.append_assoc]
-  have hl : pre.length=21756 := by
+  have hl : pre.length=22012 := by
     simp only [pre,List.length_append,headerBytes_length,wctBytes_length,layers_length,
       bytesLE_length,zeros,List.length_replicate]
   have hh : prefixList p N w=(p++pre.drop 7664)++zeros 4 := by
     rw [prefixList,hs,List.drop_append_of_le_length (by omega),List.append_assoc]
-  have hlen : (p++pre.drop 7664).length=21756 := by simp [hp,hl]
+  have hlen : (p++pre.drop 7664).length=22012 := by simp [hp,hl]
   have hz : readLE (zeros 4)=0 := by decide
   have h256 : ∀ n : Nat,(256:Nat)^n=2^(8*n) := fun n=>by rw [pow_mul];norm_num
   rw [hh,readLE_append,hz,Nat.mul_zero,Nat.add_zero,←h256,←hlen]
@@ -4474,7 +4475,7 @@ theorem prefix_window (p : List UInt8) (hp : p.length=7664) (N : HashOutput) (w 
 theorem wdig_prefixEnc (p : List UInt8) (hp : p.length=7664) (N : HashOutput) (w : WCT9.Witness)
     (off : Nat) (ho : 7664≤off) : wdig (prefixEnc p N w) off=wdig (witEnc N w) off := by
   rw [wdig_witEnc]
-  have h := extract_readLE_lt (prefixList p N w) 21756 (prefixList_readLE_lt p hp N w) off 16
+  have h := extract_readLE_lt (prefixList p N w) 22012 (prefixList_readLE_lt p hp N w) off 16
   change wdig (BitVec.ofNat _ (readLE (prefixList p N w))) off=_
   rw [wdig,h]
   exact congrArg readDigest (prefix_window p hp N w off 16 ho)
@@ -4482,7 +4483,7 @@ theorem wdig_prefixEnc (p : List UInt8) (hp : p.length=7664) (N : HashOutput) (w
 theorem wle32_prefixEnc (p : List UInt8) (hp : p.length=7664) (N : HashOutput) (w : WCT9.Witness)
     (off : Nat) (ho : 7664≤off) : wle32 (prefixEnc p N w) off=wle32 (witEnc N w) off := by
   rw [wle32_witEnc]
-  have h := extract_readLE_lt (prefixList p N w) 21756 (prefixList_readLE_lt p hp N w) off 4
+  have h := extract_readLE_lt (prefixList p N w) 22012 (prefixList_readLE_lt p hp N w) off 4
   change wle32 (BitVec.ofNat _ (readLE (prefixList p N w))) off=_
   rw [wle32,h]
   exact congrArg (fun bs=>BitVec.ofNat 32 (readLE bs)) (prefix_window p hp N w off 4 ho)
@@ -4522,7 +4523,7 @@ theorem window_set (l : List UInt8) (c : Nat) (x : UInt8) (off k : Nat) (h : off
 theorem witEnc_getLsbD (output : HashOutput) (witness : SigGolfCandidate.Research.SharedForest.Witness)
     (i : Nat) (hi : i / 8 ≠ choiceOff) :
     (Paired.witEnc output witness).getLsbD i = (baseEnc output witness).getLsbD i := by
-  by_cases hw : i < 8 * 21756
+  by_cases hw : i < 8 * 22012
   · have e : ∀ x : WBytes, x.getLsbD i = (x.extractLsb' (8 * (i / 8)) (8 * 1)).getLsbD (i % 8) := by
       intro x
       rw [BitVec.getLsbD_extractLsb']
@@ -4530,7 +4531,7 @@ theorem witEnc_getLsbD (output : HashOutput) (witness : SigGolfCandidate.Researc
     have hx : (Paired.witEnc output witness).extractLsb' (8 * (i / 8)) (8 * 1) =
         (baseEnc output witness).extractLsb' (8 * (i / 8)) (8 * 1) := by
       unfold Paired.witEnc baseEnc prefixEnc Paired.witList
-      rw [extract_readLE _ 21756 _ 1 (by omega), extract_readLE _ 21756 _ 1 (by omega),
+      rw [extract_readLE _ 22012 _ 1 (by omega), extract_readLE _ 22012 _ 1 (by omega),
         window_set _ _ _ _ _ (by omega)]
       try rfl
     rw [e (Paired.witEnc output witness), e (baseEnc output witness), hx]
@@ -4555,7 +4556,7 @@ theorem wle32_witEnc_base (output : HashOutput) (witness : SigGolfCandidate.Rese
   witEnc_extract output witness off 4 h
 
 theorem witListBase_length (output : HashOutput) (witness : SigGolfCandidate.Research.SharedForest.Witness) :
-    (Paired.witListBase output witness).length = 21760 := by
+    (Paired.witListBase output witness).length = 22016 := by
   simp [Paired.witListBase, witList_length_eq]
 
 theorem wtopHigh_witEnc (output : HashOutput) (witness : SigGolfCandidate.Research.SharedForest.Witness) :
@@ -4567,7 +4568,7 @@ theorem wtopHigh_witEnc (output : HashOutput) (witness : SigGolfCandidate.Resear
       (Paired.witEnc output witness).extractLsb' (8 * choiceOff) (8 * 1) := rfl
   rw [e]
   unfold Paired.witEnc
-  rw [extract_readLE _ 21756 choiceOff 1 (by decide)]
+  rw [extract_readLE _ 22012 choiceOff 1 (by decide)]
   have hd : ((Paired.witList output witness).drop choiceOff).take 1 = [choiceByte witness.topHigh] := by
     unfold Paired.witList
     rw [List.drop_set, if_neg (lt_irrefl _), Nat.sub_self]
@@ -4591,35 +4592,38 @@ theorem getD_getD_le (T : List (List Nat)) (B : Nat) (hT : ∀ r ∈ T, ∀ x �
     | some x => simpa [h2] using hT r hr x (List.mem_of_getElem? h2)
 theorem topPlanA_le : ∀ r ∈ topPlanA, ∀ x ∈ r, x ≤ 47 := by decide +kernel
 theorem topPlanB_le : ∀ r ∈ topPlanB, ∀ x ∈ r, x ≤ 47 := by decide +kernel
-theorem lowerPlanL1_le : ∀ r ∈ lowerPlanL1, ∀ x ∈ r, x ≤ 21 := by decide +kernel
-theorem lowerPlanL32_le : ∀ r ∈ lowerPlanL32, ∀ x ∈ r, x ≤ 21 := by decide +kernel
+theorem lowerPlanL1_le : ∀ r ∈ lowerPlanL1, ∀ x ∈ r, x ≤ 23 := by decide +kernel
+theorem lowerPlanL2_le : ∀ r ∈ lowerPlanL2, ∀ x ∈ r, x ≤ 20 := by decide +kernel
+theorem lowerPlanL3_le : ∀ r ∈ lowerPlanL3, ∀ x ∈ r, x ≤ 19 := by decide +kernel
 theorem topPlanSlot_le (leaf j : Nat) : topPlanSlot leaf j ≤ 47 := by
   unfold topPlanSlot; split
   · exact getD_getD_le _ _ topPlanA_le _ _
   · exact getD_getD_le _ _ topPlanB_le _ _
-theorem lowerPlan_le (lay : Layer) (leaf j : Nat) : (lowerPlan lay leaf).getD j 0 ≤ 21 := by
+theorem lowerPlan_le (lay : Layer) (leaf j : Nat) : (lowerPlan lay leaf).getD j 0 ≤ 23 := by
   unfold lowerPlan; split
   · exact getD_getD_le _ _ lowerPlanL1_le _ _
-  · exact getD_getD_le _ _ lowerPlanL32_le _ _
+  · split
+    · exact le_trans (getD_getD_le _ _ lowerPlanL2_le _ _) (by decide)
+    · exact le_trans (getD_getD_le _ _ lowerPlanL3_le _ _) (by decide)
 /-- Every Merkle window (and so every encoding row) lies below the top leaf buffer. -/
-theorem merkleBlock_le (lay : Layer) (leaf j : Nat) : merkleBlock lay leaf j + 64 ≤ 21008 ∧
+theorem merkleBlock_le (lay : Layer) (leaf j : Nat) : merkleBlock lay leaf j + 64 ≤ 21248 ∧
     (merkleBlock lay leaf j + 64 ≤ choiceOff ∨ choiceOff + 16 ≤ merkleBlock lay leaf j) := by
   have h1 := topPlanSlot_le leaf j
   have h2 := lowerPlan_le lay leaf j
   unfold merkleBlock choiceOff
   fin_cases lay <;> simp [layerBase] at h2 ⊢ <;> omega
 /-- Every chain block lies below the top leaf buffer. -/
-theorem chainBlock_le (lay : Layer) (i : Nat) : chainBlock lay i + 64 ≤ 21008 ∧
+theorem chainBlock_le (lay : Layer) (i : Nat) : chainBlock lay i + 64 ≤ 21248 ∧
     (chainBlock lay i + 64 ≤ choiceOff ∨ choiceOff + 16 ≤ chainBlock lay i) := by
   unfold chainBlock chainSlot choiceOff
   fin_cases lay <;> simp [layerBase, pathSlots, chainCount] <;> (try split_ifs) <;> omega
 theorem leafBufferSlot_choice (lay : Layer) (i : Nat) (hi : i < chainCount lay) :
     (leafBufferSlot lay i + 16 ≤ choiceOff ∨ choiceOff < leafBufferSlot lay i) ∧
-      leafBufferSlot lay i + 16 ≤ 21756 := by
+      leafBufferSlot lay i + 16 ≤ 22012 := by
   have := leafBufferSlot_bounds lay i hi
   unfold leafBufferSlot choiceOff at *
   fin_cases lay <;> simp [leafBufferBase, chainCount] at * <;> (try split_ifs at *) <;> omega
-theorem rowBlock_le (index : Nat) (lay : Layer) : rowBlock index lay + 64 ≤ 21008 ∧
+theorem rowBlock_le (index : Nat) (lay : Layer) : rowBlock index lay + 64 ≤ 21248 ∧
     (rowBlock index lay + 64 ≤ choiceOff ∨ choiceOff + 16 ≤ rowBlock index lay) := by
   unfold rowBlock
   split
@@ -4723,8 +4727,8 @@ theorem wbcPad_prefixEnc (p : List UInt8) (hp : p.length=7664) (N : HashOutput) 
   have hh : wbcPad (prefixEnc p N w) (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex N)) lay=wbcPad (witEnc N w) (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex N)) lay := by
     unfold wbcPad prefixEnc witEnc
     rw [show (96:Nat)=8*12 by rfl,
-      extract_readLE_lt (prefixList p N w) 21756 (prefixList_readLE_lt p hp N w) _ 12,
-      extract_readLE_lt (witList N w) 21756 (witList_readLE_lt N w) _ 12]
+      extract_readLE_lt (prefixList p N w) 22012 (prefixList_readLE_lt p hp N w) _ 12,
+      extract_readLE_lt (witList N w) 22012 (witList_readLE_lt N w) _ 12]
     exact congrArg (fun bs=>BitVec.ofNat 96 (readLE bs)) (prefix_window p hp N w _ 12 hlow)
   rw [hh,wbcPad_witEnc]
 
@@ -4750,7 +4754,7 @@ theorem wdig_prefixEnc_left (p : List UInt8) (hp : p.length=7664) (N : HashOutpu
     (off : Nat) (ho : off+16≤7664) :
     wdig (prefixEnc p N w) off=readDigest (window p off 16) := by
   unfold wdig prefixEnc
-  rw [extract_readLE_lt (prefixList p N w) 21756 (prefixList_readLE_lt p hp N w) off 16]
+  rw [extract_readLE_lt (prefixList p N w) 22012 (prefixList_readLE_lt p hp N w) off 16]
   exact congrArg readDigest (prefix_window_left p hp N w off 16 ho)
 
 theorem wle32_prefixEnc_left (p : List UInt8) (hp : p.length=7664) (N : HashOutput) (w : WCT9.Witness)
@@ -4758,7 +4762,7 @@ theorem wle32_prefixEnc_left (p : List UInt8) (hp : p.length=7664) (N : HashOutp
     wle32 (prefixEnc p N w) off=BitVec.ofNat 32 (readLE (window p off 4)) := by
   unfold wle32 prefixEnc
   rw [show (32:Nat)=8*4 by rfl,
-    extract_readLE_lt (prefixList p N w) 21756 (prefixList_readLE_lt p hp N w) off 4]
+    extract_readLE_lt (prefixList p N w) 22012 (prefixList_readLE_lt p hp N w) off 4]
   exact congrArg (fun bs=>BitVec.ofNat 32 (readLE bs)) (prefix_window_left p hp N w off 4 ho)
 
 /-- The prefix counter bytes are independent of every forest slot. Stage 2 (C3): the L3 encoding row tweak's high
@@ -4811,7 +4815,7 @@ theorem wbcHigh3_countedPrefix (counter : BitVec 32) (byte : Nat→UInt8) (N : H
   change (prefixEnc (countedPrefix counter byte) N w).extractLsb' (8*24) 64=1
   unfold prefixEnc
   rw [show (64:Nat)=8*8 by rfl,
-    extract_readLE_lt _ 21756 (prefixList_readLE_lt _ (countedPrefix_length _ _) N w) 24 8]
+    extract_readLE_lt _ 22012 (prefixList_readLE_lt _ (countedPrefix_length _ _) N w) 24 8]
   change BitVec.ofNat 64 (readLE (window _ 24 8))=1
   rw [prefix_window_left _ (countedPrefix_length _ _) _ _ _ _ (by decide),countedPrefix_pad24]
   decide
@@ -5189,7 +5193,7 @@ theorem wpad3_countedPrefix (counter : BitVec 32) (slots : List (Nat×Digest))
   change (prefixEnc _ N w).extractLsb' (8*36) 96=0
   unfold prefixEnc
   rw [show (96:Nat)=8*12 by rfl,
-    extract_readLE_lt _ 21756 (prefixList_readLE_lt _ (countedPrefix_length _ _) N w) 36 12]
+    extract_readLE_lt _ 22012 (prefixList_readLE_lt _ (countedPrefix_length _ _) N w) 36 12]
   change BitVec.ofNat 96 (readLE (window _ 36 12))=0
   rw [prefix_window_left _ (countedPrefix_length _ _) _ _ _ _ (by decide),countedPrefix_pad3 counter slots hf]
   rfl
@@ -5389,7 +5393,7 @@ end ClaudeWCT.W9.T3M.Paired
 
 /-! ### Top-bytes layer: read-back of the top node nonces (`Paired.witEncN`)
 The nonce of the level-`j` top node (`j < 11`) sits in the Z pad of its window (`noncePos`, 8 bytes; the next 8 bytes
-stay 0). The pads of the 42-slot plan are pairwise disjoint and lie in `[7696, 8320)` (line-A slots 21..38, line-B
+stay 0). The pads of the 42-slot plan are pairwise disjoint and lie in `[7696, 8416)` (line-A slots 21..38, line-B
 slots 0..16), so `witEncN` agrees with `witEnc` outside them. -/
 namespace ClaudeWCT.W9.T3M.PairedNonce
 open OracleComp OracleSpec SigGolfCandidate.T3
@@ -5398,15 +5402,15 @@ set_option maxHeartbeats 1000000
 set_option maxRecDepth 10000
 
 theorem topPlanA_bounds : ∀ r, r < 64 → ∀ j, j < 6 →
-    20 ≤ (topPlanA.getD r []).getD j 0 ∧ (topPlanA.getD r []).getD j 0 ≤ 38 := by decide
-theorem topPlanB_bounds : ∀ r, r < 64 → ∀ k, k < 5 → (topPlanB.getD r []).getD k 0 ≤ 17 := by decide
+    24 ≤ (topPlanA.getD r []).getD j 0 ∧ (topPlanA.getD r []).getD j 0 ≤ 44 := by decide
+theorem topPlanB_bounds : ∀ r, r < 64 → ∀ k, k < 5 → (topPlanB.getD r []).getD k 0 ≤ 21 := by decide
 theorem topPlanA_inj : ∀ r, r < 64 → ∀ j, j < 6 → ∀ j', j' < 6 →
     (topPlanA.getD r []).getD j 0 = (topPlanA.getD r []).getD j' 0 → j = j' := by decide
 theorem topPlanB_inj : ∀ r, r < 64 → ∀ k, k < 5 → ∀ k', k' < 5 →
     (topPlanB.getD r []).getD k 0 = (topPlanB.getD r []).getD k' 0 → k = k' := by decide
 
 theorem slot_bound (leaf j : Nat) (hj : j < 11) :
-    (j < 6 → 20 ≤ topPlanSlot leaf j) ∧ topPlanSlot leaf j ≤ 38 ∧ (6 ≤ j → topPlanSlot leaf j ≤ 17) := by
+    (j < 6 → 24 ≤ topPlanSlot leaf j) ∧ topPlanSlot leaf j ≤ 44 ∧ (6 ≤ j → topPlanSlot leaf j ≤ 21) := by
   unfold topPlanSlot
   by_cases h6 : j < 6
   · rw [if_pos h6]
@@ -5436,7 +5440,7 @@ theorem noncePos_eq (output : HashOutput) (j : Nat) :
   rfl
 
 theorem noncePos_bounds (output : HashOutput) (j : Nat) (hj : j < 11) :
-    7696 ≤ noncePos output j ∧ noncePos output j + 16 ≤ 8320 := by
+    7696 ≤ noncePos output j ∧ noncePos output j + 16 ≤ 8416 := by
   have := (slot_bound (route (SigGolfCandidate.T3.hyperIndex (WCT9.digestIndex output)) 0).1 j hj).2.1
   rw [noncePos_eq]; omega
 
@@ -5476,7 +5480,7 @@ theorem nonceByte_in (output : HashOutput) (nonces : List Nat) (j : Nat) (hj : j
       rfl
 
 theorem witListN_length (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) :
-    (witListN output w).length = 21760 := by
+    (witListN output w).length = 22016 := by
   rw [witListN, List.length_mapIdx, Paired.witList_length, witListBase_length]
 
 theorem witListN_getElem? (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) (n : Nat) :
@@ -5497,15 +5501,15 @@ theorem witListN_window_free (output : HashOutput) (w : SigGolfCandidate.Researc
   · rfl
 
 theorem witEncN_extract_free (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness)
-    (off k : Nat) (hk : off + k ≤ 21756)
+    (off k : Nat) (hk : off + k ≤ 22012)
     (h : ∀ i, off ≤ i → i < off + k → ∀ j, j < 11 → i < noncePos output j ∨ noncePos output j + 8 ≤ i) :
     (witEncN output w).extractLsb' (8 * off) (8 * k) = (Paired.witEnc output w).extractLsb' (8 * off) (8 * k) := by
   unfold witEncN Paired.witEnc
-  rw [extract_readLE _ 21756 _ _ hk, extract_readLE _ 21756 _ _ hk, witListN_window_free output w off k h]
+  rw [extract_readLE _ 22012 _ _ hk, extract_readLE _ 22012 _ _ hk, witListN_window_free output w off k h]
 
-/-- Outside the nonce pads area `[7696, 8320)` the nonce-carrying encoding is the former one. -/
+/-- Outside the nonce pads area `[7696, 8416)` the nonce-carrying encoding is the former one. -/
 theorem witEncN_extract_outside (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness)
-    (off k : Nat) (hk : off + k ≤ 21756) (h : off + k ≤ 7696 ∨ 8320 ≤ off) :
+    (off k : Nat) (hk : off + k ≤ 22012) (h : off + k ≤ 7696 ∨ 8416 ≤ off) :
     (witEncN output w).extractLsb' (8 * off) (8 * k) = (Paired.witEnc output w).extractLsb' (8 * off) (8 * k) := by
   apply witEncN_extract_free output w off k hk
   intro i hi1 hi2 j hj
@@ -5534,7 +5538,7 @@ theorem witEncN_nonce_lo (output : HashOutput) (w : SigGolfCandidate.Research.Sh
     (witEncN output w).extractLsb' (8 * noncePos output j) (8 * 8) = BitVec.ofNat 64 (w.topNonces.getD j 0) := by
   have hb := noncePos_bounds output j hj
   unfold witEncN
-  rw [extract_readLE _ 21756 _ _ (by omega), witListN_nonce_window output w j hj, nonceWord,
+  rw [extract_readLE _ 22012 _ _ (by omega), witListN_nonce_window output w j hj, nonceWord,
     SigGolfCandidate.T3M.readLE_bytesLE]
   apply BitVec.eq_of_toNat_eq
   simp [BitVec.toNat_ofNat]
@@ -5598,7 +5602,7 @@ theorem witEncN_nil (output : HashOutput) (w : SigGolfCandidate.Research.SharedF
       exact h1.symm.trans h0
     rw [e (witEncN output w), e (Paired.witEnc output w), witEncN_nonce_lo output w j hj, hn, hz]
     rfl
-  · by_cases hlt : i < 8 * 21756
+  · by_cases hlt : i < 8 * 22012
     · have e : ∀ x : WBytes, x.getLsbD i = (x.extractLsb' (8 * (i / 8)) (8 * 1)).getLsbD (i % 8) := by
         intro x
         rw [BitVec.getLsbD_extractLsb']
@@ -5634,15 +5638,22 @@ theorem lowerPlanL1_free3 : ∀ r, r < 128 → ∀ j, j < 7 → ∀ k, k < 4 →
     (lowerPlanL1.getD r []).getD j 0 + 3 ≠ (lowerPlanL1.getD r []).getD (k + 2) 0 + 2 := by decide +kernel
 theorem lowerPlanL1_inj : ∀ r, r < 128 → ∀ j, j < 7 → ∀ k, k < 4 →
     (lowerPlanL1.getD r []).getD j 0 = (lowerPlanL1.getD r []).getD (k + 2) 0 → j = k + 2 := by decide +kernel
-theorem lowerPlanL32_free0 : ∀ r, r < 64 → ∀ j, j < 6 → ∀ k, k < 4 →
-    (lowerPlanL32.getD r []).getD j 0 ≠ (lowerPlanL32.getD r []).getD (k + 1) 0 + 2 := by decide +kernel
-theorem lowerPlanL32_free1 : ∀ r, r < 64 → ∀ j, j < 6 → ∀ k, k < 4 →
-    (lowerPlanL32.getD r []).getD j 0 + 1 ≠ (lowerPlanL32.getD r []).getD (k + 1) 0 + 2 := by decide +kernel
-theorem lowerPlanL32_free3 : ∀ r, r < 64 → ∀ j, j < 6 → ∀ k, k < 4 →
-    (lowerPlanL32.getD r []).getD j 0 + 3 ≠ (lowerPlanL32.getD r []).getD (k + 1) 0 + 2 := by decide +kernel
-theorem lowerPlanL32_inj : ∀ r, r < 64 → ∀ j, j < 6 → ∀ k, k < 4 →
-    (lowerPlanL32.getD r []).getD j 0 = (lowerPlanL32.getD r []).getD (k + 1) 0 → j = k + 1 := by decide +kernel
-theorem lowerPlanL32_le16 : ∀ r ∈ lowerPlanL32, ∀ x ∈ r, x ≤ 16 := by decide +kernel
+theorem lowerPlanL2_free0 : ∀ r, r < 64 → ∀ j, j < 6 → ∀ k, k < 4 →
+    (lowerPlanL2.getD r []).getD j 0 ≠ (lowerPlanL2.getD r []).getD (k + 1) 0 + 2 := by decide +kernel
+theorem lowerPlanL2_free1 : ∀ r, r < 64 → ∀ j, j < 6 → ∀ k, k < 4 →
+    (lowerPlanL2.getD r []).getD j 0 + 1 ≠ (lowerPlanL2.getD r []).getD (k + 1) 0 + 2 := by decide +kernel
+theorem lowerPlanL2_free3 : ∀ r, r < 64 → ∀ j, j < 6 → ∀ k, k < 4 →
+    (lowerPlanL2.getD r []).getD j 0 + 3 ≠ (lowerPlanL2.getD r []).getD (k + 1) 0 + 2 := by decide +kernel
+theorem lowerPlanL2_inj : ∀ r, r < 64 → ∀ j, j < 6 → ∀ k, k < 4 →
+    (lowerPlanL2.getD r []).getD j 0 = (lowerPlanL2.getD r []).getD (k + 1) 0 → j = k + 1 := by decide +kernel
+theorem lowerPlanL3_free0 : ∀ r, r < 64 → ∀ j, j < 6 → ∀ k, k < 4 →
+    (lowerPlanL3.getD r []).getD j 0 ≠ (lowerPlanL3.getD r []).getD (k + 1) 0 + 2 := by decide +kernel
+theorem lowerPlanL3_free1 : ∀ r, r < 64 → ∀ j, j < 6 → ∀ k, k < 4 →
+    (lowerPlanL3.getD r []).getD j 0 + 1 ≠ (lowerPlanL3.getD r []).getD (k + 1) 0 + 2 := by decide +kernel
+theorem lowerPlanL3_free3 : ∀ r, r < 64 → ∀ j, j < 6 → ∀ k, k < 4 →
+    (lowerPlanL3.getD r []).getD j 0 + 3 ≠ (lowerPlanL3.getD r []).getD (k + 1) 0 + 2 := by decide +kernel
+theorem lowerPlanL3_inj : ∀ r, r < 64 → ∀ j, j < 6 → ∀ k, k < 4 →
+    (lowerPlanL3.getD r []).getD j 0 = (lowerPlanL3.getD r []).getD (k + 1) 0 → j = k + 1 := by decide +kernel
 
 /-- Slot `s` (`< 4`) of the level-`j` window of a lower leaf meets the Z pad of ground fold `j'` only if it is it. -/
 theorem lower_slot_free (lay : Layer) (hl : lay ≠ 0) (leaf j j' s : Nat) (hj : j < height lay) (hg : IsGround lay j')
@@ -5665,21 +5676,28 @@ theorem lower_slot_free (lay : Layer) (hl : lay ≠ 0) (leaf j j' s : Nat) (hj :
     have hs2 : s = 2 := by omega
     subst hs2
     exact ⟨lowerPlanL1_inj _ hr j hj k (by omega) (by omega), rfl⟩
-  all_goals
-    have hH : height lay = 6 := by
-      first
-      | rw [show lay = 2 from Fin.ext h1]; rfl
-      | rw [show lay = 3 from Fin.ext h1]; rfl
-    rw [if_neg (show lay.val ≠ 1 by omega)] at h
+  · have hH : height lay = 6 := by rw [show lay = 2 from Fin.ext h1]; rfl
+    rw [if_neg (show lay.val ≠ 1 by omega), if_pos h1] at h
     rw [hH] at hj hg1 hg2
     have hr : leaf % 64 < 64 := Nat.mod_lt _ (by decide)
     obtain ⟨k, rfl⟩ : ∃ k, j' = k + 1 := ⟨j' - 1, by omega⟩
-    have h0 := lowerPlanL32_free0 _ hr j hj k (by omega)
-    have h1' := lowerPlanL32_free1 _ hr j hj k (by omega)
-    have h3 := lowerPlanL32_free3 _ hr j hj k (by omega)
+    have h0 := lowerPlanL2_free0 _ hr j hj k (by omega)
+    have h1' := lowerPlanL2_free1 _ hr j hj k (by omega)
+    have h3 := lowerPlanL2_free3 _ hr j hj k (by omega)
     have hs2 : s = 2 := by omega
     subst hs2
-    exact ⟨lowerPlanL32_inj _ hr j hj k (by omega) (by omega), rfl⟩
+    exact ⟨lowerPlanL2_inj _ hr j hj k (by omega) (by omega), rfl⟩
+  · have hH : height lay = 6 := by rw [show lay = 3 from Fin.ext h1]; rfl
+    rw [if_neg (show lay.val ≠ 1 by omega), if_neg (show lay.val ≠ 2 by omega)] at h
+    rw [hH] at hj hg1 hg2
+    have hr : leaf % 64 < 64 := Nat.mod_lt _ (by decide)
+    obtain ⟨k, rfl⟩ : ∃ k, j' = k + 1 := ⟨j' - 1, by omega⟩
+    have h0 := lowerPlanL3_free0 _ hr j hj k (by omega)
+    have h1' := lowerPlanL3_free1 _ hr j hj k (by omega)
+    have h3 := lowerPlanL3_free3 _ hr j hj k (by omega)
+    have hs2 : s = 2 := by omega
+    subst hs2
+    exact ⟨lowerPlanL3_inj _ hr j hj k (by omega) (by omega), rfl⟩
 
 theorem lowerPlan_le_lay (lay : Layer) (leaf j : Nat) :
     16 * (lowerPlan lay leaf).getD j 0 + 64 ≤ 16 * pathSlots lay := by
@@ -5687,14 +5705,21 @@ theorem lowerPlan_le_lay (lay : Layer) (leaf j : Nat) :
   split
   · rename_i h1
     have := getD_getD_le _ _ lowerPlanL1_le (leaf % 128) j
-    have hp : pathSlots lay = 25 := by
+    have hp : pathSlots lay = 27 := by
       have : lay = 1 := Fin.ext h1
       subst this; rfl
     omega
-  · rename_i h1
-    have := getD_getD_le _ _ lowerPlanL32_le16 (leaf % 64) j
-    have hp : 20 ≤ pathSlots lay := by fin_cases lay <;> simp [pathSlots] at h1 ⊢
-    omega
+  · split
+    · rename_i _ h2
+      have := getD_getD_le _ _ lowerPlanL2_le (leaf % 64) j
+      have hp : pathSlots lay = 24 := by
+        have : lay = 2 := Fin.ext h2
+        subst this; rfl
+      omega
+    · rename_i h1 h2
+      have := getD_getD_le _ _ lowerPlanL3_le (leaf % 64) j
+      have hp : 23 ≤ pathSlots lay := by fin_cases lay <;> simp [pathSlots] at h1 h2 ⊢
+      omega
 
 theorem merkleBlock_lower (lay : Layer) (hl : lay ≠ 0) (leaf j : Nat) :
     merkleBlock lay leaf j = layerBase lay + 16 * (lowerPlan lay leaf).getD j 0 := by
@@ -5728,7 +5753,7 @@ theorem lower_area_disjoint (lay lay' : Layer) (hl : lay ≠ 0) (hl' : lay' ≠ 
     layerBase lay + 16 * pathSlots lay ≤ layerBase lay' ∨ layerBase lay' + 16 * pathSlots lay' ≤ layerBase lay := by
   fin_cases lay <;> fin_cases lay' <;> simp_all [layerBase, pathSlots]
 
-theorem lower_area_ge (lay : Layer) (hl : lay ≠ 0) : 11848 ≤ layerBase lay ∧ layerBase lay + 16 * pathSlots lay ≤ 21008 := by
+theorem lower_area_ge (lay : Layer) (hl : lay ≠ 0) : 11944 ≤ layerBase lay ∧ layerBase lay + 16 * pathSlots lay ≤ 21248 := by
   fin_cases lay <;> simp_all [layerBase, pathSlots]
 
 theorem lowerNoncePos_disjoint (output : HashOutput) (e e' : Layer × Nat) (he : e ∈ groundFolds)
@@ -5786,7 +5811,7 @@ theorem lowerNonceByte_in (output : HashOutput) (nonces : Layer → List Nat) (e
       rfl
 
 theorem witListG_length (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) :
-    (witListG output w).length = 21760 := by
+    (witListG output w).length = 22016 := by
   rw [witListG, List.length_mapIdx, witListN_length]
 
 theorem witListG_getElem? (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) (n : Nat) :
@@ -5810,16 +5835,16 @@ theorem witListG_window_free (output : HashOutput) (w : SigGolfCandidate.Researc
 
 /-- Any window avoiding the 9 ground nonce words reads the same in `witEncG` and `witEncN`. -/
 theorem witEncG_extract_free (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness)
-    (off k : Nat) (hk : off + k ≤ 21756)
+    (off k : Nat) (hk : off + k ≤ 22012)
     (h : ∀ e ∈ groundFolds, off + k ≤ lowerNoncePos output e.1 e.2 ∨ lowerNoncePos output e.1 e.2 + 8 ≤ off) :
     (witEncG output w).extractLsb' (8 * off) (8 * k) = (witEncN output w).extractLsb' (8 * off) (8 * k) := by
   unfold witEncG witEncN
-  rw [extract_readLE _ 21756 _ _ hk, extract_readLE _ 21756 _ _ hk, witListG_window_free output w off k h]
+  rw [extract_readLE _ 22012 _ _ hk, extract_readLE _ 22012 _ _ hk, witListG_window_free output w off k h]
 
 theorem witEncG_getLsbD_free (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) (i : Nat)
     (h : ∀ e ∈ groundFolds, i / 8 < lowerNoncePos output e.1 e.2 ∨ lowerNoncePos output e.1 e.2 + 8 ≤ i / 8) :
     (witEncG output w).getLsbD i = (witEncN output w).getLsbD i := by
-  by_cases hlt : i < 8 * 21756
+  by_cases hlt : i < 8 * 22012
   · have e : ∀ x : WBytes, x.getLsbD i = (x.extractLsb' (8 * (i / 8)) (8 * 1)).getLsbD (i % 8) := by
       intro x
       rw [BitVec.getLsbD_extractLsb']
@@ -5930,7 +5955,7 @@ theorem witEncG_nonce_lo (output : HashOutput) (w : SigGolfCandidate.Research.Sh
   obtain ⟨hl, h1, h2⟩ := lowerNoncePos_area output e he
   have hb := (lower_area_ge e.1 hl).2
   unfold witEncG
-  rw [extract_readLE _ 21756 _ _ (by omega), witListG_nonce_window output w e he, nonceWord,
+  rw [extract_readLE _ 22012 _ _ (by omega), witListG_nonce_window output w e he, nonceWord,
     SigGolfCandidate.T3M.readLE_bytesLE]
   apply BitVec.eq_of_toNat_eq
   simp [BitVec.toNat_ofNat]
@@ -6021,7 +6046,7 @@ end ClaudeWCT.W9.T3M.PairedNonce
 namespace ClaudeWCT.W9.T3M.Paired
 open SigGolfCandidate.T3
 open ClaudeWCT.W9.T3M.PairedNonce
-/-- img-v6: the nonce words lie in `[7696, 8320)`, so `rho` reads the same in `witEncN`. -/
+/-- img-v6: the nonce words lie in `[7696, 8416)`, so `rho` reads the same in `witEncN`. -/
 @[simp] theorem wrho_witEncN (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) :
     wrho (witEncN output w) = w.signature.rho := by
   rw [← wrho_witEnc output w]
@@ -6114,7 +6139,7 @@ theorem word_prefixEnc_free (counter : BitVec 32) (slots : List (Nat×Digest))
     (prefixEnc (countedPrefix counter (readSlot slots)) N w).extractLsb' (8*off) 64=0 := by
   unfold prefixEnc
   rw [show (64:Nat)=8*8 by rfl,
-    extract_readLE_lt _ 21756 (prefixList_readLE_lt _ (countedPrefix_length _ _) N w) off 8]
+    extract_readLE_lt _ 22012 (prefixList_readLE_lt _ (countedPrefix_length _ _) N w) off 8]
   change BitVec.ofNat 64 (readLE (window _ off 8))=0
   rw [prefix_window_left _ (countedPrefix_length _ _) _ _ _ _ hb,
     countedPrefix_freeWord counter slots off hb hn hf]
@@ -6155,7 +6180,7 @@ theorem extract_prefixEnc_free (counter : BitVec 32) (slots : List (Nat×Digest)
     (hf:∀p∈slots,off+n≤p.1 ∨ p.1+16≤off) :
     (prefixEnc (countedPrefix counter (readSlot slots)) N w).extractLsb' (8*off) (8*n)=0 := by
   unfold prefixEnc
-  rw[extract_readLE_lt _ 21756 (prefixList_readLE_lt _ (countedPrefix_length _ _) N w) off n]
+  rw[extract_readLE_lt _ 22012 (prefixList_readLE_lt _ (countedPrefix_length _ _) N w) off n]
   change BitVec.ofNat (8*n) (readLE (window _ off n))=0
   rw[prefix_window_left _ (countedPrefix_length _ _) _ _ _ _ hb,
     countedPrefix_free counter slots off n hb hn hq hf]
@@ -6699,16 +6724,16 @@ theorem witListF_window_free (output : HashOutput) (w : SigGolfCandidate.Researc
 
 /-- Any window avoiding the 9 FTS nonce words reads the same in `witEncF` and `witEncG`. -/
 theorem witEncF_extract_free (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness)
-    (off k : Nat) (hk : off + k ≤ 21756)
+    (off k : Nat) (hk : off + k ≤ 22012)
     (h : ∀ c < 9, off + k ≤ ftsNoncePos output c ∨ ftsNoncePos output c + 8 ≤ off) :
     (witEncF output w).extractLsb' (8 * off) (8 * k) = (witEncG output w).extractLsb' (8 * off) (8 * k) := by
   unfold witEncF witEncG
-  rw [extract_readLE _ 21756 _ _ hk, extract_readLE _ 21756 _ _ hk, witListF_window_free output w off k h]
+  rw [extract_readLE _ 22012 _ _ hk, extract_readLE _ 22012 _ _ hk, witListF_window_free output w off k h]
 
 theorem witEncF_getLsbD_free (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) (i : Nat)
     (h : ∀ c < 9, i / 8 < ftsNoncePos output c ∨ ftsNoncePos output c + 8 ≤ i / 8) :
     (witEncF output w).getLsbD i = (witEncG output w).getLsbD i := by
-  by_cases hlt : i < 8 * 21756
+  by_cases hlt : i < 8 * 22012
   · have e : ∀ x : WBytes, x.getLsbD i = (x.extractLsb' (8 * (i / 8)) (8 * 1)).getLsbD (i % 8) := by
       intro x
       rw [BitVec.getLsbD_extractLsb']
@@ -6745,7 +6770,7 @@ theorem extract_witEncF_high (output : HashOutput) (w : SigGolfCandidate.Researc
   have := ftsNoncePos_lt output c hc
   omega
 
-/-- `rho` (byte 21728) reads the same in `witEncF`. -/
+/-- `rho` (byte 21984) reads the same in `witEncF`. -/
 @[simp] theorem wrho_witEncF (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) :
     ClaudeWCT.W9.T3M.wrho (witEncF output w) = ClaudeWCT.W9.T3M.wrho (witEncG output w) :=
   extract_witEncF_high output w ClaudeWCT.W9.T3M.rhoOff 128 (by decide)
@@ -6808,7 +6833,7 @@ theorem witEncF_nonce_lo (output : HashOutput) (w : SigGolfCandidate.Research.Sh
       BitVec.ofNat 64 (w.ftsNonces.getD c 0) := by
   have hb := ftsNoncePos_lt output c hc
   unfold witEncF
-  rw [extract_readLE _ 21756 _ _ (by omega), witListF_nonce_window output w c hc, nonceWord,
+  rw [extract_readLE _ 22012 _ _ (by omega), witListF_nonce_window output w c hc, nonceWord,
     SigGolfCandidate.T3M.readLE_bytesLE]
   apply BitVec.eq_of_toNat_eq
   simp [BitVec.toNat_ofNat]
@@ -6924,16 +6949,16 @@ theorem witListF16_window_free (output : HashOutput) (w : SigGolfCandidate.Resea
 
 /-- Any window avoiding the 4 heap-16..31 nonce words reads the same in `witEncF16` and `witEncF`. -/
 theorem witEncF16_extract_free (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness)
-    (off k : Nat) (hk : off + k ≤ 21756)
+    (off k : Nat) (hk : off + k ≤ 22012)
     (h : ∀ c < 4, off + k ≤ ftsNonce16Pos output c ∨ ftsNonce16Pos output c + 8 ≤ off) :
     (witEncF16 output w).extractLsb' (8 * off) (8 * k) = (witEncF output w).extractLsb' (8 * off) (8 * k) := by
   unfold witEncF16 witEncF
-  rw [extract_readLE _ 21756 _ _ hk, extract_readLE _ 21756 _ _ hk, witListF16_window_free output w off k h]
+  rw [extract_readLE _ 22012 _ _ hk, extract_readLE _ 22012 _ _ hk, witListF16_window_free output w off k h]
 
 theorem witEncF16_getLsbD_free (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) (i : Nat)
     (h : ∀ c < 4, i / 8 < ftsNonce16Pos output c ∨ ftsNonce16Pos output c + 8 ≤ i / 8) :
     (witEncF16 output w).getLsbD i = (witEncF output w).getLsbD i := by
-  by_cases hlt : i < 8 * 21756
+  by_cases hlt : i < 8 * 22012
   · have e : ∀ x : WBytes, x.getLsbD i = (x.extractLsb' (8 * (i / 8)) (8 * 1)).getLsbD (i % 8) := by
       intro x
       rw [BitVec.getLsbD_extractLsb']
@@ -7017,7 +7042,7 @@ theorem witEncF16_nonce_lo (output : HashOutput) (w : SigGolfCandidate.Research.
       BitVec.ofNat 64 (w.ftsNonces16.getD c 0) := by
   have hb := ftsNonce16Pos_lt output c (by omega)
   unfold witEncF16
-  rw [extract_readLE _ 21756 _ _ (by omega),
+  rw [extract_readLE _ 22012 _ _ (by omega),
     witListF16_nonce_window output w c hc, nonceWord, SigGolfCandidate.T3M.readLE_bytesLE]
   apply BitVec.eq_of_toNat_eq
   simp [BitVec.toNat_ofNat]

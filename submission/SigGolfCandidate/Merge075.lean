@@ -781,7 +781,7 @@ theorem pad64_digestInput' (rho : Digest) (m : SigGolfCandidate.T3.Message) (c :
   simp
 theorem wordsOf_digestInput' (rho : Digest) (m : SigGolfCandidate.T3.Message) (c : BitVec 32) :
     wordsOf (SigGolfCandidate.T3.pad64 (SigGolfCandidate.T3.digestInput rho m c)) =
-      [rho.extractLsb' 0 64, rho.extractLsb' 64 64, BitVec.ofNat 64 25984,
+      [rho.extractLsb' 0 64, rho.extractLsb' 64 64, BitVec.ofNat 64 26240,
         BitVec.ofNat 64 c.toNat, m.extractLsb' 0 64, m.extractLsb' 64 64, m.extractLsb' 128 64,
         m.extractLsb' 192 64] := by
   rw [pad64_digestInput']
@@ -789,7 +789,7 @@ theorem wordsOf_digestInput' (rho : Digest) (m : SigGolfCandidate.T3.Message) (c
   rw [wordsOf_append _ _ (by simp only [List.length_append, bytesLE_length]),
     wordsOf_append _ _ (by simp only [bytesLE_length]), wordsOf_bytesLE16, wordsOf_bytesLE16, wordsOf_bytesLE32]
   have hc := c.isLt
-  have h0 : (SigGolfCandidate.T3.digestHeader c).extractLsb' 0 64 = BitVec.ofNat 64 25984 := by
+  have h0 : (SigGolfCandidate.T3.digestHeader c).extractLsb' 0 64 = BitVec.ofNat 64 26240 := by
     apply BitVec.eq_of_toNat_eq
     rw [BitVec.extractLsb'_toNat, SigGolfCandidate.T3.digestHeader_toNat]
     simp only [BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
@@ -1485,9 +1485,9 @@ def seg_47 : List (BitVec 32) := [134711,1041108499,134839,1074695827,930563,963
 def seg_54 : List (BitVec 32) := [9319171,9352067,2020810339]
 def seg_57 : List (BitVec 32) := [17707779,17740675,2020808803]
 def seg_60 : List (BitVec 32) := [26096387,26129283,2020807267]
-def seg_63 : List (BitVec 32) := [134221459,134967,963331,9352067,7286819,8336419,150998675,134967,34541331,963331,9352067,7286819,8336419,134967,34551843,34552867,134221459,134967,135204627,963331,9352067,7286819,8336419,150998675,134967,168759059,963331,9352067,7286819,8336419,134967,135204627,34551843,34552867,1880097555,915,134711,135138835,7223331,8272931,28343,134967,202313491,1510912771,1519301507,7286819,8336419,28343,134967,219090707,1527689987,1536078723,7286819,8336419,132407,134546707,134219155,132663,268830227]
+def seg_63 : List (BitVec 32) := [134221459,134967,963331,9352067,7286819,8336419,150998675,134967,34541331,963331,9352067,7286819,8336419,134967,34551843,34552867,134221459,134967,135204627,963331,9352067,7286819,8336419,150998675,134967,168759059,963331,9352067,7286819,8336419,134967,135204627,34551843,34552867,1880097555,915,134711,135138835,7223331,8272931,28343,134967,202313491,1779348227,1787736963,7286819,8336419,28343,134967,219090707,1796125443,1804514179,7286819,8336419,132407,134546707,134219155,132663,268830227]
 def seg_122 : List (BitVec 32) := [115]
-def seg_123 : List (BitVec 32) := [134839,269389459,32567,963331,9352067,7286819,8336419,134839,269389459,134967,302976787,963331,9352067,7286819,8336419,28343,134967,336531219,1510912771,1519301507,7286819,8336419,28343,134967,353308435,1527689987,1536078723,7286819,8336419,2451]
+def seg_123 : List (BitVec 32) := [134839,269389459,32567,963331,9352067,7286819,8336419,134839,269389459,134967,302976787,963331,9352067,7286819,8336419,28343,134967,336531219,1779348227,1787736963,7286819,8336419,28343,134967,353308435,1796125443,1804514179,7286819,8336419,2451]
 def seg_153 : List (BitVec 32) := [412131439,1617529443]
 def seg_155 : List (BitVec 32) := [4919,787,627603,134711,302910995,7223331,8272931,132407,302318867,67110291,132663,369493523]
 def seg_167 : List (BitVec 32) := [115]
@@ -1874,7 +1874,7 @@ open SigGolfCandidate.T3 (M Spec publicHash shortHash privateHash privatePair pr
   privateInput header pad64 Coordinate HashOutput Digest Region)
 open SigGolfCandidate.T3M.Keygen (PRIV SEEDS CHAIN NODE NOUT LOUT LEAFPK MOUT ZDIG DUMMY TOP MACBLK REGION)
 open SphincsSecurity (bytesLE bytesLE_length)
-abbrev MSG : Nat := 0x65A0
+abbrev MSG : Nat := 0x66A0
 abbrev SK : Nat := 0x80
 abbrev SIG : Nat := 0x7000
 abbrev CACHE : Nat := 0x80000
@@ -2472,7 +2472,7 @@ theorem sub120_spec {image : Image} {b : Nat} (h : SubAt image b) (s : MachineSt
     (hdis : NODE + 64 ≤ arena + 32 * k ∨ arena + 32 * k + 32 ≤ NODE)
     (h2 : s.getReg .x2 = BitVec.ofNat 64 arena) (h24 : s.getReg .x24 = BitVec.ofNat 64 k)
     (h9 : s.getReg .x9 = BitVec.ofNat 64 tree) (h21 : s.getReg .x21 = BitVec.ofNat 64 h0) :
-    ∃ t n, n ≤ 64 ∧ Steps image s n n t ∧ t.pc = pcOf (b + 140) ∧
+    ∃ t n, n ≤ 120 ∧ Steps image s n n t ∧ t.pc = pcOf (b + 140) ∧
       t.getReg .x29 = BitVec.ofNat 64 (k % 2) ∧ t.getReg .x30 = BitVec.ofNat 64 (NODE + 48) ∧
       t.getMem (BitVec.ofNat 64 NODE) = s.getMem (BitVec.ofNat 64 (arena + 32 * k)) ∧
       t.getMem (BitVec.ofNat 64 (NODE + 8)) = s.getMem (BitVec.ofNat 64 (arena + 32 * k + 8)) ∧
@@ -2619,7 +2619,7 @@ theorem sub120_full {image : Image} {b : Nat} (h : SubAt image b) (s : MachineSt
     (hdis : NODE + 64 ≤ arena + 32 * k ∨ arena + 32 * k + 32 ≤ NODE)
     (h2 : s.getReg .x2 = BitVec.ofNat 64 arena) (h24 : s.getReg .x24 = BitVec.ofNat 64 k)
     (h9 : s.getReg .x9 = BitVec.ofNat 64 tree) (h21 : s.getReg .x21 = BitVec.ofNat 64 h0) :
-    ∃ t n, n ≤ 70 ∧ Steps image s n n t ∧ t.pc = pcOf (b + 146) ∧
+    ∃ t n, n ≤ 126 ∧ Steps image s n n t ∧ t.pc = pcOf (b + 146) ∧
       t.getReg .x10 = BitVec.ofNat 64 NODE ∧ t.getReg .x11 = BitVec.ofNat 64 64 ∧
       t.getReg .x12 = BitVec.ofNat 64 NOUT ∧ t.getReg .x29 = BitVec.ofNat 64 (k % 2 * 2 ^ 4) ∧
       t.getMem (BitVec.ofNat 64 NODE) = s.getMem (BitVec.ofNat 64 (arena + 32 * k)) ∧

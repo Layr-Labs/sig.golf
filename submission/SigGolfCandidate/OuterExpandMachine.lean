@@ -47,7 +47,7 @@ theorem expand (sk : BitVec 256) (message : SigGolfCandidate.T3.Message) (pk : P
     have vmem:=OuterInitialMemoryEq.memory OuterImages.expandImage message (SigGolfCandidate.T3M.Verify.decD pk) sig v vm vf
     rw [OuterInitialInfrastructure.initial_eq] at vmem
     obtain ⟨u,ku,cu,su,hcu,up,uz,ur,uin,uh,uf⟩:=OuterDecode.dec_gen v b vp vm hc
-    have hmsg : ∀ k,k<4→u.getMem (BitVec.ofNat 64 (0x65A0+8*k))=message.extractLsb' (64*k) 64 := by
+    have hmsg : ∀ k,k<4→u.getMem (BitVec.ofNat 64 (0x66A0+8*k))=message.extractLsb' (64*k) 64 := by
       intro k hk
       exact (uf.get (by omega) (by omega)).trans ((congrFun vmem _).trans
         (SharedInit.msgWord Images.expandData_length SharedInit.installed_dataBase message (SigGolfCandidate.T3M.Verify.decD pk) b k hk))

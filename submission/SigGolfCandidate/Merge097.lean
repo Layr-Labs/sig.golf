@@ -90,7 +90,7 @@ theorem expand_eq (P : Pending I) (m : Message) (pk : PublicKey) (s : Bytes 5310
   unfold SigGolfCandidate.Bridge.countCalls
   rw [countFrom_map]
 set_option maxRecDepth 100000 in
-theorem verify_eq (P : Pending I) (m : Message) (pk : PublicKey) (w : Bytes 21756) :
+theorem verify_eq (P : Pending I) (m : Message) (pk : PublicKey) (w : Bytes 22012) :
     (fun r => (r.value, r.hashCalls)) <$> (submission I).run .verify (m, pk, w) =
       (fun p => (if p.1 then some () else none, p.2)) <$>
         SigGolfCandidate.Bridge.countCalls (relabel toQ (hrealize 0 (verifyP m pk w))) := by
@@ -564,7 +564,7 @@ theorem expand_eq (P : Pending I) (m : Message) (pk : PublicKey) (s : Bytes 5186
   unfold SigGolfCandidate.Bridge.countCalls
   rw [countFrom_map]
 set_option maxRecDepth 100000 in
-theorem verify_eq (P : Pending I) (m : Message) (pk : PublicKey) (w : Bytes 21756) :
+theorem verify_eq (P : Pending I) (m : Message) (pk : PublicKey) (w : Bytes 22012) :
     (fun r => (r.value, r.hashCalls)) <$> (submission I).run .verify (m, pk, w) =
       (fun p => (if p.1 then some () else none, p.2)) <$>
         SigGolfCandidate.Bridge.countCalls (relabel toQ (hrealize 0 (verifyP m pk w))) := by
@@ -1001,7 +1001,7 @@ set_option maxRecDepth 10000
 theorem witEncN_getLsbD_free (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) (i : Nat)
     (h : ∀ j, j < 11 → i / 8 < noncePos output j ∨ noncePos output j + 8 ≤ i / 8) :
     (witEncN output w).getLsbD i = (Paired.witEnc output w).getLsbD i := by
-  by_cases hlt : i < 8 * 21756
+  by_cases hlt : i < 8 * 22012
   · have e : ∀ x : WBytes, x.getLsbD i = (x.extractLsb' (8 * (i / 8)) (8 * 1)).getLsbD (i % 8) := by
       intro x
       rw [BitVec.getLsbD_extractLsb']
@@ -1027,7 +1027,7 @@ theorem extract_witEncN_free (output : HashOutput) (w : SigGolfCandidate.Researc
   omega
 
 theorem extract_witEncN_out (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness)
-    (off k m : Nat) (hm : m ≤ 8 * k) (h : off + k ≤ 7696 ∨ 8320 ≤ off) :
+    (off k m : Nat) (hm : m ≤ 8 * k) (h : off + k ≤ 7696 ∨ 8416 ≤ off) :
     (witEncN output w).extractLsb' (8 * off) m = (Paired.witEnc output w).extractLsb' (8 * off) m := by
   apply extract_witEncN_free output w off k m hm
   intro j hj
@@ -1035,7 +1035,7 @@ theorem extract_witEncN_out (output : HashOutput) (w : SigGolfCandidate.Research
   omega
 
 theorem wdig_witEncN_out (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness)
-    (off : Nat) (h : off + 16 ≤ 7696 ∨ 8320 ≤ off) :
+    (off : Nat) (h : off + 16 ≤ 7696 ∨ 8416 ≤ off) :
     wdig (witEncN output w) off = wdig (Paired.witEnc output w) off :=
   extract_witEncN_out output w off 16 128 (by omega) h
 
@@ -1058,7 +1058,7 @@ theorem wdig_N_legacy_free (output : HashOutput) (w : SigGolfCandidate.Research.
   rw [wdig_witEncN_free output w off h, wdig_witEnc_legacy output w off ho hc]
 
 theorem wdig_N_legacy_hi (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness)
-    (off : Nat) (ho : 8320 ≤ off) (hc : off + 16 ≤ choiceOff ∨ choiceOff < off) :
+    (off : Nat) (ho : 8416 ≤ off) (hc : off + 16 ≤ choiceOff ∨ choiceOff < off) :
     wdig (witEncN output w) off = wdig (ClaudeWCT.W9.T3M.witEnc output (mainWitness w)) off := by
   rw [wdig_witEncN_out output w off (Or.inr ho), wdig_witEnc_legacy output w off (by omega) hc]
 end ClaudeWCT.W9.T3M.PairedNonce
@@ -1116,7 +1116,7 @@ theorem topPlanB_free (r : Nat) (hr : r < 64) (k : Nat) (hk : k < 6) (k' : Nat) 
   have hs2 : s = 2 := by omega
   subst hs2
   exact ⟨topPlanB_inj6 r hr k hk k' hk' (by omega), rfl⟩
-theorem topPlanB_bounds6 : ∀ r, r < 64 → ∀ k, k < 6 → (topPlanB.getD r []).getD k 0 ≤ 17 := by decide
+theorem topPlanB_bounds6 : ∀ r, r < 64 → ∀ k, k < 6 → (topPlanB.getD r []).getD k 0 ≤ 21 := by decide
 
 theorem slot_free (leaf j j' s : Nat) (hj : j < 12) (hj' : j' < 11) (hs : s < 4)
     (h : topPlanSlot leaf j + s = topPlanSlot leaf j' + 2) : j = j' ∧ s = 2 := by
@@ -1155,7 +1155,7 @@ theorem top_window_free (output : HashOutput) (j s : Nat) (hj : j < 12) (hs : s 
     exact absurd ⟨by omega, h2⟩ hne
   · omega
 
-theorem topPlanSlot_le (leaf j : Nat) (hj : j < 12) : topPlanSlot leaf j ≤ 38 := by
+theorem topPlanSlot_le (leaf j : Nat) (hj : j < 12) : topPlanSlot leaf j ≤ 44 := by
   have hr1 : leaf % 64 < 64 := Nat.mod_lt _ (by decide)
   have hr2 : leaf / 64 % 64 < 64 := Nat.mod_lt _ (by decide)
   unfold topPlanSlot
@@ -1223,8 +1223,8 @@ theorem wmerklePad_top_N (output : HashOutput) (w : SigGolfCandidate.Research.Sh
 
 /-! ### HonestN 4: retained layer reads away from the top path windows -/
 
-theorem chainBlock_ge (lay : Layer) (i : Nat) : 8336 ≤ chainBlock lay i := by
-  have : 8336 ≤ layerBase lay + 16 * pathSlots lay := by fin_cases lay <;> decide
+theorem chainBlock_ge (lay : Layer) (i : Nat) : 8432 ≤ chainBlock lay i := by
+  have : 8432 ≤ layerBase lay + 16 * pathSlots lay := by fin_cases lay <;> decide
   unfold chainBlock; omega
 
 theorem chain_fields_N (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) (lay : Layer) :
@@ -1245,8 +1245,8 @@ theorem chain_fields_N (output : HashOutput) (w : SigGolfCandidate.Research.Shar
       wdig (witEncN output w) (leafBufferSlot lay i) = wdig (ClaudeWCT.W9.T3M.witEnc output (mainWitness w)) (leafBufferSlot lay i) := by
     intro i hi
     have hch := leafBufferSlot_choice lay i hi
-    have h8 : 8320 ≤ leafBufferSlot lay i := by
-      have : 8320 ≤ leafBufferBase lay := by fin_cases lay <;> decide
+    have h8 : 8416 ≤ leafBufferSlot lay i := by
+      have : 8416 ≤ leafBufferBase lay := by fin_cases lay <;> decide
       unfold leafBufferSlot; split_ifs <;> omega
     exact wdig_N_legacy_hi output w _ h8 hch.1
   have hv : ∀ i, wvalue (witEncN output w) lay i = wvalue (ClaudeWCT.W9.T3M.witEnc output (mainWitness w)) lay i := by
@@ -1302,7 +1302,7 @@ theorem wtopLeafPad_N (output : HashOutput) (w : SigGolfCandidate.Research.Share
 
 theorem wleafHigh_N (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) (lay : Layer) :
     wleafHigh (witEncN output w) lay = wleafHigh (ClaudeWCT.W9.T3M.witEnc output (mainWitness w)) lay := by
-  have hl : 8320 ≤ leafBufferBase lay := by fin_cases lay <;> decide
+  have hl : 8416 ≤ leafBufferBase lay := by fin_cases lay <;> decide
   have hw : leafBufferBase lay + 16 + 8 + 8 ≤ choiceOff ∨ choiceOff < leafBufferBase lay + 16 + 8 := by
     fin_cases lay <;> decide
   unfold wleafHigh
@@ -1561,7 +1561,7 @@ theorem leafHigh_area_out (lay lay' : Layer) (hl' : lay' ≠ 0) :
   fin_cases lay <;> fin_cases lay' <;> simp_all [leafBufferBase, layerBase, pathSlots]
 
 theorem wdig_G_legacy (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) (off : Nat)
-    (ho : 8320 ≤ off) (hc : off + 16 ≤ choiceOff ∨ choiceOff < off)
+    (ho : 8416 ≤ off) (hc : off + 16 ≤ choiceOff ∨ choiceOff < off)
     (h : ∀ lay : Layer, lay ≠ 0 → off + 16 ≤ layerBase lay + 32 ∨ layerBase lay + 16 * pathSlots lay ≤ off) :
     wdig (witEncG output w) off = wdig (ClaudeWCT.W9.T3M.witEnc output (mainWitness w)) off := by
   rw [wdig_witEncG_out output w off h]
@@ -1586,8 +1586,8 @@ theorem chain_fields_G (output : HashOutput) (w : SigGolfCandidate.Research.Shar
       wdig (witEncG output w) (leafBufferSlot lay i) = wdig (ClaudeWCT.W9.T3M.witEnc output (mainWitness w)) (leafBufferSlot lay i) := by
     intro i hi
     have hch := PairedReadout.leafBufferSlot_choice lay i hi
-    have h8 : 8320 ≤ leafBufferSlot lay i := by
-      have : 8320 ≤ leafBufferBase lay := by fin_cases lay <;> decide
+    have h8 : 8416 ≤ leafBufferSlot lay i := by
+      have : 8416 ≤ leafBufferBase lay := by fin_cases lay <;> decide
       unfold leafBufferSlot; split_ifs <;> omega
     exact wdig_G_legacy output w _ h8 hch.1 (fun lay' hl' => leafBufferSlot_area_out lay lay' hl' i hi)
   have hv : ∀ i, wvalue (witEncG output w) lay i = wvalue (ClaudeWCT.W9.T3M.witEnc output (mainWitness w)) lay i := by
@@ -1707,7 +1707,7 @@ theorem wdig_G_low (output : HashOutput) (w : SigGolfCandidate.Research.SharedFo
     (h : off + 16 ≤ 11880) : wdig (witEncG output w) off = wdig (witEncN output w) off :=
   extract_witEncG_low output w off 16 128 (by omega) h
 
-theorem chainBlock_top_lt (i : Nat) : chainBlock 0 i + 64 ≤ 11016 := by
+theorem chainBlock_top_lt (i : Nat) : chainBlock 0 i + 64 ≤ 11112 := by
   unfold chainBlock chainSlot
   simp only [layerBase, pathSlots, Fin.isValue, Matrix.cons_val_zero, Fin.val_zero, ↓reduceIte]
   split_ifs <;> omega
@@ -1727,11 +1727,7 @@ theorem topLayerP_G_N (output : HashOutput) (w : SigGolfCandidate.Research.Share
     have hi := i.isLt
     unfold wvalueFor
     split
-    · exact wdig_G_low output w _ (by
-        have hc0 : chainCount (0 : Layer) ≤ 51 := by decide
-        unfold leafBufferSlot
-        simp only [leafBufferBase, Fin.isValue, Matrix.cons_val_zero, ↓reduceIte]
-        split_ifs <;> omega)
+    · exact wdig_witEncG_out output w _ (fun lay' hl' => leafBufferSlot_area_out 0 lay' hl' i.val hi)
     · unfold wvalue; exact hc i.val _ (by unfold valueOff; split_ifs <;> omega)
   have hb : ∀ leaf j, merkleBlock 0 leaf j + 64 ≤ 8480 := by
     intro leaf j
@@ -2409,7 +2405,7 @@ theorem region_free16_off (output : HashOutput) (k : Fin 9) (hk4 : 4 ≤ k.val) 
   left; omega
 
 theorem wdigF16_window (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) (A : Nat)
-    (hA : A + 16 ≤ 21756)
+    (hA : A + 16 ≤ 22012)
     (h : ∀ c < 4, A + 16 ≤ Paired.ftsNonce16Pos output c ∨ Paired.ftsNonce16Pos output c + 8 ≤ A) :
     W9Machine.wdig (Paired.witEncF16 output w) A = W9Machine.wdig (Paired.witEncF output w) A :=
   PairedNonce16.extract_witEncF16_free output w _ 16 128 (by omega) h
@@ -2768,8 +2764,8 @@ theorem wvalueFor_witEncN (output : HashOutput) (w : SigGolfCandidate.Research.S
   rw [← wvalueFor_witEnc output w lay digits i]
   unfold wvalueFor
   split
-  · have h8 : 8320 ≤ leafBufferSlot lay i.val := by
-      have : 8320 ≤ leafBufferBase lay := by fin_cases lay <;> decide
+  · have h8 : 8416 ≤ leafBufferSlot lay i.val := by
+      have : 8416 ≤ leafBufferBase lay := by fin_cases lay <;> decide
       unfold leafBufferSlot; split_ifs <;> omega
     exact wdig_witEncN_out output w _ (Or.inr h8)
   · unfold wvalue
@@ -3271,7 +3267,7 @@ theorem expand_value (E : EncodingFacts) (F : SourceQueries) (P : Pending I) (m 
   rw [value_of_counts (F := Option.map (fun x : SigGolfCandidate.T3.HashOutput × Witness => ClaudeWCT.W9.T3M.Paired.witEncF16 x.1 x.2))
     (P.expand_refines m pk s), expandB, ClaudeWCT.W9.T3M.Paired.expandB, mrealize_map]
 set_option maxRecDepth 100000 in
-theorem verify_value (E : EncodingFacts) (F : SourceQueries) (P : Pending I) (m : Message) (pk : PublicKey) (w : Bytes 21756) :
+theorem verify_value (E : EncodingFacts) (F : SourceQueries) (P : Pending I) (m : Message) (pk : PublicKey) (w : Bytes 22012) :
     (fun r => r.value.isSome) <$> (submission I).run .verify (m, pk, w) = mrealize 0 (verifyP m pk w) := by
   have h := congrArg (fun x => (fun p : Option Unit × Nat => p.1.isSome) <$> x) (P.verify_refines m pk w)
   simp only [Functor.map_map] at h
@@ -4732,13 +4728,12 @@ theorem queryPathSave_source (index : Nat) (hi : index<2^31) (lay : Layer)
   · simp only [queryPathSave,if_neg hl]
     rw [SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave_layer]
     apply ClaudeWCT.WCT9.CanonicalPolicy.lowerPathSave_congr
-    · have hh := TopRouteQueryLeaf.qLeaf_mod8_of_header
+    · have hh := TopRouteQueryLeaf.qLeaf_mod128_of_header
         (pad64 (ClaudeWCT.WCT9.layerEncodingInput lay (route index lay).2 (route index lay).1 msg c))
         (pad64_aligned' _ (encInput_pos lay _ _ msg c)) lay
         ((route index lay).2*2^height lay+(route index lay).1)
         (by fin_cases lay <;> simp [SigGolfCandidate.T3.route, SigGolfCandidate.T3.height, SigGolfCandidate.T3.hyperW] <;> omega) 1 (by rw [encInput_hdr];rfl)
-      rw [hh]
-      fin_cases lay <;> norm_num [height] <;> omega
+      fin_cases lay <;> norm_num [height] at hh ⊢ <;> omega
     · intro hl1
       have hlay : lay = 1 := Fin.ext hl1
       subst hlay
@@ -5226,7 +5221,7 @@ set_option maxHeartbeats 1000000
 set_option backward.isDefEq.respectTransparency false
 
 theorem expand_witness (E : EncodingFacts) (F : SourceQueries) (P : Final.Paired.Pending I)
-    (hash : Hash) (m : Message) (pk : PublicKey) (s : Bytes 5186) (w : Bytes 21756)
+    (hash : Hash) (m : Message) (pk : PublicKey) (s : Bytes 5186) (w : Bytes 22012)
     (he : ((Final.Paired.submission I).runWith hash .expand (m,pk,s)).value=some w) :
     ∃sig output wt,evalWithAnswerFn (machineAnswers hash 0)
       (ClaudeWCT.W9.T3M.Paired.expandN m pk sig)=some (output,wt) ∧
@@ -5244,7 +5239,7 @@ theorem expand_witness (E : EncodingFacts) (F : SourceQueries) (P : Final.Paired
     exact ⟨_,output,wt,hx,(Option.some.inj he).symm⟩
 
 theorem verify_run_agree (E : EncodingFacts) (F : SourceQueries) (P : Final.Paired.Pending I)
-    (f g : Hash) (m : Message) (pk : PublicKey) (w : Bytes 21756)
+    (f g : Hash) (m : Message) (pk : PublicKey) (w : Bytes 22012)
     (hagree : Agree f g (mrealize 0 (ClaudeWCT.W9.T3M.Paired.verifyP m pk w))) :
     (Final.Paired.submission I).runWith f .verify (m,pk,w)=
       (Final.Paired.submission I).runWith g .verify (m,pk,w) := by

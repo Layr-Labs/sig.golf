@@ -326,21 +326,11 @@ theorem u4_spec (s : MachineState) (hpc : s.pc = pcOf 60930) (h28 : s.getReg .x2
     t3n [h28]
     rfl
 
-/-- Stage 2B: the decode's value on the index code `r` (the symbolic result of `cDec`). -/
-def decVal (v : Word) : Word :=
-  let q := rv64_divu v 18#64
-  let i3 := rv64_remu v 18#64
-  let i2 := rv64_remu q 5#64
-  let i1 := rv64_divu q 5#64
-  let b (c : Bool) : Word := if c = true then 1#64 else 0#64
-  let step (acc x k d : Word) : Word := acc + ((b (x.ult k) - 1#64) &&& d)
-  let a3 := (i3 - b (i3.ult 1#64)) + 9#64
-  let a2 := step (step (step (((b (i2.ult 1#64) - 1#64) &&& 5#64) + 8#64) i2 2#64 3#64) i2 3#64 3#64) i2 4#64 2#64
-  let a1 := step (step (((b (i1.ult 1#64) - 1#64) &&& 4#64) + 10#64) i1 2#64 3#64) i1 3#64 3#64
-  (a3 + a2 * 27#64) + a1 * 729#64
-
-theorem decVal_table : ∀ r : Fin 360,
-    decVal (BitVec.ofNat 64 r.val) = BitVec.ofNat 64 (ClaudeWCT.W9.T3M.SharedCodec.packH r.val) := by decide +kernel
+/-- Stage 2C: single-register check of `eDec` (3×8×15 hint decoder) on all 360 index codes. -/
+theorem dec_only : SigGolfCandidate.Route16Machine.onlyReg .x29 (eDec.res.st.regs.get .x6) = true := by decide +kernel
+theorem dec_checked : ∀ r : Fin 360,
+    (eDec.res.st.regs.get .x6).eval (SigGolfCandidate.Route16Machine.regState (BitVec.ofNat 64 r.val)) =
+      BitVec.ofNat 64 (ClaudeWCT.W9.T3M.SharedCodec.packH r.val) := by decide +kernel
 
 theorem dec_spec (s : MachineState) (hpc : s.pc = pcOf 88000) (r : Nat) (hr : r < 360)
     (h29 : s.getReg .x29 = BitVec.ofNat 64 r) :
@@ -349,11 +339,10 @@ theorem dec_spec (s : MachineState) (hpc : s.pc = pcOf 88000) (r : Nat) (hr : r 
       RegsExcept s t [.x6, .x7, .x19, .x20, .x28, .x29, .x30] ∧
       ∀ A, t.getMem A = if A = BitVec.ofNat 64 417792 then BitVec.ofNat 64 (ClaudeWCT.W9.T3M.SharedCodec.packH r)
         else s.getMem A := by
-  have hv : (eDec.res.toState s).getReg .x6 = decVal (s.getReg .x29) := by
-    simp only [Result.toState_getReg, eDec.res, rv_simp]; rfl
-  have hv' : decVal (s.getReg .x29) = BitVec.ofNat 64 (ClaudeWCT.W9.T3M.SharedCodec.packH r) := by
-    rw [h29]; exact decVal_table ⟨r, hr⟩
-  refine ⟨_, _, symRun_sound eDec codeAt_dec s hpc ?_, by simp [eDec.res], rfl, by rw [hv, hv'], ?_, ?_⟩
+  have hv : (eDec.res.toState s).getReg .x6 = BitVec.ofNat 64 (ClaudeWCT.W9.T3M.SharedCodec.packH r) := by
+    rw [Result.toState_getReg]
+    exact LocalRouteMachineHelpers.fin_value (by decide) dec_only dec_checked s r hr h29
+  refine ⟨_, _, symRun_sound eDec codeAt_dec s hpc ?_, by simp [eDec.res], rfl, hv, ?_, ?_⟩
   · simp [eDec.res, rv_simp, accessValid_iff, MEMORY_BYTES]
   · intro q hq
     rw [Result.toState_getReg]
@@ -363,7 +352,7 @@ theorem dec_spec (s : MachineState) (hpc : s.pc = pcOf 88000) (r : Nat) (hr : r 
         if A = BitVec.ofNat 64 417792 then (eDec.res.toState s).getReg .x6 else s.getMem A := by
       simp only [Result.toState_getMem, Result.toState_getReg, eDec.res]
       t3n []
-    rw [hm, hv, hv']
+    rw [hm, hv]
 
 theorem h_spec (s : MachineState) (hpc : s.pc = pcOf 54644) :
     ∃ t, Steps Images.expandImage s 3 3 t ∧
@@ -2184,36 +2173,36 @@ private theorem s2b_lower9_check :
     (s2bBlob.drop 0).take 4608 = List.ofFn (fun j : Fin 4608 => Reward.lowerTableByte (0 + j.val)) := by
   decide +kernel
 private theorem s2b_floor1_check :
-    (s2bBlob.drop 4608).take 68 =
-      List.ofFn (fun j : Fin 68 => BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 (4608 + j.val - 4608))) := by
+    (s2bBlob.drop 4608).take 72 =
+      List.ofFn (fun j : Fin 72 => BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 (4608 + j.val - 4608))) := by
   decide +kernel
 private theorem s2b_floor2_check :
-    (s2bBlob.drop 4680).take 48 =
-      List.ofFn (fun j : Fin 48 => BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 (4680 + j.val - 4680))) := by
+    (s2bBlob.drop 4680).take 52 =
+      List.ofFn (fun j : Fin 52 => BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 (4680 + j.val - 4680))) := by
   decide +kernel
 private theorem s2b_t51_check :
     (s2bBlob.drop 4736).take 5832 = List.ofFn (fun j : Fin 5832 => T51.tByte (4736 + j.val - 4736)) := by
   decide +kernel
 theorem s2bBlob_lower9 (i : Nat) (hi : i < 4608) : s2bBlob.getD i 0 = Reward.lowerTableByte i := by
   simpa using getD_slice_of_eq s2bBlob 0 4608 Reward.lowerTableByte s2b_lower9_check i hi
-theorem s2bBlob_floor1 (r : Nat) (hr : r < 68) :
+theorem s2bBlob_floor1 (r : Nat) (hr : r < 72) :
     s2bBlob.getD (4608 + r) 0 = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r) := by
-  have h := getD_slice_of_eq s2bBlob 4608 68 (fun j => BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 (j - 4608))) s2b_floor1_check r hr
+  have h := getD_slice_of_eq s2bBlob 4608 72 (fun j => BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 (j - 4608))) s2b_floor1_check r hr
   simpa only [Nat.add_sub_cancel_left] using h
-theorem s2bBlob_floor2 (r : Nat) (hr : r < 48) :
+theorem s2bBlob_floor2 (r : Nat) (hr : r < 52) :
     s2bBlob.getD (4680 + r) 0 = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r) := by
-  have h := getD_slice_of_eq s2bBlob 4680 48 (fun j => BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 (j - 4680))) s2b_floor2_check r hr
+  have h := getD_slice_of_eq s2bBlob 4680 52 (fun j => BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 (j - 4680))) s2b_floor2_check r hr
   simpa only [Nat.add_sub_cancel_left] using h
 theorem s2bBlob_t51 (i : Nat) (hi : i < 5832) : s2bBlob.getD (4736 + i) 0 = T51.tByte i := by
   have h := getD_slice_of_eq s2bBlob 4736 5832 (fun j => T51.tByte (j - 4736)) s2b_t51_check i hi
   simpa only [Nat.add_sub_cancel_left] using h
 theorem signData_lower9 (i : Nat) (hi : i < 4608) : signData.getD (63616 + i) 0 = Reward.lowerTableByte i :=
   (signData_s2b i (by omega)).trans (s2bBlob_lower9 i hi)
-theorem signData_floor1 (r : Nat) (hr : r < 68) :
+theorem signData_floor1 (r : Nat) (hr : r < 72) :
     signData.getD (68224 + r) 0 = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r) := by
   rw [show 68224 + r = 63616 + (4608 + r) by omega]
   exact (signData_s2b (4608 + r) (by omega)).trans (s2bBlob_floor1 r hr)
-theorem signData_floor2 (r : Nat) (hr : r < 48) :
+theorem signData_floor2 (r : Nat) (hr : r < 52) :
     signData.getD (68296 + r) 0 = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r) := by
   rw [show 68296 + r = 63616 + (4680 + r) by omega]
   exact (signData_s2b (4680 + r) (by omega)).trans (s2bBlob_floor2 r hr)
@@ -2222,11 +2211,11 @@ theorem signData_t51 (i : Nat) (hi : i < 5832) : signData.getD (68352 + i) 0 = T
   exact (signData_s2b (4736 + i) (by omega)).trans (s2bBlob_t51 i hi)
 theorem expandData_lower9 (i : Nat) (hi : i < 4608) : expandData.getD (7408 + i) 0 = Reward.lowerTableByte i :=
   (expandData_s2b i (by omega)).trans (s2bBlob_lower9 i hi)
-theorem expandData_floor1 (r : Nat) (hr : r < 68) :
+theorem expandData_floor1 (r : Nat) (hr : r < 72) :
     expandData.getD (12016 + r) 0 = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r) := by
   rw [show 12016 + r = 7408 + (4608 + r) by omega]
   exact (expandData_s2b (4608 + r) (by omega)).trans (s2bBlob_floor1 r hr)
-theorem expandData_floor2 (r : Nat) (hr : r < 48) :
+theorem expandData_floor2 (r : Nat) (hr : r < 52) :
     expandData.getD (12088 + r) 0 = BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r) := by
   rw [show 12088 + r = 7408 + (4680 + r) by omega]
   exact (expandData_s2b (4680 + r) (by omega)).trans (s2bBlob_floor2 r hr)
@@ -2563,7 +2552,7 @@ def NewW (A : Nat) : Prop := SearchW A ∨ FtsW A
 def InvStable (Inv : MachineState → Prop) : Prop :=
   ∀ t u, Inv t → Frame t u NewW → RegsExcept t u newRegs → Inv u
 def wsub (imgs : Phase → Image) : Submission :=
-  ⟨⟨5310, 24700, 131072⟩, ⟨0x65A0, 0x80, 0xa0, 0x80000, 0x7000, 0x520⟩, imgs⟩
+  ⟨⟨5310, 24700, 131072⟩, ⟨0x66A0, 0x80, 0xa0, 0x80000, 0x7000, 0x520⟩, imgs⟩
 structure Unchanged (imgs : Phase → Image) (Inv : BitVec 256 → Bytes 131072 → Message → MachineState → Prop) :
     Prop where
   front : ∀ sk cache m, ∃ s0, initialState (wsub imgs) .sign (sk, cache, m) = some s0 ∧
@@ -3306,7 +3295,7 @@ def seg_542 : List (BitVec 32) :=
     List.replicate 222 0x00000013 ++ kgMaskStub ++ kgAllocStub ++ KeygenLabel.chain6 ++ List.replicate 75 0x00000013
 /-- C47: plus the code-swap stub (1262..1272) and the heap-3 label (1273..1280); the image is 1,281 words. -/
 def mainL : Rv.Layout := [(0, seg_0), (26, seg_26), (28, seg_28), (34, seg_34), (36, seg_36), (39, seg_39), (48, seg_48), (50, seg_50), (51, seg_51), (52, seg_52), (64, seg_64), (65, seg_65), (81, seg_81), (84, seg_84), (113, seg_113), (114, seg_114), (116, seg_116), (117, layoutCode kSubL), (277, seg_277), (289, seg_289), (295, seg_295), (309, seg_309), (310, seg_310), (330, seg_330), (334, seg_334), (542, seg_542), (1117, maxDigitCode), (1121, revCode), (1149, ktopCode), (1177, KeygenLabel.stub), (1191, KeygenLabel.chain), (1238, KeygenLabel.chain2),
-  (1262, KeygenLabel.hdrStub), (1273, KeygenLabel.chain3)]
+  (1262, KeygenLabel.hdrStub), (1273, KeygenLabel.chain3), (1281, KeygenLabel.chain16)]
 theorem mainL_ok : layoutOk 0 mainL = true := by decide +kernel
 abbrev image : Image := Images.keygenImage
 theorem code_eq : image.code = layoutCode mainL := by decide +kernel

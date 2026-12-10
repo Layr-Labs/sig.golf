@@ -998,12 +998,12 @@ def producerDecode (lay : Layer) (answer : Digest) : Option (List Nat) :=
   | some digits => if producerFloor lay + dispatchPenalty lay digits ≤ wordCredit lay digits + 4 * savedCopies lay digits ∧ producerZeroBound lay digits ∧ producerRankBound lay answer then some digits else none
   | none => none
 /-- The smallest lower-layer window (L1, L2). -/
-def lowerSearchLimit : Nat := 7 * 2 ^ 18
+def lowerSearchLimit : Nat := 3 * 2 ^ 19
 /-- Enlarged top counter window 2^21 (top-bytes layer). The legacy `T3.counterLimit` (2^22, the legacy T3 scheme and the
 presampling key space) is unchanged; the canonical searches use `searchLimit`. -/
-def topSearchLimit : Nat := 2 ^ 21
+def topSearchLimit : Nat := 9 * 2 ^ 17
 /-- Per-layer counter windows: `((s0 < 3) xor 3) << 20`; top and L1/L2 use 2^21, L3 uses 3·2^20. -/
-def searchLimit (lay : Layer) : Nat := if lay = 0 then 2 ^ 21 else if lay = 3 then 27 * 2 ^ 17 else 7 * 2 ^ 18
+def searchLimit (lay : Layer) : Nat := if lay = 0 then 9 * 2 ^ 17 else if lay = 1 then 3 * 2 ^ 19 else 13 * 2 ^ 18
 /-- The verifier accepts every 32-bit counter: its window is the whole `BitVec 32` range, so the layer check
 never rejects. The signer still searches `searchLimit`. -/
 def verifyWindow : Nat := 2 ^ 32
@@ -1023,26 +1023,25 @@ namespace CanonicalPolicy
 def topPairSave (leaf : Nat) : Nat := if leaf % 4 = 1 ∨ leaf % 4 = 2 then 1 else 0
 /-- C39 (top replan): address setups saved by the line-A windows (top levels 0..5) of row `r % 64`
 (0/1/2 setups: 6/36/22 rows). -/
-def topSaveATab : List Nat := [0,1,1,1,1,2,2,1,1,2,2,1,1,2,2,1,1,2,2,1,1,2,2,1,1,2,2,1,1,2,2,1,0,2,2,1,1,2,2,1,1,2,2,1,1,2,2,1,0,1,1,1,1,1,1,0,0,1,1,1,1,1,1,0]
+def topSaveATab : List Nat := [0,1,1,1,1,2,2,1,1,2,2,2,2,2,2,1,1,2,2,2,2,3,3,2,2,3,3,2,2,2,2,1,1,2,2,2,2,3,3,2,2,3,3,2,2,2,2,1,1,2,2,2,2,2,2,1,1,2,2,1,1,1,1,0]
 def topSaveA (r : Nat) : Nat := topSaveATab.getD (r % 64) 0
-/-- C40 (line-B replan for register labels): address setups saved by the line-B windows (top levels 6..11) of row
-`r % 64` (0/1 setups: 22/42 rows; C39's rule `r % 4 = 0 ∨ r = 63 -> 0` plus rows 23, 27, 31, 51, 55). -/
-def topSaveBTab : List Nat := [0,1,1,1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,1,0,0,1,1,0,0,1,1,1,0,1,1,0]
+/-- Stage 2C: line-B setups saved (110/64, 0..3 setups per row). -/
+def topSaveBTab : List Nat := [0,1,1,1,1,2,2,1,1,2,2,2,2,2,2,1,1,2,2,2,1,2,2,1,2,3,3,2,2,2,2,1,1,2,2,2,2,3,3,2,2,3,3,2,2,2,2,1,1,2,2,2,2,2,2,1,1,2,2,1,1,1,1,0]
 def topSaveB (r : Nat) : Nat := topSaveBTab.getD (r % 64) 0
 /-- Savings of the two six-level chunks of the top authentication path. -/
 def topPathSave (leaf : Nat) : Nat := topSaveA leaf + topSaveB (leaf / 64)
-theorem topSaveA_le_two (r : Nat) : topSaveA r ≤ 2 := by
-  have h : (List.range 64).all (fun i => decide (topSaveATab.getD i 0 ≤ 2)) = true := by decide
+theorem topSaveA_le_three (r : Nat) : topSaveA r ≤ 3 := by
+  have h : (List.range 64).all (fun i => decide (topSaveATab.getD i 0 ≤ 3)) = true := by decide
   have hr : r % 64 < 64 := Nat.mod_lt _ (by decide)
   have := List.all_eq_true.mp h (r % 64) (List.mem_range.mpr hr)
   unfold topSaveA; simpa using this
-theorem topSaveB_le_one (r : Nat) : topSaveB r ≤ 1 := by
-  have h : (List.range 64).all (fun i => decide (topSaveBTab.getD i 0 ≤ 1)) = true := by decide
+theorem topSaveB_le_three (r : Nat) : topSaveB r ≤ 3 := by
+  have h : (List.range 64).all (fun i => decide (topSaveBTab.getD i 0 ≤ 3)) = true := by decide
   have hr : r % 64 < 64 := Nat.mod_lt _ (by decide)
   have := List.all_eq_true.mp h (r % 64) (List.mem_range.mpr hr)
   unfold topSaveB; simpa using this
-theorem topPathSave_le_three (leaf : Nat) : topPathSave leaf ≤ 3 := by
-  have := topSaveA_le_two leaf; have := topSaveB_le_one (leaf / 64); unfold topPathSave; omega
+theorem topPathSave_le_six (leaf : Nat) : topPathSave leaf ≤ 6 := by
+  have := topSaveA_le_three leaf; have := topSaveB_le_three (leaf / 64); unfold topPathSave; omega
 /-- Root credit determined by the canonical top WOTS address. -/
 def routePool (leaf : Nat) : Nat := 73 - topPathSave leaf
 /-- The credit pool every canonical path must reach. -/
@@ -2217,94 +2216,75 @@ theorem rowTweak_high (lay : Layer) (tree leaf : Nat) : tweakHigh (rowTweak lay 
 /-- C40/C41: the height-9 top labels (heaps 8..15): the zero register (heap 8, C41), ra (heap 9) and six window
 pointers `11920 + 16 * slot`. -/
 def TopNine (w : Nat) : Prop :=
-  w = 0 ∨ w = 8198552921648689607 ∨ w = 12064 ∨ w = 12240 ∨ w = 12016 ∨ w = 11968 ∨ w = 12160 ∨ w = 12112
-/-- C40: the window-pointer labels lie in `[11968, 12240]` and are multiples of 16. -/
+  w = 0 ∨ w = 8198552921648689607 ∨ (11920 ≤ w ∧ w ≤ 12272 ∧ w % 16 = 0 ∧ w ≠ 11936 ∧ w ≠ 12256)
+instance (w : Nat) : Decidable (TopNine w) := inferInstanceAs (Decidable (_ ∨ _ ∨ (_ ∧ _ ∧ _ ∧ _ ∧ _)))
+/-- Stage 2C: the 21 window-pointer labels lie in `[11920, 12272]` and are multiples of 16. -/
 theorem TopNine.cases {w : Nat} (h : TopNine w) :
-    w = 0 ∨ w = 8198552921648689607 ∨ (11968 ≤ w ∧ w ≤ 12240 ∧ w % 16 = 0) := by
+    w = 0 ∨ w = 8198552921648689607 ∨ (11920 ≤ w ∧ w ≤ 12272 ∧ w % 16 = 0) := by
   unfold TopNine at h; omega
-/-- C42: the heap-4/5/6 top labels, taken from the step registers s4/s10 (FTS path-table base `0xe3304` and the
-FTS OR constant `0x01801800000c0006`); C47: heap 5 from sp (`0xffbde0`), heap 3 from s3 (the packed coordinate-8
-path base `0xe7404003`). -/
-def TopStep (w : Nat) : Prop := w = 863236 ∨ w = 16760288 ∨ w = 3459609196449497094 ∨ w = 989954 ∨ w = 3872399363
-instance (w : Nat) : Decidable (TopStep w) := inferInstanceAs (Decidable (_ ∨ _ ∨ _ ∨ _ ∨ _))
-/-- C42: off the thirteen special reduced heaps the top label is the reduced heap itself. -/
-theorem topWordN_of_not {n : Nat} (h1 : n ≠ 1) (h7 : n ≠ 7) (h4 : n ≠ 4) (h5 : n ≠ 5) (h6 : n ≠ 6) (h8 : n ≠ 8)
-    (h9 : n ≠ 9) (h10 : n ≠ 10) (h11 : n ≠ 11) (h12 : n ≠ 12) (h13 : n ≠ 13) (h14 : n ≠ 14) (h15 : n ≠ 15)
-    (h2 : n ≠ 2) (h3 : n ≠ 3) : topWordN n = n := by
-  unfold topWordN
-  rw [if_neg h1, if_neg h7, if_neg h4, if_neg h5, if_neg h6, if_neg h3, if_neg h8, if_neg h9, if_neg h10,
-    if_neg h11, if_neg h12, if_neg h13, if_neg h14, if_neg h15, if_neg h2]
-/-- C42: case split for top-label proofs (no `split_ifs` over the label chain): a reduced heap is one of the thirteen
-special ones, or it lies outside `[4, 16)` and keeps its label. -/
-theorem topWordN_cases (n : Nat) : (n = 1 ∨ n = 7 ∨ n = 4 ∨ n = 5 ∨ n = 6 ∨ n = 8 ∨ n = 9 ∨ n = 10 ∨ n = 11 ∨
-    n = 12 ∨ n = 13 ∨ n = 14 ∨ n = 15 ∨ n = 2 ∨ n = 3) ∨ ((n < 4 ∨ 16 ≤ n) ∧ topWordN n = n) := by
-  rcases Nat.lt_or_ge n 16 with h | h
-  · interval_cases n <;> decide
-  · exact Or.inr ⟨Or.inr h, topWordN_of_not (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
-      (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)⟩
-/-- C41: a top word is a heap label in `[1, 4096)`, one of the two old specials, or a height-9 label (`TopNine`, now
-including heap 8's `0`). -/
+/-- Stage 2C: special register top labels (heaps 2..6 + heap 10 from s1 = `0x7fc01 = 523265`). -/
+def TopStep (w : Nat) : Prop :=
+  w = 863236 ∨ w = 16760288 ∨ w = 3459609196449497094 ∨ w = 989954 ∨ w = 3872399363 ∨ w = 523265
+instance (w : Nat) : Decidable (TopStep w) := inferInstanceAs (Decidable (_ ∨ _ ∨ _ ∨ _ ∨ _ ∨ _))
+theorem topWordN_ge32 {n : Nat} (h32 : 32 ≤ n) : topWordN n = n := by
+  unfold topWordN; rw [if_neg (by omega)]
+theorem topWordN_cases (n : Nat) : (1 ≤ n ∧ n < 32) ∨ (n = 0 ∧ topWordN n = 0) ∨ (32 ≤ n ∧ topWordN n = n) := by
+  rcases Nat.eq_zero_or_pos n with rfl | hp
+  · exact Or.inr (Or.inl ⟨rfl, rfl⟩)
+  · rcases Nat.lt_or_ge n 32 with h | h
+    · exact Or.inl ⟨hp, h⟩
+    · exact Or.inr (Or.inr ⟨h, topWordN_ge32 h⟩)
 theorem topNodeWord_small_or_special (heap : Nat) : (1 ≤ topNodeWord heap ∧ topNodeWord heap < 4096) ∨
-    topNodeWord heap = 520192 ∨ topNodeWord heap = 14336 ∨ TopNine (topNodeWord heap) ∨ TopStep (topNodeWord heap) := by
+    topNodeWord heap = 520192 ∨ topNodeWord heap = 14432 ∨ TopNine (topNodeWord heap) ∨ TopStep (topNodeWord heap) := by
   have h1 : (heap - 1) % 4095 + 1 ≤ 4095 := by omega
   have h0 : 1 ≤ (heap - 1) % 4095 + 1 := by omega
   unfold topNodeWord
   generalize (heap - 1) % 4095 + 1 = n at h1 h0
-  rcases topWordN_cases n with h | ⟨_, h⟩
-  · unfold TopNine TopStep
-    rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
-  · rw [h]; exact Or.inl ⟨h0, by omega⟩
-/-- C41: the only top word `0` is heap 8's (`(heap - 1) % 4095 + 1 = 8`). -/
+  rcases Nat.lt_or_ge n 32 with h | h
+  · interval_cases n <;> decide
+  · rw [topWordN_ge32 h]; exact Or.inl ⟨h0, by omega⟩
 theorem topNodeWord_pos_of {heap : Nat} (h : (heap - 1) % 4095 + 1 ≠ 8) : 1 ≤ topNodeWord heap := by
-  have h1 : 1 ≤ (heap - 1) % 4095 + 1 := by omega
+  have h0 : 1 ≤ (heap - 1) % 4095 + 1 := by omega
   unfold topNodeWord
-  generalize (heap - 1) % 4095 + 1 = n at h h1
-  rcases topWordN_cases n with h' | ⟨_, h'⟩
-  · rcases h' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    all_goals first | decide | exact absurd rfl h
-  · rw [h']; exact h1
+  generalize (heap - 1) % 4095 + 1 = n at h h0
+  rcases Nat.lt_or_ge n 32 with hlt | hge
+  · interval_cases n <;> first | decide | exact absurd rfl h
+  · rw [topWordN_ge32 hge]; exact h0
 theorem topNodeWord_ne_seven (heap : Nat) : topNodeWord heap ≠ 7 := by
+  have h0 : 1 ≤ (heap - 1) % 4095 + 1 := by omega
   unfold topNodeWord
-  generalize (heap - 1) % 4095 + 1 = n
-  rcases topWordN_cases n with h | ⟨hb, h⟩
-  · rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
-  · rw [h]; omega
-/-- C40/C42: every top word is below `2 ^ 20 - 2 ^ 15 = 1015808` (the FTS chain floor) except heap 9's register label
-`ra = 0x71c71c71c71c71c7` and heap 6's label, the FTS OR constant `0x01801800000c0006`. -/
+  generalize (heap - 1) % 4095 + 1 = n at h0
+  rcases Nat.lt_or_ge n 32 with hlt | hge
+  · interval_cases n <;> decide
+  · rw [topWordN_ge32 hge]; omega
 theorem topNodeWord_small_or_ra (heap : Nat) : topNodeWord heap < 1015808 ∨ topNodeWord heap = 8198552921648689607 ∨
     topNodeWord heap = 3459609196449497094 ∨ topNodeWord heap = 16760288 ∨ topNodeWord heap = 3872399363 := by
   have h1 : (heap - 1) % 4095 + 1 ≤ 4095 := by omega
+  have h0 : 1 ≤ (heap - 1) % 4095 + 1 := by omega
   unfold topNodeWord
-  generalize (heap - 1) % 4095 + 1 = n at h1
-  rcases topWordN_cases n with h | ⟨_, h⟩
-  · rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
-  · rw [h]; exact Or.inl (by omega)
-/-- C40: every top word is below the lower/legacy type band `193 * 2 ^ 56` (and below `2 ^ 63`). -/
+  generalize (heap - 1) % 4095 + 1 = n at h1 h0
+  rcases Nat.lt_or_ge n 32 with hlt | hge
+  · interval_cases n <;> decide
+  · rw [topWordN_ge32 hge]; exact Or.inl (by omega)
 theorem topNodeWord_lt (heap : Nat) : topNodeWord heap < 193 * 2 ^ 56 := by
   have := topNodeWord_small_or_ra heap
   omega
-theorem topNodeWord_eq {heap : Nat} (h1 : 1 ≤ heap) (h : heap < 4096) :
-    topNodeWord heap = if heap = 1 then 14336 else if heap = 7 then 520192
-      else if heap = 4 then 863236 else if heap = 5 then 16760288 else if heap = 6 then 3459609196449497094
-      else if heap = 3 then 3872399363 else if heap = 8 then 0 else if heap = 9 then 8198552921648689607 else if heap = 10 then 12064
-      else if heap = 11 then 12240 else if heap = 12 then 12016 else if heap = 13 then 11968 else if heap = 14 then 12160
-      else if heap = 15 then 12112 else if heap = 2 then 989954 else heap := by
+theorem topNodeWord_ge32 {heap : Nat} (h32 : 32 ≤ heap) (h : heap < 4096) : topNodeWord heap = heap := by
   have he : (heap - 1) % 4095 + 1 = heap := by omega
-  rw [topNodeWord, he]; rfl
-/-- C40: the heaps `16..4095` keep the identity label. -/
-theorem topNodeWord_ge16 {heap : Nat} (h16 : 16 ≤ heap) (h : heap < 4096) : topNodeWord heap = heap := by
-  rw [topNodeWord_eq (by omega) h]
-  rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega),
-    if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega),
-    if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+  rw [topNodeWord, he, topWordN_ge32 h32]
+theorem topWordTab_notin_mid (w : Nat) (hlo : 32 ≤ w) (hhi : w < 4096) :
+    topWordTab.findIdx? (fun x => x == w) = none := by
+  rw [List.findIdx?_eq_none_iff]
+  intro x hx
+  have hrange : ∀ y ∈ topWordTab, y < 32 ∨ 4096 ≤ y := by decide
+  have hy := hrange x hx
+  simp only [beq_eq_false_iff_ne]; omega
 theorem topNodeHeap_word {heap : Nat} (h1 : 1 ≤ heap) (h : heap < 4096) :
     topNodeHeap (topNodeWord heap) = heap := by
-  by_cases h16 : 16 ≤ heap
-  · rw [topNodeWord_ge16 h16 h]
+  by_cases h32 : 32 ≤ heap
+  · rw [topNodeWord_ge32 h32 h]
     unfold topNodeHeap
-    rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega),
-      if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega),
-      if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+    rw [if_neg (by omega), if_neg (by omega), topWordTab_notin_mid heap h32 h]
   · interval_cases heap <;> decide
 theorem topNodeWord_inj {heap heap' : Nat} (h1 : 1 ≤ heap) (h : heap < 4096) (h1' : 1 ≤ heap') (h' : heap' < 4096)
     (he : topNodeWord heap = topNodeWord heap') : heap = heap' := by
@@ -2872,19 +2852,19 @@ theorem header_tag (tag lay tree position index : Nat) :
   generalize index % 2 ^ 32 = f at *
   split_ifs <;> omega
 theorem digestHeader_toNat (counter : BitVec 32) :
-    (digestHeader counter).toNat = counter.toNat * 2 ^ 64 + 25984 := by
+    (digestHeader counter).toNat = counter.toNat * 2 ^ 64 + 26240 := by
   simp only [digestHeader, BitVec.toNat_append, BitVec.toNat_zero, Nat.or_zero, Nat.shiftLeft_eq,
     Nat.zero_mul, Nat.zero_or]
   norm_num only [BitVec.toNat_ofNat]
-  simpa only [Nat.mul_comm] using (Nat.two_pow_add_eq_or_of_lt (by decide : 25984 < 2^64) counter.toNat).symm
+  simpa only [Nat.mul_comm] using (Nat.two_pow_add_eq_or_of_lt (by decide : 26240 < 2^64) counter.toNat).symm
 
 theorem digestHeader_firstByte (counter : BitVec 32) : (digestHeader counter).toNat % 256 = 128 := by
   rw [digestHeader_toNat]; omega
 theorem digestHeader_marker (counter : BitVec 32) : tweakMarker (digestHeader counter) = 128 :=
   digestHeader_firstByte counter
-theorem digestHeader_tag (counter : BitVec 32) : tweakTag (digestHeader counter) = 101 := by
+theorem digestHeader_tag (counter : BitVec 32) : tweakTag (digestHeader counter) = 102 := by
   unfold tweakTag; rw [digestHeader_toNat]; omega
-theorem digestHeader_low (counter : BitVec 32) : (digestHeader counter).extractLsb' 0 64 = 25984 :=
+theorem digestHeader_low (counter : BitVec 32) : (digestHeader counter).extractLsb' 0 64 = 26240 :=
   BitVec.extractLsb'_append_eq_right
 theorem digestHeader_high (counter : BitVec 32) :
     (digestHeader counter).extractLsb' 64 64 = BitVec.ofNat 64 counter.toNat := by
@@ -3069,7 +3049,7 @@ theorem nodeTweak_marker_ne_digest {tag lay : Nat} (htop : ¬ (tag = 3 ∧ lay =
     tweakMarker (nodeTweak tag lay tree heap) ≠ 128 := by
   rw [nodeTweak_marker, if_neg htop]; unfold FtsNew; split_ifs <;> omega
 
-theorem nodeTweak_low_ne_digest (tag lay tree heap : Nat) : tweakLow (nodeTweak tag lay tree heap) ≠ 25984 := by
+theorem nodeTweak_low_ne_digest (tag lay tree heap : Nat) : tweakLow (nodeTweak tag lay tree heap) ≠ 26240 := by
   by_cases htop : tag = 3 ∧ lay = 0
   · obtain ⟨rfl, rfl⟩ := htop
     rw [nodeTweak_top_low]
@@ -3084,7 +3064,7 @@ theorem nodeTweak_low_ne_digest (tag lay tree heap : Nat) : tweakLow (nodeTweak 
     unfold tweakMarker at hm; unfold tweakLow
     intro h0; apply hm; omega
 
-theorem digestHeader_lowNat (counter : BitVec 32) : tweakLow (digestHeader counter) = 25984 := by
+theorem digestHeader_lowNat (counter : BitVec 32) : tweakLow (digestHeader counter) = 26240 := by
   unfold tweakLow; rw [digestHeader_toNat]; omega
 /-- C4: the digest is separated from every node by its zero low word. -/
 theorem digestHeader_ne_nodeTweak (counter : BitVec 32) (tag lay tree heap : Nat) :

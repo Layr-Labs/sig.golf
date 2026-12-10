@@ -838,13 +838,13 @@ theorem getMem {im : Image} (hlen:im.data.length=29936) (hb:dataBase im=DB0)
     (w9init im m pk b).getMem (BitVec.ofNat 64 A)=
       if 0x7000≤A ∧ A<0x7000+5192 ∧ (A-0x7000)%8=0 then bytesToWordLE ((bytes b).drop (A-0x7000) |>.take 8)
       else if 0xA0≤A ∧ A<0xB0 ∧ (A-0xA0)%8=0 then bytesToWordLE ((bytes pk).drop (A-0xA0) |>.take 8)
-      else if 0x65A0≤A ∧ A<0x65C0 ∧ (A-0x65A0)%8=0 then bytesToWordLE ((bytes m).drop (A-0x65A0) |>.take 8)
+      else if 0x66A0≤A ∧ A<0x66C0 ∧ (A-0x66A0)%8=0 then bytesToWordLE ((bytes m).drop (A-0x66A0) |>.take 8)
       else if DB0≤A ∧ A<DB0+29936 ∧ (A-DB0)%8=0 then bytesToWordLE (im.data.drop (A-DB0) |>.take 8)
       else 0 := by
   unfold w9init
   rw [MachineState.getMem_setReg,getMem_writeBytesAsWords _ _ 0x7000 A (by rw[bytes_length_e];decide) hA,
     getMem_writeBytesAsWords _ _ 0xA0 A (by rw[bytes_length_e];decide) hA,
-    getMem_writeBytesAsWords _ _ 0x65A0 A (by rw[bytes_length_e];decide) hA,hb,
+    getMem_writeBytesAsWords _ _ 0x66A0 A (by rw[bytes_length_e];decide) hA,hb,
     getMem_writeBytesAsWords _ _ DB0 A (by rw[hlen];decide) hA,
     bytes_length_e,bytes_length_e,bytes_length_e,hlen]
   rfl
@@ -918,10 +918,10 @@ theorem tail_steps {im : Image} (hc : CodeAt im (pcOf 1) frontTail) (s : Machine
       t.getMem (BitVec.ofNat 64 0x808) = s.getMem (BitVec.ofNat 64 0x7008) ∧
       t.getMem (BitVec.ofNat 64 DIG) = s.getMem (BitVec.ofNat 64 0x7000) ∧
       t.getMem (BitVec.ofNat 64 (DIG + 8)) = s.getMem (BitVec.ofNat 64 0x7008) ∧
-      t.getMem (BitVec.ofNat 64 (DIG + 32)) = s.getMem (BitVec.ofNat 64 0x65A0) ∧
-      t.getMem (BitVec.ofNat 64 (DIG + 40)) = s.getMem (BitVec.ofNat 64 0x65A8) ∧
-      t.getMem (BitVec.ofNat 64 (DIG + 48)) = s.getMem (BitVec.ofNat 64 0x65B0) ∧
-      t.getMem (BitVec.ofNat 64 (DIG + 56)) = s.getMem (BitVec.ofNat 64 0x65B8) ∧
+      t.getMem (BitVec.ofNat 64 (DIG + 32)) = s.getMem (BitVec.ofNat 64 0x66A0) ∧
+      t.getMem (BitVec.ofNat 64 (DIG + 40)) = s.getMem (BitVec.ofNat 64 0x66A8) ∧
+      t.getMem (BitVec.ofNat 64 (DIG + 48)) = s.getMem (BitVec.ofNat 64 0x66B0) ∧
+      t.getMem (BitVec.ofNat 64 (DIG + 56)) = s.getMem (BitVec.ofNat 64 0x66B8) ∧
       RegsExcept s t [.x5, .x6, .x7, .x19, .x29, .x30] ∧
       Frame s t (fun A => A = 0x800 ∨ A = 0x808 ∨ A = DIG ∨ A = DIG + 8 ∨ A = DIG + 32 ∨ A = DIG + 40 ∨
         A = DIG + 48 ∨ A = DIG + 56) := by
@@ -958,7 +958,7 @@ theorem setup {im : Image} (hf:CodeAt im (pcOf 1) frontTail) (hz:CodeAt im (pcOf
     ∃t,Steps im s 37 37 t ∧ t.pc=pcOf 45056 ∧ t.getReg .x5=0 ∧
       (∀A, A=0x800 ∨ A=DIG → t.getMem (BitVec.ofNat 64 A)=s.getMem 0x7000) ∧
       (∀A, A=0x808 ∨ A=DIG+8 → t.getMem (BitVec.ofNat 64 A)=s.getMem 0x7008) ∧
-      (∀k,k<4 → t.getMem (BitVec.ofNat 64 (DIG+32+8*k))=s.getMem (BitVec.ofNat 64 (0x65A0+8*k))) ∧
+      (∀k,k<4 → t.getMem (BitVec.ofNat 64 (DIG+32+8*k))=s.getMem (BitVec.ofNat 64 (0x66A0+8*k))) ∧
       (∀A,A=0x59B0 ∨ A=0x59B8 ∨ A=0x59C0 ∨ A=0x59C8 → t.getMem (BitVec.ofNat 64 A)=0) ∧
       RegsExcept s t [.x5,.x6,.x7,.x19,.x29,.x30] ∧ Frame s t Writes := by
   obtain ⟨u,su,up,u5,a0,a8,d0,d8,d32,d40,d48,d56,ru,fu⟩:=tail_steps hf s hp hx5
@@ -1006,15 +1006,15 @@ theorem prefixData {im : Image} (hlen:im.data.length=29936) (hb:dataBase im=DB0)
 
 theorem msgWord {im : Image} (hlen:im.data.length=29936) (hb:dataBase im=DB0)
     (m : Message) (pk : PublicKey) (b : ClaudeWCT.W9.T3M.SharedCodec.CBytes) (i : Nat) (hi:i<4) :
-    (w9init im m pk b).getMem (BitVec.ofNat 64 (0x65A0+8*i))=m.extractLsb' (64*i) 64 := by
+    (w9init im m pk b).getMem (BitVec.ofNat 64 (0x66A0+8*i))=m.extractLsb' (64*i) 64 := by
   rw [getMem hlen hb _ _ _ _ (by omega),if_neg (by omega),if_neg (by omega),if_pos (by omega),
-    show 0x65A0+8*i-0x65A0=8*i by omega]
+    show 0x66A0+8*i-0x66A0=8*i by omega]
   exact SigGolfCandidate.T3M.Expand.bytesToWordLE_bytes_e m i (by omega)
 
 theorem zero {im : Image} (hlen:im.data.length=29936) (hb:dataBase im=DB0)
     (m : Message) (pk : PublicKey) (b : ClaudeWCT.W9.T3M.SharedCodec.CBytes) (A : Nat) (hA:A<DB0)
     (hs:A<0x7000 ∨ 0x7000+5248≤A) (hp:A<0xA0 ∨ 0xB0≤A)
-    (hm:A<0x65A0 ∨ 0x65C0≤A) :
+    (hm:A<0x66A0 ∨ 0x66C0≤A) :
     (w9init im m pk b).getMem (BitVec.ofNat 64 A)=0 := by
   rw[getMem hlen hb _ _ _ _ (by unfold DB0 at hA;omega),
     if_neg (by omega),if_neg (by omega),if_neg (by omega),if_neg (by omega)]
@@ -1332,7 +1332,7 @@ theorem topArea_zero_word (output : HashOutput) (witness : SigGolfCandidate.Rese
   rw [ClaudeWCT.W9.T3M.Paired.word_witEnc_tail output witness off h1
     (Or.inl (by simp only [ClaudeWCT.W9.T3M.choiceOff]; omega))]
   unfold ClaudeWCT.W9.T3M.witEnc
-  rw [show (64:Nat) = 8*8 from rfl, extract_readLE_lt _ 21756 (witList_readLE_lt _ _) off 8]
+  rw [show (64:Nat) = 8*8 from rfl, extract_readLE_lt _ 22012 (witList_readLE_lt _ _) off 8]
   have hw : ((ClaudeWCT.W9.T3M.witList output (ClaudeWCT.W9.T3M.Paired.mainWitness witness)).drop off).take 8 = zeros 8 := by
     have := win_topPath output (ClaudeWCT.W9.T3M.Paired.mainWitness witness) (off - 7664) 8 (by omega)
     rw [show ClaudeWCT.W9.T3M.layerBase 0 + (off-7664) = off by simp [ClaudeWCT.W9.T3M.layerBase]; omega] at this
@@ -1619,7 +1619,7 @@ theorem prepare {im:Image}
     (hin:SharedCompact.InflatedAt s b)
     (hh:s.getMem (BitVec.ofNat 64 SharedCompact.policyAddress)=
       BitVec.ofNat 64 (SharedCodec.sigDecC b).policyHints.toNat)
-    (hm:∀k,k < 4 → s.getMem (BitVec.ofNat 64 (0x65A0+8*k))=message.extractLsb' (64*k) 64)
+    (hm:∀k,k < 4 → s.getMem (BitVec.ofNat 64 (0x66A0+8*k))=message.extractLsb' (64*k) 64)
     (hd:SharedInit.DataAt s)
     (hf0:Frame s0 s (fun A=>A=SharedCompact.policyAddress ∨ (0x7000≤A ∧ A<0x84c0))) :
     ∃t,Steps im s 37 37 t ∧ Prepared s0 message b t := by
@@ -2013,9 +2013,9 @@ theorem counter_of_length {im : Image} (hlen : im.data.length=29936)
   apply zero hlen (dataBase_of_length hlen) m pk b <;> simp only [ENC,DB0] <;> omega
 
 theorem initial_thresholds (m : Message) (pk : PublicKey) (b : ClaudeWCT.W9.T3M.SharedCodec.CBytes) :
-    (∀r,r<68 → (w9init Images.expandImage m pk b).getByte (BitVec.ofNat 64 (16759296+r))=
+    (∀r,r<72 → (w9init Images.expandImage m pk b).getByte (BitVec.ofNat 64 (16759296+r))=
       BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 1 r)) ∧
-    (∀r,r<48 → (w9init Images.expandImage m pk b).getByte (BitVec.ofNat 64 (16759368+r))=
+    (∀r,r<52 → (w9init Images.expandImage m pk b).getByte (BitVec.ofNat 64 (16759368+r))=
       BitVec.ofNat 8 (ClaudeWCT.WCT9.Policy75Safe23.threshold 2 r)) :=
   (initial_tables m pk b).2.2.2.2
 
@@ -2746,15 +2746,15 @@ set_option maxRecDepth 10000
 namespace SigGolfCandidate.T3M
 open SigGolfCandidate.Legacy
 def submission : Submission where
-  sizes := ⟨5310, 21756, 131072⟩
-  layout := ⟨0x65A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩
+  sizes := ⟨5310, 22012, 131072⟩
+  layout := ⟨0x66A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩
   image
     | .keygen => Images.keygenImage
     | .sign => Images.signImage
     | .expand => Images.expandImage
     | .verify => Images.verifyImage
-@[simp] theorem submission_sizes : submission.sizes = ⟨5310, 21756, 131072⟩ := rfl
-@[simp] theorem submission_layout : submission.layout = ⟨0x65A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩ := rfl
+@[simp] theorem submission_sizes : submission.sizes = ⟨5310, 22012, 131072⟩ := rfl
+@[simp] theorem submission_layout : submission.layout = ⟨0x66A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩ := rfl
 @[simp] theorem submission_keygen : submission.image .keygen = Images.keygenImage := rfl
 @[simp] theorem submission_sign : submission.image .sign = Images.signImage := rfl
 @[simp] theorem submission_expand : submission.image .expand = Images.expandImage := rfl
@@ -2764,7 +2764,7 @@ theorem submission_keygen_valid :
   rw [submission_keygen, submission_sizes, submission_layout]
   rw [Riscv.Image.Valid]
   rw [Riscv.Image.byteSize,
-    show Images.keygenImage.code.length = 1281 from Images.keygenCode_length,
+    show Images.keygenImage.code.length = 1362 from Images.keygenCode_length,
     show Images.keygenImage.data.length = 0 from Images.keygenData_length]
   rw [layoutValid_of_data_length _ _ _ 0 Images.keygenData_length]
   decide +kernel
@@ -2773,7 +2773,7 @@ theorem submission_sign_valid :
   rw [submission_sign, submission_sizes, submission_layout]
   rw [Riscv.Image.Valid]
   rw [Riscv.Image.byteSize,
-    show Images.signImage.code.length = 28215 from Images.signCode_length,
+    show Images.signImage.code.length = 28474 from Images.signCode_length,
     show Images.signImage.data.length = 86144 from Images.signData_length]
   rw [layoutValid_of_data_length _ _ _ 86144 Images.signData_length]
   decide +kernel
@@ -2813,12 +2813,12 @@ namespace SigGolfCandidate.T3M.Paired
 open SigGolfCandidate.Legacy
 
 def submission : Submission where
-  sizes := ⟨5186, 21756, 131072⟩
-  layout := ⟨0x65A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩
+  sizes := ⟨5186, 22012, 131072⟩
+  layout := ⟨0x66A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩
   image := SigGolfCandidate.T3M.submission.image
 
-@[simp] theorem submission_sizes : submission.sizes = ⟨5186, 21756, 131072⟩ := rfl
-@[simp] theorem submission_layout : submission.layout = ⟨0x65A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩ := rfl
+@[simp] theorem submission_sizes : submission.sizes = ⟨5186, 22012, 131072⟩ := rfl
+@[simp] theorem submission_layout : submission.layout = ⟨0x66A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩ := rfl
 @[simp] theorem submission_image : submission.image = SigGolfCandidate.T3M.submission.image := rfl
 @[simp] theorem submission_keygen : submission.image .keygen = Images.keygenImage := rfl
 @[simp] theorem submission_sign : submission.image .sign = Images.signImage := rfl
@@ -2835,7 +2835,7 @@ theorem submission_keygen_valid :
   rw [submission_keygen, submission_sizes, submission_layout]
   rw [Riscv.Image.Valid]
   rw [Riscv.Image.byteSize,
-    show Images.keygenImage.code.length = 1281 from Images.keygenCode_length,
+    show Images.keygenImage.code.length = 1362 from Images.keygenCode_length,
     show Images.keygenImage.data.length = 0 from Images.keygenData_length]
   rw [layoutValid_of_data_length _ _ _ 0 Images.keygenData_length]
   decide +kernel
@@ -2844,7 +2844,7 @@ theorem submission_sign_valid :
   rw [submission_sign, submission_sizes, submission_layout]
   rw [Riscv.Image.Valid]
   rw [Riscv.Image.byteSize,
-    show Images.signImage.code.length = 28215 from Images.signCode_length,
+    show Images.signImage.code.length = 28474 from Images.signCode_length,
     show Images.signImage.data.length = 86144 from Images.signData_length]
   rw [layoutValid_of_data_length _ _ _ 86144 Images.signData_length]
   decide +kernel

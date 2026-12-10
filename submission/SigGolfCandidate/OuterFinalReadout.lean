@@ -25,10 +25,10 @@ theorem mem_destination (X : Word) : X∈OuterNoncePostMachine.destinations ↔ 
 
 theorem words (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) (ns : List Nat)
     (s t : MachineState)
-    (hbuf : ∀ i,i<2720 → s.getMem (BitVec.ofNat 64 (4256+8*i))=(witEncF16 output w).extractLsb' (64*i) 64)
+    (hbuf : ∀ i,i<2752 → s.getMem (BitVec.ofNat 64 (4256+8*i))=(witEncF16 output w).extractLsb' (64*i) 64)
     (hout : ∀ k : Fin 5,t.getMem (OuterNoncePostRecords.destination k)=BitVec.ofNat 64 (ns.getD k.val 0))
     (hkeep : ∀ X,X∉OuterNoncePostMachine.destinations → t.getMem X=s.getMem X) :
-    ∀ i,i<2720 → t.getMem (BitVec.ofNat 64 (4256+8*i))=(witEncOuter output w ns).extractLsb' (64*i) 64 := by
+    ∀ i,i<2752 → t.getMem (BitVec.ofNat 64 (4256+8*i))=(witEncOuter output w ns).extractLsb' (64*i) 64 := by
   classical
   intro i hi
   by_cases hit : ∃ k : Fin 5,8*i=outerNoncePos k.val
@@ -56,11 +56,11 @@ theorem words (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.
 
 theorem buffer (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) (ns : List Nat)
     (s t : MachineState)
-    (hbuf : ∀ i,i<2720 → s.getMem (BitVec.ofNat 64 (4256+8*i))=(witEncF16 output w).extractLsb' (64*i) 64)
+    (hbuf : ∀ i,i<2752 → s.getMem (BitVec.ofNat 64 (4256+8*i))=(witEncF16 output w).extractLsb' (64*i) 64)
     (hout : ∀ k : Fin 5,t.getMem (OuterNoncePostRecords.destination k)=BitVec.ofNat 64 (ns.getD k.val 0))
     (hkeep : ∀ X,X∉OuterNoncePostMachine.destinations → t.getMem X=s.getMem X) :
-    readBuffer t 4256 21756=witEncOuter output w ns :=
-  ClaudeWCT.W9.Machine.Expand.SharedWitnessOutput.readBuffer_words t 4256 21756 2720 _ (by decide) (by decide) (by decide) (words output w ns s t hbuf hout hkeep)
+    readBuffer t 4256 22012=witEncOuter output w ns :=
+  ClaudeWCT.W9.Machine.Expand.SharedWitnessOutput.readBuffer_words t 4256 22012 2752 _ (by decide) (by decide) (by decide) (words output w ns s t hbuf hout hkeep)
 
 #print axioms words
 #print axioms buffer

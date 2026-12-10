@@ -24,7 +24,7 @@ theorem tail_zero (im : Image) (hlen : im.data.length=29936) (m : Message) (pk :
     w9_getMem im m pk (by decide : 5183≤5248) sig _ (by decide),if_neg (by decide)]
   unfold preSig
   rw [getMem_writeBytesAsWords _ _ 0xA0 33856 (by simp [SigGolfCandidate.T3M.Expand.bytes_length_e]) (by decide),if_neg (by simp [SigGolfCandidate.T3M.Expand.bytes_length_e]),
-    getMem_writeBytesAsWords _ _ 0x65A0 33856 (by simp [SigGolfCandidate.T3M.Expand.bytes_length_e]) (by decide),if_neg (by simp [SigGolfCandidate.T3M.Expand.bytes_length_e]),
+    getMem_writeBytesAsWords _ _ 0x66A0 33856 (by simp [SigGolfCandidate.T3M.Expand.bytes_length_e]) (by decide),if_neg (by simp [SigGolfCandidate.T3M.Expand.bytes_length_e]),
     ClaudeWCT.W9.Machine.Expand.SharedInit.dataBase_of_length hlen,
     getMem_writeBytesAsWords _ _ _ 33856 (by rw [hlen];decide) (by decide),if_neg (by simp [ClaudeWCT.W9.Machine.Expand.SharedInit.DB0])]
   rfl

@@ -17,18 +17,21 @@ theorem code : OuterValidate.Code OuterImages.expandImage := by
   · constructor
     · exact OuterImageTransfers.code (b:=46933) (words:=pre0Code) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r0.pre
     · exact OuterImageTransfers.code (b:=88106) (words:=LocalRouteMachineHelpers.expand1Code) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r0.helper
+    · exact OuterImageTransfers.code (b:=90281) (words:=LocalRouteMachineHelpers.expand1TailCode) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r0.helperTail
     · exact OuterImageTransfers.code (b:=46936) (words:=test0Code) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r0.test
     · exact OuterImageTransfers.code (b:=46937) (words:=LocalRouteResiduals.zero0Code) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r0.zero
     · exact OuterImageTransfers.code (b:=46939) (words:=LocalRouteResiduals.sub0Code) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r0.sub
   · constructor
     · exact OuterImageTransfers.code (b:=46949) (words:=pre1Code) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r1.pre
     · exact OuterImageTransfers.code (b:=88072) (words:=LocalRouteMachineHelpers.expand2Code) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r1.helper
+    · exact OuterImageTransfers.code (b:=90348) (words:=LocalRouteMachineHelpers.expand2TailCode) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r1.helperTail
     · exact OuterImageTransfers.code (b:=46952) (words:=test1Code) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r1.test
     · exact OuterImageTransfers.code (b:=46953) (words:=LocalRouteResiduals.zero1Code) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r1.zero
     · exact OuterImageTransfers.code (b:=46955) (words:=LocalRouteResiduals.sub1Code) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r1.sub
   · constructor
     · exact OuterImageTransfers.code (b:=46966) (words:=pre2Code) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r2.pre
     · exact OuterImageTransfers.code (b:=88084) (words:=LocalRouteMachineHelpers.expand3Code) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r2.helper
+    · exact OuterImageTransfers.code (b:=90385) (words:=LocalRouteMachineHelpers.expand3TailCode) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r2.helperTail
     · exact OuterImageTransfers.code (b:=46969) (words:=test2Code) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r2.test
     · exact OuterImageTransfers.code (b:=46970) (words:=LocalRouteResiduals.zero2Code) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r2.zero
     · exact OuterImageTransfers.code (b:=46972) (words:=LocalRouteResiduals.sub2Code) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.SharedValidateV6.installed_code.r2.sub

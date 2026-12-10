@@ -19,13 +19,9 @@ theorem of_memory {s t : MachineState} {ns : List Nat} (h : OuterForestCompactRe
     OuterForestCompactRecords.Inv 9 ns t :=
   ⟨h.len,fun m hn hf=>(hm m).trans (h.record m hn hf)⟩
 
-theorem pp_mem (leaf : Nat) (M : Nat → Word) (A : Nat) (h1 : 0x7f0000 ≤ A) (h2 : A < 0x800000) :
-    PostPass.ppMem leaf M A = M A := by
-  rw [PostPass.ppMem_out _ _ _ (by omega), PostPass.stage7_unfold, PostPass.zfill_miss _ _ _ _ (by omega),
-    PostPass.bmv_miss _ _ _ _ _ (by omega), PostPass.dmv_miss _ _ _ _ (by omega), PostPass.fcp_miss _ _ _ _ _ (by omega),
-    PostPass.fcp_miss _ _ _ _ _ (by omega), PostPass.fcp_miss _ _ _ _ _ (by omega), PostPass.bmv_miss _ _ _ _ _ (by omega),
-    PostPass.bmv_miss _ _ _ _ _ (by omega), PostPass.bmv_miss _ _ _ _ _ (by omega), PostPass.fcp_miss _ _ _ _ _ (by omega),
-    PostPass.fcp_miss _ _ _ _ _ (by omega), PostPass.fcp_miss _ _ _ _ _ (by omega)]
+theorem pp_mem (leaf idx : Nat) (M : Nat → Word) (A : Nat) (h1 : 0x7f0000 ≤ A) (h2 : A < 0x800000) :
+    PostPass.ppMem leaf idx M A = M A :=
+  PostPass.ppMem_high leaf idx M A (by omega) (Or.inr (by omega))
 
 
 theorem post16_miss (M : Word → Word) (A : Word)

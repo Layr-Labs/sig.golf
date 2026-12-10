@@ -10,20 +10,16 @@ namespace OuterIndexMean
 open Finset ClaudeWCT.Numerics
 
 def meanInitial : Nat := OuterGroundNumerics.mean74
-def initialF (rootSave s1 s2 s3 : Nat) : Nat := OuterRootNumerics.initialAt (86-rootSave) (4*s1+2*s2+s3)
+def initialF (rootSave s1 s2 s3 : Nat) : Nat := OuterRootNumerics.initialAt (90-rootSave) (12*s1+3*s2+s3)
 def indexInitial (index : Nat) : Nat := LocalRouteUniform.evalIndex initialF index
 
-/-- Root saves 0/1/2/3 carry weights 132/1044/1996/924 (of 4096), layer-1 saves 0/1/2 weights 2/66/60
-(of 128); `2097152 = 4096*128*4`. -/
-theorem cases_checked : (∑ d : Fin 2,∑ e : Fin 2,
-    LocalRouteUniform.topWeighted initialF d.val e.val)≤2097152*meanInitial := by decide +kernel
+/-- Stage 2C: weighted sum over all 2^31 indices via root/L1/L2/L3 save histograms. -/
+theorem cases_checked : LocalRouteUniform.totalWeighted initialF ≤ 2^31*meanInitial := by decide +kernel
 
 theorem index_initial_sum : (∑ i : Fin (2^31),indexInitial i.val)≤2^31*meanInitial := by
   unfold indexInitial
   rw [LocalRouteUniform.index_uniform]
-  calc
-    _ ≤ 2^10*(2097152*meanInitial) := Nat.mul_le_mul_left _ cases_checked
-    _ = _ := by ring
+  exact cases_checked
 
 /-- C47 (B): the layers are routed by `hyperIndex`, an involution of `[0, 2^31)`, so the sum is unchanged. -/
 theorem index_initial_sum_hyper :
@@ -38,8 +34,8 @@ theorem index_initial_sum_hyper :
 
 theorem index_initial_matches (index : Nat) : indexInitial index=
     OuterRootNumerics.initialAt (OuterSigning.requiredCredit index)
-      (4*SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1+
-        2*SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2+
+      (12*SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 1+
+        3*SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 2+
           SigGolfCandidate.Research.SharedForest.LocalRoute.ownSave index 3) := by
   unfold indexInitial LocalRouteUniform.evalIndex initialF OuterSigning.requiredCredit OuterSigning.rootPool
   rw [SigGolfCandidate.Research.SharedForest.LocalRoute.own1_index,

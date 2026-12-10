@@ -6418,7 +6418,7 @@ def RowHdr (hdr : BitVec 128) : Prop :=
   tweakMarker hdr ≤ 1 ∧ tweakTag hdr = 2 * tweakMarker hdr ∧ tweakHigh hdr = 1
 /-- Search headers: the digest header (C4: whole low word 0, since top labels `256 k` have marker byte 0) or a row
 header. -/
-def SearchHdr (hdr : BitVec 128) : Prop := (tweakMarker hdr = 128 ∧ tweakLow hdr = 25984) ∨ RowHdr hdr
+def SearchHdr (hdr : BitVec 128) : Prop := (tweakMarker hdr = 128 ∧ tweakLow hdr = 26240) ∨ RowHdr hdr
 def RowQ (input : HashInput) : Prop := ∃ hdr, queryHeader input = bytesLE 16 hdr ∧ RowHdr hdr
 def SearchQ (input : HashInput) : Prop := ∃ hdr, queryHeader input = bytesLE 16 hdr ∧ SearchHdr hdr
 theorem RowQ.searchQ {input : HashInput} (h : RowQ input) : SearchQ input :=
@@ -6442,7 +6442,7 @@ theorem chainHeader_not_search (lay : Layer) (tree leaf i step : Nat) :
  ¬ SearchHdr (chainHeader lay tree leaf i step) := by
  have hm := chainHeader_tweakMarker lay tree leaf i step
  have hd := chainHeader_ne_digestHeader lay tree leaf i step
- have hl : tweakLow (chainHeader lay tree leaf i step) ≠ 25984 := by
+ have hl : tweakLow (chainHeader lay tree leaf i step) ≠ 26240 := by
    intro he
    have hc := chainHeader_low_ge28 lay tree leaf i step
    unfold tweakLow at he
@@ -11911,10 +11911,10 @@ def ftsChainMark (hdr : HashInput) : Prop :=
       (hdr.getD 1 0).toNat = 176 ∨ (hdr.getD 1 0).toNat = 184))
 instance (hdr : HashInput) : Decidable (ftsChainMark hdr) := inferInstanceAs (Decidable ((_ ∧ _ ∧ _) ∨ (_ ∧ _)))
 /-- C47/V6: the low word `21692` (coordinate 8's swapped heap 6, byte 0 = 188, whose high word the verifier writes) is
-not marked, like the digest's `25984`. -/
+not marked, like the digest's `26240`. -/
 def headerMarked (hdr : HashInput) : Prop :=
   (128 ≤ (hdr.getD 0 0).toNat ∨ ftsChainMark hdr) ∧
-    hdr.take 8 ≠ SphincsSecurity.bytesLE 8 (25984#64) ∧ hdr.take 8 ≠ SphincsSecurity.bytesLE 8 (21692#64)
+    hdr.take 8 ≠ SphincsSecurity.bytesLE 8 (26240#64) ∧ hdr.take 8 ≠ SphincsSecurity.bytesLE 8 (21692#64)
 instance (hdr : HashInput) : Decidable (headerMarked hdr) := inferInstanceAs (Decidable ((_ ∨ _) ∧ _ ∧ _))
 def canonicalHeader (hdr : HashInput) : HashInput :=
   if headerMarked hdr then hdr.take 8 ++ List.replicate 8 0 else hdr
@@ -11924,7 +11924,7 @@ def canonicalHeader (hdr : HashInput) : HashInput :=
   rw [if_neg (by simp only [headerMarked]; tauto)]
 theorem canonicalHeader_marked (low pad : HashInput) (hlen : low.length = 8)
     (hmark : 128 ≤ (low.getD 0 0).toNat)
-    (hne : low ≠ SphincsSecurity.bytesLE 8 (25984#64)) (hne' : low ≠ SphincsSecurity.bytesLE 8 (21692#64)) :
+    (hne : low ≠ SphincsSecurity.bytesLE 8 (26240#64)) (hne' : low ≠ SphincsSecurity.bytesLE 8 (21692#64)) :
     canonicalHeader (low ++ pad) = low ++ List.replicate 8 0 := by
   have hm : 128 ≤ ((low ++ pad).getD 0 0).toNat := by
     simpa only [List.getD_eq_getElem?_getD,
@@ -11940,10 +11940,10 @@ theorem canonicalHeader_fts_marked (low pad : HashInput) (hlen : low.length = 8)
     simpa only [ftsChainMark, List.getD_eq_getElem?_getD,
       List.getElem?_append_left (show 0 < low.length by omega),
       List.getElem?_append_left (show 1 < low.length by omega)] using hmark
-  have hne : low ≠ SphincsSecurity.bytesLE 8 (25984#64) := by
+  have hne : low ≠ SphincsSecurity.bytesLE 8 (26240#64) := by
     intro he
     rw [he] at hmark
-    have hd : ((SphincsSecurity.bytesLE 8 (25984#64)).getD 0 0).toNat = 128 := by decide +kernel
+    have hd : ((SphincsSecurity.bytesLE 8 (26240#64)).getD 0 0).toNat = 128 := by decide +kernel
     rcases hmark with h1 | h2
     · have hfirst := h1.1; rw [hd] at hfirst; omega
     · have hfirst := h2.1; rw [hd] at hfirst; omega
@@ -11960,7 +11960,7 @@ theorem canonicalHeader_fts_marked (low pad : HashInput) (hlen : low.length = 8)
   simp [List.take_append, hlen]
 theorem canonicalHeader_pad_irrelevant (low pad pad' : HashInput) (hlen : low.length = 8)
     (hmark : 128 ≤ (low.getD 0 0).toNat)
-    (hne : low ≠ SphincsSecurity.bytesLE 8 (25984#64)) (hne' : low ≠ SphincsSecurity.bytesLE 8 (21692#64)) :
+    (hne : low ≠ SphincsSecurity.bytesLE 8 (26240#64)) (hne' : low ≠ SphincsSecurity.bytesLE 8 (21692#64)) :
     canonicalHeader (low ++ pad) = canonicalHeader (low ++ pad') := by
   rw [canonicalHeader_marked low pad hlen hmark hne hne', canonicalHeader_marked low pad' hlen hmark hne hne']
 theorem canonicalHeader_zero_pad (low : HashInput) (hlen : low.length = 8) :

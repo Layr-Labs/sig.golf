@@ -1016,7 +1016,7 @@ theorem bufferSafe_iff (c : LCtx) (hlay : c.lay ≠ 0) (D : List Nat)
     hD i hi, hD (i-1) (by omega), ne_eq, hlay, not_false_eq_true, true_and, if_false, false_and]
 theorem bufferSlot_eq (c : LCtx) (hlay : c.lay ≠ 0) (i : Nat) :
     c.bufferSlot i = Verify.WIT + ClaudeWCT.W9.T3M.leafBufferSlot c.lay i := by
-  have : 11032 ≤ ClaudeWCT.W9.T3M.leafBufferBase c.lay := by
+  have : 11128 ≤ ClaudeWCT.W9.T3M.leafBufferBase c.lay := by
     generalize c.lay = lay; fin_cases lay <;> decide +kernel
   unfold bufferSlot bufferOffset slotL ClaudeWCT.W9.T3M.leafBufferSlot
   rw [if_neg hlay]
@@ -1656,10 +1656,10 @@ def below (lay : Nat) : Nat := [19,12,6,0].getD lay 0
 /-- T1 (interleaved layout): layer `lay`'s witness leaf buffer `[bufferStart lay, bufferTop lay)` (its encoded part;
 C3: the top one includes the top leaf's pad and tweak high word). Layers are processed 3, 2, 1, 0 = downwards in
 memory, so at layer `lay` everything unread lies below `bufferTop lay`. -/
-def bufferStart (lay : Nat) : Nat := [11032,14496,17752,21008].getD lay 0
-def bufferTop (lay : Nat) : Nat := [11848,15184,18440,21696].getD lay 0
+def bufferStart (lay : Nat) : Nat := [11128,14624,17944,21248].getD lay 0
+def bufferTop (lay : Nat) : Nat := [11944,15312,18632,21936].getD lay 0
 /-- T1: end of layer `lay`'s region (`[7664, layerEnd lay)` = regions `0..lay` with the buffers `0..lay-1`). -/
-def layerEnd (lay : Nat) : Nat := [11016,14496,17752,21008].getD lay 0
+def layerEnd (lay : Nat) : Nat := [11112,14624,17944,21248].getD lay 0
 def cpIdx (index lay : Nat) : Nat := if lay = 3 then 0 else index / 2 ^ below (lay + 1) % 2 ^ hL (lay + 1)
 def MsgAt (w : ClaudeWCT.W9.T3M.WBytes) (index lay : Nat) (msg : LayerMsg) (s : MachineState) : Prop :=
   match msg with
@@ -1699,7 +1699,7 @@ structure LayerIn (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index lay : Nat) 
   msg : MsgAt w index lay msg s
   orig : Verify.Orig w (fun o => 7664 ≤ o ∧ o < layerEnd lay) s
   hdr3 : lay = 3 → s.getMem (BitVec.ofNat 64 (TOPLOAD + 32)) = BitVec.ofNat 64 (hyperBase 3) ∧
-    s.getMem (BitVec.ofNat 64 (TOPLOAD - 8)) = BitVec.ofNat 64 24496 ∧
+    s.getMem (BitVec.ofNat 64 (TOPLOAD - 8)) = BitVec.ofNat 64 24736 ∧
     (∀ k, k < 5 → s.getMem (BitVec.ofNat 64 (TOPLOAD + 8 * k)) = BitVec.ofNat 64 (topWords.getD k 0))
   dst : lay < 3 → ∃ d, s.getReg .x12 = BitVec.ofNat 64 d ∧
     ((d + 16 = rowA lay (cpIdx index lay) ∧ WIT + bufferTop lay + 16 ≤ rowA lay (cpIdx index lay)) ∨
@@ -1723,7 +1723,7 @@ structure EncPre (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index lay c : Nat)
     (lay = 0 → t.getReg .x31 = BitVec.ofNat 64 ((route index L).1 + 2 ^ 12))
   orig : Verify.Orig w (fun o => 7664 ≤ o ∧ o < layerEnd lay) t
   hdr3 : lay = 3 → t.getMem (BitVec.ofNat 64 (TOPLOAD + 32)) = BitVec.ofNat 64 (hyperBase 3) ∧
-    t.getMem (BitVec.ofNat 64 (TOPLOAD - 8)) = BitVec.ofNat 64 24496 ∧
+    t.getMem (BitVec.ofNat 64 (TOPLOAD - 8)) = BitVec.ofNat 64 24736 ∧
     (∀ k, k < 5 → t.getMem (BitVec.ofNat 64 (TOPLOAD + 8 * k)) = BitVec.ofNat 64 (topWords.getD k 0))
   /-- C47 (B): after the L3 head's `xori s6,s6,-1`: the hypertree index above the run of ones at bits 31..63. -/
   index3 : lay = 3 → t.getReg .x22 = BitVec.ofNat 64 (index + 2 ^ 64 - 2 ^ 31)
@@ -1762,10 +1762,10 @@ open SigGolfCandidate.T3M.Verify
 open SigGolfCandidate.T3 (Digest HashOutput Layer route height chainCount counterLimit decode encodingInput target
   dataDigits pad64)
 def below (lay : Nat) : Nat := [19,12,6,0].getD lay 0
-def layerEnd (lay : Nat) : Nat := [11016,14496,17752,21008].getD lay 0
+def layerEnd (lay : Nat) : Nat := [11112,14624,17944,21248].getD lay 0
 theorem hL_eq (lay : Layer) : hL lay.val = height lay := by fin_cases lay <;> rfl
-/-- Campaign T51 (endpad top leaf): `end_0` at 15288, the tweak at 15304, `end_i` at `15304 + 16 i` (`i >= 1`). -/
-def slotT (i : Nat) : Nat := if i = 0 then 15288 else 15304 + 16 * i
+/-- Campaign T51 (endpad top leaf): `end_0` at 15384, the tweak at 15400, `end_i` at `15400 + 16 i` (`i >= 1`). -/
+def slotT (i : Nat) : Nat := if i = 0 then 15384 else 15400 + 16 * i
 theorem below_eq (lay : Layer) : below lay.val = (![19, 12, 6, 0] : Layer → Nat) lay := by fin_cases lay <;> rfl
 theorem tgtL_eq (lay : Layer) : tgtL lay.val = canonicalTarget lay := by fin_cases lay <;> rfl
 
@@ -2512,7 +2512,7 @@ theorem encB_step_low (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) 
           rw [show (maskE 3).eval u = BitVec.ofNat 64 0x7fc01 by rwa [← h3]]
           rfl
         have e4 : s0.getReg .x4 = BitVec.ofNat 64 (bufferBias lay.val) := by
-          rw [hs0.regs (.x4, kw 24480) (by simp [specBl, h3]), h3]
+          rw [hs0.regs (.x4, kw 24720) (by simp [specBl, h3]), h3]
           rfl
         intro q hq
         simp only [postBl, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -2839,7 +2839,7 @@ theorem encB_step_hi (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index : Nat) (
           rw [show (maskE 3).eval u = BitVec.ofNat 64 0x7fc01 by rwa [← h3]]
           rfl
         have e4 : s0.getReg .x4 = BitVec.ofNat 64 (bufferBias lay.val) := by
-          rw [hs0.regs (.x4, kw 24480) (by simp [specBlHiG, h3]), h3]
+          rw [hs0.regs (.x4, kw 24720) (by simp [specBlHiG, h3]), h3]
           rfl
         intro q hq
         simp only [postBl, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -3271,34 +3271,34 @@ theorem lowLeaf_hashInput (t : MachineState) (lay : Layer) (hlay : lay ≠ 0) (t
       have := hS (j + 1) (by simp at hj; omega)
       rwa [show off + slotL (j + 1) = (off + 816) + 16 * j by unfold slotL; simp; omega] at this)]
   rfl
-/-- Campaign T51: the top leaf hash input (832 bytes, 13 blocks) read from `15288`: `end_0` at `slotT 0 = 15288`,
-the tweak at 15304 / 15312, `end_j` at `slotT j = 15304 + 16 j` (`j >= 1`). -/
+/-- Campaign T51: the top leaf hash input (832 bytes, 13 blocks) read from `15384`: `end_0` at `slotT 0 = 15384`,
+the tweak at 15400 / 15408, `end_j` at `slotT j = 15400 + 16 j` (`j >= 1`). -/
 theorem topLeaf_hashInput (t : MachineState) (tree leaf : Nat) (pad : Digest) (hi : BitVec 64) (ends : List Digest)
-    (hn : ends.length = 51) (h10 : t.getReg .x10 = BitVec.ofNat 64 15288)
+    (hn : ends.length = 51) (h10 : t.getReg .x10 = BitVec.ofNat 64 15384)
     (h11 : t.getReg .x11 = BitVec.ofNat 64 832) (hS : ∀ j < 51, DigAt t (slotT j) (ends.getD j 0))
-    (hT0 : t.getMem (BitVec.ofNat 64 15304) = leafWord 0 tree leaf)
-    (hT1 : t.getMem (BitVec.ofNat 64 15312) = hi) :
+    (hT0 : t.getMem (BitVec.ofNat 64 15400) = leafWord 0 tree leaf)
+    (hT1 : t.getMem (BitVec.ofNat 64 15408) = hi) :
     hashInput t = toQ (pad64 (ClaudeWCT.WCT9.leafInputW 0 tree leaf pad hi ends)) ∧
       (toQ (pad64 (ClaudeWCT.WCT9.leafInputW 0 tree leaf pad hi ends))).blocks = 13 := by
   have hl : (ClaudeWCT.WCT9.leafInputW 0 tree leaf pad hi ends).length = 64 * (12 + 1) := by
     rw [leafInput_top, List.length_append, List.length_append, flatMap_length16, SphincsSecurity.bytesLE_length,
       SphincsSecurity.bytesLE_length, List.length_drop, hn]
   have e0 := hS 0 (by omega)
-  have hE0 : t.getMem (BitVec.ofNat 64 15288) = (ends.getD 0 0).extractLsb' 0 64 := e0.1
-  have hE1 : t.getMem (BitVec.ofNat 64 15296) = (ends.getD 0 0).extractLsb' 64 64 := e0.2
+  have hE0 : t.getMem (BitVec.ofNat 64 15384) = (ends.getD 0 0).extractLsb' 0 64 := e0.1
+  have hE1 : t.getMem (BitVec.ofNat 64 15392) = (ends.getD 0 0).extractLsb' 64 64 := e0.2
   rw [pad64_of_aligned _ (by simp [hl])]
   refine ⟨?_, by rw [blocks_toQ ⟨by simp [hl], by simp [hl]⟩, hl]⟩
-  apply hashInput_toQ t _ 12 15288 hl h10 (by norm_num) (by norm_num) (by simpa using h11) (by norm_num)
+  apply hashInput_toQ t _ 12 15384 hl h10 (by norm_num) (by norm_num) (by simpa using h11) (by norm_num)
   rw [leafInput_top, wordsOf_append _ _ (by simp [SphincsSecurity.bytesLE_length]),
     wordsOf_append _ _ (by simp [SphincsSecurity.bytesLE_length]), Verify.wordsOf_append64, wordsOf_bytesLE16,
     wordsOf_flatMap16, show 8 * (12 + 1) = 2 + (2 + 2 * (ends.drop 1).length) by simp [hn],
     readWords_add, readWords_add, readWords_two, readWords_two]
-  rw [show 15288 + 8 * 2 = 15304 by rfl, show 15304 + 8 = 15312 by rfl, show 15304 + 8 * 2 = 15320 by rfl,
-    show 15288 + 8 = (15296 : Nat) by rfl, hE0, hE1, hT0, hT1,
-    readWords_digs t (ends.drop 1) 15320 (fun j hj => by
+  rw [show 15384 + 8 * 2 = 15400 by rfl, show 15400 + 8 = 15408 by rfl, show 15400 + 8 * 2 = 15416 by rfl,
+    show 15384 + 8 = (15392 : Nat) by rfl, hE0, hE1, hT0, hT1,
+    readWords_digs t (ends.drop 1) 15416 (fun j hj => by
       rw [getD_drop1]
       have := hS (j + 1) (by simp at hj; omega)
-      rwa [show slotT (j + 1) = 15320 + 16 * j by unfold slotT; simp; omega] at this)]
+      rwa [show slotT (j + 1) = 15416 + 16 * j by unfold slotT; simp; omega] at this)]
   rfl
 end SigGolfCandidate.T3M
 end
@@ -3433,7 +3433,7 @@ structure TopLeafReady (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : Na
   orig : Verify.Orig w (fun o => 7664 ≤ o ∧
     o < ClaudeWCT.W9.T3M.layerBase 0 + 16 * ClaudeWCT.W9.T3M.pathSlots 0) t
   /-- C3: the top leaf tweak's high word is witness memory. -/
-  topHi : t.getMem (BitVec.ofNat 64 15312) = ClaudeWCT.W9.T3M.wleafHigh w 0
+  topHi : t.getMem (BitVec.ofNat 64 15408) = ClaudeWCT.W9.T3M.wleafHigh w 0
 theorem lfKeepK_keep : (lfKeepK 0).all (fun p => decide (p.1 ∈ keepLfAll 0 ∨ p ∈ postLf 0)) = true := by decide +kernel
 /-- Campaign T51: the final tail (7 steps, no sum check) stores the leaf label and jumps to the top merkle entry. -/
 theorem leafT_step (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : Nat) (hc : c < nCopy 0) (hidx : index < 2 ^ 31)
@@ -3446,9 +3446,9 @@ theorem leafT_step (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : Nat) (
   refine ⟨u, hst, ?_⟩
   have hku : KnownOK (postLf 0) u := hu.known
   have hkeep := hu.keep
-  have hmem : ∀ A, u.getMem A = memEval t [(⟨none, BitVec.ofNat 64 15304⟩, .reg .x28)] A := by
+  have hmem : ∀ A, u.getMem A = memEval t [(⟨none, BitVec.ofNat 64 15400⟩, .reg .x28)] A := by
     intro A; rw [hu.mem]; simp [specLf, bufferBase]
-  have hfr : ∀ A, A < 2 ^ 64 → A ≠ 15304 → u.getMem (BitVec.ofNat 64 A) = t.getMem (BitVec.ofNat 64 A) := by
+  have hfr : ∀ A, A < 2 ^ 64 → A ≠ 15400 → u.getMem (BitVec.ofNat 64 A) = t.getMem (BitVec.ofNat 64 A) := by
     intro A hA h1
     rw [hmem]
     apply memEval_frame_ofNat t _ A hA
@@ -3479,17 +3479,17 @@ theorem leafT_step (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : Nat) (
     have hj' : j < 51 := hj
     have e := ht.ends j hj'
     simp only [lfSlot, if_pos rfl]
-    have hsl : (slotT j = 15288 ∨ 15320 ≤ slotT j) ∧ slotT j ≤ 16104 := by unfold slotT; split_ifs <;> omega
+    have hsl : (slotT j = 15384 ∨ 15416 ≤ slotT j) ∧ slotT j ≤ 16200 := by unfold slotT; split_ifs <;> omega
     exact ⟨(hfr (slotT j) (by omega) (by omega)).trans e.1,
       (hfr (slotT j + 8) (by omega) (by omega)).trans e.2⟩
-  · rw [show lfBase (0 : Layer).val + 16 = 15304 from rfl, hmem,
+  · rw [show lfBase (0 : Layer).val + 16 = 15400 from rfl, hmem,
       memEval_cons_ofNat _ _ _ _ _ (by norm_num) (by norm_num), if_pos rfl]
     simp only [E.eval]
     exact ht.word
-  · rw [show lfBase (0 : Layer).val + 24 = 15312 from rfl, hfr 15312 (by norm_num) (by norm_num)]
+  · rw [show lfBase (0 : Layer).val + 24 = 15408 from rfl, hfr 15408 (by norm_num) (by norm_num)]
     exact ht.topHi
   · exact (hu.orig_const ht.orig).mono (fun o ho => ⟨ho, by
-      have hhi : o < 8336 := ho.2
+      have hhi : o < 8432 := ho.2
       simp only [lfAllowed, bufferBase, List.getD_cons_zero, List.mem_cons,
         List.not_mem_nil, or_false, not_or]
       unfold WIT
@@ -3605,7 +3605,7 @@ trailing `nop` is never reached). -/
 theorem prefix_end_spec (s : MachineState) (hi : Bool) (half : Digest) (d q : Nat)
     (hpc : s.pc=pcOf q) (hcode : CodeAt Verify.image (pcOf q) (if hi then dHigh else dLow))
     (h12 : s.getReg .x12=BitVec.ofNat 64 d)
-    (hd : d%8=0 ∧ 16136≤d ∧ d+32≤0x7000)
+    (hd : d%8=0 ∧ 16232≤d ∧ d+32≤0x7000)
     (hh : DigAt s (d+(if hi then 16 else 0)) half) :
     ∃t,Steps Verify.image s 5 5 t ∧ t.pc=g0Target half ∧ ByteDispatch.Source half t ∧
       t.getReg .x17=half.extractLsb' 64 64 ∧ RegsExcept s t [.x16,.x17,.x14] ∧ Frame s t (fun _=>False) := by
@@ -3623,18 +3623,18 @@ theorem selCost_le (high : Bool) (a : BitVec 256) : selCost high a ≤ selMax :=
 and dispatches to its first digit group (T51: the g0 cell), in exactly `selCost high a + 4` cycles. -/
 theorem prefix_head_spec (s : MachineState) (a : BitVec 256) (high : Bool) (ra d p : Nat) (hra : ra ∈ aVals)
     (hpc : s.pc = pcOf p) (hc : CodeAt Verify.image (pcOf p) (prefixWordsOf ra))
-    (h12 : s.getReg .x12 = BitVec.ofNat 64 d) (hd : d % 8 = 0 ∧ 16136 ≤ d ∧ d + 32 ≤ 0x7000)
-    (h11 : s.getReg .x11 = 64#64) (h4 : s.getReg .x4 = 14336#64)
+    (h12 : s.getReg .x12 = BitVec.ofNat 64 d) (hd : d % 8 = 0 ∧ 16232 ≤ d ∧ d + 32 ≤ 0x7000)
+    (h11 : s.getReg .x11 = 64#64) (h4 : s.getReg .x4 = 14432#64)
     (h9 : s.getReg .x2 = BitVec.ofNat 64 0xffbde0) (hmask : s.getMem 0xffbff8#64 = 520192#64)
     (h10 : s.getReg .x10 = BitVec.ofNat 64 ra)
-    (hhint : (extractByte (s.getMem 15304#64) 0).getLsbD selHintBit = high)
+    (hhint : (extractByte (s.getMem 15400#64) 0).getLsbD selHintBit = high)
     (hlo : DigAt s d (a.extractLsb' 0 128))
     (hhi : DigAt s (d+16) (a.extractLsb' 128 128)) :
     ∃ t, Steps Verify.image s (selCost high a + 4) (selCost high a + 4) t ∧
       t.pc = g0Target (T3.TopChoice.read high a) ∧
       ByteDispatch.Source (T3.TopChoice.read high a) t ∧
       t.getReg .x17 = (T3.TopChoice.read high a).extractLsb' 64 64 ∧
-      t.getReg .x4 = 14336#64 ∧ t.getReg .x6 = 520192#64 ∧
+      t.getReg .x4 = 14432#64 ∧ t.getReg .x6 = 520192#64 ∧
       RegsExcept s t [.x16,.x17,.x6,.x14,.x3] ∧ Frame s t (fun _ => False) := by
   have hsub : ∀ (pre seg post : List (BitVec 32)), prefixWordsOf ra = pre ++ seg ++ post →
       CodeAt Verify.image (pcOf (p + pre.length)) seg := by
@@ -3657,8 +3657,8 @@ theorem prefix_head_spec (s : MachineState) (a : BitVec 256) (high : Bool) (ra d
     have hl : (dProWordsOf ra ++ dHint ++ dHead ++ dLow ++ [0x13, 0x13]).length = 13 := by
       simp [dProWordsOf, dHint, dHead, dLow]
     rwa [hl] at h
-  have hhint : (extractByte (s.getMem 15304#64) 0).getLsbD 7 = high := hhint
-  have hal : 16168 ≤ ra ∧ ra ≤ 16376 := by
+  have hhint : (extractByte (s.getMem 15400#64) 0).getLsbD 7 = high := hhint
+  have hal : 16264 ≤ ra ∧ ra ≤ 16472 := by
     simp only [aVals, List.mem_cons, List.not_mem_nil, or_false] at hra; omega
   -- `ld t1,232(s1); addi s0,a0,K`
   have hm : s.getMem (s.getReg .x2 + 536#64) = 520192#64 := by rw [h9]; exact hmask
@@ -3674,10 +3674,10 @@ theorem prefix_head_spec (s : MachineState) (a : BitVec 256) (high : Bool) (ra d
   have u6 : u.getReg .x6 = 520192#64 := by
     simp only [u, Result.toState_getReg, dProRes, dProRegs, dProBase.res, RegFile.get, RegFile.set, E.eval]
     exact hm
-  have u8 : u.getReg .x4 = 14336#64 := (ru.get (by decide)).trans h4
+  have u8 : u.getReg .x4 = 14432#64 := (ru.get (by decide)).trans h4
   have h12u : u.getReg .x12 = BitVec.ofNat 64 d := (ru.get (by decide)).trans h12
-  have h4u : u.getReg .x4 = 14336#64 := (ru.get (by decide)).trans h4
-  have hmemu : u.getMem 15304#64 = s.getMem 15304#64 := fu.get (A := 15304) (by omega) (by simp)
+  have h4u : u.getReg .x4 = 14432#64 := (ru.get (by decide)).trans h4
+  have hmemu : u.getMem 15400#64 = s.getMem 15400#64 := fu.get (A := 15400) (by omega) (by simp)
   -- `lb gp,528(tp); bge gp,zero,LOW`
   have e1 := symRun_sound (dHint_run (pcOf (p+1))) hc2 u pu (by
     simp [dHintRes, dHintBase.res, rv_simp, h4u, accessValid_iff, MEMORY_BYTES])
@@ -3686,9 +3686,9 @@ theorem prefix_head_spec (s : MachineState) (a : BitVec 256) (high : Bool) (ra d
     intro r hr; cases r <;> simp_all [v, dHintRes, dHintBase.res, rv_simp] <;> rfl
   have fv : Frame u v (fun _ => False) := by
     intro A _ _; simp [v, dHintRes, dHintBase.res, rv_simp]
-  have hhb : hintByte.eval u = (extractByte (s.getMem 15304#64) 0).signExtend 64 := by
+  have hhb : hintByte.eval u = (extractByte (s.getMem 15400#64) 0).signExtend 64 := by
     simp only [hintByte, E.eval, UnOp.eval, LoadKind.fromWord, BinOp.eval]
-    rw [show (u.getReg Reg.x4 + 968) = 15304#64 by rw [h4u]; rfl, hmemu]
+    rw [show (u.getReg Reg.x4 + 968) = 15400#64 by rw [h4u]; rfl, hmemu]
   have hcmp : CmpOp.ge.eval (hintByte.eval u) ((E.c 0).eval u) = !high := by
     simp only [CmpOp.eval, E.eval]; rw [hhb, lb_ge_zero, hhint]
   have pv : v.pc = if high then pcOf (p+3) else pcOf (p+5) := by
@@ -3700,7 +3700,7 @@ theorem prefix_head_spec (s : MachineState) (a : BitVec 256) (high : Bool) (ra d
     · simp [pcOf, ofNat_add_ofNat, Nat.mul_add, Nat.add_assoc]
   have h12v : v.getReg .x12 = BitVec.ofNat 64 d := (rv.get (by decide)).trans h12u
   have h6v : v.getReg .x6 = 520192#64 := (rv.get (by decide)).trans u6
-  have h8v : v.getReg .x4 = 14336#64 := (rv.get (by decide)).trans u8
+  have h8v : v.getReg .x4 = 14432#64 := (rv.get (by decide)).trans u8
   have fsv : Frame s v (fun _ => False) := (fu.trans fv).mono (by simp)
   have dig : ∀ (x : MachineState) (o : Nat) (half : BitVec 128), Frame s x (fun _ => False) → DigAt s (d+o) half →
       o ≤ 16 → DigAt x (d+o) half := fun x o half hf hh ho =>
@@ -3743,7 +3743,7 @@ theorem prefix_head_spec (s : MachineState) (a : BitVec 256) (high : Bool) (ra d
       · simp [hbl, pcOf, ofNat_add_ofNat, Nat.mul_add, Nat.add_assoc]
     have h12w : w.getReg .x12 = BitVec.ofNat 64 d := (rw'.get (by decide)).trans h12v
     have h6w : w.getReg .x6 = 520192#64 := (rw'.get (by decide)).trans h6v
-    have h8w : w.getReg .x4 = 14336#64 := (rw'.get (by decide)).trans h8v
+    have h8w : w.getReg .x4 = 14432#64 := (rw'.get (by decide)).trans h8v
     have fsw : Frame s w (fun _ => False) := (fsv.trans fw).mono (by simp)
     by_cases hbl : T3.TopChoice.blocked (a.extractLsb' 0 128)
     · rw [if_pos hbl] at pw
@@ -3794,7 +3794,7 @@ structure TopEntry (u : MachineState) (v : Digest) (p : Nat) (s : MachineState) 
   ra : s.getReg .x2 = BitVec.ofNat 64 0xffbde0
   lo : ByteDispatch.Source v s
   hi : s.getReg .x17 = v.extractLsb' 64 64
-  s3 : s.getReg .x4 = 14336#64
+  s3 : s.getReg .x4 = 14432#64
   mask : s.getReg .x6 = 520192#64
   table : s.getReg .x9 = 0x7fc01#64
   regs : RegsExcept u s topEntryRegs
@@ -3833,7 +3833,7 @@ theorem prefix_sub_at (c : Nat) (hc : c < 128) (pre seg post : List (BitVec 32))
   rwa [pcOf, ofNat_add_ofNat,
     show 0x1000 + 4 * (trPc 0 c + 4) + 4 * pre.length =
       0x1000 + 4 * (trPc 0 c + 4 + pre.length) by ring] at h'
-/-- The witness choice byte (rel 11176, abs 15304) is the low byte of its witness word. -/
+/-- The witness choice byte (rel 11176, abs 15400) is the low byte of its witness word. -/
 theorem extractByte_wword_choice (w : ClaudeWCT.W9.T3M.WBytes) :
     extractByte (wword w (ClaudeWCT.W9.T3M.choiceOff / 8)) 0 = ClaudeWCT.W9.T3M.wchoice w := by
   apply BitVec.eq_of_getLsbD_eq
@@ -3848,11 +3848,11 @@ theorem topTransition (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : Nat
       TopEntry (writeHash t a) (T3.TopChoice.read (ClaudeWCT.W9.T3M.wtopHigh w) a) (trPc 0 c) s := by
   have hc' : c < 128 := by have := BC.nCopy_eq; omega
   have ha := topRowA_mem c hc'
-  have hal : 16168 ≤ topRowA c ∧ topRowA c ≤ 16376 ∧ topRowA c % 8 = 0 := by
+  have hal : 16264 ≤ topRowA c ∧ topRowA c ≤ 16472 ∧ topRowA c % 8 = 0 := by
     simp only [Nonbinary.aVals, List.mem_cons, List.not_mem_nil, or_false] at ha; omega
   obtain ⟨d, h12, hd⟩ := ht.dst (by decide +kernel)
   change (d + 16 = topRowA c ∧ WIT + BC.bufferTop 0 + 16 ≤ topRowA c) ∨ d = topRowA c + 48 at hd
-  have hdA : d % 8 = 0 ∧ 16136 ≤ d ∧ d + 32 ≤ 0x7000 := by omega
+  have hdA : d % 8 = 0 ∧ 16232 ≤ d ∧ d + 32 ≤ 0x7000 := by omega
   have hk : KnownOK (BC.bK 0 c) (writeHash t a) := fun p hp => by rw [writeHash_getReg]; exact ht.glob.1 p hp
   have hpc : (writeHash t a).pc = pcOf (trPc 0 c + 4) := by
     rw [writeHash_pc, ht.pc]
@@ -3868,20 +3868,20 @@ theorem topTransition (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : Nat
     hk (.x2, BitVec.ofNat 64 0xffbde0) (by simp [BC.bK, T3M.bK, layK])
   have h15 : (writeHash t a).getReg .x9 = 0x7fc01#64 :=
     hk (.x9, 0x7fc01#64) (by simp [BC.bK, T3M.bK, layK])
-  have h4 : (writeHash t a).getReg .x4 = 14336#64 :=
-    hk (.x4, 14336#64) (by simp [BC.bK, T3M.bK, layK, bufferBias])
+  have h4 : (writeHash t a).getReg .x4 = 14432#64 :=
+    hk (.x4, 14432#64) (by simp [BC.bK, T3M.bK, layK, bufferBias])
   have h11 : (writeHash t a).getReg .x11 = 64#64 :=
     hk (.x11, 64#64) (by simp [BC.bK, T3M.bK, layK])
   have hmask : (writeHash t a).getMem 0xffbff8#64 = 520192#64 := hD.mask
   have hhi := DigAt.writeHash_hi t a d h12 (by omega)
-  -- the choice hint byte (witness rel 11176 = abs 15304) is still the original witness byte
-  have hhint : (extractByte ((writeHash t a).getMem 15304#64) 0).getLsbD Nonbinary.selHintBit =
+  -- the choice hint byte (witness rel 11176 = abs 15400) is still the original witness byte
+  have hhint : (extractByte ((writeHash t a).getMem 15400#64) 0).getLsbD Nonbinary.selHintBit =
       ClaudeWCT.W9.T3M.wtopHigh w := by
     have ho := Orig_writeHash ht.bufferOrig a d h12 (by omega)
     have hw := ho.word ClaudeWCT.W9.T3M.choiceOff (by decide) (by unfold WX; decide)
       ⟨⟨by norm_num [BC.bufferStart, ClaudeWCT.W9.T3M.choiceOff], by norm_num [BC.bufferTop, ClaudeWCT.W9.T3M.choiceOff]⟩,
-        by unfold WIT ClaudeWCT.W9.T3M.choiceOff; rw [show BC.bufferTop 0 = 11848 from rfl] at hd; omega⟩
-    rw [show (15304#64 : Word) = BitVec.ofNat 64 (WIT + ClaudeWCT.W9.T3M.choiceOff) from rfl, hw,
+        by unfold WIT ClaudeWCT.W9.T3M.choiceOff; rw [show BC.bufferTop 0 = 11944 from rfl] at hd; omega⟩
+    rw [show (15400#64 : Word) = BitVec.ofNat 64 (WIT + ClaudeWCT.W9.T3M.choiceOff) from rfl, hw,
       extractByte_wword_choice]
     rfl
   obtain ⟨z, ez, pz, lo, hi, s3, mask, rz, fz⟩ := Verify.Nonbinary.prefix_head_spec
@@ -3909,7 +3909,7 @@ set_option linter.unusedSimpArgs false
 def topDig (v : Digest) (i : Nat) : Nat :=
   if i < 50 then coreDigit 0 v i else if i = 50 then min 5 (T3.target 0 - (T3.dataDigits 0 v).sum) else 0
 def nctxOf (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (v : Digest) (p : Nat) : NCtx :=
-  ⟨w, (route index 0).2, (route index 0).1, 14336, topDig v, p + 8⟩
+  ⟨w, (route index 0).2, (route index 0).1, 14432, topDig v, p + 8⟩
 /-- The context's digits through a symbolic index (a `show` at a literal index makes the unifier evaluate
 `min 5 (target 0 - sum)`). -/
 theorem nctxOf_dig (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (v : Digest) (p i : Nat) :
@@ -3974,16 +3974,16 @@ theorem topEntry_orig (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : Nat
     Verify.Orig w (fun o => 7664 ≤ o ∧ o < layerEnd 0) s := by
   have hc' : c < 128 := by have := BC.nCopy_eq; omega
   have ha := topRowA_mem c hc'
-  have hal : 16104 ≤ topRowA c ∧ topRowA c ≤ 16376 := by
+  have hal : 16200 ≤ topRowA c ∧ topRowA c ≤ 16472 := by
     simp only [Nonbinary.aVals, List.mem_cons, List.not_mem_nil, or_false] at ha; omega
   obtain ⟨d, h12, hd⟩ := ht.dst (by decide +kernel)
   change (d + 16 = topRowA c ∧ WIT + BC.bufferTop 0 + 16 ≤ topRowA c) ∨ d = topRowA c + 48 at hd
-  rw [show BC.bufferTop 0 = 11848 from rfl] at hd
+  rw [show BC.bufferTop 0 = 11944 from rfl] at hd
   have ho := Orig_writeHash ht.orig a d h12 (by omega)
   have hu : Verify.Orig w (fun o => 7664 ≤ o ∧ o < layerEnd 0) (writeHash t a) :=
     fun j hj hp => ho j hj ⟨hp, Or.inl (by
       have hp2 := hp.2
-      have hle : layerEnd 0 = 11016 := rfl
+      have hle : layerEnd 0 = 11112 := rfl
       rw [hle] at hp2
       unfold WIT at *; omega)⟩
   exact hu.frame (fun j hj hp => he.frame.get (by unfold WIT WX at *; omega) (by norm_num [WIT, layerEnd] at *; omega))
@@ -3994,7 +3994,7 @@ theorem topEntry_bufferOrig (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c
     Verify.Orig w (fun o => BC.bufferStart 0 ≤ o ∧ o < BC.bufferTop 0) s := by
   have hc' : c < 128 := by have := BC.nCopy_eq; omega
   have ha := topRowA_mem c hc'
-  have hal : 16104 ≤ topRowA c ∧ topRowA c ≤ 16376 := by
+  have hal : 16200 ≤ topRowA c ∧ topRowA c ≤ 16472 := by
     simp only [Nonbinary.aVals, List.mem_cons, List.not_mem_nil, or_false] at ha; omega
   obtain ⟨d, h12, hd⟩ := ht.dst (by decide +kernel)
   change (d + 16 = topRowA c ∧ WIT + BC.bufferTop 0 + 16 ≤ topRowA c) ∨ d = topRowA c + 48 at hd
@@ -4003,7 +4003,7 @@ theorem topEntry_bufferOrig (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c
     fun j hj hp => ho j hj ⟨hp, Or.inl (by
       have hp2 := hp.2
       norm_num [BC.bufferTop] at hp2
-      rw [show BC.bufferTop 0 = 11848 from rfl] at hd
+      rw [show BC.bufferTop 0 = 11944 from rfl] at hd
       unfold WIT at *; omega)⟩
   exact hu.frame (fun j hj hp => he.frame.get (by unfold WIT WX at *; omega)
     (by norm_num [WIT, BC.bufferStart, BC.bufferTop] at *; omega))
@@ -4020,9 +4020,9 @@ theorem nctx_orig (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (v : Digest) (p : 
     all_goals omega
   · intro i hi k hk
     obtain ⟨hs8, hs1, -⟩ := NCtx.slot_props i (by omega)
-    have hs2 : Nonbinary.slot i + 16 ≤ 16104 := by unfold Nonbinary.slot; split <;> omega
-    have hbs : BC.bufferStart 0 = 11032 := rfl
-    have hbt : BC.bufferTop 0 = 11848 := rfl
+    have hs2 : Nonbinary.slot i + 16 ≤ 16200 := by unfold Nonbinary.slot; split <;> omega
+    have hbs : BC.bufferStart 0 = 11128 := rfl
+    have hbt : BC.bufferTop 0 = 11944 := rfl
     apply origW_of hb _
     · unfold WIT; omega
     · unfold WIT; omega
@@ -4041,7 +4041,7 @@ set_option linter.unusedSimpArgs false
 /-! ### Campaign T51: the top chains as the source program (moved here from `Compose`). -/
 theorem nctx_block (w : ClaudeWCT.W9.T3M.WBytes) (index : Nat) (v : Digest) (p i : Nat) :
     (nctxOf w index v p).blk i - Verify.WIT = ClaudeWCT.W9.T3M.chainBlock 0 i := by
-  change 14336 - 1872 + Nonbinary.topSlot i - Verify.WIT = 7664 + 16 * 42 + ClaudeWCT.W9.T3M.chainSlot 0 i
+  change 14432 - 1872 + Nonbinary.topSlot i - Verify.WIT = 7664 + 16 * 48 + ClaudeWCT.W9.T3M.chainSlot 0 i
   rw [NCtx.topSlot_eq]
   unfold Verify.WIT; omega
 /-- `bufferSafe_source` from the agreement on digits `j ≤ i` only (a rejected word runs data chains only). -/
@@ -4054,7 +4054,7 @@ theorem bufferSafe_source_le (c : NCtx) (digits : List Nat) (i : Nat) (hi : i < 
   · simp [hz]
   · rw [hd (i-1) (by omega), NCtx.topMax_eq]
     simp [hz]
-theorem bufferVal_source_le (c : NCtx) (digits : List Nat) (hS : c.S3 = 14336) (i : Nat) (hi : i < 51)
+theorem bufferVal_source_le (c : NCtx) (digits : List Nat) (hS : c.S3 = 14432) (i : Nat) (hi : i < 51)
     (hd : ∀ j, j ≤ i → digits.getD j 0 = c.dig j) :
     c.bufferVal i = ClaudeWCT.W9.T3M.wvalueFor c.w 0 digits i := by
   unfold NCtx.bufferVal ClaudeWCT.W9.T3M.wvalueFor
@@ -4131,12 +4131,12 @@ open SigGolfCandidate.T3 (Digest Layer route)
 set_option maxHeartbeats 800000
 set_option linter.unusedSimpArgs false
 def topChainRegs : List Reg := [.x10,.x12,.x25,.x3,.x14,.x15,.x7,.x29,.x18]
-/-- Campaign T51: the top chains write chain 0's terminal 32 bytes at `[15272, 15304)` (c0hi: the high half is
-`end_0` at 15288, the junk low half on the dead L1 leaf-buffer tail), the ends of chains 1..50 from 15320 on, and the
-chain blocks. The leaf tweak `[15304, 15320)` is never written. -/
-def topChainWrites (A : Nat) : Prop := (15272 ≤ A ∧ A < 15304) ∨ (15320 ≤ A ∧ A < 16136) ∨ (12592 ≤ A ∧ A < 15288)
+/-- Campaign T51: the top chains write chain 0's terminal 32 bytes at `[15368, 15400)` (c0hi: the high half is
+`end_0` at 15384, the junk low half on the dead L1 leaf-buffer tail), the ends of chains 1..50 from 15416 on, and the
+chain blocks. The leaf tweak `[15400, 15416)` is never written. -/
+def topChainWrites (A : Nat) : Prop := (15368 ≤ A ∧ A < 15400) ∨ (15416 ≤ A ∧ A < 16232) ∨ (12688 ≤ A ∧ A < 15384)
 /-- Campaign T51: the top leaf's known registers (`leafK 0` keeps `t0 = 0` but not main's `s2 = 0xFFF`: the g0 body
-loads `s2 = 14336`). -/
+loads `s2 = 14432`). -/
 theorem topLeafK_of (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : Nat) (t s0 s : MachineState)
     (a : BitVec 256) (ht : BC.EncPre w pk index 0 c t)
     (he : TopEntry (writeHash t a) (T3.TopChoice.read (ClaudeWCT.W9.T3M.wtopHigh w) a) (trPc 0 c) s0)
@@ -4177,7 +4177,7 @@ theorem topLeafReady_of (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : N
   have hk := topLeafK_of w pk index c t s0 s a ht he hr h15 h18
   have hc' : c < 128 := by have := BC.nCopy_eq; omega
   have ha := topRowA_mem c hc'
-  have hal : 16104 ≤ topRowA c ∧ topRowA c ≤ 16376 ∧ topRowA c % 8 = 0 := by
+  have hal : 16200 ≤ topRowA c ∧ topRowA c ≤ 16472 ∧ topRowA c % 8 = 0 := by
     simp only [Nonbinary.aVals, List.mem_cons, List.not_mem_nil, or_false] at ha; omega
   obtain ⟨d,h12,hd⟩ := ht.dst (by decide +kernel)
   change (d + 16 = topRowA c ∧ WIT + BC.bufferTop 0 + 16 ≤ topRowA c) ∨ d = topRowA c + 48 at hd
@@ -4221,12 +4221,12 @@ theorem topLeafReady_of (w : ClaudeWCT.W9.T3M.WBytes) (pk : Digest) (index c : N
       unfold topChainWrites WIT
       omega)
   · -- C3: the top leaf tweak's high word is witness memory
-    have h1 : s.getMem (BitVec.ofNat 64 15312) = t.getMem (BitVec.ofNat 64 15312) := by
+    have h1 : s.getMem (BitVec.ofNat 64 15408) = t.getMem (BitVec.ofNat 64 15408) := by
       rw [hf.get (by omega) (by unfold topChainWrites; omega), he.frame.get (by omega) (by omega),
-        writeHash_frame t a d 15312 h12 (by omega) (by omega)
-          (Or.inl (by rw [show BC.bufferTop 0 = 11848 from rfl] at hd; unfold WIT at hd; omega))]
-    have hlb0 : ClaudeWCT.W9.T3M.leafBufferBase 0 = 11032 := rfl
-    have hhi := ht.bufferOrig.hi 11048 (by decide) (by unfold WX; decide) ⟨by decide, by decide⟩
+        writeHash_frame t a d 15408 h12 (by omega) (by omega)
+          (Or.inl (by rw [show BC.bufferTop 0 = 11944 from rfl] at hd; unfold WIT at hd; omega))]
+    have hlb0 : ClaudeWCT.W9.T3M.leafBufferBase 0 = 11128 := rfl
+    have hhi := ht.bufferOrig.hi 11144 (by decide) (by unfold WX; decide) ⟨by decide, by decide⟩
     unfold ClaudeWCT.W9.T3M.wleafHigh; rw [hlb0]
     exact h1.trans hhi
 end SigGolfCandidate.T3M
@@ -4260,7 +4260,7 @@ def mkShp (lay ci sh : Nat) : Nat :=
 /-- C2: every lower fold writes its packed tweak word from an immediate (`addi gp,t3,K; sd gp,16(a0)`), so it costs
 like the old register-heap levels; the top tree keeps register heaps on its last four levels only (C40: the
 height-9 labels come from s11, ra or the fold's own window/answer pointer). -/
-def mkReg (lay l : Nat) : Bool := decide (lay ≠ 0 ∨ hL lay ≤ l + 4)
+def mkReg (lay l : Nat) : Bool := decide (lay ≠ 0 ∨ hL lay ≤ l + 5)
 /-- Words of the level-`l` block (its ecall included). C4 top: one label store per level (`srli gp,s7,6+l; sd gp,16(a0)`
 in the lower copy, `addi gp,zero,heap; sd gp,16(a0)` or `sd REG,16(a0)` in the upper copy); the last level (11) counts
 a virtual `addi a2` (`mkMove 0 11 = 0`). -/
@@ -4271,16 +4271,20 @@ def mkOff (lay ci : Nat) : Nat → Nat
   | kk + 1 => mkOff lay ci kk + mkWords lay (mkLo lay ci + kk)
 /-- C38 (layer-1 replan): bit `kk` of row `sh` is set when the level-`kk` fold of layer-1 copy `sh` omits its
 `addi a2` (its answer lands where the previous answer was delivered). -/
-def l1SkipMask : List Nat := [0,1,2,2,4,5,5,4,8,9,9,8,8,9,9,8,16,17,17,16,4,5,5,4,4,5,5,4,16,17,17,16,16,17,17,16,4,5,5,4,8,9,9,8,8,9,9,8,8,9,9,8,4,5,5,4,4,5,5,4,32,33,33,32,32,33,33,32,4,5,5,4,8,9,9,8,8,9,9,8,16,17,17,16,4,5,5,4,4,5,5,4,16,17,17,16,16,17,17,16,4,5,5,4,8,9,9,8,8,9,9,8,8,9,9,8,4,5,5,4,4,5,5,4,2,2,1,0]
+def l1SkipMask : List Nat := [0,1,2,2,4,5,5,4,8,9,10,10,10,10,9,8,16,17,18,18,20,21,21,20,20,21,21,20,18,18,17,16,16,17,18,18,20,21,21,20,40,41,41,40,40,41,41,40,40,41,41,40,36,37,37,36,36,37,37,36,34,34,33,32,32,33,34,34,36,37,37,36,40,41,41,40,40,41,41,40,40,41,41,40,20,21,21,20,20,21,21,20,18,18,17,16,16,17,18,18,20,21,21,20,20,21,21,20,10,10,9,8,8,9,10,10,10,10,5,4,4,5,5,4,2,2,1,0]
+def l2SkipMask : List Nat := [0,1,2,2,4,5,5,4,8,9,10,10,10,10,9,8,16,17,18,18,20,21,21,20,20,21,21,20,18,18,17,16,16,17,18,18,20,21,21,20,20,21,21,20,10,10,9,8,8,9,10,10,10,10,5,4,4,5,5,4,2,2,1,0]
+def l3SkipMask : List Nat := [0,1,2,2,4,5,5,4,8,9,9,8,8,9,9,8,16,17,2,18,2,18,5,4,16,17,17,16,16,17,17,16,16,17,2,18,2,18,5,4,8,9,9,8,8,9,9,8,8,9,9,8,4,5,5,4,4,5,5,4,2,2,1,0]
 /-- Compact a top chunk after omitting its redundant first-node destination setup. -/
 def lowerSkipAt (lay sh kk : Nat) : Nat :=
   if lay = 1 then l1SkipMask.getD (sh % 128) 0 / 2 ^ kk % 2
-  else if (lay = 2 ∨ lay = 3) ∧ kk = 0 ∧ (sh % 4 = 1 ∨ sh % 4 = 2) then 1 else 0
+  else if lay = 2 then l2SkipMask.getD (sh % 64) 0 / 2 ^ kk % 2
+  else if lay = 3 then l3SkipMask.getD (sh % 64) 0 / 2 ^ kk % 2
+  else 0
 /-- C39 (top replan): bit `kk` of row `r` is set when the level-`kk` fold of line A (top levels 0..5, lower copy `r`)
 omits its `addi a2`. -/
-def topSkipA : List Nat := [0,1,1,2,2,5,5,4,4,5,5,2,2,9,9,8,8,9,9,2,2,9,9,8,4,5,5,2,2,17,17,16,0,17,17,16,16,17,17,16,16,17,17,16,16,17,17,16,0,1,1,2,2,1,1,0,0,1,1,2,2,2,1,0]
+def topSkipA : List Nat := [0,1,1,2,4,5,5,4,8,9,9,10,10,9,9,8,8,9,9,10,10,21,21,20,20,21,21,20,18,18,17,16,16,17,18,18,18,21,21,20,20,21,21,20,10,18,9,8,8,9,10,10,10,5,5,4,4,5,5,4,2,2,1,0]
 /-- C39: the same for line B (top levels 6..11, upper copy `r`). -/
-def topSkipB : List Nat := [0,1,1,2,0,1,1,4,0,1,1,2,0,1,1,8,0,1,1,2,0,2,1,0,0,1,1,0,0,1,1,0,0,1,1,2,0,1,1,4,0,1,1,2,0,1,1,8,0,1,1,0,0,1,1,0,0,1,1,2,0,1,1,0]
+def topSkipB : List Nat := [0,1,1,2,4,5,5,4,4,9,10,10,10,9,9,8,8,9,10,10,16,17,9,4,20,21,21,20,18,17,17,16,16,17,17,18,18,21,21,20,20,21,21,20,10,9,9,8,8,9,10,10,10,5,5,8,4,5,5,2,2,1,1,0]
 def mkPairSkip (lay ci sh kk : Nat) : Nat :=
   if lay = 0 then (if ci = 0 then topSkipA else topSkipB).getD (sh % 64) 0 / 2 ^ kk % 2 else lowerSkipAt lay sh kk
 theorem mkPairSkip_top5 (ci sh : Nat) : mkPairSkip 0 ci sh 5 = 0 := by
@@ -4307,11 +4311,11 @@ def mkDst (lay leaf : Nat) : Nat := if lay = 0 then mkCur 0 leaf 11 (leaf / 2048
 def mkMove (lay level : Nat) : Nat := if lay = 0 ∧ level = 11 then 0 else 1
 def mkHeap (lay ci sh l : Nat) : Nat := (2 ^ hL lay + sh * 2 ^ mkLo lay ci) / 2 ^ (l + 1)
 def mkK (lay : Nat) : List (Reg × Word) :=
-  gkL lay ++ (if lay = 0 then [(.x6, 520192), (.x1, BitVec.ofNat 64 M1c), (.x27, 0x3fe00)] else []) ++ [(if lay = 0 then (.x4, BitVec.ofNat 64 s3v) else (.x4, BitVec.ofNat 64 (bufferBias lay))), (.x13, 989954),
+  gkL lay ++ (if lay = 0 then [(.x6, 520192), (.x1, BitVec.ofNat 64 M1c), (.x27, 0x3fe00), (.x9, 0x7fc01)] else []) ++ [(if lay = 0 then (.x4, BitVec.ofNat 64 s3v) else (.x4, BitVec.ofNat 64 (bufferBias lay))), (.x13, 989954),
     (.x19, 3872399363), (.x20, 863236), (.x2, BitVec.ofNat 64 0xffbde0), (.x26, 3459609196449497094), (.x5, 0)] ++
     (if lay = 0 then [] else [(.x2, BitVec.ofNat 64 0xffbde0)])
 def mkKc (lay : Nat) : List (Reg × Word) :=
-  gkL lay ++ (if lay = 0 then [(.x6, 520192), (.x1, BitVec.ofNat 64 M1c), (.x27, 0x3fe00)] else []) ++ [(if lay = 0 then (.x4, BitVec.ofNat 64 s3v) else (.x4, BitVec.ofNat 64 (bufferBias lay))), (.x13, 989954),
+  gkL lay ++ (if lay = 0 then [(.x6, 520192), (.x1, BitVec.ofNat 64 M1c), (.x27, 0x3fe00), (.x9, 0x7fc01)] else []) ++ [(if lay = 0 then (.x4, BitVec.ofNat 64 s3v) else (.x4, BitVec.ofNat 64 (bufferBias lay))), (.x13, 989954),
     (.x19, 3872399363), (.x20, 863236), (.x2, BitVec.ofNat 64 0xffbde0), (.x26, 3459609196449497094), (.x5, 0)]
 def mkKeep : List Reg := [.x4, .x1, .x2, .x16, .x17, .x9, .x24, .x23, .x6, .x25, .x27, .x29, .x31]
 def mkEntSpec (lay ci sh : Nat) : Spec := let st := 1; ⟨[], [], mkShp lay ci sh + 1, true, st, [], none, st⟩
@@ -4319,7 +4323,7 @@ def mkEntPost (lay ci sh : Nat) : List (Reg × Word) :=
   mkKc lay ++ [(.x12, BitVec.ofNat 64 (mkCur lay (mkLeafOf lay ci sh) (mkLo lay ci) (sh % 2)))]
 def mkEntKeep : List Reg := mkKeep ++ [.x10, .x11, .x14, .x4, .x28]
 def mkEntK (lay ci : Nat) : List (Reg × Word) :=
-  mkKc lay ++ (if lay = 0 ∧ ci = 1 then [(.x12, BitVec.ofNat 64 12512)] else [])
+  mkKc lay ++ (if lay = 0 ∧ ci = 1 then [(.x12, BitVec.ofNat 64 12480)] else [])
 def mkEntCheck (lay ci sh : Nat) : Bool :=
   mkSpecB [] [] (gkL lay) (mkEntK lay ci) [] (mkTabW lay ci sh) [] (mkEntSpec lay ci sh) [] (mkEntPost lay ci sh) mkEntKeep
 def mkHeapE (lay ci sh l : Nat) : E :=
@@ -4387,8 +4391,8 @@ def mkBlockCheck (lay ci sh : Nat) : Bool :=
   mkEntCheck lay ci sh && (List.range (mkBits lay ci)).all (mkLvlCheck lay ci sh)
 def mkChunkCheck (lay ci lo n : Nat) : Bool := (List.range' lo n).all (mkBlockCheck lay ci)
 /-- Root comparison in the relocated final chunk; it reads the root written by upper copy `c`. -/
-def cmpPc (c : Nat) : Nat := finalShape.getD c 0 + 27 - ClaudeWCT.WCT9.CanonicalPolicy.topSaveB c
-def cmpDst (c : Nat) : Nat := 11920 + 16 * topRootSlot.getD c 0
+def cmpPc (c : Nat) : Nat := finalShape.getD c 0 + 26 - ClaudeWCT.WCT9.CanonicalPolicy.topSaveB c
+def cmpDst (c : Nat) : Nat := mkCur 0 (c * 64) 11 (c / 32 % 2)
 def cmpK (c : Nat) : List (Reg × Word) := gkL 0 ++ [(.x12, BitVec.ofNat 64 (cmpDst c))]
 def cmpBr1 (c : Nat) (d : Bool) : Br := ⟨.ne, .ld (kw (cmpDst c)), .ld (kw 160), d⟩
 def cmpBr2 (c : Nat) (d : Bool) : Br := ⟨.ne, .ld (kw (cmpDst c + 8)), .ld (kw 168), d⟩
@@ -4593,7 +4597,7 @@ open SigGolfCandidate.T3M.Verify
 C4: the top route is checked like the lower ones (its plan has two lines, so all 4096 leaves are checked); a top left
 child at window slot 0 writes its junk low half at slot -1 (the end of the FTS area), so the `1 ≤ plan` fact is only
 claimed for the lower layers, where slot -1 is the layer below. -/
-def mkPS (lay : Nat) : Nat := [42,25,20,20].getD lay 0
+def mkPS (lay : Nat) : Nat := [48,27,24,23].getD lay 0
 def mkSib (lay leaf j : Nat) : Nat := plan lay leaf j + 3 * (1 - leaf / 2 ^ j % 2)
 def mkCs (lay leaf j : Nat) : Nat := plan lay leaf j + 3 * (leaf / 2 ^ j % 2)
 /-- Slots the fold window of level `j` still needs from the witness: the pad and the sibling. -/
@@ -4628,28 +4632,28 @@ private def pA (r j : Nat) := (topPlanA.getD r []).getD j 0
 private def pB (r j : Nat) := (topPlanB.getD r []).getD j 0
 private def bit (r j : Nat) := r / 2^j % 2
 private theorem checkA : ∀ r < 64,
-    (∀ j < 6, 20 ≤ pA r j ∧ pA r j ≤ 38) ∧
+    (∀ j < 6, 24 ≤ pA r j ∧ pA r j ≤ 44) ∧
     (∀ i < 6, ∀ j < 6, i ≤ j → ∀ s ∈ need (pA r j) (bit r j), s ∉ writes (pA r i) (bit r i)) ∧
     (∀ i < 6, ∀ j < 6, i < j → ∀ s ∈ need (pA r j) (bit r j), s ≠ pA r i + 1) ∧
-    (∀ j < 6, ∀ s ∈ writes (pA r j) (bit r j), 20 ≤ s) := by
+    (∀ j < 6, ∀ s ∈ writes (pA r j) (bit r j), 24 ≤ s) := by
   have h : ∀ r : Fin 64,
-    (∀ j : Fin 6, 20 ≤ pA r j ∧ pA r j ≤ 38) ∧
+    (∀ j : Fin 6, 24 ≤ pA r j ∧ pA r j ≤ 44) ∧
     (∀ i : Fin 6, ∀ j : Fin 6, i ≤ j → ∀ s ∈ need (pA r j) (bit r j), s ∉ writes (pA r i) (bit r i)) ∧
     (∀ i : Fin 6, ∀ j : Fin 6, i < j → ∀ s ∈ need (pA r j) (bit r j), s ≠ pA r i + 1) ∧
-    (∀ j : Fin 6, ∀ s ∈ writes (pA r j) (bit r j), 20 ≤ s) := by
+    (∀ j : Fin 6, ∀ s ∈ writes (pA r j) (bit r j), 24 ≤ s) := by
     simp only [need, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
     decide +kernel
   simpa only [Fin.forall_iff, Fin.mk_le_mk, Fin.mk_lt_mk] using h
 private theorem checkB : ∀ r < 64,
-    (∀ j < 6, pB r j ≤ 17) ∧
+    (∀ j < 6, pB r j ≤ 21) ∧
     (∀ i < 6, ∀ j < 6, i ≤ j → ∀ s ∈ need (pB r j) (bit r j), s ∉ writes (pB r i) (bit r i)) ∧
     (∀ i < 6, ∀ j < 6, i < j → ∀ s ∈ need (pB r j) (bit r j), s ≠ pB r i + 1) ∧
-    (∀ j < 6, ∀ s ∈ need (pB r j) (bit r j), s ≤ 19) := by
+    (∀ j < 6, ∀ s ∈ need (pB r j) (bit r j), s ≤ 23) := by
   have h : ∀ r : Fin 64,
-    (∀ j : Fin 6, pB r j ≤ 17) ∧
+    (∀ j : Fin 6, pB r j ≤ 21) ∧
     (∀ i : Fin 6, ∀ j : Fin 6, i ≤ j → ∀ s ∈ need (pB r j) (bit r j), s ∉ writes (pB r i) (bit r i)) ∧
     (∀ i : Fin 6, ∀ j : Fin 6, i < j → ∀ s ∈ need (pB r j) (bit r j), s ≠ pB r i + 1) ∧
-    (∀ j : Fin 6, ∀ s ∈ need (pB r j) (bit r j), s ≤ 19) := by
+    (∀ j : Fin 6, ∀ s ∈ need (pB r j) (bit r j), s ≤ 23) := by
     simp only [need, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
     decide +kernel
   simpa only [Fin.forall_iff, Fin.mk_le_mk, Fin.mk_lt_mk] using h
@@ -4669,7 +4673,7 @@ private theorem plan_high (r j : Nat) (hj : 6≤j) : plan 0 r j = pB (r/64%64) (
 private theorem bit_high' (r j : Nat) (hj : 6≤j) (hj' : j<12) : bit r j = bit (r/64%64) (j-6) := by
   have h := bit_high r (j-6) (by omega)
   simpa only [show 6+(j-6)=j by omega] using h
-private theorem plan_bounds (r j : Nat) (hj : j<12) : plan 0 r j ≤ 38 := by
+private theorem plan_bounds (r j : Nat) (hj : j<12) : plan 0 r j ≤ 44 := by
   by_cases h : j<6
   · rw [plan_low r j h]
     exact ((checkA _ (Nat.mod_lt _ (by decide))).1 j h).2
@@ -4685,13 +4689,13 @@ private theorem separation (r i j s : Nat) (hi : i<12) (hj : j<12) (hij : i≤j)
       rw [plan_low r i ha, bit_low r i ha]
       exact ⟨(checkA _ (Nat.mod_lt _ (by decide))).2.1 i ha j hb hij s hs,
         fun h => (checkA _ (Nat.mod_lt _ (by decide))).2.2.1 i ha j hb h s hs⟩
-    · have hsmall : s≤19 := by
+    · have hsmall : s≤23 := by
         rw [plan_high r j (by omega), bit_high' r j (by omega) hj] at hs
         exact (checkB _ (Nat.mod_lt _ (by decide))).2.2.2 (j-6) (by omega) s hs
-      have hlarge : 20≤plan 0 r i := by
+      have hlarge : 24≤plan 0 r i := by
         rw [plan_low r i ha]
         exact ((checkA _ (Nat.mod_lt _ (by decide))).1 i ha).1
-      have hw20 : ∀ x ∈ writes (plan 0 r i) (bit r i), 20 ≤ x := by
+      have hw20 : ∀ x ∈ writes (plan 0 r i) (bit r i), 24 ≤ x := by
         rw [plan_low r i ha, bit_low r i ha]
         exact (checkA _ (Nat.mod_lt _ (by decide))).2.2.2 i ha
       constructor
@@ -4726,14 +4730,14 @@ private theorem route_fast (r : Nat) : mkRouteOk 0 r = true := by
   · intro k hk
     refine ⟨?_, by simp⟩
     have h := plan_bounds r k hk
-    change plan 0 r k+4 ≤42
+    change plan 0 r k+4 ≤48
     omega
   · intro s hs
     obtain ⟨j,hj,_,hsj⟩ := need_mem r 0 s hs
     constructor
     · have h := (need_bounds _ _ _ hsj).2
       have hp := plan_bounds r j hj
-      change s+1≤42
+      change s+1≤48
       omega
     · exact (separation r 0 j s (by decide) hj (Nat.zero_le _) hsj).1
   · intro k hk s hs

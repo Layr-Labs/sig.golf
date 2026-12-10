@@ -44,12 +44,9 @@ theorem submission_terminates (P : Pending I) : (submission I).Terminates := by
   | expand => obtain ⟨m,pk,s⟩:=input;exact P.expand_terminates hash m pk s
   | verify => obtain ⟨m,pk,w⟩:=input;exact P.verify_terminates hash m pk w
 
-theorem witnessCycles_eq : witnessCycles (submission I).sizes.witness=85 := by
-  change witnessCycles 21756=85
+theorem witnessCycles_eq : witnessCycles (submission I).sizes.witness=86 := by
+  change witnessCycles 22012=86
   decide
-
-theorem claimedC_eq : claimedC=verifyCycleBound+witnessCycles (submission I).sizes.witness := by
-  rw [witnessCycles_eq];decide
 
 theorem submission_verificationBound (E : EncodingFacts) (F : SourceQueries) (P : Pending I) :
     (submission I).VerificationBound 6960 := by
@@ -3695,7 +3692,7 @@ def topNodeProg (level heap : Nat) (l r : Digest) : T3.M Digest :=
 
 /-- Cycle bound of one node at height `h` (`h = 12`: the root, no nonce). C42: the label remap of heaps 4/5/6 adds up
 to 10 steps (`KeygenLabel.result_count`); C47: +4 (the label chain's heap-3/5 classes, `sub120_full` 66 -> 70). -/
-def nodeW (h : Nat) : Nat := if h = 12 then 95 else 121 + 21 * (topNonceCap h - 1)
+def nodeW (h : Nat) : Nat := if h = 12 then 151 else 177 + 21 * (topNonceCap h - 1)
 
 theorem nonceBytes_zero : nonceBytes 0 = zero16 := by decide
 theorem nodeHash_top (heap : Nat) (l r : Digest) :
@@ -3727,7 +3724,7 @@ include hpre htop hh12
 theorem node_prefix {ℓ : Nat} (hl : ℓ < 12) {levels : List (List Digest)} {pre : List Digest}
     (hi : pre.length < 2 ^ (12 - ℓ - 1)) {t : MachineState} (ht : TNodeInv s0 B ℓ levels pre t)
     (hpc : t.pc = pcOf 235) :
-    ∃ t2 n, n ≤ 72 ∧ Steps image t n n t2 ∧ t2.pc = pcOf 263 ∧
+    ∃ t2 n, n ≤ 128 ∧ Steps image t n n t2 ∧ t2.pc = pcOf 263 ∧
       t2.getReg .x10 = BitVec.ofNat 64 NODE ∧ t2.getReg .x11 = BitVec.ofNat 64 64 ∧
       t2.getMem (BitVec.ofNat 64 (NODE + 32)) = 0 ∧
       T2Facts t2 B.arena (2 ^ (12 - ℓ - 1) + pre.length) ((levels.getD ℓ []).getD (2 * pre.length) 0)
@@ -4946,7 +4943,7 @@ theorem run_keygen_congr {sA wA sB wB c : Nat} {lA lB : Layout} {iA iB : Phase �
   rfl
 theorem keygen_run_eq (hadm : (submission I).Admissible) (sk : SecretKey) :
     (submission I).run .keygen sk = SigGolfCandidate.T3M.submission.run .keygen sk := by
-  have hvA : ((submission I).image .keygen).Valid ⟨5310, 21756, 131072⟩ ⟨0x65A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩ :=
+  have hvA : ((submission I).image .keygen).Valid ⟨5310, 22012, 131072⟩ ⟨0x66A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩ :=
     hadm.2 .keygen
   have hvB : (SigGolfCandidate.T3M.submission.image .keygen).Valid
       ⟨SigGolfCandidate.T3M.submission.sizes.signature, SigGolfCandidate.T3M.submission.sizes.witness, 131072⟩
@@ -4964,7 +4961,7 @@ open ClaudeWCT.W9.T3M (Images)
 variable (I : Images)
 theorem keygen_run_eq (hadm : (submission I).Admissible) (sk : SecretKey) :
     (submission I).run .keygen sk = SigGolfCandidate.T3M.submission.run .keygen sk := by
-  have hvA : ((submission I).image .keygen).Valid ⟨5186, 21756, 131072⟩ ⟨0x65A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩ :=
+  have hvA : ((submission I).image .keygen).Valid ⟨5186, 22012, 131072⟩ ⟨0x66A0, 0x80, 0xa0, 0x80000, 0x7000, 0x10A0⟩ :=
     hadm.2 .keygen
   have hvB : (SigGolfCandidate.T3M.submission.image .keygen).Valid
       ⟨SigGolfCandidate.T3M.submission.sizes.signature, SigGolfCandidate.T3M.submission.sizes.witness, 131072⟩

@@ -1974,7 +1974,7 @@ theorem hdrMarker_ne_zero {input : HashInput} {hdr : Digest}
   unfold tweakMarker at hm
   unfold tweakLow
   omega
-theorem hdrMarker_ne_digest_of_byte0 {input : HashInput} (h : hdrByte0 input ≠ 128) : hdrMarker input ≠ 25984 := by
+theorem hdrMarker_ne_digest_of_byte0 {input : HashInput} (h : hdrByte0 input ≠ 128) : hdrMarker input ≠ 26240 := by
   unfold hdrMarker
   intro h0
   have hd := T3M.readLE_div_mod ((Extract.hdrBlock input).take 8) 0
@@ -1987,30 +1987,30 @@ theorem hdrMarker_ne_digest_of_byte0 {input : HashInput} (h : hdrByte0 input ≠
   rfl
 theorem hdrMarker_ne_digest {input : HashInput} {hdr : Digest}
     (h : Extract.hdrBlock input = SphincsSecurity.bytesLE 16 hdr) (hm : tweakMarker hdr ≠ 128) :
-    hdrMarker input ≠ 25984 := by
+    hdrMarker input ≠ 26240 := by
   rw [hdrMarker_eq h]
   unfold tweakMarker at hm
   unfold tweakLow
   omega
 theorem chainHeader_low_ne_digest (lay : Layer) (tree leaf i step : Nat) :
-    tweakLow (chainHeader lay tree leaf i step) ≠ 25984 := by
+    tweakLow (chainHeader lay tree leaf i step) ≠ 26240 := by
   intro he
   have hc := chainHeader_low_ge28 lay tree leaf i step
   unfold tweakLow at he
   rw [he] at hc
   norm_num at hc
 theorem hdrMarker_digestInput (rho : Digest) (m : Message) (c : BitVec 32) :
-    hdrMarker (pad64 (digestInput rho m c)) = 25984 := by
+    hdrMarker (pad64 (digestInput rho m c)) = 26240 := by
   rw [hdrMarker_eq (hdrBlock_digestInput rho m c), digestHeader_lowNat]
 def NotDigestQ : T3.Spec.Domain → Prop
-  | .inl (.inr input) => hdrMarker input ≠ 25984
+  | .inl (.inr input) => hdrMarker input ≠ 26240
   | _ => True
 theorem projHash_ok_marker (high : Bool) {input : HashInput} {hdr : Digest}
-    (h : Extract.hdrBlock (pad64 input) = SphincsSecurity.bytesLE 16 hdr) (hm : tweakLow hdr ≠ 25984) :
+    (h : Extract.hdrBlock (pad64 input) = SphincsSecurity.bytesLE 16 hdr) (hm : tweakLow hdr ≠ 26240) :
     AllQueriesSatisfy (projHash high input) NotDigestQ := by
   unfold projHash publicHash
   apply SourceQueries.bind_allowed
-  · exact (allQueriesSatisfy_query_iff _ _).mpr (show hdrMarker (pad64 input) ≠ 25984 by rw [hdrMarker_eq h]; exact hm)
+  · exact (allQueriesSatisfy_query_iff _ _).mpr (show hdrMarker (pad64 input) ≠ 26240 by rw [hdrMarker_eq h]; exact hm)
   · intro _; exact SourceQueries.pure_allowed _ _
 theorem shortHash_ok_marker {input : HashInput} {hdr : Digest}
     (h : Extract.hdrBlock (pad64 input) = SphincsSecurity.bytesLE 16 hdr) (hm : tweakMarker hdr ≠ 128) :
@@ -2036,7 +2036,7 @@ theorem chain_ok (lay : Layer) (tree leaf i start count : Nat) (value : Digest) 
   unfold shortHash publicHash
   apply SourceQueries.bind_allowed
   · apply (allQueriesSatisfy_query_iff _ _).mpr
-    change hdrMarker (pad64 (chainInput lay tree leaf i step v)) ≠ 25984
+    change hdrMarker (pad64 (chainInput lay tree leaf i step v)) ≠ 26240
     rw [chainInput_padded]
     rw [hdrMarker_eq (show Extract.hdrBlock (chainInput lay tree leaf i step v) =
       SphincsSecurity.bytesLE 16 (chainHeader lay tree leaf i step) from chainInput_header _ _ _ _ _ _)]
@@ -2060,7 +2060,7 @@ theorem topChain_ok (leaf i start count : Nat) (value : Digest) :
       unfold topChainInput; split
       · simp [zero16, List.append_assoc, SphincsSecurity.bytesLE_length]
       · exact chainInput_header _ _ _ _ _ _
-    change hdrMarker (pad64 (topChainInput leaf i step v)) ≠ 25984
+    change hdrMarker (pad64 (topChainInput leaf i step v)) ≠ 26240
     rw [hpad]
     rw [hdrMarker_eq hhdr]
     exact chainHeader_low_ne_digest _ _ _ _ _
@@ -5374,9 +5374,9 @@ theorem searchLimit_lower {lay : Layer} (h : lay ≠ 0) : lowerSearchLimit ≤ s
 theorem searchLimit_le (lay : Layer) : searchLimit lay ≤ counterLimit := by
   unfold searchLimit counterLimit
   fin_cases lay <;> simp
-theorem searchLimit_values : searchLimit 0 = 2 ^ 21 ∧ searchLimit 1 = 7 * 2 ^ 18 ∧ searchLimit 2 = 7 * 2 ^ 18 ∧
-    searchLimit 3 = 27 * 2 ^ 17 := by decide
-theorem lowerSearchLimit_eq : lowerSearchLimit = 7 * 2 ^ 18 := rfl
+theorem searchLimit_values : searchLimit 0 = 9 * 2 ^ 17 ∧ searchLimit 1 = 3 * 2 ^ 19 ∧ searchLimit 2 = 13 * 2 ^ 18 ∧
+    searchLimit 3 = 13 * 2 ^ 18 := by decide
+theorem lowerSearchLimit_eq : lowerSearchLimit = 3 * 2 ^ 19 := rfl
 theorem chainCount_top : chainCount 0 = 51 := rfl
 theorem dataDigits_top_length (answer : Digest) : (dataDigits 0 answer).length = 50 := by
   simp [dataDigits, dataCount]
@@ -8512,10 +8512,10 @@ theorem lowerTweak_low_lt {heap : Nat} (hh : heap < 128) (lay tree : Nat) :
   have := lowerTweak_cases hh lay tree
   have := lowerTweak_toNat_lt lay tree heap
   omega
-/-- C41: the low word of an honest lower node tweak is never the digest label 25984 (a pair label is in `[4096, 8192)`
+/-- C41: the low word of an honest lower node tweak is never the digest label 26240 (a pair label is in `[4096, 8192)`
 or `≥ 2 ^ 17`, a packed word `≥ 2 ^ 28`). -/
 theorem lowerTweak_low_ne_digest {heap : Nat} (hh : heap < 128) (lay tree : Nat) :
-    (lowerTweak lay tree heap).toNat % 2 ^ 64 ≠ 25984 := by
+    (lowerTweak lay tree heap).toNat % 2 ^ 64 ≠ 26240 := by
   have := lowerTweak_cases hh lay tree
   have := (lowerTweak lay tree heap).isLt
   omega
@@ -12029,19 +12029,22 @@ open SigGolfCandidate.T3 ClaudeWCT.WCT9
 
 def ownSave (index lay : Nat) : Nat := CanonicalPolicy.lowerPathSave lay (route index (Fin.ofNat 4 lay)).1
 
-def pool (index : Nat) : Nat := 86-CanonicalPolicy.topPathSave (route index 0).1
+def pool (index : Nat) : Nat := 90-CanonicalPolicy.topPathSave (route index 0).1
 
 def r1 (index c0 : Nat) : Nat := pool index-c0-ownSave index 1
 def r2 (index c0 c1 : Nat) : Nat := r1 index c0-c1-ownSave index 2
 def r3 (index c0 c1 c2 : Nat) : Nat := r2 index c0 c1-c2-ownSave index 3
 
-theorem pool_bounds (index : Nat) : 83≤pool index ∧ pool index≤86 := by
-  have := CanonicalPolicy.topPathSave_le_three (route index 0).1
+theorem pool_bounds (index : Nat) : 84≤pool index ∧ pool index≤90 := by
+  have := CanonicalPolicy.topPathSave_le_six (route index 0).1
   unfold pool
   omega
 
-theorem ownSave_le_two (index lay : Nat) : ownSave index lay≤2 :=
-  CanonicalPolicy.lowerPathSave_le_two _ _
+theorem ownSave_le_three (index lay : Nat) : ownSave index lay≤3 :=
+  CanonicalPolicy.lowerPathSave_le_three _ _
+
+theorem ownSave_three_le_two (index : Nat) : ownSave index 3≤2 :=
+  CanonicalPolicy.lowerPathSave_three_le_two _
 
 end SigGolfCandidate.Research.SharedForest.LocalRoute
 
@@ -12052,7 +12055,7 @@ open SigGolfCandidate.T3.Correctness
 /-- Canonical root credit depends only on the top WOTS leaf's own address. -/
 def requiredCredit (index : Nat) : Nat := LocalRoute.pool index
 
-theorem requiredCredit_bounds (index : Nat) : 83 ≤ requiredCredit index ∧ requiredCredit index ≤ 86 :=
+theorem requiredCredit_bounds (index : Nat) : 84 ≤ requiredCredit index ∧ requiredCredit index ≤ 90 :=
   LocalRoute.pool_bounds index
 
 /-- The next lower floor credits only that key's own public leaf address. -/
@@ -12811,12 +12814,12 @@ end SigGolfCandidate.Research.SharedForest
 namespace SigGolfCandidate.Research.SharedForest
 open SigGolfCandidate.T3 ClaudeWCT.WCT9
 
-theorem firstThreshold_window : ∀ r : Fin 68,
+theorem firstThreshold_window : ∀ r : Fin 72,
     Policy75Safe23.threshold 1 r.val < 21 ∧
-      r.val - Policy75Safe23.threshold 1 r.val ≤ 47 := by
+      r.val - Policy75Safe23.threshold 1 r.val ≤ 51 := by
   decide +kernel
 
-theorem secondThreshold_window : ∀ r : Fin 48,
+theorem secondThreshold_window : ∀ r : Fin 52,
     Policy75Safe23.threshold 2 r.val < 27 ∧
       r.val - Policy75Safe23.threshold 2 r.val ≤ 26 := by
   decide +kernel
@@ -13173,11 +13176,11 @@ theorem canonical_four_residual (d0 d1 d2 d3 : List Nat) (l0 l1 l2 l3 : Bool)
     CanonicalPolicy.nextResidual (CanonicalPolicy.nextResidual
       (CanonicalPolicy.nextResidual (CanonicalPolicy.nextResidual 72 0 l0 d0) 1 l1 d1) 2 l2 d2) 3 l3 d3 = 0 := by
   let r1 := CanonicalPolicy.nextResidual 72 0 l0 d0
-  have hr1 : r1 < 68 := by dsimp [r1, CanonicalPolicy.nextResidual]; omega
+  have hr1 : r1 < 72 := by dsimp [r1, CanonicalPolicy.nextResidual]; omega
   have hw1 := firstThreshold_window ⟨r1, hr1⟩
-  change Policy75Safe23.threshold 1 r1 < 21 ∧ r1 - Policy75Safe23.threshold 1 r1 ≤ 47 at hw1
+  change Policy75Safe23.threshold 1 r1 < 21 ∧ r1 - Policy75Safe23.threshold 1 r1 ≤ 51 at hw1
   let r2 := CanonicalPolicy.nextResidual r1 1 l1 d1
-  have hr2 : r2 < 48 := by
+  have hr2 : r2 < 52 := by
     change Policy75Safe23.threshold 1 r1 ≤ CanonicalPolicy.credit 1 l1 d1 at h1
     dsimp [r2, CanonicalPolicy.nextResidual]; omega
   have hw2 := secondThreshold_window ⟨r2, hr2⟩
@@ -13194,7 +13197,7 @@ theorem canonical_four_residual (d0 d1 d2 d3 : List Nat) (l0 l1 l2 l3 : Bool)
 
 
 theorem canonical_four_residual_pool (pool : Nat) (d0 d1 d2 d3 : List Nat) (l0 l1 l2 l3 : Bool)
-    (h0 : pool - CanonicalPolicy.credit 0 l0 d0 < 68)
+    (h0 : pool - CanonicalPolicy.credit 0 l0 d0 < 72)
     (h1 : Policy75Safe23.threshold 1 (CanonicalPolicy.nextResidual pool 0 l0 d0) ≤
       CanonicalPolicy.credit 1 l1 d1)
     (h2 : Policy75Safe23.threshold 2
@@ -13207,11 +13210,11 @@ theorem canonical_four_residual_pool (pool : Nat) (d0 d1 d2 d3 : List Nat) (l0 l
     CanonicalPolicy.nextResidual (CanonicalPolicy.nextResidual
       (CanonicalPolicy.nextResidual (CanonicalPolicy.nextResidual pool 0 l0 d0) 1 l1 d1) 2 l2 d2) 3 l3 d3 = 0 := by
   let r1 := CanonicalPolicy.nextResidual pool 0 l0 d0
-  have hr1 : r1 < 68 := by dsimp [r1, CanonicalPolicy.nextResidual]; omega
+  have hr1 : r1 < 72 := by dsimp [r1, CanonicalPolicy.nextResidual]; omega
   have hw1 := firstThreshold_window ⟨r1, hr1⟩
-  change Policy75Safe23.threshold 1 r1 < 21 ∧ r1 - Policy75Safe23.threshold 1 r1 ≤ 47 at hw1
+  change Policy75Safe23.threshold 1 r1 < 21 ∧ r1 - Policy75Safe23.threshold 1 r1 ≤ 51 at hw1
   let r2 := CanonicalPolicy.nextResidual r1 1 l1 d1
-  have hr2 : r2 < 48 := by
+  have hr2 : r2 < 52 := by
     change Policy75Safe23.threshold 1 r1 ≤ CanonicalPolicy.credit 1 l1 d1 at h1
     dsimp [r2, CanonicalPolicy.nextResidual]; omega
   have hw2 := secondThreshold_window ⟨r2, hr2⟩
@@ -14885,24 +14888,24 @@ theorem residual_credit_pool (index c0 c1 c2 c3 : Nat)
     (h1 : Policy75Safe23.threshold 1 (r1 index c0)≤c1)
     (h2 : Policy75Safe23.threshold 2 (r2 index c0 c1)≤c2)
     (h3 : Policy75Safe23.threshold 3 (r3 index c0 c1 c2)≤c3) :
-    86 ≤ c0+c1+c2+c3+CanonicalPolicy.topPathSave (route index 0).1+
+    90 ≤ c0+c1+c2+c3+CanonicalPolicy.topPathSave (route index 0).1+
       ownSave index 1+ownSave index 2+ownSave index 3 := by
   have hp := pool_bounds index
   rw [Policy75Safe23.threshold_top] at h0
-  have hmax := Nat.le_max_right 16 (pool index-67)
-  have hr1 : r1 index c0<68 := by unfold r1;omega
+  have hmax := Nat.le_max_right 16 (pool index-71)
+  have hr1 : r1 index c0<72 := by unfold r1;omega
   have hf1 := firstThreshold_window ⟨r1 index c0,hr1⟩
   change Policy75Safe23.threshold 1 (r1 index c0)<21 ∧
-    r1 index c0-Policy75Safe23.threshold 1 (r1 index c0)≤47 at hf1
-  have hr2 : r2 index c0 c1<48 := by unfold r2;omega
+    r1 index c0-Policy75Safe23.threshold 1 (r1 index c0)≤51 at hf1
+  have hr2 : r2 index c0 c1<52 := by unfold r2;omega
   have hf2 := secondThreshold_window ⟨r2 index c0 c1,hr2⟩
   change Policy75Safe23.threshold 2 (r2 index c0 c1)<27 ∧
     r2 index c0 c1-Policy75Safe23.threshold 2 (r2 index c0 c1)≤26 at hf2
   have hr3 : r3 index c0 c1 c2≤26 := by unfold r3;omega
   rw [thirdThreshold_window _ hr3] at h3
   have hf3 := Policy75Safe23.lowerThreeFloor_ge (r3 index c0 c1 c2)
-  have hs : CanonicalPolicy.topPathSave (route index 0).1≤3 :=
-    CanonicalPolicy.topPathSave_le_three _
+  have hs : CanonicalPolicy.topPathSave (route index 0).1≤6 :=
+    CanonicalPolicy.topPathSave_le_six _
   unfold r3 r2 r1 pool at *
   omega
 #print axioms residual_credit_pool
@@ -14947,9 +14950,9 @@ theorem policyHints_credit_sum {index : Nat} (hints : BitVec 16) (digits : List 
       CanonicalPolicy.credit lay (lows.getD lay.val true) (digits.getD lay.val [])).sum := by
   have h := policyHints_credit_sum_required hints digits lows hh hc
   have hb := requiredCredit_bounds index
-  have hs1 := LocalRoute.ownSave_le_two index 1
-  have hs2 : LocalRoute.ownSave index 2≤1 := CanonicalPolicy.lowerPathSave_le_one 2 _
-  have hs3 : LocalRoute.ownSave index 3≤1 := CanonicalPolicy.lowerPathSave_le_one 3 _
+  have hs1 := LocalRoute.ownSave_le_three index 1
+  have hs2 := LocalRoute.ownSave_le_three index 2
+  have hs3 := LocalRoute.ownSave_three_le_two index
   omega
 
 end SigGolfCandidate.Research.SharedForest

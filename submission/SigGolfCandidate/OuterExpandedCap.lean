@@ -15,7 +15,7 @@ open ClaudeWCT ClaudeWCT.WCT9
 open ClaudeWCT.W9.T3M.Final ClaudeWCT.W9.T3M.Final.Credit ClaudeWCT.W9.T3M.Final.Credit.Paired
 /-- C52: the verifier's digest cap (joint accounting cost at most 767), the precondition of the verify-cycle bound. -/
 def DigestCapOk767 (hash : SigGolfCandidate.Legacy.Hash) (m : SigGolfCandidate.Legacy.Message)
-    (w : SigGolfCandidate.Legacy.Bytes 21756) : Prop :=
+    (w : SigGolfCandidate.Legacy.Bytes 22012) : Prop :=
   SigGolfCandidate.Research.SharedForest.jointAccountingCost
     (hash (SigGolfCandidate.T3M.toQ (SigGolfCandidate.T3.pad64
       (SigGolfCandidate.T3.digestInput (ClaudeWCT.W9.T3M.wrho w) m (ClaudeWCT.W9.T3M.wdc w))))) ≤ 758

@@ -20,7 +20,7 @@ set_option maxRecDepth 100000
 set_option maxHeartbeats 1000000
 variable {I : Images}
 theorem submission_verificationBound_tight (E : EncodingFacts) (F : SourceQueries) (P : Pending I) :
-    (submission I).VerificationBound 6959 := by
+    (submission I).VerificationBound 6960 := by
   intro hash sk m
   dsimp only
   intro h

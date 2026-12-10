@@ -43,10 +43,10 @@ theorem window_free (output : HashOutput) (w : SigGolfCandidate.Research.SharedF
   · rfl
 
 theorem extract_free (output : HashOutput) (w : SigGolfCandidate.Research.SharedForest.Witness) (nonces : List Nat)
-    (off k : Nat) (hk : off+k≤21756) (h : ∀ c,c<5 → off+k≤outerNoncePos c ∨ outerNoncePos c+8≤off) :
+    (off k : Nat) (hk : off+k≤22012) (h : ∀ c,c<5 → off+k≤outerNoncePos c ∨ outerNoncePos c+8≤off) :
     (witEncOuter output w nonces).extractLsb' (8*off) (8*k)=(witEncF16 output w).extractLsb' (8*off) (8*k) := by
   unfold witEncOuter witEncF16
-  rw [ClaudeWCT.W9.T3M.PairedReadout.extract_readLE _ 21756 _ _ hk,ClaudeWCT.W9.T3M.PairedReadout.extract_readLE _ 21756 _ _ hk]
+  rw [ClaudeWCT.W9.T3M.PairedReadout.extract_readLE _ 22012 _ _ hk,ClaudeWCT.W9.T3M.PairedReadout.extract_readLE _ 22012 _ _ hk]
   exact congrArg (fun b=>BitVec.ofNat (8*k) (readLE b)) (window_free output w nonces off k h)
 
 def WinFree (off n : Nat) : Prop := off+n≤848 ∧ (off+n≤816 ∨ 824≤off)

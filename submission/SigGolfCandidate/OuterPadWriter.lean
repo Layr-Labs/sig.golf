@@ -14,7 +14,6 @@ theorem code_S1 : CodeAt OuterImages.expandImage (pcOf 44974) cS1  := OuterImage
 theorem code_S1b : CodeAt OuterImages.expandImage (pcOf 45017) cS1b  := OuterImageTransfers.code (b:=45017) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.PadWriter.code_S1b
 theorem code_S2 : CodeAt OuterImages.expandImage (pcOf 45000) cS2  := OuterImageTransfers.code (b:=45000) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.PadWriter.code_S2
 theorem code_J45015 : CodeAt OuterImages.expandImage (pcOf 45015) cJ45015  := OuterImageTransfers.code (b:=45015) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.PadWriter.code_J45015
-theorem code_hook : CodeAt OuterImages.expandImage (pcOf 54174) cHook  := OuterImageTransfers.code (b:=54174) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.PadWriter.code_hook
 theorem code_table : CodeAt OuterImages.expandImage (pcOf 44193) cTable  := OuterImageTransfers.code (b:=44193) (by decide +kernel) ClaudeWCT.W9.Machine.Expand.PadWriter.code_table
 theorem code_row (r : Nat) (hr : r < 128) : CodeAt OuterImages.expandImage (pcOf (44193 + 6 * r)) (rowCode r)  := by
   have hb : ∀ i : Fin 128,OuterImageTransfers.Clean (44193+6*i.val) (rowCode i.val).length := by decide +kernel
@@ -50,8 +49,8 @@ theorem p1_spec (s : MachineState) (hpc : s.pc = pcOf 44961) :
 
 
 theorem s1_spec (u : MachineState) (hpc : u.pc = pcOf 44974) (a1 a2 a3 a5 a6 : Nat)
-    (b1 : a1 % 8 = 0 ∧ a1 ≤ 640) (b2 : a2 % 8 = 0 ∧ a2 ≤ 640) (b3 : a3 % 8 = 0 ∧ a3 ≤ 640)
-    (b5 : a5 % 8 = 0 ∧ a5 ≤ 640) (b6 : a6 % 8 = 0 ∧ a6 ≤ 640) (L : Word)
+    (b1 : a1 % 8 = 0 ∧ a1 ≤ 736) (b2 : a2 % 8 = 0 ∧ a2 ≤ 736) (b3 : a3 % 8 = 0 ∧ a3 ≤ 736)
+    (b5 : a5 % 8 = 0 ∧ a5 ≤ 736) (b6 : a6 % 8 = 0 ∧ a6 ≤ 736) (L : Word)
     (h11 : u.getReg .x11 = BitVec.ofNat 64 a1) (h12 : u.getReg .x12 = BitVec.ofNat 64 a2)
     (h13 : u.getReg .x13 = BitVec.ofNat 64 a3) (h15 : u.getReg .x15 = BitVec.ofNat 64 a5)
     (h16 : u.getReg .x16 = BitVec.ofNat 64 a6) (h28 : u.getReg .x28 = BitVec.ofNat 64 0x66700)
@@ -62,7 +61,7 @@ theorem s1_spec (u : MachineState) (hpc : u.pc = pcOf 44974) (a1 a2 a3 a5 a6 : N
       ∀ A, v.getMem A = upd (upd (upd (upd (upd (upd u.getMem (a1 + 11920) (u.getMem (nonceAddr 0)))
         (a2 + 11920) (u.getMem (nonceAddr 1))) (a3 + 11920) (u.getMem (nonceAddr 2)))
         (a5 + 11920) (u.getMem (nonceAddr 3))) (a6 + 11920) (u.getMem (nonceAddr 4)))
-        (11920 + 640) (u.getMem (nonceAddr 5)) A := by
+        (11920 + 608) (u.getMem (nonceAddr 5)) A := by
   refine ⟨_, symRun_sound eS1 code_S1 u hpc ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp only [rv_simp, accessValid_iff, MEMORY_BYTES, ne_eq, BitVec.toNat_eq, BitVec.toNat_add, BitVec.toNat_sub,
       BitVec.toNat_ofNat, eS1.res, h11, h12, h13, h15, h16, h28, h30] <;> (try and_intros) <;> first | trivial | omega
@@ -78,8 +77,8 @@ theorem s1_spec (u : MachineState) (hpc : u.pc = pcOf 44974) (a1 a2 a3 a5 a6 : N
       RegFile.get, h11, h12, h13, h15, h16, h28, h30, BitVec.add_zero, BitVec.ofNat_add_ofNat, upd, nonceAddr]
 
 theorem s1b_spec (u : MachineState) (hpc : u.pc = pcOf 45017) (a1 a2 a3 a5 a6 : Nat)
-    (b1 : a1 % 8 = 0 ∧ a1 ≤ 640) (b2 : a2 % 8 = 0 ∧ a2 ≤ 640) (b3 : a3 % 8 = 0 ∧ a3 ≤ 640)
-    (b5 : a5 % 8 = 0 ∧ a5 ≤ 640) (b6 : a6 % 8 = 0 ∧ a6 ≤ 640) (L : Word)
+    (b1 : a1 % 8 = 0 ∧ a1 ≤ 736) (b2 : a2 % 8 = 0 ∧ a2 ≤ 736) (b3 : a3 % 8 = 0 ∧ a3 ≤ 736)
+    (b5 : a5 % 8 = 0 ∧ a5 ≤ 736) (b6 : a6 % 8 = 0 ∧ a6 ≤ 736) (L : Word)
     (h11 : u.getReg .x11 = BitVec.ofNat 64 a1) (h12 : u.getReg .x12 = BitVec.ofNat 64 a2)
     (h13 : u.getReg .x13 = BitVec.ofNat 64 a3) (h15 : u.getReg .x15 = BitVec.ofNat 64 a5)
     (h16 : u.getReg .x16 = BitVec.ofNat 64 a6) (h28 : u.getReg .x28 = BitVec.ofNat 64 0x66700)
@@ -90,7 +89,7 @@ theorem s1b_spec (u : MachineState) (hpc : u.pc = pcOf 45017) (a1 a2 a3 a5 a6 : 
       ∀ A, v.getMem A = upd (upd (upd (upd (upd (upd u.getMem (a1 + 11920) (u.getMem (nonceAddr 0)))
         (a2 + 11920) (u.getMem (nonceAddr 1))) (a3 + 11920) (u.getMem (nonceAddr 2)))
         (a5 + 11920) (u.getMem (nonceAddr 3))) (a6 + 11920) (u.getMem (nonceAddr 4)))
-        (11920 + 576) (u.getMem (nonceAddr 5)) A := by
+        (11920 + 544) (u.getMem (nonceAddr 5)) A := by
   refine ⟨_, symRun_sound eS1b code_S1b u hpc ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp only [rv_simp, accessValid_iff, MEMORY_BYTES, ne_eq, BitVec.toNat_eq, BitVec.toNat_add, BitVec.toNat_sub,
       BitVec.toNat_ofNat, eS1b.res, h11, h12, h13, h15, h16, h28, h30] <;> (try and_intros) <;> first | trivial | omega
@@ -107,8 +106,8 @@ theorem s1b_spec (u : MachineState) (hpc : u.pc = pcOf 45017) (a1 a2 a3 a5 a6 : 
 
 /-- C39: the line-A nonce block of row `rA` (44974 or its copy 45017). -/
 theorem s1x_spec (rA : Nat) (u : MachineState) (hpc : u.pc = pcOf (s1Pc rA)) (a1 a2 a3 a5 a6 : Nat)
-    (b1 : a1 % 8 = 0 ∧ a1 ≤ 640) (b2 : a2 % 8 = 0 ∧ a2 ≤ 640) (b3 : a3 % 8 = 0 ∧ a3 ≤ 640)
-    (b5 : a5 % 8 = 0 ∧ a5 ≤ 640) (b6 : a6 % 8 = 0 ∧ a6 ≤ 640) (L : Word)
+    (b1 : a1 % 8 = 0 ∧ a1 ≤ 736) (b2 : a2 % 8 = 0 ∧ a2 ≤ 736) (b3 : a3 % 8 = 0 ∧ a3 ≤ 736)
+    (b5 : a5 % 8 = 0 ∧ a5 ≤ 736) (b6 : a6 % 8 = 0 ∧ a6 ≤ 736) (L : Word)
     (h11 : u.getReg .x11 = BitVec.ofNat 64 a1) (h12 : u.getReg .x12 = BitVec.ofNat 64 a2)
     (h13 : u.getReg .x13 = BitVec.ofNat 64 a3) (h15 : u.getReg .x15 = BitVec.ofNat 64 a5)
     (h16 : u.getReg .x16 = BitVec.ofNat 64 a6) (h28 : u.getReg .x28 = BitVec.ofNat 64 0x66700)
@@ -127,8 +126,8 @@ theorem s1x_spec (rA : Nat) (u : MachineState) (hpc : u.pc = pcOf (s1Pc rA)) (a1
   · exact s1b_spec u hpc a1 a2 a3 a5 a6 b1 b2 b3 b5 b6 L h11 h12 h13 h15 h16 h28 h29 h30
 
 theorem s2_spec (u : MachineState) (hpc : u.pc = pcOf 45000) (a1 a2 a3 a5 a6 : Nat)
-    (b1 : a1 % 8 = 0 ∧ a1 ≤ 640) (b2 : a2 % 8 = 0 ∧ a2 ≤ 640) (b3 : a3 % 8 = 0 ∧ a3 ≤ 640)
-    (b5 : a5 % 8 = 0 ∧ a5 ≤ 640) (b6 : a6 % 8 = 0 ∧ a6 ≤ 640)
+    (b1 : a1 % 8 = 0 ∧ a1 ≤ 736) (b2 : a2 % 8 = 0 ∧ a2 ≤ 736) (b3 : a3 % 8 = 0 ∧ a3 ≤ 736)
+    (b5 : a5 % 8 = 0 ∧ a5 ≤ 736) (b6 : a6 % 8 = 0 ∧ a6 ≤ 736)
     (h11 : u.getReg .x11 = BitVec.ofNat 64 a1) (h12 : u.getReg .x12 = BitVec.ofNat 64 a2)
     (h13 : u.getReg .x13 = BitVec.ofNat 64 a3) (h15 : u.getReg .x15 = BitVec.ofNat 64 a5)
     (h16 : u.getReg .x16 = BitVec.ofNat 64 a6) (h28 : u.getReg .x28 = BitVec.ofNat 64 0x66700)
@@ -210,8 +209,8 @@ theorem pJ0_spec (hpc : s.pc = pcOf 60667) (q : Nat) (hq : q < 64) (h18 : s.getR
   · intro A; rfl
 
 
-theorem pS0_spec (hpc : s.pc = pcOf 60672) (a1 a2 a3 : Nat) (b1 : a1 % 8 = 0 ∧ 4256 ≤ a1 ∧ a1 + 8 ≤ 26016)
-    (b2 : a2 % 8 = 0 ∧ 4256 ≤ a2 ∧ a2 + 8 ≤ 26016) (b3 : a3 % 8 = 0 ∧ 4256 ≤ a3 ∧ a3 + 8 ≤ 26016)
+theorem pS0_spec (hpc : s.pc = pcOf 60672) (a1 a2 a3 : Nat) (b1 : a1 % 8 = 0 ∧ 4256 ≤ a1 ∧ a1 + 8 ≤ 26272)
+    (b2 : a2 % 8 = 0 ∧ 4256 ≤ a2 ∧ a2 + 8 ≤ 26272) (b3 : a3 % 8 = 0 ∧ 4256 ≤ a3 ∧ a3 + 8 ≤ 26272)
     (h11 : s.getReg .x11 = BitVec.ofNat 64 a1) (h12 : s.getReg .x12 = BitVec.ofNat 64 a2)
     (h13 : s.getReg .x13 = BitVec.ofNat 64 a3) (h31 : s.getReg .x31 = BitVec.ofNat 64 0x700000) (q : Nat)
     (hq : q < 64) (h18 : s.getReg .x18 = BitVec.ofNat 64 q) :
@@ -238,7 +237,7 @@ theorem pS0_spec (hpc : s.pc = pcOf 60672) (a1 a2 a3 : Nat) (b1 : a1 % 8 = 0 ∧
     t3n [h11, h12, h13, h31, Nat.add_zero]
 
 
-theorem pT0_spec (hpc : s.pc = pcOf 60683) (a4 : Nat) (b4 : a4 % 8 = 0 ∧ 4256 ≤ a4 ∧ a4 + 8 ≤ 26016)
+theorem pT0_spec (hpc : s.pc = pcOf 60683) (a4 : Nat) (b4 : a4 % 8 = 0 ∧ 4256 ≤ a4 ∧ a4 + 8 ≤ 26272)
     (h14 : s.getReg .x14 = BitVec.ofNat 64 a4) (h31 : s.getReg .x31 = BitVec.ofNat 64 0x700000) :
     ∃ t, Steps OuterImages.expandImage s 2 2 t ∧ t.pc = pcOf 60685 ∧ RegsExcept s t [.x30] ∧
       ∀ A, t.getMem A = upd s.getMem a4 (s.getMem (BitVec.ofNat 64 0x700100)) A := by
@@ -289,8 +288,8 @@ theorem pJ1_spec (hpc : s.pc = pcOf 60690) (q : Nat) (hq : q < 32) (h18 : s.getR
   · intro A; rfl
 
 
-theorem pS1_spec (hpc : s.pc = pcOf 60695) (a1 a2 a3 : Nat) (b1 : a1 % 8 = 0 ∧ 4256 ≤ a1 ∧ a1 + 8 ≤ 26016)
-    (b2 : a2 % 8 = 0 ∧ 4256 ≤ a2 ∧ a2 + 8 ≤ 26016) (b3 : a3 % 8 = 0 ∧ 4256 ≤ a3 ∧ a3 + 8 ≤ 26016)
+theorem pS1_spec (hpc : s.pc = pcOf 60695) (a1 a2 a3 : Nat) (b1 : a1 % 8 = 0 ∧ 4256 ≤ a1 ∧ a1 + 8 ≤ 26272)
+    (b2 : a2 % 8 = 0 ∧ 4256 ≤ a2 ∧ a2 + 8 ≤ 26272) (b3 : a3 % 8 = 0 ∧ 4256 ≤ a3 ∧ a3 + 8 ≤ 26272)
     (h11 : s.getReg .x11 = BitVec.ofNat 64 a1) (h12 : s.getReg .x12 = BitVec.ofNat 64 a2)
     (h13 : s.getReg .x13 = BitVec.ofNat 64 a3) (h31 : s.getReg .x31 = BitVec.ofNat 64 0x700000) (q : Nat)
     (hq : q < 32) (h18 : s.getReg .x18 = BitVec.ofNat 64 q) :
@@ -317,7 +316,7 @@ theorem pS1_spec (hpc : s.pc = pcOf 60695) (a1 a2 a3 : Nat) (b1 : a1 % 8 = 0 ∧
     t3n [h11, h12, h13, h31, Nat.add_zero]
 
 
-theorem pT1_spec (hpc : s.pc = pcOf 60706) (a4 : Nat) (b4 : a4 % 8 = 0 ∧ 4256 ≤ a4 ∧ a4 + 8 ≤ 26016)
+theorem pT1_spec (hpc : s.pc = pcOf 60706) (a4 : Nat) (b4 : a4 % 8 = 0 ∧ 4256 ≤ a4 ∧ a4 + 8 ≤ 26272)
     (h14 : s.getReg .x14 = BitVec.ofNat 64 a4) (h31 : s.getReg .x31 = BitVec.ofNat 64 0x700000) :
     ∃ t, Steps OuterImages.expandImage s 2 2 t ∧ t.pc = pcOf 60708 ∧ RegsExcept s t [.x30] ∧
       ∀ A, t.getMem A = upd s.getMem a4 (s.getMem (BitVec.ofNat 64 0x700120)) A := by
@@ -368,8 +367,8 @@ theorem pJ2_spec (hpc : s.pc = pcOf 60713) (q : Nat) (hq : q < 32) (h18 : s.getR
   · intro A; rfl
 
 
-theorem pS2_spec (hpc : s.pc = pcOf 60718) (a1 a2 a3 : Nat) (b1 : a1 % 8 = 0 ∧ 4256 ≤ a1 ∧ a1 + 8 ≤ 26016)
-    (b2 : a2 % 8 = 0 ∧ 4256 ≤ a2 ∧ a2 + 8 ≤ 26016) (b3 : a3 % 8 = 0 ∧ 4256 ≤ a3 ∧ a3 + 8 ≤ 26016)
+theorem pS2_spec (hpc : s.pc = pcOf 60718) (a1 a2 a3 : Nat) (b1 : a1 % 8 = 0 ∧ 4256 ≤ a1 ∧ a1 + 8 ≤ 26272)
+    (b2 : a2 % 8 = 0 ∧ 4256 ≤ a2 ∧ a2 + 8 ≤ 26272) (b3 : a3 % 8 = 0 ∧ 4256 ≤ a3 ∧ a3 + 8 ≤ 26272)
     (h11 : s.getReg .x11 = BitVec.ofNat 64 a1) (h12 : s.getReg .x12 = BitVec.ofNat 64 a2)
     (h13 : s.getReg .x13 = BitVec.ofNat 64 a3) (h31 : s.getReg .x31 = BitVec.ofNat 64 0x700000) (q : Nat)
     (hq : q < 32) (h18 : s.getReg .x18 = BitVec.ofNat 64 q) :
@@ -396,7 +395,7 @@ theorem pS2_spec (hpc : s.pc = pcOf 60718) (a1 a2 a3 : Nat) (b1 : a1 % 8 = 0 ∧
     t3n [h11, h12, h13, h31, Nat.add_zero]
 
 
-theorem pT2_spec (hpc : s.pc = pcOf 60729) (a4 : Nat) (b4 : a4 % 8 = 0 ∧ 4256 ≤ a4 ∧ a4 + 8 ≤ 26016)
+theorem pT2_spec (hpc : s.pc = pcOf 60729) (a4 : Nat) (b4 : a4 % 8 = 0 ∧ 4256 ≤ a4 ∧ a4 + 8 ≤ 26272)
     (h14 : s.getReg .x14 = BitVec.ofNat 64 a4) (h31 : s.getReg .x31 = BitVec.ofNat 64 0x700000) :
     ∃ t, Steps OuterImages.expandImage s 4 4 t ∧ t.pc = pcOf 61050 ∧ t.getReg .x10 = 0 ∧ RegsExcept s t [.x10, .x30] ∧
       (∀ A, t.getMem A = upd s.getMem a4 (s.getMem (BitVec.ofNat 64 0x700140)) A) := by
@@ -621,26 +620,5 @@ theorem pad_spec (s : MachineState) (hpc : s.pc = pcOf 44961) (q1 q2 q3 : Nat) (
   refine ⟨t, Steps.of_eq (su.trans (sj.trans st)) rfl rfl, tp, t10, ?_, fun A => (mt A).trans (by rw [hm])⟩
   exact ((ru.trans rj).trans rt).mono (by decide)
 
-/-- From the exit hook `54174: jal 44961`: 168 steps to the `ecall` at 60732. -/
-
-theorem pad_hook (s : MachineState) (hpc : s.pc = pcOf 54174) (q1 q2 q3 : Nat) (hq1 : q1 < 64) (hq2 : q2 < 32)
-    (hq3 : q3 < 32) (h1 : s.getMem (BitVec.ofNat 64 0x700018) = BitVec.ofNat 64 (64 + q1))
-    (h2 : s.getMem (BitVec.ofNat 64 0x700038) = BitVec.ofNat 64 (32 + q2))
-    (h3 : s.getMem (BitVec.ofNat 64 0x700058) = BitVec.ofNat 64 (32 + q3)) :
-    ∃ t, Steps OuterImages.expandImage s 169 169 t ∧ t.pc = pcOf 61050 ∧ t.getReg .x10 = 0 ∧
-      RegsExcept s t [.x1, .x6, .x10, .x11, .x12, .x13, .x14, .x15, .x16, .x17, .x18, .x28, .x29, .x30, .x31] ∧
-      (∀ A, t.getMem A = postMem (padMem s.getMem) q1 q2 q3 A) := by
-  have s1 := symRun_sound eHook code_hook s hpc trivial
-  obtain ⟨t, st, tp, t10, rt, mt⟩ := pad_spec (eHook.res.toState s) (by simp only [rv_simp, eHook.res] <;> decide)
-    q1 q2 q3 hq1 hq2 hq3 h1 h2 h3
-  refine ⟨t, Steps.of_eq (s1.trans st) rfl rfl, tp, t10, ?_, fun A => (mt A).trans ?_⟩
-  · intro r hr
-    rw [rt r hr]
-    cases r <;> first | (simp only [rv_simp, eHook.res]; done) | rfl
-  · rfl
-
-
-
-
-#print axioms pad_hook
+#print axioms pad_spec
 end OuterPadWriter
