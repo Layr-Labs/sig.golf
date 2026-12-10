@@ -3563,12 +3563,12 @@ def headJDTermF (rb : Reg) (o : Word) (tgt i d : Nat) : Result :=
   {headJDTerm rb o tgt i d with stop:=.fuel,steps:=3,cycles:=3}
 /-- C48c counting cell `addi s8,s8,256(7-n)`. -/
 def s8R (c n p : Nat) : Result :=
-  ⟨⟨RegFile.init.set .x24 (addC (.reg .x24) (BitVec.ofNat 64 (256*c) - BitVec.ofNat 64 (256*n))),[],[]⟩,.c (pcOf (p+1)),.fuel,1,1⟩
+  ⟨⟨RegFile.init.set .x7 (addC (.reg .x7) (BitVec.ofNat 64 (256*c) - BitVec.ofNat 64 (256*n))),[],[]⟩,.c (pcOf (p+1)),.fuel,1,1⟩
 def s8PairR (c n p : Nat) : Result :=
-  ⟨⟨RegFile.init.set .x24 (addC (addC (.reg .x24) 1792#64) (BitVec.ofNat 64 (256*(c-n)-1792))),[],[]⟩,.c (pcOf (p+2)),.fuel,2,2⟩
+  ⟨⟨RegFile.init.set .x7 (addC (addC (.reg .x7) 1792#64) (BitVec.ofNat 64 (256*(c-n)-1792))),[],[]⟩,.c (pcOf (p+2)),.fuel,2,2⟩
 /-- C48c group 0's first cell word `addi s8,s4,256(3486-kss)-890464` (s4 = 863236: s8 = 256 (T - kss) - 348 - 1792*15). -/
 def guardR (k : Nat) : Result :=
-  ⟨⟨RegFile.init.set .x24 (addC (.reg .x20) (BitVec.ofNat 64 (256*(3486-kss 0 k)) - BitVec.ofNat 64 890464)),[],[]⟩,
+  ⟨⟨RegFile.init.set .x7 (addC (.reg .x20) (BitVec.ofNat 64 (256*(3486-kss 0 k)) - BitVec.ofNat 64 890464)),[],[]⟩,
     .c (pcOf (cellW 0 k+1)),.fuel,1,1⟩
 def bge9R (p : Nat) : Result :=
   ⟨SymState.init,.ite .ge (.reg .x16) (.c 0) (.c (BitVec.ofNat 64 (0x1000+4*p-4096))) (.c (pcOf (p+1))),.branch,1,1⟩
@@ -3614,7 +3614,7 @@ from s8 (no entry word); rank `k`'s dispatch (C48c: one word `jalr zero,(2044-25
 counter is pre-shifted, `s8 = 256 (3486 - (chains 0..47)) - 348`) folds them in, so data sum `ds` in 147..152
 reaches `212776 + 64 (152-ds)` and every other sum <= 231 reaches a zero word in 207720..222504. -/
 def ckDispR (m : Nat) : Result :=
-  ⟨⟨RegFile.init,[],[]⟩,.bin .and (.bin .add (.reg .x24) (.c (BitVec.ofNat 64 (2^64+2044-256*m)))) (.c (~~~1#64)),.jump,1,1⟩
+  ⟨⟨RegFile.init,[],[]⟩,.bin .and (.bin .add (.reg .x7) (.c (BitVec.ofNat 64 (2^64+2044-256*m)))) (.c (~~~1#64)),.jump,1,1⟩
 def ckArm (d : Nat) : Nat := 214760+64*d
 def ckTail (d : Nat) : Nat := ckArm d+partLen 17 d
 /-- Landing word of data sum `ds <= 231`. -/
